@@ -1,12 +1,11 @@
+import { foldEvents } from "@chia1104/motoko-wire";
+import type { ToolItem } from "@chia1104/motoko-wire";
 import {
   contentText,
-  createModels,
   fauxAssistantMessage,
-  fauxProvider,
   fauxToolCall,
 } from "@earendil-works/pi-ai";
 import type { FauxResponseFactory, ToolCall } from "@earendil-works/pi-ai";
-import { MemoryStorage } from "@earendil-works/pi-durable";
 import { expect, test, vi } from "vite-plus/test";
 
 import { BrokerMode } from "@solyx/core/broker";
@@ -18,20 +17,11 @@ import { weekdays } from "@solyx/core/session";
 import { WebSearchKind } from "@solyx/core/web-search";
 import type { WebReader, WebSearch } from "@solyx/core/web-search";
 
-import { AgentThinking } from "../src/providers.ts";
-import { createAgentRuntime } from "../src/runtime.ts";
 import { createTradingExtension } from "../src/tools.ts";
 import { createWebTools } from "../src/web.ts";
-import {
-  AgentEventType,
-  AgentItemKind,
-  AgentToolName,
-  ApprovalMode,
-  ToolCallStatus,
-  foldEvents,
-} from "../src/wire.ts";
-import type { AgentWireEvent, ToolCallView } from "../src/wire.ts";
+import { AgentToolName, ApprovalMode } from "../src/wire.ts";
 
+import { agentFixture } from "./fixtures/agent.ts";
 import { LINKS } from "./fixtures/links.ts";
 
 // 2026-09-30 10:00 in Taipei.
@@ -94,13 +84,8 @@ function fakeNews(): Pick<NewsDesk, "collect"> {
 
 /** The agent with the web tools, and the trading tools for `get_news`, in a conversation set to `mode`. */
 function setup(vendor = fakeVendor()) {
-  const faux = fauxProvider();
-  const models = createModels();
-  const events: AgentWireEvent[] = [];
   /** What each tool returned to the model, as the final request carried it. */
   const results: string[] = [];
-
-  models.setProvider(faux.provider);
 
   const done: FauxResponseFactory = (context) => {
     for (const message of context.messages) {
@@ -145,34 +130,16 @@ function setup(vendor = fakeVendor()) {
 
   const web = createWebTools({ vendor: async () => vendor, now: () => NOW });
 
-  const runtime = createAgentRuntime({
-    store: Promise.resolve({
-      storage: new MemoryStorage(),
-      deleteConversation: vi.fn(async () => undefined),
-    }),
-    models,
-    model: async () => ({
-      model: faux.getModel(),
-      thinking: AgentThinking.Off,
-    }),
+  const { runtime, faux, events, ended } = agentFixture({
     tools: async ({ guard }) => ({
       offered: [trading, web.extension(guard)],
       deferred: [],
     }),
-    onEvent: (_sessionId, event) => events.push(event),
   });
 
   const calls = () =>
     foldEvents(events).items.filter(
-      (item): item is ToolCallView & { kind: typeof AgentItemKind.Tool } =>
-        item.kind === AgentItemKind.Tool
-    );
-
-  const ended = () =>
-    vi.waitFor(() =>
-      expect(
-        events.filter((event) => event.type === AgentEventType.RunEnd)
-      ).toHaveLength(1)
+      (item): item is ToolItem => item.kind === "tool"
     );
 
   /** Starts a run whose replies call each tool in turn, in a conversation set to `mode`. */
@@ -180,9 +147,12 @@ function setup(vendor = fakeVendor()) {
     mode: ApprovalMode,
     ...toolCalls: [AgentToolName, ToolCall["arguments"]][]
   ) {
-    const { id } = await runtime.create();
+    const { id } = await runtime.create({
+      model: null,
+      thinking: null,
+      approvalMode: mode,
+    });
 
-    await runtime.setApprovalMode(id, mode);
     faux.setResponses([
       ...toolCalls.map(([name, args]) =>
         fauxAssistantMessage(fauxToolCall(name, args), {
@@ -217,7 +187,7 @@ test("searches through the vendor and lists each result with its site, time and 
     market: Market.TW,
     limit: 10,
   });
-  expect(calls()[0]).toMatchObject({ status: ToolCallStatus.Ok });
+  expect(calls()[0]).toMatchObject({ status: "ok" });
   expect(results[0]).toContain(
     `- ~2026-09-30 07:00 ctee.com.tw: 台積電資本支出上修\n  台積電今年資本支出可望達到新高\n  ${FOUND}`
   );
@@ -238,18 +208,16 @@ test("in auto, a page the conversation's search or news found is read unasked, a
   );
 
   await vi.waitFor(() =>
-    expect(calls()[4]).toMatchObject({
-      status: ToolCallStatus.AwaitingApproval,
-    })
+    expect(calls()[4]).toMatchObject({ status: "awaiting_approval" })
   );
 
-  runtime.approve(id, calls()[4].toolCallId, false);
+  await runtime.approve(id, calls()[4].toolCallId, false);
   await ended();
 
   expect(calls().slice(2)).toMatchObject([
-    { status: ToolCallStatus.Ok, autoApproved: true },
-    { status: ToolCallStatus.Ok, autoApproved: true },
-    { status: ToolCallStatus.Error },
+    { status: "ok", approval: { approved: true, auto: true } },
+    { status: "ok", approval: { approved: true, auto: true } },
+    { status: "error" },
   ]);
   expect(vendor.read.mock.calls).toEqual([[FOUND], [NEWS_URL]]);
 
@@ -266,16 +234,17 @@ test("in ask, even a page the conversation found waits for the user", async () =
   );
 
   await vi.waitFor(() =>
-    expect(calls()[1]).toMatchObject({
-      status: ToolCallStatus.AwaitingApproval,
-    })
+    expect(calls()[1]).toMatchObject({ status: "awaiting_approval" })
   );
 
-  runtime.approve(id, calls()[1].toolCallId, true);
+  await runtime.approve(id, calls()[1].toolCallId, true);
   await ended();
 
-  expect(calls()[1]).toMatchObject({ status: ToolCallStatus.Ok });
-  expect(calls()[1]).not.toMatchObject({ autoApproved: true });
+  expect(calls()[1]).toMatchObject({
+    status: "ok",
+    approval: { approved: true },
+  });
+  expect(calls()[1].approval?.auto).toBeUndefined();
   expect(vendor.read).toHaveBeenCalledWith(FOUND);
 
   await runtime.close();

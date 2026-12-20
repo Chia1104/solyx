@@ -1,10 +1,4 @@
-import {
-  createModels,
-  fauxAssistantMessage,
-  fauxProvider,
-  fauxToolCall,
-} from "@earendil-works/pi-ai";
-import { MemoryStorage } from "@earendil-works/pi-durable";
+import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import * as z from "zod";
 
@@ -22,16 +16,10 @@ import { MAX_LISTINGS } from "../src/analysis-sources.ts";
 import type { AnalysisSources } from "../src/analysis-sources.ts";
 import { createAnalysis } from "../src/analysis.ts";
 import type { AnalysisPorts } from "../src/analysis.ts";
-import { AgentThinking } from "../src/providers.ts";
-import { createAgentRuntime } from "../src/runtime.ts";
 import { createScriptRunner } from "../src/script-runner.ts";
-import {
-  AgentEventType,
-  AgentToolName,
-  ToolCallStatus,
-  runAnalysisDetailsSchema,
-} from "../src/wire.ts";
-import type { AgentWireEvent } from "../src/wire.ts";
+import { AgentToolName, runAnalysisDetailsSchema } from "../src/wire.ts";
+
+import { agentFixture } from "./fixtures/agent.ts";
 
 const DAY = 24 * 60 * 60;
 
@@ -163,15 +151,11 @@ async function analyzeWith(
   },
   ...scripts: string[]
 ) {
-  const faux = fauxProvider();
-  const models = createModels();
-  const events: AgentWireEvent[] = [];
   const candles = vi.fn(async () => bars);
   const candlesSince = vi.fn(async () => bars);
   const sources = fakeSources();
 
   sources.fundamentals.dividends.mockResolvedValue(dividends);
-  models.setProvider(faux.provider);
 
   const runner = createScriptRunner();
 
@@ -190,18 +174,8 @@ async function analyzeWith(
     now: () => NOW,
   });
 
-  const runtime = createAgentRuntime({
-    store: Promise.resolve({
-      storage: new MemoryStorage(),
-      deleteConversation: vi.fn(async () => undefined),
-    }),
-    models,
-    model: async () => ({
-      model: faux.getModel(),
-      thinking: AgentThinking.Off,
-    }),
+  const { runtime, faux, events, ended } = agentFixture({
     tools: async () => ({ offered: [analysis], deferred: [] }),
-    onEvent: (_sessionId, event) => events.push(event),
   });
 
   closers.push(async () => {
@@ -221,12 +195,10 @@ async function analyzeWith(
   const { id } = await runtime.create();
 
   await runtime.send(id, { text: "Analyze", context: "" });
-  await vi.waitFor(() =>
-    expect(events.at(-1)).toMatchObject({ type: AgentEventType.RunEnd })
-  );
+  await ended();
 
   const results = events.flatMap((event) =>
-    event.type === AgentEventType.ToolEnd
+    event.type === "tool:end"
       ? [
           {
             status: event.status,
@@ -261,7 +233,7 @@ test("a script reads bars and computes with the app's indicators", async () => {
   expect(candles).toHaveBeenCalledOnce();
   expect(results).toEqual([
     {
-      status: ToolCallStatus.Ok,
+      status: "ok",
       output: 'bars 30\nResult: {"last":130,"sma5":128,"first":null}',
     },
   ]);
@@ -298,7 +270,7 @@ test("a script backtests rules over the listing's bars, which the engine reads a
   // The close of 111 is the first past 110, so the next bar's open of 111 buys; nothing sells.
   expect(results).toEqual([
     {
-      status: ToolCallStatus.Ok,
+      status: "ok",
       output: "Result: [1,111,null,0]",
       // Kept as it asked for it, so the thread opens it in the backtest panel.
       backtests: [
@@ -390,7 +362,7 @@ test("a script scans a grid of strategies and walks them forward over the same b
   expect(candles).toHaveBeenCalledTimes(2);
   expect(results).toEqual([
     {
-      status: ToolCallStatus.Ok,
+      status: "ok",
       // Two thirds of the thirty sessions are twenty.
       output: 'Result: [4,null,"2025-07-05",2,"2025-07-05"]',
     },
@@ -418,7 +390,7 @@ test("a script runs one strategy over rolling windows of whole months", async ()
 
   expect(results).toEqual([
     {
-      status: ToolCallStatus.Ok,
+      status: "ok",
       output: 'Result: [["2025-07-01","2025-08-01","2025-09-01"],3,1]',
     },
   ]);
@@ -477,10 +449,10 @@ test("a script reaches nothing outside its sandbox, and its failure is told to t
   );
 
   expect(results[0]).toEqual({
-    status: ToolCallStatus.Ok,
+    status: "ok",
     output: 'Result: ["undefined","undefined","undefined","undefined"]',
   });
-  expect(results[1]).toMatchObject({ status: ToolCallStatus.Error });
+  expect(results[1]).toMatchObject({ status: "error" });
   expect(results[1]?.output).toContain("symbol");
 });
 
@@ -512,7 +484,7 @@ test("a script reads quotes, sectors, flows and filings, with the figures the ap
 
   expect(results).toEqual([
     {
-      status: ToolCallStatus.Ok,
+      status: "ok",
       output: `Result: ${JSON.stringify({
         quote: [1085, 15, 0.014],
         none: null,
@@ -546,7 +518,7 @@ test("a script reads the counted sources for a limited number of listings, and t
 
   expect(results).toEqual([
     {
-      status: ToolCallStatus.Error,
+      status: "error",
       output: expect.stringMatching(
         /^51 multiples, 50 quotes\n.*at most 50 listings/s
       ),
@@ -589,7 +561,7 @@ test("a script reads daily bars from further back and carries them over what spl
   expect(candles).not.toHaveBeenCalled();
   expect(results).toEqual([
     {
-      status: ToolCallStatus.Ok,
+      status: "ok",
       output: 'Result: {"bars":30,"adjustment":[1,0.25,0.2]}',
     },
   ]);
@@ -608,9 +580,9 @@ test("bars from further back are refused on short intervals and for more than a 
   );
 
   expect(results.map((result) => result.status)).toEqual([
-    ToolCallStatus.Error,
-    ToolCallStatus.Ok,
-    ToolCallStatus.Error,
+    "error",
+    "ok",
+    "error",
   ]);
   expect(results[0].output).toContain("since reaches back on 1d, 1w and 1mo");
   // A day past ten years before NOW, on Taipei's calendar, reads from ten years back.
@@ -663,7 +635,7 @@ test("a script backtests a strategy the user wrote on the lines its code worked 
   // The close of 116 is the first past 115, so the next bar's open of 116 buys and nothing sells.
   expect(results).toEqual([
     {
-      status: ToolCallStatus.Ok,
+      status: "ok",
       output: `Result: [116,{"level":115},"level",[0,0,0],3,${JSON.stringify({
         time: "2025-07-14",
         entry: false,
@@ -711,7 +683,7 @@ test("a script reads the lines a strategy's code worked out beside the bars as t
   );
   expect(results).toEqual([
     {
-      status: ToolCallStatus.Ok,
+      status: "ok",
       output: `Result: [true,"${new Date(BARS[0].time * 1000).toISOString().slice(0, 10)}",true,[null,115],{"level":120},null]`,
     },
   ]);
