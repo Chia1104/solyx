@@ -1,4 +1,12 @@
-import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import {
+  fauxAssistantMessage,
+  fauxProvider,
+  fauxToolCall,
+} from "@earendil-works/pi-ai";
 import type {
   AssistantMessage,
   Context,
@@ -6,17 +14,19 @@ import type {
 } from "@earendil-works/pi-ai";
 import { defineExtension } from "@earendil-works/pi-durable";
 import type { ToolRegistration } from "@earendil-works/pi-durable";
+import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { DEFAULT_IMAGE_LIMITS } from "@earendil-works/pi-durable/tools";
 import type { ImageProcessor } from "@earendil-works/pi-durable/tools";
-import { expect, test, vi } from "vite-plus/test";
+import { expect, onTestFinished, test, vi } from "vite-plus/test";
 import * as z from "zod";
 
 import { checkFirst } from "../src/approval.ts";
 import type { AutoCheck, ToolGuards } from "../src/approval.ts";
 import { AttachmentImageType, AttachmentKind } from "../src/attachment.ts";
+import { AgentThinking } from "../src/providers.ts";
 import { ApprovalMode } from "../src/wire.ts";
 
-import { agentFixture } from "./fixtures/agent.ts";
+import { agentFixture, memoryHost } from "./fixtures/agent.ts";
 
 /** A tool that answers with `text`, counting its calls. */
 function tool(name: string, text = `${name} done`) {
@@ -105,10 +115,14 @@ test("a run answers through the host's tools, and its message keeps the app's co
 });
 
 /** A conversation whose one tool goes through `guard`, with `checks`. */
-function guarded(checks?: Parameters<ToolGuards["guard"]>[1]) {
+function guarded(
+  checks?: Parameters<ToolGuards["guard"]>[1],
+  options: Parameters<typeof agentFixture>[0] = {}
+) {
   const remove = tool("remove");
 
   const fixture = agentFixture({
+    ...options,
     tools: async ({ guard }) => ({
       offered: [
         defineExtension({
@@ -402,6 +416,103 @@ test("continue carries on a run that ended in an error", async () => {
   });
 
   await runtime.close();
+});
+
+test("a message sent while a run goes on brings the model picked for it, and that run keeps its own", async () => {
+  const faux = fauxProvider({ models: [{ id: "steady" }, { id: "strong" }] });
+  const used: string[] = [];
+
+  const answer =
+    (message: AssistantMessage): FauxResponseFactory =>
+    (_context, _options, _state, model) => {
+      used.push(model.id);
+
+      return message;
+    };
+
+  const modelOf = (id = "steady") =>
+    faux.models.find((model) => model.id === id) ?? faux.getModel();
+
+  const { runtime, ended, asked } = guarded(undefined, {
+    faux,
+    model: async (pick) => ({
+      model: modelOf(pick.model?.id),
+      thinking: AgentThinking.Off,
+    }),
+  });
+
+  const { id } = await runtime.create();
+
+  faux.setResponses(
+    [...callThen("remove"), fauxAssistantMessage("Thought harder.")].map(answer)
+  );
+
+  await runtime.send(id, { text: "Remove it", context: "" });
+
+  const call = await asked(id);
+  const strong = modelOf("strong");
+
+  await runtime.setModel(id, {
+    model: { provider: strong.provider, id: strong.id },
+    thinking: null,
+  });
+  await runtime.send(id, { text: "Then think harder", context: "" });
+  await runtime.approve(id, call, true);
+  await ended(2);
+
+  expect(used).toEqual(["steady", "steady", "strong"]);
+
+  await runtime.close();
+});
+
+test("at start, only the conversations something still goes on in are read", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "solyx-agent-"));
+
+  onTestFinished(() => rm(directory, { recursive: true, force: true }));
+
+  const path = join(directory, "agent.sqlite");
+
+  const before = guarded(undefined, {
+    host: memoryHost(await openNodeSqliteStorage(path)),
+  });
+
+  const done = await before.runtime.create();
+  const waiting = await before.runtime.create();
+
+  before.faux.setResponses([
+    fauxAssistantMessage("Hello."),
+    fauxAssistantMessage(fauxToolCall("remove", {}), { stopReason: "toolUse" }),
+  ]);
+
+  await before.runtime.send(done.id, { text: "Hi", context: "" });
+  await before.ended();
+  await before.runtime.send(waiting.id, { text: "Remove it", context: "" });
+
+  const call = await before.asked(waiting.id);
+
+  await before.runtime.close();
+
+  const heard = new Set<string>();
+
+  const after = guarded(undefined, {
+    host: memoryHost(await openNodeSqliteStorage(path)),
+    onEvent: (sessionId) => heard.add(sessionId),
+  });
+
+  after.faux.setResponses([fauxAssistantMessage("Removed.")]);
+
+  await after.runtime.resume();
+
+  expect([...heard]).toEqual([waiting.id]);
+  expect(after.runtime.busy(waiting.id)).toBe(true);
+  expect(after.runtime.busy(done.id)).toBe(false);
+
+  await after.runtime.approve(waiting.id, call, true);
+  await after.ended();
+
+  expect(after.remove.execute).toHaveBeenCalledOnce();
+
+  await after.runtime.close();
 });
 
 test("a model the host refuses keeps the message out", async () => {

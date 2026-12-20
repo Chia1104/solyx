@@ -403,23 +403,23 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
   }
 
   /**
-   * Sets what the conversation's next request runs on: the host's tools of the moment, and its own
-   * model pick or the default, as the host resolves it now. A compaction runs on it too.
+   * What the conversation's next run goes on: the host's tools of the moment, and its own model
+   * pick or the default, as the host resolves it now, with the change that puts that model on it.
    */
-  async function configureModel(sessionId: string) {
+  async function nextRun(sessionId: string) {
     // The host's tools of the moment, as a run that starts now goes on: servers, policies, switches.
     await instance.refreshExtensions();
 
-    const session = instance.session(sessionId);
-    const pick = metadataOf(await session.settings());
+    const pick = metadataOf(await instance.session(sessionId).settings());
     const { model, thinking } = await options.model(pick);
 
-    await session.configure({
-      model: { provider: model.provider, modelId: model.id },
-      thinkingLevel: clampThinkingLevel(model, thinking),
-    });
-
-    return model;
+    return {
+      model,
+      change: {
+        model: { provider: model.provider, modelId: model.id },
+        thinkingLevel: clampThinkingLevel(model, thinking),
+      },
+    };
   }
 
   return {
@@ -431,8 +431,11 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
       // Listing opens the instance, which carries on what the app's exit cut off.
       const sessions = await listed();
 
-      // Which conversations still run or wait for the user is told by their events alone.
-      await follower.scan(sessions.map((session) => session.id));
+      await follower.scan(
+        sessions
+          .filter((session) => session.status !== "idle")
+          .map((session) => session.id)
+      );
     },
 
     /**
@@ -546,7 +549,7 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
      * naming to end. Rejects without admitting it while the model is not set up.
      */
     async send(sessionId: string, turn: AgentTurn): Promise<void> {
-      const model = await configureModel(sessionId);
+      const { model, change } = await nextRun(sessionId);
 
       const attachments = await messageAttachments(
         turn.attachments ?? [],
@@ -586,6 +589,8 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
           text: turn.text,
           requestId: id,
           metadata: { turn: id },
+          // The run that takes the message goes on it, while one going on keeps its own.
+          configure: change,
           details,
           ...(images.length > 0 && { images }),
           ...(turn.asksEveryCall && {
@@ -606,11 +611,12 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
      * so its run ends at once, saying so.
      */
     async continue(sessionId: string, asksEveryCall = false): Promise<void> {
-      await configureModel(sessionId);
+      const { change } = await nextRun(sessionId);
 
       try {
         await instance.session(sessionId).continue({
           requestId: crypto.randomUUID(),
+          configure: change,
           ...(asksEveryCall && { requiresApproval: { add: askEveryCall } }),
         });
       } catch (error) {
@@ -631,7 +637,9 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
      * the latest as they are, and resolves once the summary is admitted; its events show it go.
      */
     async compact(sessionId: string, instructions?: string) {
-      await configureModel(sessionId);
+      const { change } = await nextRun(sessionId);
+
+      await instance.session(sessionId).configure(change);
       await instance
         .session(sessionId)
         .compact(instructions === undefined ? {} : { instructions });
