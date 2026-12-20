@@ -3,7 +3,11 @@ import type { StreamItem } from "@chia1104/motoko-wire";
 import { asyncIteratorObject, oc, type } from "@orpc/contract";
 import * as z from "zod";
 
-import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS } from "@solyx/agent/attachment";
+import {
+  ATTACHMENT_PATH,
+  MAX_ATTACHMENT_BYTES,
+  MAX_ATTACHMENTS,
+} from "@solyx/agent/attachment";
 import { agentModelPickSchema } from "@solyx/agent/providers";
 import { agentSessionSetupSchema, approvalModeSchema } from "@solyx/agent/wire";
 import type { AgentSession } from "@solyx/agent/wire";
@@ -20,7 +24,10 @@ const idSchema = z.string().min(1);
 const textSchema = z.string().trim().min(1).max(20_000);
 
 /** A file a message of a conversation carried, by where its conversation's folder keeps its text. */
-const keptFileSchema = z.object({ id: idSchema, path: z.string().min(1) });
+const keptFileSchema = z.object({
+  id: idSchema,
+  path: z.string().regex(ATTACHMENT_PATH),
+});
 
 export const agentContract = {
   /** Most recently active first. */
