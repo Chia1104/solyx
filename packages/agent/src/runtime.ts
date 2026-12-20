@@ -398,10 +398,13 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
   }
 
   /**
-   * Sets what the conversation's next request runs on: its own pick, or the default, as the host
-   * resolves it now. A compaction runs on it too.
+   * Sets what the conversation's next request runs on: the host's tools of the moment, and its own
+   * model pick or the default, as the host resolves it now. A compaction runs on it too.
    */
   async function configureModel(sessionId: string) {
+    // The host's tools of the moment, as a run that starts now goes on: servers, policies, switches.
+    await instance.refreshExtensions();
+
     const session = instance.session(sessionId);
     const pick = metadataOf(await session.settings());
     const { model, thinking } = await options.model(pick);
@@ -601,9 +604,22 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
 
     /** Answers a call waiting for the user to allow it. */
     async approve(sessionId: string, toolCallId: string, approved: boolean) {
-      if (approved) gate.approvedByUser(sessionId, toolCallId);
+      const revert = approved
+        ? gate.approvingByUser(sessionId, toolCallId)
+        : undefined;
 
-      await instance.session(sessionId).approve([{ toolCallId, approved }]);
+      try {
+        const [outcome] = await instance
+          .session(sessionId)
+          .approve([{ toolCallId, approved }]);
+
+        if (outcome?.outcome !== "applied") revert?.();
+      } catch (error) {
+        revert?.();
+
+        throw error;
+      }
+
       follower.follow(sessionId);
     },
 

@@ -40,7 +40,10 @@ function tool(name: string, text = `${name} done`) {
 }
 
 /** A reply that calls `name`, then one that answers. */
-const callThen = (name: string, args: object = {}): AssistantMessage[] => [
+const callThen = (
+  name: string,
+  args: Record<string, string> = {}
+): AssistantMessage[] => [
   fauxAssistantMessage(fauxToolCall(name, args), { stopReason: "toolUse" }),
   fauxAssistantMessage("Done."),
 ];
@@ -193,7 +196,8 @@ test("a conversation set to bypass runs guarded calls unasked, but a message tha
 
 test("in a conversation set to auto, a call runs unasked once its tool's check says so", async () => {
   const harmless = vi.fn(
-    async (args: Record<string, unknown>) => args.key === "safe"
+    async (args: unknown) =>
+      z.object({ key: z.string() }).parse(args).key === "safe"
   );
 
   const { runtime, faux, view, ended, asked, remove } = guarded({
@@ -248,12 +252,48 @@ test("in a conversation set to auto, a call runs unasked once its tool's check s
   await runtime.close();
 });
 
+test("in a conversation set to auto, a message that asks every call asks whatever the check says", async () => {
+  const harmless = vi.fn(async () => true);
+  const { runtime, faux, view, ended, asked, remove } = guarded({
+    auto: harmless,
+  });
+
+  const { id } = await runtime.create({
+    model: null,
+    thinking: null,
+    approvalMode: ApprovalMode.Auto,
+  });
+
+  faux.setResponses(callThen("remove"));
+  await runtime.send(id, {
+    text: "Remove it",
+    context: "",
+    asksEveryCall: true,
+  });
+
+  const call = await asked(id);
+
+  expect(remove.execute).not.toHaveBeenCalled();
+
+  await runtime.approve(id, call, true);
+  await ended();
+
+  expect(remove.execute).toHaveBeenCalledOnce();
+  expect(view(id).items).toContainEqual(
+    expect.objectContaining({ kind: "tool", approval: { approved: true } })
+  );
+
+  await runtime.close();
+});
+
 test("a first check refuses a call before anyone is asked, or answers one that does nothing", async () => {
   const { runtime, faux, view, ended, remove } = guarded({
     first: async (args) => {
-      if (args.key === "gone") throw new Error("No such key");
+      const { key } = z.object({ key: z.string() }).parse(args);
 
-      return args.key === "kept"
+      if (key === "gone") throw new Error("No such key");
+
+      return key === "kept"
         ? { output: [{ type: "text", text: "Already so." }] }
         : undefined;
     },

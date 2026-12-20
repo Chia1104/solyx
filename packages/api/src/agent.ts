@@ -1,6 +1,6 @@
+import type { MotokoEvent } from "@chia1104/motoko-wire";
 import * as z from "zod";
 
-import type { AgentWireEvent } from "@solyx/agent/wire";
 import { intervalSchema } from "@solyx/core/candles";
 import { marketSchema, symbolRefSchema } from "@solyx/core/market";
 import { strategyNameSchema } from "@solyx/core/strategy";
@@ -51,10 +51,10 @@ export const agentScreenSchema = z.discriminatedUnion("kind", [
 
 export type AgentScreen = z.infer<typeof agentScreenSchema>;
 
-/** One event of one conversation's run, as every window hears it. */
+/** One event of a conversation something goes on in, as every window hears it. */
 export interface AgentUpdate {
   sessionId: string;
-  event: AgentWireEvent;
+  event: MotokoEvent;
 }
 
 /** The most of a file's text a preview shows, since a file may hold far more than a page draws at once. */

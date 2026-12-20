@@ -964,6 +964,9 @@ importers:
 
   packages/api:
     dependencies:
+      '@chia1104/motoko-wire':
+        specifier: file:../../../motoko-tgz/chia1104-motoko-wire-0.1.0.tgz
+        version: file:../motoko-tgz/chia1104-motoko-wire-0.1.0.tgz
       '@orpc/contract':
         specifier: catalog:orpc
         version: 2.0.0-beta.43
@@ -1010,6 +1013,9 @@ importers:
 
   packages/backend:
     dependencies:
+      '@chia1104/motoko-wire':
+        specifier: file:../../../motoko-tgz/chia1104-motoko-wire-0.1.0.tgz
+        version: file:../motoko-tgz/chia1104-motoko-wire-0.1.0.tgz
       '@earendil-works/pi-ai':
         specifier: catalog:pi
         version: 1.10.0(@modelcontextprotocol/sdk@1.32.1(supports-color@7.2.0)(zod@4.6.7))(@smithy/signature-v4@5.7.4)(google-auth-library@10.9.1(supports-color@7.2.0))(supports-color@7.2.0)(undici@7.30.0)(ws@8.22.2)(zod@4.6.7)
@@ -1128,6 +1134,9 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
+      '@earendil-works/chord':
+        specifier: catalog:pi
+        version: 1.10.0(esbuild@0.28.2)(react@19.3.1)(ws@8.22.2)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6

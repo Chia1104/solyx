@@ -228,9 +228,21 @@ export function createToolGate(modeOf: (sessionId: string) => ApprovalMode) {
     checks,
     autoApprove,
 
-    /** Notes that the user let a call through, as they answer it. */
-    approvedByUser(sessionId: string, toolCallId: string) {
-      approvers.set(verdictKey(sessionId, toolCallId), StrategyApprover.User);
+    /**
+     * Notes that the user lets a call through, before their answer reaches it, since the call may
+     * run as soon as it does. Returns what puts back the note there was, for an answer that did
+     * not reach a waiting call.
+     */
+    approvingByUser(sessionId: string, toolCallId: string) {
+      const key = verdictKey(sessionId, toolCallId);
+      const before = approvers.get(key);
+
+      approvers.set(key, StrategyApprover.User);
+
+      return () => {
+        if (before === undefined) approvers.delete(key);
+        else approvers.set(key, before);
+      };
     },
 
     /** A toolset's guards, whose tiers and checks hold once `use` puts them in place. */

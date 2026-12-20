@@ -18,6 +18,14 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { inProcessLeases } from "@chia1104/motoko-pi";
+import { foldEvents } from "@chia1104/motoko-wire";
+import type {
+  MessageItem,
+  MotokoEvent,
+  ToolItem,
+  Usage,
+} from "@chia1104/motoko-wire";
 import { InMemoryModelsStore, contentText } from "@earendil-works/pi-ai";
 import type { Api, Model } from "@earendil-works/pi-ai";
 import { MemoryStorage } from "@earendil-works/pi-durable";
@@ -59,19 +67,7 @@ import { createScriptRunner } from "../src/script-runner.ts";
 import type { ScriptRunner } from "../src/script-runner.ts";
 import { loadSkillCatalog } from "../src/skills.ts";
 import { createTradingExtension } from "../src/tools.ts";
-import {
-  AgentEventType,
-  AgentItemKind,
-  AgentToolName,
-  foldEvents,
-  runAnalysisDetailsSchema,
-} from "../src/wire.ts";
-import type {
-  AgentWireEvent,
-  MessageView,
-  ReplyUsage,
-  ToolCallView,
-} from "../src/wire.ts";
+import { AgentToolName, runAnalysisDetailsSchema } from "../src/wire.ts";
 
 import { BACKTEST_REQUESTS, ENGINE_RUBRIC } from "./backtest-requests.ts";
 import type { BacktestRequest, Criterion } from "./backtest-requests.ts";
@@ -415,7 +411,7 @@ async function runRequest(request: BacktestRequest): Promise<Run> {
 
   const proposals: TradeProposal[] = [];
   const desk = recordingDesk(proposals);
-  const events: AgentWireEvent[] = [];
+  const events: MotokoEvent[] = [];
   const now = new Date();
 
   const marketData = {
@@ -464,17 +460,18 @@ async function runRequest(request: BacktestRequest): Promise<Run> {
   const ended = new Promise<string>((resolve) => (end = resolve));
 
   const runtime = createAgentRuntime({
-    store: Promise.resolve({
-      storage: new MemoryStorage(),
-      deleteConversation: async () => undefined,
-    }),
+    host: {
+      wake: { kind: "process" },
+      lease: inProcessLeases(),
+      storage: async () => new MemoryStorage(),
+    },
     models: catalog.models,
     model: async () => ({ model, thinking }),
     tools: async () => ({ offered: [trading, analysis], deferred: [] }),
-    onEvent(_sessionId, event) {
+    onEvent(_sessionId, { event }) {
       events.push(event);
 
-      if (event.type === AgentEventType.RunEnd) {
+      if (event.type === "run:end") {
         end(event.error ? `${event.reason}: ${event.error}` : event.reason);
       }
     },
@@ -523,14 +520,10 @@ async function runRequest(request: BacktestRequest): Promise<Run> {
 }
 
 const tools = (run: Run) =>
-  run.items.filter(
-    (item): item is ToolCallView => item.kind === AgentItemKind.Tool
-  );
+  run.items.filter((item): item is ToolItem => item.kind === "tool");
 
 const replies = (run: Run) =>
-  run.items.filter(
-    (item): item is MessageView => item.kind === AgentItemKind.Assistant
-  );
+  run.items.filter((item): item is MessageItem => item.kind === "assistant");
 
 /** What each check on a run found, `null` where it does not apply to the request. */
 function checks(run: Run) {
@@ -685,8 +678,8 @@ function runCost(run: Run, { cost }: Model<Api>) {
     reply.usage ? [reply.usage] : []
   );
 
-  const total = (field: keyof ReplyUsage) =>
-    sumBy(usage, (each) => each[field]);
+  const total = (field: keyof Omit<Usage, "cost">) =>
+    sumBy(usage, (each) => each[field] ?? 0);
 
   return {
     tokens: {
