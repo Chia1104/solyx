@@ -144,7 +144,7 @@ export function createShell(options: ShellOptions) {
     extension: (guard: ToolGuard): Extension =>
       defineExtension({
         name: "solyx-shell",
-        tools: [guard(bash, harmless)],
+        tools: [guard(bash, { auto: harmless })],
         sections: [
           section("shell", (input) => shellText(input.env?.cwd, sandboxed()), {
             tag: false,

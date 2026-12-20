@@ -1,7 +1,14 @@
 import { randomBytes } from "node:crypto";
 
-import { defineExtension } from "@earendil-works/pi-durable";
-import type { Extension, ToolExecutionApi } from "@earendil-works/pi-durable";
+import type { Context } from "@earendil-works/chord/context";
+import { contentText } from "@earendil-works/pi-ai";
+import { LiveDoc, defineExtension } from "@earendil-works/pi-durable";
+import type {
+  ConversationId,
+  Extension,
+  RunFailureReason,
+  ToolExecutionApi,
+} from "@earendil-works/pi-durable";
 import { orderBy } from "es-toolkit";
 import * as z from "zod";
 
@@ -22,26 +29,18 @@ import type { ThemeDesk } from "@solyx/core/theme";
 import { wallTime } from "@solyx/utils/date";
 import { truncate } from "@solyx/utils/text";
 
-import { checkedFirst } from "./approval.ts";
+import { checkFirst } from "./approval.ts";
+import type { CheckApi } from "./approval.ts";
 import type { ToolGuard } from "./approval.ts";
 import { defineTool } from "./tools.ts";
+import { conversationEntries } from "./transcript.ts";
 import {
-  AgentItemKind,
   AgentToolName,
-  RunEndReason,
-  ToolCallStatus,
-  foldEvents,
   runTaskArgumentsSchema,
   saveTaskArgumentsSchema,
   taskSchedule,
 } from "./wire.ts";
-import type {
-  AgentSession,
-  AgentView,
-  AgentWireEvent,
-  NoticeView,
-  SaveTaskArguments,
-} from "./wire.ts";
+import type { AgentSession, SaveTaskArguments } from "./wire.ts";
 
 /** A scheduled task with where its runs stand, as the host lists them. */
 export interface ListedTask extends ScheduledTask {
@@ -66,7 +65,6 @@ export interface TaskPort {
 /** The conversations the agent's runs are kept in, which a task's runs are read from. */
 export interface RunConversations {
   sessions(): Promise<AgentSession[]>;
-  transcript(sessionId: string): Promise<AgentWireEvent[]>;
 }
 
 export interface TaskToolsOptions {
@@ -81,53 +79,65 @@ const MAX_RUNS = 5;
 // A run's closing reply is a report, far shorter than this.
 const REPLY_CHARACTERS = 6000;
 
-const STOPPED: Record<NoticeView["reason"], string> = {
-  [RunEndReason.Aborted]: "stopped before it finished",
-  [RunEndReason.Error]: "ended in an error",
-  [RunEndReason.Interrupted]: "cut off as the app quit",
-  [RunEndReason.StoreFailed]: "cut off as the conversations' store failed",
-  [RunEndReason.TurnLimit]: "stopped at its limit of tool rounds",
+const STOPPED: Partial<Record<RunFailureReason, string>> = {
+  aborted: "stopped before it finished",
+  reset: "stopped before it finished",
+  interrupted: "cut off as the app quit",
+  restart_limit: "cut off as the app quit",
+  turn_limit: "stopped at its limit of tool rounds",
 };
-
-/** Where a run stands, as its conversation ends. */
-function runState({ items, running }: AgentView): string {
-  if (running) {
-    return items.some(
-      (item) =>
-        item.kind === AgentItemKind.Tool &&
-        item.status === ToolCallStatus.AwaitingApproval
-    )
-      ? "still going, and waits for the user to allow a call"
-      : "still going";
-  }
-
-  const last = items.at(-1);
-
-  if (last?.kind !== AgentItemKind.Notice) return "finished";
-
-  return last.error
-    ? `${STOPPED[last.reason]}: ${last.error}`
-    : STOPPED[last.reason];
-}
 
 // An `html` fence, closed or cut off, with the blank lines after it: a canvas the reply drew for the user.
 const CANVAS_FENCE =
   /^(`{3,}|~{3,})html\b[^\n]*\n[\s\S]*?(?:^\1[ \t]*(?:\n+|$)|$(?![\s\S]))/gm;
 
 /**
- * The last reply a run wrote, which is what it meant the user to read; `undefined` when it wrote
- * none. Its canvases are left out: to a later run they are markup that crowds the report out.
+ * Where a task's run stands, from its conversation as last committed, and the last reply it wrote,
+ * which is what it meant the user to read; its canvases are left out, since to a later run they are
+ * markup that crowds the report out.
  */
-function closingReply({ items }: AgentView): string | undefined {
-  const reply = items
-    .flatMap((item) =>
-      item.kind === AgentItemKind.Assistant
-        ? [item.text.replace(CANVAS_FENCE, "").trim()]
-        : []
+async function runOf(
+  api: Pick<ToolExecutionApi, "commit" | "snapshot">,
+  id: ConversationId,
+  context: Context
+) {
+  const live = await api.snapshot(LiveDoc, id, context);
+
+  const replies = (await conversationEntries(api, id)).flatMap((entry) =>
+    (entry.model ?? []).flatMap((message) =>
+      message.role === "assistant" ? [message] : []
+    )
+  );
+
+  const reply = replies
+    .map((message) =>
+      contentText(message.content, "").replace(CANVAS_FENCE, "").trim()
     )
     .findLast((text) => text !== "");
 
-  return reply === undefined ? undefined : truncate(reply, REPLY_CHARACTERS);
+  const last = replies.at(-1);
+  const failure = live?.runFailure;
+
+  let state = "finished";
+
+  if (live?.run && live.run.inputs.length > 0) {
+    state = live.tools?.some((slot) => slot.status === "sleeping")
+      ? "still going, and waits for the user to allow a call"
+      : "still going";
+  } else if (failure) {
+    const stopped = STOPPED[failure.reason] ?? "ended in an error";
+
+    state = failure.detail ? `${stopped}: ${failure.detail}` : stopped;
+  } else if (last?.stopReason === "aborted") {
+    state = "stopped before it finished";
+  } else if (last?.stopReason === "error") {
+    state = `ended in an error${last.errorMessage ? `: ${last.errorMessage}` : ""}`;
+  }
+
+  return {
+    state,
+    reply: reply === undefined ? undefined : truncate(reply, REPLY_CHARACTERS),
+  };
 }
 
 const KIND_TEXT: Record<ChangeKind, string> = {
@@ -299,7 +309,7 @@ export function createTaskTools({
         .default(1)
         .describe("How many of its newest runs to read"),
     }),
-    async execute({ id, runs }, api) {
+    async execute({ id, runs }, api, context) {
       const here = String(api.conversationId);
       const sessions = await conversations.sessions();
 
@@ -336,16 +346,17 @@ export function createTaskTools({
       const read = await Promise.all(
         newest.map(async (session) => ({
           at: session.createdAt,
-          view: foldEvents(await conversations.transcript(session.id)),
+          // SAFETY: a session's id is its conversation's, written out.
+          ...(await runOf(api, Number(session.id) as ConversationId, context)),
         }))
       );
 
       return {
         text: [
           `Runs of task "${task.name}" (id ${taskId}), newest first. Each reply is what that run wrote then, not current data.`,
-          ...read.flatMap(({ at, view }) => [
-            `## Run of ${wallTime(task.timeZone, new Date(at))} ${task.timeZone}: ${runState(view)}`,
-            closingReply(view) ?? "It wrote no reply.",
+          ...read.flatMap(({ at, state, reply }) => [
+            `## Run of ${wallTime(task.timeZone, new Date(at))} ${task.timeZone}: ${state}`,
+            reply ?? "It wrote no reply.",
           ]),
         ].join("\n"),
         details: { id: taskId, runs: read.length },
@@ -354,7 +365,7 @@ export function createTaskTools({
   });
 
   /** The task a call would run, or why it runs none, worded for the model. */
-  async function runnable(id: string, api: ToolExecutionApi) {
+  async function runnable(id: string, api: Pick<CheckApi, "conversationId">) {
     const here = String(api.conversationId);
 
     // A run that could start runs could start its own task's next, without end.
@@ -437,20 +448,16 @@ export function createTaskTools({
         tools: [
           getTasks,
           getTaskRuns,
-          checkedFirst(
-            guard(saveTask),
-            saveTaskArgumentsSchema,
-            async (args) => {
+          guard(saveTask, {
+            first: checkFirst(saveTaskArgumentsSchema, async (args) => {
               await draftOf(args);
-            }
-          ),
-          checkedFirst(
-            guard(runTask),
-            runTaskArgumentsSchema,
-            async ({ id }, api) => {
+            }),
+          }),
+          guard(runTask, {
+            first: checkFirst(runTaskArgumentsSchema, async ({ id }, api) => {
               await runnable(id, api);
-            }
-          ),
+            }),
+          }),
         ],
       }),
   };

@@ -1,4 +1,3 @@
-import type { Context } from "@earendil-works/chord/context";
 import { contentText } from "@earendil-works/pi-ai";
 import type { Api, Model } from "@earendil-works/pi-ai";
 import {
@@ -8,13 +7,7 @@ import {
   hook,
   hookTask,
 } from "@earendil-works/pi-durable";
-import type {
-  ConversationId,
-  EntryId,
-  Extension,
-  HookApi,
-  Tx,
-} from "@earendil-works/pi-durable";
+import type { EntryId, Extension } from "@earendil-works/pi-durable";
 
 import { firstLine } from "@solyx/utils/text";
 
@@ -41,14 +34,14 @@ const WRAPPING = /^["'“‘「『《]+|["'”’」』》。.!?！？]+$/g;
 /** Where a conversation keeps its name, which only its owner knows. */
 export interface TitleKeeper {
   /** Whether the conversation still goes by its first message's first line. */
-  unnamed(api: HookApi, context: Context): Promise<boolean>;
+  unnamed(sessionId: string): boolean;
   /**
    * The model that names conversations where the user picked one, and `null` where each
    * conversation's own does. Rejects where the one picked cannot run.
    */
   model(): Promise<Model<Api> | null>;
   /** Keeps `title` as the conversation's name, for good. */
-  name(tx: Tx, id: ConversationId, title: string): Promise<void>;
+  name(sessionId: string, title: string): Promise<void>;
 }
 
 /** The entries a run opened and answered with, by their ids. */
@@ -142,9 +135,9 @@ export function titleExtension(keeper: TitleKeeper): Extension {
           }
         }
 
-        await runtime.commit(async (tx) => {
-          if (title) await keeper.name(tx, runtime.conversationId, title);
+        if (title) await keeper.name(String(runtime.conversationId), title);
 
+        await runtime.commit(async () => {
           return {
             status: "terminal",
             outcome: { status: "completed", result: null },
@@ -165,10 +158,10 @@ export function titleExtension(keeper: TitleKeeper): Extension {
     tasks: [TitleTask],
     hooks: [
       hook(GenerationTask, {
-        async afterRun(run, api, context) {
+        async afterRun(run, api) {
           if (
             run.reason !== "answer" ||
-            !(await keeper.unnamed(api, context))
+            !keeper.unnamed(String(api.conversationId))
           ) {
             return undefined;
           }
