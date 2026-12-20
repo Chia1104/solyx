@@ -12,6 +12,8 @@ import type {
   MotokoHost,
   PiInstance,
 } from "@chia1104/motoko-pi";
+import { applyEvent, emptySessionView } from "@chia1104/motoko-wire";
+import type { MotokoSessionView } from "@chia1104/motoko-wire";
 import { clampThinkingLevel } from "@earendil-works/pi-ai";
 import type { Api, Model, Models } from "@earendil-works/pi-ai";
 import type {
@@ -285,9 +287,10 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
   const instance: PiInstance = runtime.get(solyx, INSTANCE);
 
   const follower = createSessionFollower(
-    (sessionId, from, signal) =>
+    (sessionId, { from, live, signal }) =>
       instance.session(sessionId).events({
         ...(from !== undefined && { from }),
+        live,
         signal,
       }),
     (sessionId, item, view) => options.onEvent?.(sessionId, item, view)
@@ -501,6 +504,19 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
       };
     },
 
+    /** The conversation as its newest commit leaves it, a run going on in it included. */
+    async view(sessionId: string): Promise<MotokoSessionView> {
+      let view = emptySessionView();
+
+      for await (const { event } of instance
+        .session(sessionId)
+        .events({ live: false })) {
+        view = applyEvent(view, event);
+      }
+
+      return view;
+    },
+
     /** Sets what the conversation runs on from its next run: a model of its own, or the default. */
     async setModel(sessionId: string, pick: AgentModelPick) {
       await changeMetadata(sessionId, {
@@ -606,22 +622,7 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
 
     /** Answers a call waiting for the user to allow it. */
     async approve(sessionId: string, toolCallId: string, approved: boolean) {
-      const revert = approved
-        ? gate.approvingByUser(sessionId, toolCallId)
-        : undefined;
-
-      try {
-        const [outcome] = await instance
-          .session(sessionId)
-          .approve([{ toolCallId, approved }]);
-
-        if (outcome?.outcome !== "applied") revert?.();
-      } catch (error) {
-        revert?.();
-
-        throw error;
-      }
-
+      await instance.session(sessionId).approve([{ toolCallId, approved }]);
       follower.follow(sessionId);
     },
 

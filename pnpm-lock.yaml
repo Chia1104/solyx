@@ -1969,7 +1969,7 @@ packages:
         optional: true
 
   '@chia1104/motoko-core@file:../motoko-tgz/chia1104-motoko-core-0.1.0.tgz':
-    resolution: {integrity: sha512-Framc9LBK43w7yG1PXUiqi8p+bADyJi+HLvM7OTeHNKLobHYgwH+Kyl5QN48VDq9DRrldFMSVQuAZvBvnOQ3DQ==, tarball: file:../motoko-tgz/chia1104-motoko-core-0.1.0.tgz}
+    resolution: {integrity: sha512-sSoX5pZjJVz3B5SFZPFHSw3I4xNys0sSyD29HTFIQuuc3J7Knlo0o9AIC+BLU7UAg+7VAYP6D1rtLY7zWz6dNQ==, tarball: file:../motoko-tgz/chia1104-motoko-core-0.1.0.tgz}
     version: 0.1.0
     peerDependencies:
       '@earendil-works/pi-ai': 1.10.0
@@ -1985,7 +1985,7 @@ packages:
       '@earendil-works/pi-schema': 1.10.0
 
   '@chia1104/motoko-pi@file:../motoko-tgz/chia1104-motoko-pi-0.1.0.tgz':
-    resolution: {integrity: sha512-5cWu4UFBgNUi710UBPVSn2zcU2JyFSz20L9qtb3LDsa+4iSxyXAWLwimNAfiFJ8gQUAhTcLsLk8VjU5aYbtgyQ==, tarball: file:../motoko-tgz/chia1104-motoko-pi-0.1.0.tgz}
+    resolution: {integrity: sha512-23t3NNUdfATsnD9Fv90uIsNUP9vweMTxtpe8TAbiTHlwB+WVPsoPUfu4FPKqh9eF2yHat0NkiZEo+Aag8pi7KA==, tarball: file:../motoko-tgz/chia1104-motoko-pi-0.1.0.tgz}
     version: 0.1.0
     peerDependencies:
       '@earendil-works/chord': 1.10.0

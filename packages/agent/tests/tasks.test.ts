@@ -1,3 +1,4 @@
+import { emptySessionView } from "@chia1104/motoko-wire";
 import type { Context } from "@earendil-works/chord/context";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { JsonValue } from "@earendil-works/chord/json";
@@ -128,7 +129,10 @@ function setup(sessions: AgentSession[] = []) {
       run: start,
       clock: () => ({ timeZone: "Asia/Taipei", locale: "zh-TW" }),
     },
-    conversations: { sessions: async () => sessions },
+    conversations: {
+      sessions: async () => sessions,
+      view: async () => emptySessionView(),
+    },
     themes: { list: () => [OUTBREAK] },
   }).extension((tool, checks) => ({
     ...tool,
@@ -409,7 +413,10 @@ async function withRuns() {
           run: vi.fn(),
           clock: () => ({ timeZone: "Asia/Taipei", locale: "zh-TW" }),
         },
-        conversations: { sessions: () => fixture.runtime.sessions() },
+        conversations: {
+          sessions: () => fixture.runtime.sessions(),
+          view: (sessionId) => fixture.runtime.view(sessionId),
+        },
         themes: { list: () => [] },
       }).extension(guard);
 

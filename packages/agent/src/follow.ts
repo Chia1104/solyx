@@ -17,8 +17,14 @@ export type SessionListener = (
   view: MotokoSessionView
 ) => void;
 
-// A conversation with nothing going stops being followed once its events have been this quiet,
-// so the run's end and the naming that follows it in the same commit both arrive first.
+/** A conversation's events from `from`: up to its newest commit, or on as it goes with `live`. */
+export type EventReader = (
+  sessionId: string,
+  options: { from: Cursor | undefined; live: boolean; signal: AbortSignal }
+) => AsyncIterable<StreamItem>;
+
+// A conversation followed live stops being followed once its events have been this quiet with
+// nothing going in it, so the run's end and the naming that follows it in one commit both arrive.
 const QUIET_MS = 250;
 
 /** At most this many conversations are read at once as the app starts. */
@@ -33,9 +39,13 @@ const settled = (view: MotokoSessionView) =>
 interface Following {
   controller: AbortController;
   done: Promise<void>;
-  /** Resolves once its events have gone quiet, caught up with what is stored. */
+  /** Resolves once it has read up to the conversation's newest commit. */
   caughtUp: Promise<void>;
   view: MotokoSessionView;
+  /** Whether it reads on past the newest commit, as the conversation goes. */
+  live: boolean;
+  /** Something was admitted to it, which may come after the commit it reads up to, so it reads on. */
+  wanted: boolean;
   /** Starts the quiet over, after which a conversation nothing goes on in stops being followed. */
   quietly(): void;
   quiet?: ReturnType<typeof setTimeout>;
@@ -43,27 +53,41 @@ interface Following {
 
 /**
  * Follows the conversations something goes on in, each from where it was last left, and tells
- * `listener` every event. A conversation stops being followed once nothing goes in it, keeping
- * only where it was left, so an idle conversation holds nothing in memory.
+ * `listener` every event. A conversation is read up to its newest commit, then followed live only
+ * while something goes on in it, keeping where it was left, so an idle one holds nothing in memory.
  */
 export function createSessionFollower(
-  read: (
-    sessionId: string,
-    from: Cursor | undefined,
-    signal: AbortSignal
-  ) => AsyncIterable<StreamItem>,
+  read: EventReader,
   listener: SessionListener
 ) {
   const cursors = new Map<string, Cursor>();
   const following = new Map<string, Following>();
 
-  /** Follows a conversation from where it was left, or from its start, until nothing goes in it. */
-  function start(sessionId: string): Following {
+  /** Reads a conversation from where it was left until its newest commit, or on as it goes. */
+  async function pass(sessionId: string, entry: Following) {
+    const { live, controller } = entry;
+
+    for await (const item of read(sessionId, {
+      from: cursors.get(sessionId),
+      live,
+      signal: controller.signal,
+    })) {
+      entry.view = applyEvent(entry.view, item.event);
+      cursors.set(sessionId, item.cursor);
+      listener(sessionId, item, entry.view);
+
+      if (live) entry.quietly();
+    }
+  }
+
+  function start(sessionId: string, wanted: boolean): Following {
     const current = following.get(sessionId);
 
     if (current) {
+      current.wanted ||= wanted;
+
       // What was just admitted arrives within the quiet, since it is stored before this is asked.
-      current.quietly();
+      if (current.live) current.quietly();
 
       return current;
     }
@@ -80,34 +104,28 @@ export function createSessionFollower(
       done: Promise.resolve(),
       caughtUp: promise,
       view: emptySessionView(),
-      // Once its events go quiet: caught up, and done following if nothing goes on in it.
+      live: false,
+      wanted,
       quietly() {
         clearTimeout(entry.quiet);
         entry.quiet = setTimeout(() => {
-          caughtUp();
-
           if (settled(entry.view)) controller.abort();
         }, QUIET_MS);
       },
     };
 
     entry.done = (async () => {
-      entry.quietly();
-
       try {
-        for await (const item of read(
-          sessionId,
-          cursors.get(sessionId),
-          controller.signal
-        )) {
-          entry.view =
-            item.event.type === "stream:reset"
-              ? emptySessionView()
-              : applyEvent(entry.view, item.event);
-          cursors.set(sessionId, item.cursor);
-          listener(sessionId, item, entry.view);
-          entry.quietly();
-        }
+        await pass(sessionId, entry);
+        caughtUp();
+
+        if (controller.signal.aborted) return;
+
+        if (settled(entry.view) && !entry.wanted) return;
+
+        entry.live = true;
+        entry.quietly();
+        await pass(sessionId, entry);
       } catch (error) {
         // A cursor storage no longer honours is read again from the conversation's start.
         if (error instanceof InvalidCursorError) cursors.delete(sessionId);
@@ -129,7 +147,7 @@ export function createSessionFollower(
      * it has settled.
      */
     follow: (sessionId: string) => {
-      start(sessionId);
+      start(sessionId, true);
     },
 
     /** Whether something goes on in the conversation, as its followed events say. */
@@ -146,7 +164,7 @@ export function createSessionFollower(
       await Promise.all(
         Array.from({ length: SCAN_CONCURRENCY }, async () => {
           for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
-            await start(id).caughtUp;
+            await start(id, false).caughtUp;
           }
         })
       );

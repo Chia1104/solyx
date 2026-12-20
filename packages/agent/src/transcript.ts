@@ -102,7 +102,7 @@ export function readTexts(entries: readonly EntryRecord[]): string[] {
 const PAGE = 200;
 
 /** Every entry of a conversation, oldest first, what a compaction no longer shows the model among them. */
-export async function conversationEntries(
+async function conversationEntries(
   api: Pick<ToolExecutionApi, "commit">,
   conversationId: ConversationId
 ): Promise<EntryRecord[]> {

@@ -232,6 +232,7 @@ function setup({
 
   return {
     runtime,
+    faux,
     call,
     calls,
     ended,
@@ -334,6 +335,54 @@ test("outside the sandbox beside a live account the model is not asked, and a co
 
   expect(bypass.approve).not.toHaveBeenCalled();
   expect(bypass.call()).toMatchObject({ status: "error" });
+});
+
+test("a call that reuses the id of one the user allowed is not taken for theirs once the conversation lets every call run", async () => {
+  const { runtime, faux, call, ended, approve } = setup({
+    reach: { sandboxed: false, live: true },
+  });
+
+  // A provider may give every turn's call the same id.
+  const allowing = () =>
+    fauxAssistantMessage(
+      fauxToolCall(
+        AgentToolName.AllowStrategy,
+        { name: "crossing", version: VERSION },
+        { id: "call-0" }
+      ),
+      { stopReason: "toolUse" }
+    );
+
+  const { id } = await runtime.create({
+    model: null,
+    thinking: null,
+    approvalMode: ApprovalMode.Ask,
+  });
+
+  faux.setResponses([
+    allowing(),
+    fauxAssistantMessage("Allowed."),
+    allowing(),
+    fauxAssistantMessage("Done."),
+  ]);
+  await runtime.send(id, { text: "Allow it", context: "" });
+  await vi.waitFor(() =>
+    expect(call()).toMatchObject({ status: "awaiting_approval" })
+  );
+  await runtime.approve(id, "call-0", true);
+  await ended(1);
+
+  expect(approve).toHaveBeenCalledWith(
+    "crossing",
+    VERSION,
+    StrategyApprover.User
+  );
+
+  await runtime.setApprovalMode(id, ApprovalMode.Bypass);
+  await runtime.send(id, { text: "Allow it again", context: "" });
+  await ended(2);
+
+  expect(approve).toHaveBeenCalledOnce();
 });
 
 test("a conversation that lets every call run allows a version in the sandbox as its mode's", async () => {
@@ -515,7 +564,6 @@ test("with no strategy written, the agent is offered saving one and reading the 
   const guards = {
     guard: (tool: ToolRegistration) => tool,
     unasked: (tool: ToolRegistration) => tool,
-    approver: () => StrategyApprover.Mode,
   };
 
   expect(

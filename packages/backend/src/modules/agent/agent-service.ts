@@ -404,7 +404,10 @@ export function createAgentService(options: AgentServiceOptions) {
 
   const tasks = createTaskTools({
     tasks: options.tasks,
-    conversations: { sessions: () => runtime.sessions() },
+    conversations: {
+      sessions: () => runtime.sessions(),
+      view: (sessionId) => runtime.view(sessionId),
+    },
     themes: options.themes,
   });
 

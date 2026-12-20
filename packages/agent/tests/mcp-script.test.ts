@@ -263,7 +263,7 @@ test("each call the user's settings ask about waits for them under the script, a
 
   const { output, tools } = await ended();
 
-  expect(output).toContain("refused: The operator declined this call.");
+  expect(output).toContain("refused: This call was declined.");
   expect(output).toContain('quote {"symbol":"2330"}');
 
   // Each question was asked under the script's call, and the user's answer told.

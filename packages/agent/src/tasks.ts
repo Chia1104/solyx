@@ -1,14 +1,12 @@
 import { randomBytes } from "node:crypto";
 
-import type { Context } from "@earendil-works/chord/context";
-import { contentText } from "@earendil-works/pi-ai";
-import { LiveDoc, defineExtension } from "@earendil-works/pi-durable";
 import type {
-  ConversationId,
-  Extension,
-  RunFailureReason,
-  ToolExecutionApi,
-} from "@earendil-works/pi-durable";
+  MessageItem,
+  MotokoSessionView,
+  RunNoticeItem,
+} from "@chia1104/motoko-wire";
+import { defineExtension } from "@earendil-works/pi-durable";
+import type { Extension } from "@earendil-works/pi-durable";
 import { orderBy } from "es-toolkit";
 import * as z from "zod";
 
@@ -33,7 +31,6 @@ import { checkFirst } from "./approval.ts";
 import type { CheckApi } from "./approval.ts";
 import type { ToolGuard } from "./approval.ts";
 import { defineTool } from "./tools.ts";
-import { conversationEntries } from "./transcript.ts";
 import {
   AgentToolName,
   runTaskArgumentsSchema,
@@ -65,6 +62,8 @@ export interface TaskPort {
 /** The conversations the agent's runs are kept in, which a task's runs are read from. */
 export interface RunConversations {
   sessions(): Promise<AgentSession[]>;
+  /** A conversation as its newest commit leaves it. */
+  view(sessionId: string): Promise<MotokoSessionView>;
 }
 
 export interface TaskToolsOptions {
@@ -79,59 +78,54 @@ const MAX_RUNS = 5;
 // A run's closing reply is a report, far shorter than this.
 const REPLY_CHARACTERS = 6000;
 
-const STOPPED: Partial<Record<RunFailureReason, string>> = {
-  aborted: "stopped before it finished",
-  reset: "stopped before it finished",
-  interrupted: "cut off as the app quit",
-  restart_limit: "cut off as the app quit",
-  turn_limit: "stopped at its limit of tool rounds",
-};
+// How a run that ended without an answer stopped, by the code its notice gives.
+const STOPPED = new Map([
+  ["aborted", "stopped before it finished"],
+  ["reset", "stopped before it finished"],
+  ["interrupted", "cut off as the app quit"],
+  ["restart_limit", "cut off as the app quit"],
+  ["turn_limit", "stopped at its limit of tool rounds"],
+]);
 
 // An `html` fence, closed or cut off, with the blank lines after it: a canvas the reply drew for the user.
 const CANVAS_FENCE =
   /^(`{3,}|~{3,})html\b[^\n]*\n[\s\S]*?(?:^\1[ \t]*(?:\n+|$)|$(?![\s\S]))/gm;
 
 /**
- * Where a task's run stands, from its conversation as last committed, and the last reply it wrote,
- * which is what it meant the user to read; its canvases are left out, since to a later run they are
- * markup that crowds the report out.
+ * Where a task's run stands, from its conversation as its newest commit leaves it, and the last
+ * reply it wrote, which is what it meant the user to read; its canvases are left out, since to a
+ * later run they are markup that crowds the report out. A run that ended without an answer says so
+ * after its last reply.
  */
-async function runOf(
-  api: Pick<ToolExecutionApi, "commit" | "snapshot">,
-  id: ConversationId,
-  context: Context
-) {
-  const live = await api.snapshot(LiveDoc, id, context);
-
-  const replies = (await conversationEntries(api, id)).flatMap((entry) =>
-    (entry.model ?? []).flatMap((message) =>
-      message.role === "assistant" ? [message] : []
-    )
+function runOf(view: MotokoSessionView) {
+  const replies = view.items.filter(
+    (item): item is MessageItem => item.kind === "assistant"
   );
 
   const reply = replies
-    .map((message) =>
-      contentText(message.content, "").replace(CANVAS_FENCE, "").trim()
-    )
+    .map((item) => item.text.replace(CANVAS_FENCE, "").trim())
     .findLast((text) => text !== "");
 
-  const last = replies.at(-1);
-  const failure = live?.runFailure;
+  const notice = view.items.findLast(
+    (item): item is RunNoticeItem => item.kind === "notice"
+  );
+
+  const ended =
+    notice !== undefined &&
+    view.items.lastIndexOf(notice) >
+      view.items.findLastIndex((item) => item.kind === "assistant");
 
   let state = "finished";
 
-  if (live?.run && live.run.inputs.length > 0) {
-    state = live.tools?.some((slot) => slot.status === "sleeping")
-      ? "still going, and waits for the user to allow a call"
-      : "still going";
-  } else if (failure) {
-    const stopped = STOPPED[failure.reason] ?? "ended in an error";
+  if (view.status === "awaiting_approval") {
+    state = "still going, and waits for the user to allow a call";
+  } else if (view.status === "running") {
+    state = "still going";
+  } else if (ended) {
+    const stopped =
+      STOPPED.get(notice.code ?? notice.reason) ?? "ended in an error";
 
-    state = failure.detail ? `${stopped}: ${failure.detail}` : stopped;
-  } else if (last?.stopReason === "aborted") {
-    state = "stopped before it finished";
-  } else if (last?.stopReason === "error") {
-    state = `ended in an error${last.errorMessage ? `: ${last.errorMessage}` : ""}`;
+    state = notice.error ? `${stopped}: ${notice.error}` : stopped;
   }
 
   return {
@@ -309,7 +303,7 @@ export function createTaskTools({
         .default(1)
         .describe("How many of its newest runs to read"),
     }),
-    async execute({ id, runs }, api, context) {
+    async execute({ id, runs }, api) {
       const here = String(api.conversationId);
       const sessions = await conversations.sessions();
 
@@ -346,8 +340,7 @@ export function createTaskTools({
       const read = await Promise.all(
         newest.map(async (session) => ({
           at: session.createdAt,
-          // SAFETY: a session's id is its conversation's, written out.
-          ...(await runOf(api, Number(session.id) as ConversationId, context)),
+          ...runOf(await conversations.view(session.id)),
         }))
       );
 

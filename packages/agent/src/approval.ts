@@ -1,4 +1,5 @@
 import type { AutoApprove } from "@chia1104/motoko-core";
+import { approvedBy } from "@chia1104/motoko-pi";
 import type { Context } from "@earendil-works/chord/context";
 import type { JsonValue } from "@earendil-works/chord/json";
 import { defineExtension, hook, ToolTask } from "@earendil-works/pi-durable";
@@ -77,13 +78,27 @@ export type UnaskedGuard = (tool: ToolRegistration) => ToolRegistration;
 export interface ToolGuards {
   guard: ToolGuard;
   unasked: UnaskedGuard;
-  /**
-   * Who let a guarded tool's call through, as the call runs: the user, its tool's check, or the
-   * conversation's mode, which is also what a call nobody is known to have let through reads as.
-   */
-  approver(
-    api: Pick<ToolExecutionApi, "conversationId" | "callId">
-  ): StrategyApprover;
+}
+
+/**
+ * Who let a guarded call through, as Motoko stored the decision of the call's own task: the user,
+ * its tool's check, or else the conversation's mode, which asked no one.
+ */
+export async function approverOf(
+  api: Pick<
+    ToolExecutionApi,
+    "conversationId" | "taskId" | "callId" | "snapshot"
+  >,
+  context: Context
+): Promise<StrategyApprover> {
+  switch (await approvedBy(api, context)) {
+    case "operator":
+      return StrategyApprover.User;
+    case "auto":
+      return StrategyApprover.Check;
+    default:
+      return StrategyApprover.Mode;
+  }
 }
 
 /** Parses a call's arguments, then runs `check`, which throws to refuse the call. */
@@ -133,10 +148,6 @@ export function createToolGate(modeOf: (sessionId: string) => ApprovalMode) {
   // What each call's auto check said, by session and call, from the hook to `autoApprove`, which
   // the gate asks right after the app's hooks.
   const verdicts = new Map<string, boolean>();
-
-  // Who let each call through, by session and call, for the call to read as it runs. A restart
-  // between the decision and the run cuts the call off unless it may run again, so memory holds it.
-  const approvers = new Map<string, StrategyApprover>();
 
   const verdictKey = (sessionId: string, callId: string) =>
     `${sessionId}\n${callId}`;
@@ -215,37 +226,17 @@ export function createToolGate(modeOf: (sessionId: string) => ApprovalMode) {
 
     verdicts.delete(key);
 
-    const allowed =
+    return (
       verdict === true &&
       metadataSchema.safeParse(metadata).data?.approvalMode ===
-        ApprovalMode.Auto;
-
-    if (allowed) approvers.set(key, StrategyApprover.Check);
-
-    return allowed;
+        ApprovalMode.Auto
+    );
   };
 
   return {
     /** The hooks that run each tool's checks; offered with every toolset. */
     checks,
     autoApprove,
-
-    /**
-     * Notes that the user lets a call through, before their answer reaches it, since the call may
-     * run as soon as it does. Returns what puts back the note there was, for an answer that did
-     * not reach a waiting call.
-     */
-    approvingByUser(sessionId: string, toolCallId: string) {
-      const key = verdictKey(sessionId, toolCallId);
-      const before = approvers.get(key);
-
-      approvers.set(key, StrategyApprover.User);
-
-      return () => {
-        if (before === undefined) approvers.delete(key);
-        else approvers.set(key, before);
-      };
-    },
 
     /** A toolset's guards, whose tiers and checks hold once `use` puts them in place. */
     toolset(): GuardedToolset & { use(): void } {
@@ -262,14 +253,6 @@ export function createToolGate(modeOf: (sessionId: string) => ApprovalMode) {
             named.set(tool.name, { tier: ToolTier.Unasked });
 
             return tool;
-          },
-          approver({ conversationId, callId }) {
-            const key = verdictKey(String(conversationId), callId);
-            const approver = approvers.get(key) ?? StrategyApprover.Mode;
-
-            approvers.delete(key);
-
-            return approver;
           },
         },
         tierOf: (toolName) => tools.get(toolName)?.tier ?? ToolTier.Read,
