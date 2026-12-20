@@ -639,6 +639,9 @@ export function createAgentService(options: AgentServiceOptions) {
     skills,
     instructions,
 
+    /** Settles once the conversations from before the app ran on Motoko are sessions, or failed to be. */
+    conversion: converted,
+
     /**
      * Carries on the runs the app's exit cut off, once the models a server the user runs listed
      * last are back, and has that server list them again meanwhile.
