@@ -12,7 +12,6 @@ import type {
   MotokoHost,
   PiInstance,
 } from "@chia1104/motoko-pi";
-import type { StreamItem } from "@chia1104/motoko-wire";
 import { clampThinkingLevel } from "@earendil-works/pi-ai";
 import type { Api, Model, Models } from "@earendil-works/pi-ai";
 import type {
@@ -117,6 +116,9 @@ export interface AgentTurn {
   attachments?: readonly AgentAttachment[];
 }
 
+/** The metadata `send` admits a message with, which names the turn its context waits under. */
+const turnMetadataSchema = z.object({ turn: z.string() });
+
 /** What the runtime keeps of a conversation in its session's metadata. */
 const sessionMetadataSchema = z.object({
   approvalMode: z.enum(ApprovalMode).catch(ApprovalMode.Ask),
@@ -210,9 +212,9 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
   const turns = new Map<string, { context: string; attachments: string }>();
 
   const turnOf = (input: { metadata?: JsonObject }) => {
-    const turn = input.metadata?.turn;
+    const turn = turnMetadataSchema.safeParse(input.metadata).data?.turn;
 
-    return typeof turn === "string" ? turns.get(turn) : undefined;
+    return turn === undefined ? undefined : turns.get(turn);
   };
 
   const contexts: AppExtension[] = [
@@ -287,7 +289,7 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
       instance.session(sessionId).events({
         ...(from !== undefined && { from }),
         signal,
-      }) as AsyncIterable<StreamItem>,
+      }),
     (sessionId, item, view) => options.onEvent?.(sessionId, item, view)
   );
 
@@ -521,7 +523,7 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
       instance.session(sessionId).events({
         ...(from !== undefined && { from }),
         ...(signal && { signal }),
-      }) as AsyncIterable<StreamItem>,
+      }),
 
     /**
      * Admits a message, which starts a run, or waits for the one going or the conversation's

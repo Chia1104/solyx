@@ -108,7 +108,9 @@ interface GuardedTool extends GuardChecks {
 
 // A call a first check answered is blocked before the gate, and its answer stands in for the block.
 const ANSWERED = "solyx: answered before the gate";
+
 const ANSWER_MEMO = "solyx.answer";
+
 const AUTO_MEMO = "solyx.auto";
 
 /** The tools of one toolset, with the tier and checks of each that must ask. */

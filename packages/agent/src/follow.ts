@@ -5,6 +5,7 @@ import type {
   MotokoSessionView,
   StreamItem,
 } from "@chia1104/motoko-wire";
+import { noop } from "es-toolkit";
 
 /**
  * A conversation's event as the host hears it, with the view its events fold into since it was
@@ -68,14 +69,16 @@ export function createSessionFollower(
     }
 
     const controller = new AbortController();
-    let caughtUp = () => {};
+    let caughtUp: () => void = noop;
+
+    const promise = new Promise<void>((resolve) => {
+      caughtUp = resolve;
+    });
 
     const entry: Following = {
       controller,
       done: Promise.resolve(),
-      caughtUp: new Promise((resolve) => {
-        caughtUp = resolve;
-      }),
+      caughtUp: promise,
       view: emptySessionView(),
       // Once its events go quiet: caught up, and done following if nothing goes on in it.
       quietly() {

@@ -12,7 +12,7 @@ import { expect, test, vi } from "vite-plus/test";
 import * as z from "zod";
 
 import { checkFirst } from "../src/approval.ts";
-import type { ToolGuards } from "../src/approval.ts";
+import type { AutoCheck, ToolGuards } from "../src/approval.ts";
 import { AttachmentImageType, AttachmentKind } from "../src/attachment.ts";
 import { ApprovalMode } from "../src/wire.ts";
 
@@ -170,6 +170,7 @@ test("a call the user declines does not run, and the model reads why", async () 
 
 test("a conversation set to bypass runs guarded calls unasked, but a message that asks every call asks", async () => {
   const { runtime, faux, view, ended, asked, remove } = guarded();
+
   const { id } = await runtime.create({
     model: null,
     thinking: null,
@@ -195,9 +196,8 @@ test("a conversation set to bypass runs guarded calls unasked, but a message tha
 });
 
 test("in a conversation set to auto, a call runs unasked once its tool's check says so", async () => {
-  const harmless = vi.fn(
-    async (args: unknown) =>
-      z.object({ key: z.string() }).parse(args).key === "safe"
+  const harmless = vi.fn<AutoCheck>(
+    async (args) => z.object({ key: z.string() }).parse(args).key === "safe"
   );
 
   const { runtime, faux, view, ended, asked, remove } = guarded({
@@ -254,6 +254,7 @@ test("in a conversation set to auto, a call runs unasked once its tool's check s
 
 test("in a conversation set to auto, a message that asks every call asks whatever the check says", async () => {
   const harmless = vi.fn(async () => true);
+
   const { runtime, faux, view, ended, asked, remove } = guarded({
     auto: harmless,
   });
