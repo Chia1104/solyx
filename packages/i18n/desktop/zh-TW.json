@@ -709,6 +709,7 @@
     "working": "處理中…",
     "compacting": "正在整理較早的訊息…",
     "retrying": "請求失敗，正在重試：{{error}}",
+    "queued": "Agent 完成後送出。",
     "continue": "繼續",
     "continue-failed": "無法繼續",
     "context-meter": {
@@ -740,7 +741,7 @@
       "aborted": "已停止。",
       "error": "Agent 因錯誤而停止",
       "interrupted": "Agent 完成前 Solyx 就關閉了。",
-      "store-failed": "Solyx 無法儲存這段對話，Agent 先停在這裡，重新啟動後會接著執行。",
+      "nothing-to-answer": "Agent 已經回答過，沒有可以接著做的。",
       "summary-failed": "無法整理較早的訊息：{{error}}",
       "turn-limit": "Agent 已達到這個任務的步數上限，先停在這裡。"
     },

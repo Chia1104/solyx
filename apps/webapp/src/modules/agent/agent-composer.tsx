@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { ComponentProps, KeyboardEvent, RefObject } from "react";
 
+import { isBusy } from "@chia1104/motoko-wire";
+import type { MotokoSessionView } from "@chia1104/motoko-wire";
 import { Button, Form, TextArea, TextField } from "@heroui/react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowUp02Icon, StopIcon } from "@hugeicons/core-free-icons";
@@ -17,14 +19,7 @@ import * as z from "zod";
 
 import { AttachmentImageType, PDF_TYPE } from "@solyx/agent/attachment";
 import type { AgentModelPick, AgentModelRef } from "@solyx/agent/providers";
-import {
-  AgentCommand,
-  ApprovalMode,
-  CompactionOutcome,
-  emptyAgentView,
-  messageCommand,
-} from "@solyx/agent/wire";
-import type { AgentView } from "@solyx/agent/wire";
+import { AgentCommand, ApprovalMode, messageCommand } from "@solyx/agent/wire";
 import { ScreenKind } from "@solyx/api/agent";
 import type { AgentScreen } from "@solyx/api/agent";
 import type { AgentModelOption, AgentSettings } from "@solyx/api/settings";
@@ -47,11 +42,12 @@ import {
 
 import { ApprovalModeMenu } from "./agent-approval-mode.tsx";
 import { AgentModelPicker } from "./agent-model-picker.tsx";
+import { agentSessionsQuery, contextTokensQuery } from "./agent-query.ts";
 import {
-  agentQueryKeys,
-  agentSessionsQuery,
-  transcriptQuery,
-} from "./agent-query.ts";
+  CompactionOutcome,
+  compactSession,
+  useSessionView,
+} from "./agent-session.ts";
 import { useAgentStore } from "./agent-store.ts";
 import { ContextMeter } from "./agent-usage.tsx";
 import { AttachButton, MessageAttachments } from "./composer-attachments.tsx";
@@ -80,12 +76,71 @@ const ACCEPTED_FILES = [
 // An empty message only disables sending, so it needs no message of its own.
 const composerSchema = z.object({ text: z.string().trim().min(1) });
 
-// Streaming replaces the transcript every frame, while the composer needs only this.
-const progressOf = (view: AgentView) => ({
-  context: view.context,
-  /** A summary the user asked for is being written. */
-  compacting: view.compactions.some((each) => each.manual),
-});
+// Streaming changes the view every frame, while the composer needs only these.
+
+/** A summary the user asked for is being written. */
+const isCompacting = ({ compaction }: MotokoSessionView) =>
+  compaction?.status === "running" && compaction.reason === "manual";
+
+/** The conversation holds a message, so its next request holds more than the prompt. */
+const holdsMessages = (view: MotokoSessionView) => view.items.length > 0;
+
+/**
+ * Summarizing a conversation's older messages as the user asks: going while the summary is written,
+ * whether it found nothing old enough, and why asking failed, each of the conversation on screen.
+ */
+function useCompaction(sessionId: string | null) {
+  const summarizing = useSessionView(sessionId, isCompacting);
+
+  const compact = useMutation({
+    mutationFn: ({
+      id,
+      instructions,
+    }: {
+      id: string | null;
+      instructions: string | null;
+    }) =>
+      // A conversation not yet started holds nothing to summarize.
+      id === null
+        ? Promise.resolve(CompactionOutcome.NothingOld)
+        : compactSession(id, instructions),
+  });
+
+  const asked = compact.variables?.id === sessionId;
+
+  return {
+    compact,
+    compacting: summarizing || compact.isPending,
+    nothingOld: asked && compact.data === CompactionOutcome.NothingOld,
+    error: asked ? compact.error : null,
+  };
+}
+
+/**
+ * How much of its model's window the conversation's next request fills, once it holds a message,
+ * with the way to summarize it.
+ */
+function ComposerContext({
+  sessionId,
+  contextWindow,
+  ...meter
+}: {
+  sessionId: string | null;
+  contextWindow: number | undefined;
+} & Omit<ComponentProps<typeof ContextMeter>, "used" | "window">) {
+  const started = useSessionView(sessionId, holdsMessages);
+  const busy = useSessionView(sessionId, isBusy);
+  const { data } = useQuery(contextTokensQuery(sessionId));
+
+  return started && data !== undefined && contextWindow ? (
+    <ContextMeter
+      {...meter}
+      used={data}
+      window={contextWindow}
+      canCompact={meter.canCompact && !busy}
+    />
+  ) : null;
+}
 
 /** Why the conversation's model cannot run, with the way to the settings that would let it. */
 function ModelUnavailable({
@@ -306,12 +361,7 @@ function useConversationSetup(sessionId: string | null) {
       approvalMode,
     });
 
-    // Seeded before it is shown, so the run's first events fold in without a fetch and the
-    // picker keeps showing what was picked.
-    queryClient.setQueryData(
-      agentQueryKeys.transcript(created.id),
-      emptyAgentView()
-    );
+    // Seeded before it is shown, so the picker keeps showing what was picked.
     queryClient.setQueryData(agentSessionsQuery().queryKey, (old) => [
       created,
       ...(old ?? []),
@@ -450,26 +500,8 @@ export function AgentComposer({
     setDraft(null);
   }, [draft, form, setDraft]);
 
-  const progress = useQuery({
-    ...transcriptQuery(sessionId),
-    select: progressOf,
-  });
-
-  const compact = useMutation({
-    mutationFn: ({
-      id,
-      instructions,
-    }: {
-      id: string | null;
-      instructions: string | null;
-    }) =>
-      // A conversation not yet started holds nothing to summarize.
-      id === null
-        ? Promise.resolve(CompactionOutcome.NothingOld)
-        : client.agent.compact({ id, instructions }),
-  });
-
-  const compacting = progress.data?.compacting === true || compact.isPending;
+  const compaction = useCompaction(sessionId);
+  const { compact, compacting } = compaction;
   const busy = running || compacting;
 
   // What keeps a message from going besides a run under way: a model that cannot run, or files it
@@ -552,10 +584,10 @@ export function AgentComposer({
           description={send.error.message}
         />
       ) : null}
-      {compact.error && compact.variables.id === sessionId ? (
+      {compaction.error ? (
         <ErrorAlert
           title={t("agent.compaction.failed")}
-          description={compact.error.message}
+          description={compaction.error.message}
         />
       ) : null}
       {/* It holds its attachments a gap inside its edge, so it rounds wider by the gap, as a floating pane does. */}
@@ -638,17 +670,15 @@ export function AgentComposer({
             ) : null}
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            {progress.data?.context !== undefined && contextWindow ? (
-              <ContextMeter
-                used={progress.data.context}
-                window={contextWindow}
-                compacting={compacting}
-                canCompact={!busy && unavailable === null}
-                onCompact={() =>
-                  compact.mutate({ id: sessionId, instructions: null })
-                }
-              />
-            ) : null}
+            <ComposerContext
+              sessionId={sessionId}
+              contextWindow={contextWindow}
+              compacting={compacting}
+              canCompact={!busy && unavailable === null}
+              onCompact={() =>
+                compact.mutate({ id: sessionId, instructions: null })
+              }
+            />
             {busy && sessionId !== null ? (
               <Button
                 isIconOnly
@@ -656,7 +686,11 @@ export function AgentComposer({
                 variant="tertiary"
                 aria-label={t("agent.stop")}
                 isPending={abort.isPending}
-                onPress={() => abort.mutate(sessionId)}>
+                onPress={() => {
+                  // A summary stopped before it lands has nothing to say of what it would fold.
+                  compact.reset();
+                  abort.mutate(sessionId);
+                }}>
                 <Icon icon={StopIcon} />
               </Button>
             ) : (
@@ -679,10 +713,7 @@ export function AgentComposer({
         blind={blind}
         unreadable={files.unreadable}
         refused={files.refused}
-        nothingOld={
-          compact.data === CompactionOutcome.NothingOld &&
-          compact.variables.id === sessionId
-        }
+        nothingOld={compaction.nothingOld}
         errors={[
           { title: t("agent.model-picker.failed"), error: setModel.error },
           {

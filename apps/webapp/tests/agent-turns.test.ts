@@ -1,11 +1,9 @@
-import { expect, test } from "vite-plus/test";
-
-import { AgentItemKind, ToolCallStatus } from "@solyx/agent/wire";
 import type {
-  AgentViewItem,
-  MessageView,
-  ToolCallView,
-} from "@solyx/agent/wire";
+  MessageItem,
+  SessionViewItem,
+  ToolItem,
+} from "@chia1104/motoko-wire";
+import { expect, test } from "vite-plus/test";
 
 import {
   StepKind,
@@ -16,8 +14,8 @@ import {
   turnSeconds,
 } from "../src/modules/agent/agent-turns.ts";
 
-const user = (messageId: string, at = 0): MessageView => ({
-  kind: AgentItemKind.User,
+const user = (messageId: string, at = 0): MessageItem => ({
+  kind: "user",
   messageId,
   text: "How is 2330?",
   at,
@@ -26,9 +24,9 @@ const user = (messageId: string, at = 0): MessageView => ({
 
 const reply = (
   messageId: string,
-  fields: Partial<MessageView> = {}
-): MessageView => ({
-  kind: AgentItemKind.Assistant,
+  fields: Partial<MessageItem> = {}
+): MessageItem => ({
+  kind: "assistant",
   messageId,
   text: "",
   streaming: false,
@@ -37,13 +35,15 @@ const reply = (
 
 const call = (
   toolCallId: string,
-  fields: Partial<ToolCallView> = {}
-): ToolCallView => ({
-  kind: AgentItemKind.Tool,
+  fields: Partial<ToolItem> = {}
+): ToolItem => ({
+  kind: "tool",
   toolCallId,
   toolName: "get_candles",
+  label: "get_candles",
+  tier: "read",
   args: {},
-  status: ToolCallStatus.Ok,
+  status: "ok",
   ...fields,
 });
 
@@ -69,7 +69,7 @@ test("a reply a call followed is work, so the turn has no answer yet", () => {
   const [turn] = threadTurns([
     user("u1"),
     reply("m1", { text: "Let me write the report." }),
-    call("c1", { toolName: "revise_report", status: ToolCallStatus.Drafting }),
+    call("c1", { toolName: "revise_report", status: "drafting" }),
   ]);
 
   expect(turn?.answer).toBeUndefined();
@@ -82,7 +82,7 @@ test("a reply a call followed is work, so the turn has no answer yet", () => {
 test("a call that waits on the user or made a proposal stays in view", () => {
   const [turn] = threadTurns([
     user("u1"),
-    call("c1", { toolName: "bash", status: ToolCallStatus.AwaitingApproval }),
+    call("c1", { toolName: "bash", status: "awaiting_approval" }),
     call("c2", {
       toolName: "propose_order",
       details: { proposalId: "p1" },
@@ -95,7 +95,7 @@ test("a call that waits on the user or made a proposal stays in view", () => {
 });
 
 test("the step a turn is on: a waiting call first, else what the reply streams", () => {
-  const step = (items: AgentViewItem[]) => {
+  const step = (items: SessionViewItem[]) => {
     const [turn] = threadTurns([user("u1"), ...items]);
 
     return turn ? currentStep(turn) : undefined;
@@ -104,8 +104,8 @@ test("the step a turn is on: a waiting call first, else what the reply streams",
   expect(
     step([
       reply("m1"),
-      call("c1", { status: ToolCallStatus.Running }),
-      call("c2", { status: ToolCallStatus.AwaitingApproval }),
+      call("c1", { status: "running" }),
+      call("c2", { status: "awaiting_approval" }),
     ])
   ).toMatchObject({ kind: StepKind.Tool, tool: { toolCallId: "c2" } });
 
@@ -132,12 +132,53 @@ test("a turn the next items left alone keeps its object", () => {
   expect(after).toHaveLength(2);
 });
 
-test("a script's calls are not steps of their own", () => {
-  const [turn] = threadTurns([
+test("a script waiting on a call it made stays in view as the step the turn is on", () => {
+  const question = {
+    toolCallId: "script/c1",
+    toolName: "mcp_news_search",
+    tier: "unknown",
+    args: { q: "TSMC" },
+  };
+
+  const [waiting] = threadTurns([
     user("u1"),
-    call("script", { toolName: "codemode" }),
-    call("script/1", { parentToolCallId: "script" }),
+    reply("m1"),
+    call("script", {
+      toolName: "codemode",
+      status: "running",
+      nestedApprovals: [question],
+    }),
   ]);
 
-  expect(turn && stepCount(turn)).toBe(1);
+  expect(waiting?.cards.map((tool) => tool.toolCallId)).toEqual(["script"]);
+  expect(waiting && currentStep(waiting)).toMatchObject({
+    kind: StepKind.Tool,
+    tool: { toolCallId: "script" },
+  });
+  expect(waiting && stepCount(waiting)).toBe(1);
+
+  const [allowed] = threadTurns([
+    user("u1"),
+    call("script", {
+      toolName: "codemode",
+      status: "running",
+      nestedApprovals: [{ ...question, approval: { approved: true } }],
+    }),
+  ]);
+
+  expect(allowed?.cards).toEqual([]);
+});
+
+test("a streamed reply keeps its place in the work as it is stored under another id", () => {
+  const work = (message: MessageItem) =>
+    threadTurns([user("u1"), message, call("c1")])[0]?.work[0];
+
+  const streaming = work(
+    reply("stream-1", { text: "Let me look.", streaming: true })
+  );
+
+  const stored = work(reply("42", { text: "Let me look." }));
+
+  expect(streaming).toMatchObject({ kind: WorkKind.Text, at: 0 });
+  expect(stored).toMatchObject({ kind: WorkKind.Text, at: 0 });
 });

@@ -709,6 +709,7 @@
     "working": "Working…",
     "compacting": "Summarizing earlier messages…",
     "retrying": "The request failed, trying again: {{error}}",
+    "queued": "Sends once the agent is done.",
     "continue": "Continue",
     "continue-failed": "Couldn't continue",
     "context-meter": {
@@ -740,7 +741,7 @@
       "aborted": "Stopped.",
       "error": "The agent stopped with an error",
       "interrupted": "Solyx closed before the agent finished.",
-      "store-failed": "Solyx could not save this conversation, so the agent stopped here. It carries on once Solyx restarts.",
+      "nothing-to-answer": "The agent had already answered, so there was nothing to carry on.",
       "summary-failed": "Couldn't summarize earlier messages: {{error}}",
       "turn-limit": "The agent reached this task's limit of steps and stopped here."
     },

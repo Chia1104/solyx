@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 
+import type { MessageItem } from "@chia1104/motoko-wire";
 import { Disclosure, Spinner, cn } from "@heroui/react";
 import { Tick02Icon } from "@hugeicons/core-free-icons";
 import { useTranslation } from "react-i18next";
 
-import type { MessageView } from "@solyx/agent/wire";
+import { messageDetailsSchema } from "@solyx/agent/attachment";
 
 import { useClock } from "../../app/clock.ts";
 import { Expandable } from "../../components/expandable.tsx";
@@ -62,15 +63,18 @@ export function UserMessage({
   message,
 }: {
   sessionId: string;
-  message: MessageView;
+  message: Pick<MessageItem, "text" | "images" | "details" | "at">;
 }) {
+  const attachments =
+    messageDetailsSchema.safeParse(message.details).data?.attachments ?? [];
+
   return (
     <div className="group/message flex flex-col items-end gap-1">
-      {message.attachments?.length ? (
+      {attachments.length > 0 ? (
         <SentAttachments
           sessionId={sessionId}
-          messageId={message.messageId}
-          attachments={message.attachments}
+          attachments={attachments}
+          images={message.images ?? []}
         />
       ) : null}
       <Expandable
@@ -89,7 +93,7 @@ export function UserMessage({
 }
 
 /** A reply's thinking, folded away; it opens by itself only while nothing else of the reply has streamed. */
-export function AgentThinking({ message }: { message: MessageView }) {
+export function AgentThinking({ message }: { message: MessageItem }) {
   const { t } = useTranslation();
   const live = message.streaming && !message.text;
 
@@ -133,7 +137,7 @@ export function AssistantReply({
   message,
   between = false,
 }: {
-  message: MessageView;
+  message: MessageItem;
   between?: boolean;
 }) {
   return (

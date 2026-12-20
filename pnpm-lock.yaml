@@ -599,6 +599,12 @@ importers:
 
   apps/webapp:
     dependencies:
+      '@chia1104/motoko-client':
+        specifier: file:../../../motoko-tgz/chia1104-motoko-client-0.1.0.tgz
+        version: file:../motoko-tgz/chia1104-motoko-client-0.1.0.tgz(react@19.3.1)
+      '@chia1104/motoko-wire':
+        specifier: file:../../../motoko-tgz/chia1104-motoko-wire-0.1.0.tgz
+        version: file:../motoko-tgz/chia1104-motoko-wire-0.1.0.tgz
       '@heroui/react':
         specifier: catalog:heroui-v3
         version: 3.2.7(@internationalized/date@3.12.4)(@react-aria/ssr@3.10.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@react-aria/utils@3.34.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@react-spectrum/provider@3.11.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-aria-components@1.22.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-aria@3.53.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwind-merge@3.7.0)(tailwindcss@4.3.5)
@@ -1952,6 +1958,15 @@ packages:
 
   '@bufbuild/protobuf@2.17.0':
     resolution: {integrity: sha512-hcPkSz6D7MiTU/5VBBhK+kxaYDoOdQ6yJRFJ3kS8Nydp+VZXfg1vrpABKPNod8bXMufsVCmiUJVIKFzCzta4uw==}
+
+  '@chia1104/motoko-client@file:../motoko-tgz/chia1104-motoko-client-0.1.0.tgz':
+    resolution: {integrity: sha512-L0/5z5g+iyCPoiv1/2SzIlp7PpVBScGd929oNbYxl0BNYndnKP504c3cXhydc2gpFCf3E/pxhXDLrWsDMxfhRg==, tarball: file:../motoko-tgz/chia1104-motoko-client-0.1.0.tgz}
+    version: 0.1.0
+    peerDependencies:
+      react: ^19.0.0
+    peerDependenciesMeta:
+      react:
+        optional: true
 
   '@chia1104/motoko-core@file:../motoko-tgz/chia1104-motoko-core-0.1.0.tgz':
     resolution: {integrity: sha512-Framc9LBK43w7yG1PXUiqi8p+bADyJi+HLvM7OTeHNKLobHYgwH+Kyl5QN48VDq9DRrldFMSVQuAZvBvnOQ3DQ==, tarball: file:../motoko-tgz/chia1104-motoko-core-0.1.0.tgz}
@@ -10671,6 +10686,12 @@ snapshots:
   '@blazediff/core@1.10.0': {}
 
   '@bufbuild/protobuf@2.17.0': {}
+
+  '@chia1104/motoko-client@file:../motoko-tgz/chia1104-motoko-client-0.1.0.tgz(react@19.3.1)':
+    dependencies:
+      '@chia1104/motoko-wire': file:../motoko-tgz/chia1104-motoko-wire-0.1.0.tgz
+    optionalDependencies:
+      react: 19.3.1
 
   '@chia1104/motoko-core@file:../motoko-tgz/chia1104-motoko-core-0.1.0.tgz(@earendil-works/pi-ai@1.10.0(@modelcontextprotocol/sdk@1.32.1(supports-color@7.2.0)(zod@4.6.5))(@smithy/signature-v4@5.7.4)(google-auth-library@10.9.1(supports-color@7.2.0))(supports-color@7.2.0)(undici@7.30.0)(ws@8.21.0)(zod@4.6.5))':
     dependencies:

@@ -1,24 +1,23 @@
+import type {
+  CompactionItem,
+  MessageItem,
+  RunNoticeItem,
+  SessionViewItem,
+  ToolItem,
+  ToolStatus,
+} from "@chia1104/motoko-wire";
+
 import {
-  AgentItemKind,
   AgentToolName,
-  ToolCallStatus,
   getSectorsDetailsSchema,
   proposeOrderDetailsSchema,
   runAnalysisDetailsSchema,
   submitForecastDetailsSchema,
 } from "@solyx/agent/wire";
-import type {
-  AgentViewItem,
-  CompactionFailureView,
-  CompactionView,
-  MessageView,
-  NoticeView,
-  ToolCallView,
-} from "@solyx/agent/wire";
 
 /** What a call holds for the user to act on or read: its proposal, vote, forecast, map or backtests. */
-export function callCards(tool: ToolCallView) {
-  const ok = tool.status === ToolCallStatus.Ok;
+export function callCards(tool: ToolItem) {
+  const ok = tool.status === "ok";
 
   const proposal =
     ok &&
@@ -46,9 +45,16 @@ export function callCards(tool: ToolCallView) {
   return { proposal, forecast, sectors, backtests };
 }
 
+/** Whether the call, or a call its script made, waits for the user to allow it. */
+export const waitsOnUser = (tool: ToolItem) =>
+  tool.status === "awaiting_approval" ||
+  (tool.nestedApprovals ?? []).some(
+    (question) => question.approval === undefined
+  );
+
 /** Whether a call waits on the user or holds something for them, so it stays in view. */
-function holdsCard(tool: ToolCallView) {
-  if (tool.status === ToolCallStatus.AwaitingApproval) return true;
+function holdsCard(tool: ToolItem) {
+  if (waitsOnUser(tool)) return true;
 
   const { proposal, forecast, sectors, backtests } = callCards(tool);
 
@@ -71,64 +77,66 @@ export const WorkKind = {
 export type WorkKind = (typeof WorkKind)[keyof typeof WorkKind];
 
 export type WorkItem =
-  | { kind: typeof WorkKind.Thinking; message: MessageView }
-  | { kind: typeof WorkKind.Text; message: MessageView }
-  | { kind: typeof WorkKind.Tool; tool: ToolCallView };
+  | {
+      kind: typeof WorkKind.Thinking | typeof WorkKind.Text;
+      message: MessageItem;
+      /** Where the reply stands among the turn's items, which a streamed reply keeps as it is stored under another id. */
+      at: number;
+    }
+  | { kind: typeof WorkKind.Tool; tool: ToolItem };
 
 /** One exchange: the user's message and everything the agent did to answer it. */
 export interface Turn {
   /** The user's message's id, or `start` for what came before the first. */
   key: string;
-  user?: MessageView;
+  user?: MessageItem;
   /** What followed the user's message, in order. */
-  items: readonly AgentViewItem[];
+  items: readonly SessionViewItem[];
   /** What the agent worked through, which folds away under one heading. */
   work: WorkItem[];
   /** Calls that wait on the user or hold something for them, which stay in view. */
-  cards: ToolCallView[];
+  cards: ToolItem[];
   /** The last reply, once no call has followed it; while it streams, it may still become work. */
-  answer?: MessageView;
-  /** How the run ended where it did not simply finish, and where a summary took over or failed. */
-  after: (NoticeView | CompactionView | CompactionFailureView)[];
+  answer?: MessageItem;
+  /** How the run ended where it did not simply finish, and where a summary took over. */
+  after: (RunNoticeItem | CompactionItem)[];
 }
 
 const sameItems = (
-  left: readonly AgentViewItem[],
-  right: readonly AgentViewItem[]
+  left: readonly SessionViewItem[],
+  right: readonly SessionViewItem[]
 ) =>
   left.length === right.length && left.every((item, at) => item === right[at]);
 
 /** The last reply, once no call has followed it. */
-function answerOf(items: readonly AgentViewItem[]) {
+function answerOf(items: readonly SessionViewItem[]) {
   const last = items.findLast(
-    (item) =>
-      item.kind === AgentItemKind.Assistant || item.kind === AgentItemKind.Tool
+    (item) => item.kind === "assistant" || item.kind === "tool"
   );
 
-  return last?.kind === AgentItemKind.Assistant && last.text ? last : undefined;
+  return last?.kind === "assistant" && last.text ? last : undefined;
 }
 
 /** Where an item of a turn shows: in its work, among its cards or after its answer. */
-function place(turn: Turn, item: AgentViewItem) {
+function place(turn: Turn, item: SessionViewItem, at: number) {
   switch (item.kind) {
-    case AgentItemKind.Assistant:
+    case "assistant":
       if (item.thinking) {
-        turn.work.push({ kind: WorkKind.Thinking, message: item });
+        turn.work.push({ kind: WorkKind.Thinking, message: item, at });
       }
 
       if (item.text && item !== turn.answer) {
-        turn.work.push({ kind: WorkKind.Text, message: item });
+        turn.work.push({ kind: WorkKind.Text, message: item, at });
       }
 
       return;
-    case AgentItemKind.Tool:
+    case "tool":
       if (holdsCard(item)) turn.cards.push(item);
       else turn.work.push({ kind: WorkKind.Tool, tool: item });
 
       return;
-    case AgentItemKind.Notice:
-    case AgentItemKind.Compaction:
-    case AgentItemKind.CompactionFailure:
+    case "notice":
+    case "compaction":
       turn.after.push(item);
 
       return;
@@ -139,8 +147,8 @@ function place(turn: Turn, item: AgentViewItem) {
 
 function turnOf(
   key: string,
-  user: MessageView | undefined,
-  items: AgentViewItem[]
+  user: MessageItem | undefined,
+  items: SessionViewItem[]
 ): Turn {
   const turn: Turn = {
     key,
@@ -152,7 +160,7 @@ function turnOf(
     after: [],
   };
 
-  for (const item of items) place(turn, item);
+  items.forEach((item, at) => place(turn, item, at));
 
   return turn;
 }
@@ -162,13 +170,13 @@ function turnOf(
  * ones `previous` held keeps its object, so only the turn that changed renders again.
  */
 export function threadTurns(
-  items: readonly AgentViewItem[],
+  items: readonly SessionViewItem[],
   previous: readonly Turn[] = []
 ): Turn[] {
-  const groups: { user?: MessageView; items: AgentViewItem[] }[] = [];
+  const groups: { user?: MessageItem; items: SessionViewItem[] }[] = [];
 
   for (const item of items) {
-    if (item.kind === AgentItemKind.User) {
+    if (item.kind === "user") {
       groups.push({ user: item, items: [] });
     } else {
       if (groups.length === 0) groups.push({ items: [] });
@@ -200,7 +208,7 @@ export const StepKind = {
 export type StepKind = (typeof StepKind)[keyof typeof StepKind];
 
 export type Step =
-  | { kind: typeof StepKind.Tool; tool: ToolCallView }
+  | { kind: typeof StepKind.Tool; tool: ToolItem }
   | {
       kind:
         | typeof StepKind.Thinking
@@ -208,9 +216,10 @@ export type Step =
         | typeof StepKind.Working;
     };
 
-const LIVE_STATUSES = new Set<ToolCallStatus>([
-  ToolCallStatus.Drafting,
-  ToolCallStatus.Running,
+const LIVE_STATUSES = new Set<ToolStatus>([
+  "drafting",
+  "running",
+  "awaiting_reply",
 ]);
 
 /**
@@ -220,23 +229,19 @@ const LIVE_STATUSES = new Set<ToolCallStatus>([
 export function currentStep(turn: Turn): Step {
   const { items } = turn;
 
-  const reply = items.findLastIndex(
-    (item) => item.kind === AgentItemKind.Assistant
-  );
+  const reply = items.findLastIndex((item) => item.kind === "assistant");
 
-  const calls = items
-    .slice(reply + 1)
-    .filter((item) => item.kind === AgentItemKind.Tool);
+  const calls = items.slice(reply + 1).filter((item) => item.kind === "tool");
 
   const call =
-    calls.findLast((tool) => tool.status === ToolCallStatus.AwaitingApproval) ??
+    calls.findLast(waitsOnUser) ??
     calls.findLast((tool) => LIVE_STATUSES.has(tool.status));
 
   if (call) return { kind: StepKind.Tool, tool: call };
 
   const message = items[reply];
 
-  if (message?.kind === AgentItemKind.Assistant && message.streaming) {
+  if (message?.kind === "assistant" && message.streaming) {
     if (message.text) return { kind: StepKind.Answering };
 
     if (message.thinking) return { kind: StepKind.Thinking };
@@ -245,23 +250,19 @@ export function currentStep(turn: Turn): Step {
   return { kind: StepKind.Working };
 }
 
-/** How many calls the agent made itself, not counting those its scripts made. */
-export function stepCount(turn: Turn) {
-  return turn.items.filter(
-    (item) =>
-      item.kind === AgentItemKind.Tool && item.parentToolCallId === undefined
-  ).length;
-}
+/** How many calls the agent made itself; a script's own calls have no items. */
+export const stepCount = (turn: Turn) =>
+  turn.items.filter((item) => item.kind === "tool").length;
 
 /** Whole seconds from the user's message to the agent's last reply, where both kept a time. */
 export function turnSeconds(turn: Turn) {
   const sent = turn.user?.at;
 
   const replied = turn.items.findLast(
-    (item) => item.kind === AgentItemKind.Assistant && item.at !== undefined
+    (item) => item.kind === "assistant" && item.at !== undefined
   );
 
-  if (sent === undefined || replied?.kind !== AgentItemKind.Assistant) {
+  if (sent === undefined || replied?.kind !== "assistant") {
     return undefined;
   }
 
