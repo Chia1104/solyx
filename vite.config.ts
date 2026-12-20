@@ -7,6 +7,7 @@ import { react } from "@chiastack/oxlint/react";
 const agentAndVendorPaths = [
   ".agent/**",
   ".agents/**",
+  ".amp/**",
   ".claude/**",
   ".codex/**",
   ".continue/**",
