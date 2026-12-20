@@ -18,10 +18,6 @@ import type {
 import { MemoryStorage, defineExtension } from "@earendil-works/pi-durable";
 import type { Storage } from "@earendil-works/pi-durable";
 import { CODEMODE_TOOL_NAME } from "@earendil-works/pi-durable/codemode";
-import type {
-  CodemodeNestedCall,
-  CodemodeToolDetails,
-} from "@earendil-works/pi-durable/codemode";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { TOOL_SEARCH_TOOL_NAME } from "@earendil-works/pi-durable/tool-search";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
@@ -30,11 +26,7 @@ import { McpToolPolicy, parseMcpFile } from "../src/mcp-config.ts";
 import { mcpScriptExtension } from "../src/mcp-script.ts";
 import { createMcpHub } from "../src/mcp.ts";
 import { createScriptRunner } from "../src/script-runner.ts";
-import {
-  AgentToolName,
-  ScriptCallStatus,
-  codemodeDetailsSchema,
-} from "../src/wire.ts";
+import { AgentToolName } from "../src/wire.ts";
 
 import { agentFixture, memoryHost } from "./fixtures/agent.ts";
 
@@ -176,7 +168,7 @@ async function setup(
     return asking()?.toolCallId ?? "";
   }
 
-  /** Resolves once the run has ended, with what its script returned to the model and did. */
+  /** Resolves once the run has ended, with what its script returned to the model. */
   const ended = async () => {
     await vi.waitFor(() =>
       expect(events.at(-1)).toMatchObject({ type: "run:end" })
@@ -186,10 +178,6 @@ async function setup(
 
     return {
       output: script && results.get(script.toolCallId),
-      calls:
-        script?.toolName === AgentToolName.Codemode && script.details
-          ? codemodeDetailsSchema.parse(script.details).calls
-          : [],
       tools: tools(),
     };
   };
@@ -223,34 +211,12 @@ const ORDER_OR_WHY_NOT = `
   }
 `;
 
-test("the wire names the tools and reads a script's details as pi-durable writes them", () => {
+test("the wire names pi-durable's own tools as pi-durable does", () => {
   expect(AgentToolName.Codemode).toBe(CODEMODE_TOOL_NAME);
   expect(AgentToolName.ToolSearch).toBe(TOOL_SEARCH_TOOL_NAME);
-
-  // Fails to compile once pi-durable tells of an ending the wire does not know.
-  const statuses: Record<CodemodeNestedCall["status"], ScriptCallStatus> = {
-    running: ScriptCallStatus.Running,
-    ok: ScriptCallStatus.Ok,
-    error: ScriptCallStatus.Error,
-    cancelled: ScriptCallStatus.Cancelled,
-  };
-
-  const details: CodemodeToolDetails = {
-    calls: [
-      { id: 1, name: "quote", args: '{"symbol":"2330"}', status: "ok" },
-      // Arguments too long to keep whole are cut, and no longer parse.
-      { id: 2, name: "quote", args: '{"symbol":"23...', status: "cancelled" },
-    ],
-  };
-
-  expect(Object.keys(statuses)).toEqual(Object.values(ScriptCallStatus));
-  expect(codemodeDetailsSchema.parse(details).calls).toEqual([
-    { id: 1, name: "quote", args: { symbol: "2330" }, status: "ok" },
-    { id: 2, name: "quote", args: '{"symbol":"23...', status: "cancelled" },
-  ]);
 });
 
-test("a script finds tools and calls those that run unasked at once, each shown under it", async () => {
+test("a script finds tools and calls those that run unasked at once, inside its own call", async () => {
   const { events, ended } = await runScript(
     `
     const [found] = await searchTools("latest price", { namespace: "fake" });
@@ -264,7 +230,7 @@ test("a script finds tools and calls those that run unasked at once, each shown 
     { "fake/quote": McpToolPolicy.Auto }
   );
 
-  const { output, calls, tools } = await ended();
+  const { output, tools } = await ended();
 
   expect(output).toContain("Script completed");
   expect(output).toContain("declared");
@@ -272,21 +238,9 @@ test("a script finds tools and calls those that run unasked at once, each shown 
     '["{\\"symbol\\":\\"2330\\"}","{\\"symbol\\":\\"2317\\"}"]'
   );
 
-  // The script's calls are its own, shown in its details rather than as calls of their own.
+  // The script's calls are its own, never calls of the conversation.
   expect(tools).toMatchObject([
     { toolName: AgentToolName.Codemode, status: "ok" },
-  ]);
-  expect(calls).toMatchObject([
-    {
-      name: "mcp_fake_quote",
-      args: { symbol: "2330" },
-      status: ScriptCallStatus.Ok,
-    },
-    {
-      name: "mcp_fake_quote",
-      args: { symbol: "2317" },
-      status: ScriptCallStatus.Ok,
-    },
   ]);
   expect(events.some((event) => event.type === "approval:request")).toBe(false);
 });
@@ -307,18 +261,10 @@ test("each call the user's settings ask about waits for them under the script, a
   await runtime.approve(id, await waiting("mcp_fake_order"), false);
   await runtime.approve(id, await waiting("mcp_fake_quote"), true);
 
-  const { output, calls, tools } = await ended();
+  const { output, tools } = await ended();
 
   expect(output).toContain("refused: The operator declined this call.");
   expect(output).toContain('quote {"symbol":"2330"}');
-  expect(calls).toMatchObject([
-    {
-      name: "mcp_fake_order",
-      status: ScriptCallStatus.Error,
-      error: expect.stringContaining("The operator declined this call."),
-    },
-    { name: "mcp_fake_quote", status: ScriptCallStatus.Ok },
-  ]);
 
   // Each question was asked under the script's call, and the user's answer told.
   const [script] = tools;
@@ -421,12 +367,9 @@ test("a script's call left waiting when the app quit still waits for the user on
     false
   );
 
-  const { output, calls } = await restarted.ended();
+  const { output } = await restarted.ended();
 
   // The script went on, told that its call did not run.
   expect(output).toContain("not placed: ");
   expect(output).not.toContain("order {}");
-  expect(calls).toMatchObject([
-    { name: "mcp_fake_order", status: ScriptCallStatus.Error },
-  ]);
 });

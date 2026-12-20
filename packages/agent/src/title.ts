@@ -13,8 +13,8 @@ import { firstLine } from "@solyx/utils/text";
 
 import { userText } from "./transcript.ts";
 
-/** A name longer than this is cut, as a conversation's first line is. */
-export const TITLE_LENGTH = 60;
+/** A name the model writes longer than this is cut. */
+const TITLE_LENGTH = 60;
 
 // A name is a few words, and a model that thinks before every answer spends its tokens there first.
 const TITLE_TOKENS = 512;
