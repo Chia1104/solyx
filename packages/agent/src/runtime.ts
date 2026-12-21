@@ -633,13 +633,18 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     },
 
     /**
-     * Summarizes the conversation's older messages on the model its next run would use, keeping
-     * the latest as they are, and resolves once the summary is admitted; its events show it go.
+     * Summarizes the conversation's older messages on the model its next run would use, or on the
+     * model of the run going on while one goes, keeping the latest as they are, and resolves once
+     * the summary is admitted; its events show it go.
      */
     async compact(sessionId: string, instructions?: string) {
-      const { change } = await nextRun(sessionId);
+      // A summary is written beside a run going on, on its model, which the pick must not switch.
+      if (!follower.busy(sessionId)) {
+        const { change } = await nextRun(sessionId);
 
-      await instance.session(sessionId).configure(change);
+        await instance.session(sessionId).configure(change);
+      }
+
       await instance
         .session(sessionId)
         .compact(instructions === undefined ? {} : { instructions });

@@ -418,7 +418,11 @@ test("continue carries on a run that ended in an error", async () => {
   await runtime.close();
 });
 
-test("a message sent while a run goes on brings the model picked for it, and that run keeps its own", async () => {
+/**
+ * A conversation whose one tool is guarded, on a provider of two models: `steady`, the default,
+ * and `strong`, which `pickStrong` picks for it. `used` lists the model of every request.
+ */
+function twoModels() {
   const faux = fauxProvider({ models: [{ id: "steady" }, { id: "strong" }] });
   const used: string[] = [];
 
@@ -433,13 +437,25 @@ test("a message sent while a run goes on brings the model picked for it, and tha
   const modelOf = (id = "steady") =>
     faux.models.find((model) => model.id === id) ?? faux.getModel();
 
-  const { runtime, ended, asked } = guarded(undefined, {
+  const fixture = guarded(undefined, {
     faux,
     model: async (pick) => ({
       model: modelOf(pick.model?.id),
       thinking: AgentThinking.Off,
     }),
   });
+
+  const pickStrong = (sessionId: string) =>
+    fixture.runtime.setModel(sessionId, {
+      model: { provider: modelOf("strong").provider, id: "strong" },
+      thinking: null,
+    });
+
+  return { ...fixture, used, answer, pickStrong };
+}
+
+test("a message sent while a run goes on brings the model picked for it, and that run keeps its own", async () => {
+  const { runtime, faux, ended, asked, used, answer, pickStrong } = twoModels();
 
   const { id } = await runtime.create();
 
@@ -450,17 +466,34 @@ test("a message sent while a run goes on brings the model picked for it, and tha
   await runtime.send(id, { text: "Remove it", context: "" });
 
   const call = await asked(id);
-  const strong = modelOf("strong");
 
-  await runtime.setModel(id, {
-    model: { provider: strong.provider, id: strong.id },
-    thinking: null,
-  });
+  await pickStrong(id);
   await runtime.send(id, { text: "Then think harder", context: "" });
   await runtime.approve(id, call, true);
   await ended(2);
 
   expect(used).toEqual(["steady", "steady", "strong"]);
+
+  await runtime.close();
+});
+
+test("compacting while a run goes on leaves that run on its own model", async () => {
+  const { runtime, faux, ended, asked, used, answer, pickStrong } = twoModels();
+
+  const { id } = await runtime.create();
+
+  faux.setResponses(callThen("remove").map(answer));
+
+  await runtime.send(id, { text: "Remove it", context: "" });
+
+  const call = await asked(id);
+
+  await pickStrong(id);
+  await runtime.compact(id);
+  await runtime.approve(id, call, true);
+  await ended();
+
+  expect(used).toEqual(["steady", "steady"]);
 
   await runtime.close();
 });
