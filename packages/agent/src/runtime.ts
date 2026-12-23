@@ -20,7 +20,6 @@ import type { MotokoEvent, MotokoSessionView } from "@chia1104/motoko-wire";
 import { clampThinkingLevel } from "@earendil-works/pi-ai";
 import type { Api, Model, Models } from "@earendil-works/pi-ai";
 import type {
-  Extension,
   HarnessOptions,
   HarnessSettings,
 } from "@earendil-works/pi-durable";
@@ -41,7 +40,7 @@ import type {
   AgentModelRef,
   AgentThinking,
 } from "./providers.ts";
-import { titleExtension } from "./title.ts";
+import { createTitles } from "./title.ts";
 import { installable } from "./toolset.ts";
 import type { Toolset } from "./toolset.ts";
 import { attachmentsText } from "./transcript.ts";
@@ -99,6 +98,8 @@ export interface AgentRuntimeOptions {
    * conversation keeps its first message's first line.
    */
   names?: () => AgentModelRef | null;
+  /** The model named a conversation, which no event of its own tells. */
+  onNamed?: (sessionId: string) => void;
 }
 
 /**
@@ -257,23 +258,26 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     }),
   ];
 
-  const title: Extension | undefined =
-    options.names &&
-    titleExtension({
-      unnamed: (sessionId) => metadata.get(sessionId)?.named === false,
-      // The host refuses a model it cannot run, as it does one picked for a conversation.
-      async model() {
-        const picked = options.names?.() ?? null;
+  const titles = createTitles({
+    models: options.models,
+    unnamed: (sessionId) => metadata.get(sessionId)?.named === false,
+    view,
+    // The host refuses a model it cannot run, whether picked for names or for the conversation.
+    async model(sessionId) {
+      const picked = options.names?.() ?? null;
 
-        return picked
-          ? (await options.model({ model: picked, thinking: null })).model
-          : null;
-      },
-      async name(sessionId, text) {
-        await instance.session(sessionId).rename(text);
-        await changeMetadata(sessionId, { named: true });
-      },
-    });
+      const pick = picked
+        ? { model: picked, thinking: null }
+        : metadataOf(await instance.session(sessionId).settings());
+
+      return (await options.model(pick)).model;
+    },
+    async name(sessionId, title) {
+      await instance.session(sessionId).rename(title);
+      await changeMetadata(sessionId, { named: true });
+      options.onNamed?.(sessionId);
+    },
+  });
 
   const runtime = createPiRuntime({
     agents: [solyx],
@@ -284,7 +288,17 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     settings: options.settings,
     onReport: options.onReport,
     onEvent({ sessionId, event }) {
-      if (metadata.has(sessionId)) options.onEvent?.(sessionId, event);
+      if (!metadata.has(sessionId)) return;
+
+      options.onEvent?.(sessionId, event);
+
+      if (
+        options.names &&
+        event.type === "run:end" &&
+        event.reason === "done"
+      ) {
+        void titles.answered(sessionId);
+      }
     },
     nestedApprovalTimeoutMs: NESTED_APPROVAL_MS,
     autoApprove: gate.autoApprove,
@@ -302,7 +316,6 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
 
       return [
         ...contexts,
-        ...(title ? [{ extension: title }] : []),
         ...offered.map((extension) =>
           toolset.gated(installable(extension, false))
         ),
@@ -338,6 +351,19 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     changes.set(sessionId, next);
 
     return next;
+  }
+
+  /** The conversation as its newest commit leaves it, a run going on in it included. */
+  async function view(sessionId: string): Promise<MotokoSessionView> {
+    let folded = emptySessionView();
+
+    for await (const { event } of instance
+      .session(sessionId)
+      .events({ live: false })) {
+      folded = applyEvent(folded, event);
+    }
+
+    return folded;
   }
 
   /** Lists the conversations, keeping what each one's metadata says. */
@@ -516,18 +542,7 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
       };
     },
 
-    /** The conversation as its newest commit leaves it, a run going on in it included. */
-    async view(sessionId: string): Promise<MotokoSessionView> {
-      let view = emptySessionView();
-
-      for await (const { event } of instance
-        .session(sessionId)
-        .events({ live: false })) {
-        view = applyEvent(view, event);
-      }
-
-      return view;
-    },
+    view,
 
     /**
      * Makes each conversation a session of the instance and answers its session's id by its id in
@@ -606,8 +621,7 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
       }),
 
     /**
-     * Admits a message, which starts a run, or waits for the one going or the conversation's
-     * naming to end. Rejects without admitting it while the model is not set up.
+     * Admits a message, which starts a run, or waits for the one going to end. Rejects without admitting it while the model is not set up.
      */
     async send(sessionId: string, turn: AgentTurn): Promise<void> {
       const { model, change } = await nextRun(sessionId);
@@ -722,12 +736,16 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
 
     /** Stops the conversation's run, if one is going, then erases it. */
     async delete(sessionId: string) {
+      titles.stop(sessionId);
       await instance.session(sessionId).delete();
       metadata.delete(sessionId);
     },
 
     /** Closes the store as the app quits; runs still going continue at the next start. */
-    close: () => runtime.close(),
+    async close() {
+      titles.close();
+      await runtime.close();
+    },
   };
 }
 

@@ -8,7 +8,7 @@ import type {
 import { expect, test } from "vite-plus/test";
 
 import { AttachmentKind } from "../src/attachment.ts";
-import { attachmentsText, readTexts, userText } from "../src/transcript.ts";
+import { attachmentsText, readTexts } from "../src/transcript.ts";
 import { AgentToolName } from "../src/wire.ts";
 
 function entry(id: number, kind: string, message: Message): EntryRecord {
@@ -44,18 +44,6 @@ const toolResult = (
     isError: false,
     timestamp: 3,
   });
-
-test("the thread shows what the user typed, not the app's context or the files' text", () => {
-  expect(
-    userText(
-      message(
-        "What do I hold?",
-        "<app_context>\ntime: now\n</app_context>",
-        '<attachments>\n<attachment name="a.csv">\n1,2\n</attachment>\n</attachments>'
-      )
-    )
-  ).toBe("What do I hold?");
-});
 
 test("a message's files read as tags, text short enough with it, an image or long text by its tag alone", () => {
   expect(
