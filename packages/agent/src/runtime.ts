@@ -23,11 +23,8 @@ import type {
   HarnessOptions,
   HarnessSettings,
 } from "@earendil-works/pi-durable";
-import { DEFAULT_IMAGE_LIMITS } from "@earendil-works/pi-durable/tools";
-import type {
-  ImageLimits,
-  ImageProcessor,
-} from "@earendil-works/pi-durable/tools";
+import { imageLimits } from "@earendil-works/pi-durable/tools";
+import type { ImageProcessor } from "@earendil-works/pi-durable/tools";
 import * as z from "zod";
 
 import { ASKING_TIERS, GUARDED_TIERS, createToolGate } from "./approval.ts";
@@ -188,17 +185,6 @@ const carriedText = (text: string) =>
   encoder.encode(text).byteLength <= MAX_TEXT_ATTACHMENT_BYTES
     ? { text }
     : { characters: text.length };
-
-/** pi-durable's limits for an image, narrowed where the model's provider takes less. */
-function imageLimits(model: Model<Api>): ImageLimits {
-  const resize = model.inputLimits?.images?.resize;
-
-  return {
-    maxWidth: resize?.maxWidth ?? DEFAULT_IMAGE_LIMITS.maxWidth,
-    maxHeight: resize?.maxHeight ?? DEFAULT_IMAGE_LIMITS.maxHeight,
-    maxBytes: resize?.maxBytes ?? DEFAULT_IMAGE_LIMITS.maxBytes,
-  };
-}
 
 /** A conversation on the user's default model that asks before every call that must ask. */
 const DEFAULT_SETUP: AgentSessionSetup = {
