@@ -1960,7 +1960,7 @@ packages:
     resolution: {integrity: sha512-hcPkSz6D7MiTU/5VBBhK+kxaYDoOdQ6yJRFJ3kS8Nydp+VZXfg1vrpABKPNod8bXMufsVCmiUJVIKFzCzta4uw==}
 
   '@chia1104/motoko-client@file:../motoko-tgz/chia1104-motoko-client-0.1.0.tgz':
-    resolution: {integrity: sha512-LM2L3LPXwLVC4Ua6iQ/YObcBS4jQQV7YPoIqWVXCzPZrqJs20fLfX/KZvnqJjcy+v1WrgsVLJlZjxk8gB1SYEQ==, tarball: file:../motoko-tgz/chia1104-motoko-client-0.1.0.tgz}
+    resolution: {integrity: sha512-qA4h/3KWoN41jSu8qPTzItNcCruG7L/APlj4/BzCfjPTUtOi61OCcV61al7K2791iN6+8CuAnvCo2uYMXbfE/Q==, tarball: file:../motoko-tgz/chia1104-motoko-client-0.1.0.tgz}
     version: 0.1.0
     peerDependencies:
       react: ^19.0.0
@@ -1969,7 +1969,7 @@ packages:
         optional: true
 
   '@chia1104/motoko-core@file:../motoko-tgz/chia1104-motoko-core-0.1.0.tgz':
-    resolution: {integrity: sha512-KejX9q6Ar3Uyj12TcLN2kaho//PpTuHtbrafkuMD0n7KE98EMTT/RLJALBy2HJLnPYZQK1OpLERAcX0EjoTCyg==, tarball: file:../motoko-tgz/chia1104-motoko-core-0.1.0.tgz}
+    resolution: {integrity: sha512-oO7ke9wS2R7YIan7SxXXwYzHgFYrVQfaCR/2+sY0exuWkTkZyiIvyi6RPoumbVRH+6fusInEUiweCg23kfSjsg==, tarball: file:../motoko-tgz/chia1104-motoko-core-0.1.0.tgz}
     version: 0.1.0
     peerDependencies:
       '@earendil-works/pi-ai': 1.10.0
@@ -1985,7 +1985,7 @@ packages:
       '@earendil-works/pi-schema': 1.10.0
 
   '@chia1104/motoko-pi@file:../motoko-tgz/chia1104-motoko-pi-0.1.0.tgz':
-    resolution: {integrity: sha512-l0rzUFM6h9XH/6QGbtdfEmclvLPjBlwi7X+xnxpD+od7ZGdD3muDj0OI0iuRztf9XN9lXGiU3M5AcrXvcH0rNQ==, tarball: file:../motoko-tgz/chia1104-motoko-pi-0.1.0.tgz}
+    resolution: {integrity: sha512-Nd8VSIbfhLUKzoil6iWIPhwyLRuHLfhXmfQkkK+SIOQgTy96886BP5vwrfiJVckXGtXQnH+HZGse9pyS1RF9NQ==, tarball: file:../motoko-tgz/chia1104-motoko-pi-0.1.0.tgz}
     version: 0.1.0
     peerDependencies:
       '@earendil-works/chord': 1.10.0
@@ -1994,7 +1994,7 @@ packages:
       '@earendil-works/pi-schema': 1.10.0
 
   '@chia1104/motoko-wire@file:../motoko-tgz/chia1104-motoko-wire-0.1.0.tgz':
-    resolution: {integrity: sha512-H+vm12IHMLfAtJpv9aIbiSQ1RTws6FR117uiFF5HclCrTUPpiOiHy/wRizqQeWvOd0NURD5L6d14spFgcwZG9w==, tarball: file:../motoko-tgz/chia1104-motoko-wire-0.1.0.tgz}
+    resolution: {integrity: sha512-6jhx2Nn8x5DYiS7bHoh/TLVdmOeNdhAICDCkiQVUnxbVZexdlLkTo2R0lIl/DPoOfEidFlzQwmWuqT4MG+nvQQ==, tarball: file:../motoko-tgz/chia1104-motoko-wire-0.1.0.tgz}
     version: 0.1.0
 
   '@chiastack/oxlint@1.1.0':
