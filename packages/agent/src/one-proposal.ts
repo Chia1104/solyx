@@ -53,7 +53,12 @@ function proposedBefore(
     }
   }
 
-  return earlier > 0 || round.indexOf(callId) > 0;
+  // Two of one id cannot be told apart, so neither passes.
+  return (
+    earlier > 0 ||
+    round[0] !== callId ||
+    round.filter((id) => id === callId).length > 1
+  );
 }
 
 /**

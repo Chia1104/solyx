@@ -912,7 +912,36 @@ test("under the MAGI an order the checks refuse goes to the desk without a vote"
   );
 
   expect(vote).not.toHaveBeenCalled();
-  expect(desk.propose).toHaveBeenCalledOnce();
+  // The desk refuses it for this even where its own checks pass by then.
+  expect(desk.propose).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      refused: [{ code: RiskViolationCode.MissingReferencePrice }],
+    })
+  );
+});
+
+test("two proposals of one id in a reply cannot be told apart, so neither is made", async () => {
+  const { desk, ports } = setup();
+  const { faux, runtime, ended } = agentOn(ports);
+  const { id } = await runtime.create();
+
+  const twin = fauxToolCall(
+    AgentToolName.ProposeOrder,
+    { order, rationale: "breakout above 1000" },
+    { id: "call_0" }
+  );
+
+  faux.setResponses([
+    fauxAssistantMessage([twin, twin], { stopReason: "toolUse" }),
+    fauxAssistantMessage("Neither was made."),
+  ]);
+
+  await runtime.send(id, { text: "Buy 2330", context: "" });
+  await ended(1);
+
+  expect(desk.propose).not.toHaveBeenCalled();
+
+  await runtime.close();
 });
 
 test("a call that runs again proposes under the same id, and another call under its own", async () => {

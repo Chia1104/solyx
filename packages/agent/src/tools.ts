@@ -109,6 +109,7 @@ import type {
 import { recordsByStance, roundTrips } from "@solyx/core/review";
 import type { TradeRecord } from "@solyx/core/review";
 import { MAX_EXIT_DAYS } from "@solyx/core/risk";
+import type { RiskViolation } from "@solyx/core/risk";
 import { stanceValue } from "@solyx/core/sentiment";
 import { getSession, sessionsBetween, weekdays } from "@solyx/core/session";
 import type { MarketClosure, TradingDays } from "@solyx/core/session";
@@ -1329,13 +1330,17 @@ export function createProposeOrder({
   async function propose(
     { order, rationale }: z.infer<typeof proposeOrderParameters>,
     id: string,
-    carried?: Council
+    {
+      carried,
+      refused,
+    }: { carried?: Council; refused?: readonly RiskViolation[] } = {}
   ): Promise<ToolResult<ProposeOrderDetails>> {
     const proposal = await desk.propose({
       id,
       order: toOrderRequest(order),
       source: ProposalSource.Agent,
       rationale,
+      ...(refused && { refused }),
     });
 
     return {
@@ -1369,15 +1374,16 @@ export function createProposeOrder({
       const magi = await council?.(call.sessionId);
       const request = toOrderRequest(args.order);
 
-      // An order the checks refuse is kept as rejected without a vote, and one this call made
-      // before the app's exit cut it off is only read back.
-      if (
-        !magi ||
-        desk.list().some((made) => made.id === id) ||
-        (await desk.check(request)).length > 0
-      ) {
+      // One this call made before the app's exit cut it off is only read back.
+      if (!magi || desk.list().some((made) => made.id === id)) {
         return propose(args, id);
       }
+
+      const refused = await desk.check(request);
+
+      // Kept as rejected without a vote, and for what was found here, since the desk checks again
+      // and an order that passes by then would go on with no vote held on it.
+      if (refused.length > 0) return propose(args, id, { refused });
 
       const { tasks, seats } = await holdMotion(
         magi,
@@ -1390,7 +1396,7 @@ export function createProposeOrder({
       const voted = countMotion(answers, state);
 
       if (voted.carried) {
-        return propose(args, idOfCall(call, args), voted);
+        return propose(args, idOfCall(call, args), { carried: voted });
       }
 
       return {
