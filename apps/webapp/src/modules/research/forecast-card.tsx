@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { Chip, cn } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -185,12 +187,15 @@ export function ForecastBody({ forecast }: { forecast: Forecast }) {
 export function ForecastCard({
   symbol,
   id,
+  fallback,
 }: {
   symbol: SymbolRef;
   id: string;
+  /** Stands in until the listing's research is read with the forecast in it. */
+  fallback: ReactNode;
 }) {
   const { data } = useQuery(researchCoverageQuery(symbol));
   const forecast = data?.forecasts.find((candidate) => candidate.id === id);
 
-  return forecast ? <ForecastBody forecast={forecast} /> : null;
+  return forecast ? <ForecastBody forecast={forecast} /> : fallback;
 }

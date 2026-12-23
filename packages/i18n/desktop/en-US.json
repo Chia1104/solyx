@@ -1488,6 +1488,8 @@
     "carried": "Carried",
     "rejected": "Rejected",
     "undecided": "Undecided",
+    "deliberating": "Deliberating",
+    "held": "The MAGI are deliberating",
     "tally": "{{approved, number}} to {{rejected, number}}",
     "question": "Is each scenario more likely than its history says?",
     "personas": {
