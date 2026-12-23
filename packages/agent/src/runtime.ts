@@ -28,7 +28,12 @@ import type {
 } from "@earendil-works/pi-durable/tools";
 import * as z from "zod";
 
-import { GUARDED_TIERS, ToolTier, createToolGate } from "./approval.ts";
+import {
+  ASKING_TIERS,
+  GUARDED_TIERS,
+  ToolTier,
+  createToolGate,
+} from "./approval.ts";
 import type { ToolGuards } from "./approval.ts";
 import { AttachmentKind, MAX_TEXT_ATTACHMENT_BYTES } from "./attachment.ts";
 import type { MessageDetails, ReadAttachment } from "./attachment.ts";
@@ -207,8 +212,6 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     (sessionId) => metadata.get(sessionId)?.approvalMode ?? ApprovalMode.Ask
   );
 
-  let askEveryCall: string[] = [];
-
   // A message's context and files, from `send` to the contexts that store them with it, by the
   // turn its metadata names. Each is taken once, before the message is admitted.
   const turns = new Map<string, { context: string; attachments: string }>();
@@ -264,12 +267,11 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
       const { offered, deferred } = await options.tools(toolset.guards);
 
       toolset.use();
-      askEveryCall = toolset.askEveryCall();
 
       const tier = (name: string) => toolset.tierOf(name);
 
       return [
-        { extension: gate.checks },
+        gate.checks,
         ...contexts,
         ...(title ? [{ extension: title, tier: () => ToolTier.Read }] : []),
         ...offered.map((extension) => ({
@@ -594,7 +596,7 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
           details,
           ...(images.length > 0 && { images }),
           ...(turn.asksEveryCall && {
-            requiresApproval: { add: askEveryCall },
+            requiresApproval: { add: ASKING_TIERS },
           }),
         });
       } finally {
@@ -617,7 +619,7 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
         await instance.session(sessionId).continue({
           requestId: crypto.randomUUID(),
           configure: change,
-          ...(asksEveryCall && { requiresApproval: { add: askEveryCall } }),
+          ...(asksEveryCall && { requiresApproval: { add: ASKING_TIERS } }),
         });
       } catch (error) {
         throw error instanceof SessionBusyError ? new Error(BUSY) : error;

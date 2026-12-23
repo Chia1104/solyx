@@ -1,5 +1,6 @@
 import type { AutoApprove } from "@chia1104/motoko-core";
 import { approvedBy } from "@chia1104/motoko-pi";
+import type { AppExtension } from "@chia1104/motoko-pi";
 import type { Context } from "@earendil-works/chord/context";
 import type { JsonValue } from "@earendil-works/chord/json";
 import { defineExtension, hook, ToolTask } from "@earendil-works/pi-durable";
@@ -31,6 +32,21 @@ export type ToolTier = (typeof ToolTier)[keyof typeof ToolTier];
 
 /** The tiers the agent's policy asks about, unless the conversation bypasses it. */
 export const GUARDED_TIERS: readonly string[] = [ToolTier.Guarded];
+
+/** The tiers a run that asks every call adds to its own rule: every one that asks. */
+export const ASKING_TIERS: readonly string[] = [
+  ToolTier.Guarded,
+  ToolTier.Unasked,
+];
+
+/**
+ * Motoko refuses a rule naming a tier no tool has, and a run keeps the rule it started with while the
+ * user may switch a tool to another tier. So each asking tier always has a tool, which neither the
+ * model nor a script may call.
+ */
+const PLACEHOLDERS = new Map(
+  ASKING_TIERS.map((tier) => [`solyx_tier_${tier}`, tier])
+);
 
 /** What a check reads of the call's conversation. */
 export type CheckApi = Pick<HookApi, "conversationId" | "snapshot">;
@@ -133,8 +149,6 @@ export interface GuardedToolset {
   guards: ToolGuards;
   /** A tool's tier; one no guard named never asks. */
   tierOf(toolName: string): ToolTier;
-  /** The tiers a run that asks every call adds: every one that asks, of the tools there are. */
-  askEveryCall(): string[];
 }
 
 /**
@@ -175,6 +189,13 @@ export function createToolGate(modeOf: (sessionId: string) => ApprovalMode) {
 
   const checks: Extension = defineExtension({
     name: "solyx-checks",
+    tools: [...PLACEHOLDERS.keys()].map((name) => ({
+      name,
+      description: "Never offered.",
+      parameters: { type: "object", properties: {} },
+      callers: [],
+      execute: () => Promise.reject(new Error("Nothing may call this")),
+    })),
     hooks: [
       hook(ToolTask, {
         async beforeTool(call, api, context) {
@@ -234,8 +255,11 @@ export function createToolGate(modeOf: (sessionId: string) => ApprovalMode) {
   };
 
   return {
-    /** The hooks that run each tool's checks; offered with every toolset. */
-    checks,
+    /** The hooks that run each tool's checks, and a tool of each tier that asks; offered with every toolset. */
+    checks: {
+      extension: checks,
+      tier: (toolName) => PLACEHOLDERS.get(toolName),
+    } satisfies AppExtension,
     autoApprove,
 
     /** A toolset's guards, whose tiers and checks hold once `use` puts them in place. */
@@ -256,10 +280,6 @@ export function createToolGate(modeOf: (sessionId: string) => ApprovalMode) {
           },
         },
         tierOf: (toolName) => tools.get(toolName)?.tier ?? ToolTier.Read,
-        askEveryCall: () =>
-          [...new Set([...tools.values()].map((tool) => tool.tier))].filter(
-            (tier) => tier !== ToolTier.Read
-          ),
         use() {
           tools = named;
         },

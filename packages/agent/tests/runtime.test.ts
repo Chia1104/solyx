@@ -12,7 +12,7 @@ import type {
   Context,
   FauxResponseFactory,
 } from "@earendil-works/pi-ai";
-import { defineExtension } from "@earendil-works/pi-durable";
+import { defineExtension, section } from "@earendil-works/pi-durable";
 import type { ToolRegistration } from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { DEFAULT_IMAGE_LIMITS } from "@earendil-works/pi-durable/tools";
@@ -381,6 +381,93 @@ test("a tool the user lets run unasked asks only in a run that asks every call",
   await runtime.send(id, { text: "Again", context: "", asksEveryCall: true });
   await runtime.approve(id, await asked(id), true);
   await ended(2);
+
+  expect(quote.execute).toHaveBeenCalledTimes(2);
+
+  await runtime.close();
+});
+
+test("the tools that stand for the tiers that ask are offered to neither the model nor a script", async () => {
+  let seen: string[] | undefined;
+
+  const { runtime, faux, ended } = agentFixture({
+    tools: async () => ({
+      offered: [
+        defineExtension({
+          name: "test",
+          sections: [
+            section("seen", ({ agent }) => {
+              seen = [...agent.tools, ...agent.callable, ...agent.deferred].map(
+                ({ name }) => name
+              );
+
+              return undefined;
+            }),
+          ],
+        }),
+      ],
+      deferred: [],
+    }),
+  });
+
+  const { id } = await runtime.create();
+
+  faux.setResponses([fauxAssistantMessage("Hello.")]);
+  await runtime.send(id, { text: "Hi", context: "", asksEveryCall: true });
+  await ended();
+
+  expect(seen).toEqual([]);
+
+  await runtime.close();
+});
+
+test("a tool the user lets run unasked while a run that asks every call goes on still asks in it", async () => {
+  const quote = tool("quote");
+  let asks = true;
+
+  const { runtime, faux, view, ended, asked } = agentFixture({
+    tools: async ({ guard, unasked }) => ({
+      offered: [
+        defineExtension({
+          name: "test",
+          tools: [(asks ? guard : unasked)(quote.registration)],
+        }),
+      ],
+      deferred: [],
+    }),
+  });
+
+  const { id } = await runtime.create();
+
+  faux.setResponses([
+    fauxAssistantMessage(fauxToolCall("quote", {}), { stopReason: "toolUse" }),
+    ...callThen("quote"),
+  ]);
+
+  await runtime.send(id, { text: "Twice", context: "", asksEveryCall: true });
+
+  const first = await asked(id);
+
+  // Another conversation's run would build the tools again just so.
+  asks = false;
+  await runtime.refreshTools();
+  await runtime.approve(id, first, true);
+
+  await vi.waitFor(() =>
+    expect(view(id).items.filter((item) => item.kind === "tool")).toHaveLength(
+      2
+    )
+  );
+  await vi.waitFor(() =>
+    expect(view(id).pendingApprovals.filter((call) => call !== first)).toEqual([
+      expect.any(String),
+    ])
+  );
+
+  expect(quote.execute).toHaveBeenCalledOnce();
+
+  await runtime.approve(id, await asked(id), true);
+  await ended();
 
   expect(quote.execute).toHaveBeenCalledTimes(2);
 
