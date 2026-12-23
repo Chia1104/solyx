@@ -63,9 +63,15 @@ export function createSessionFollower(
   const cursors = new Map<string, Cursor>();
   const following = new Map<string, Following>();
 
-  /** Reads a conversation from where it was left until its newest commit, or on as it goes. */
+  /**
+   * Reads a conversation from where it was left until its newest commit, or on as it goes. One read
+   * for the first time since the app started is told from its newest run on, since those before it
+   * were told as they happened.
+   */
   async function pass(sessionId: string, entry: Following) {
     const { live, controller } = entry;
+    const known = cursors.has(sessionId);
+    let newest: { item: StreamItem; view: MotokoSessionView }[] = [];
 
     for await (const item of read(sessionId, {
       from: cursors.get(sessionId),
@@ -74,10 +80,19 @@ export function createSessionFollower(
     })) {
       entry.view = applyEvent(entry.view, item.event);
       cursors.set(sessionId, item.cursor);
-      listener(sessionId, item, entry.view);
+
+      if (known) {
+        listener(sessionId, item, entry.view);
+      } else {
+        if (item.event.type === "run:start") newest = [];
+
+        newest.push({ item, view: entry.view });
+      }
 
       if (live) entry.quietly();
     }
+
+    for (const { item, view } of newest) listener(sessionId, item, view);
   }
 
   function start(sessionId: string, wanted: boolean): Following {
