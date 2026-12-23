@@ -12,7 +12,6 @@ import { createHeadlineTools } from "@solyx/agent/headlines";
 import type { HeadlineToolsOptions } from "@solyx/agent/headlines";
 import { createHistory } from "@solyx/agent/history";
 import { createMacroTools } from "@solyx/agent/macro";
-import { createMagi } from "@solyx/agent/magi";
 import type { MagiPort } from "@solyx/agent/magi";
 import { mcpScriptExtension } from "@solyx/agent/mcp-script";
 import { createMemory } from "@solyx/agent/memory";
@@ -21,7 +20,7 @@ import type { AgentModelPick } from "@solyx/agent/providers";
 import { createQuoteTools } from "@solyx/agent/quotes";
 import type { QuoteToolsOptions } from "@solyx/agent/quotes";
 import { createAttachmentTools } from "@solyx/agent/read-attachment";
-import { createResearch } from "@solyx/agent/research";
+import { createResearch, createSubmitForecast } from "@solyx/agent/research";
 import { createAgentRuntime } from "@solyx/agent/runtime";
 import type { AgentRuntimeOptions } from "@solyx/agent/runtime";
 import type { Sandbox } from "@solyx/agent/sandbox";
@@ -38,7 +37,7 @@ import type { StrategiesPort } from "@solyx/agent/strategies";
 import { createTaskTools } from "@solyx/agent/tasks";
 import type { TaskPort } from "@solyx/agent/tasks";
 import { createThemeTools } from "@solyx/agent/themes";
-import { createTradingExtension } from "@solyx/agent/tools";
+import { createProposeOrder, createTradingExtension } from "@solyx/agent/tools";
 import { createRunTraces } from "@solyx/agent/traces";
 import { conversationTexts } from "@solyx/agent/transcript";
 import { createWatchlistTools } from "@solyx/agent/watchlist";
@@ -299,14 +298,13 @@ export function createAgentService(options: AgentServiceOptions) {
   const decisionMode = () => options.config.read().agent.decisionMode;
 
   // A unit answers on its own model where the user picked one, else on the conversation's.
-  const magi: MagiPort = async (conversationId) => {
+  const magi: MagiPort = async (sessionId) => {
     if (decisionMode() !== DecisionMode.Magi) return undefined;
 
-    return createMagi({
-      models: models.models,
+    return {
       async model(unit) {
         const session = (await runtime.sessions()).find(
-          (each) => each.id === String(conversationId)
+          (each) => each.id === sessionId
         );
 
         const { model } = await models.choice({
@@ -315,9 +313,9 @@ export function createAgentService(options: AgentServiceOptions) {
           thinking: session?.thinking ?? null,
         });
 
-        return model;
+        return { provider: model.provider, modelId: model.id };
       },
-    });
+    };
   };
 
   const trading = createTradingExtension({
@@ -331,7 +329,6 @@ export function createAgentService(options: AgentServiceOptions) {
     figures: options.macro.series,
     exchangeRate: options.macro.exchangeRate,
     desk: options.desk,
-    magi,
     links: {
       listing: symbolLink,
       overview: (place, market) => overviewLink(TAB_OF_PLACE[place], market),
@@ -382,7 +379,6 @@ export function createAgentService(options: AgentServiceOptions) {
     desk: options.research,
     fundamentals: options.fundamentals,
     marketData: options.marketData,
-    magi,
     read: conversationTexts,
   });
 
@@ -492,6 +488,10 @@ export function createAgentService(options: AgentServiceOptions) {
         deferred: [mcp.tools],
       };
     },
+    delegates: [
+      createProposeOrder({ desk: options.desk, magi }),
+      createSubmitForecast({ desk: options.research, magi }),
+    ],
     env: shell.env,
     images: createImageThreads(IMAGE_FILES),
     names: () => options.config.read().agent.titleModel,

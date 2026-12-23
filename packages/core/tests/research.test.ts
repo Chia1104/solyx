@@ -16,6 +16,7 @@ import {
   resolveCouncil,
   resolveCouncils,
 } from "../src/council.ts";
+import type { Council } from "../src/council.ts";
 import { ForecastDirection, ForecastViolationCode } from "../src/forecast.ts";
 import type { FactReader, Forecast, ForecastDraft } from "../src/forecast.ts";
 import type { MarketReturns } from "../src/market-data.ts";
@@ -29,6 +30,7 @@ import { FALSIFIER_FLOORS, ResearchDesk, WatchGap } from "../src/research.ts";
 import type {
   FalsifierCheck,
   FalsifierPass,
+  PreparedForecast,
   ResearchStore,
 } from "../src/research.ts";
 import { Stance } from "../src/sentiment.ts";
@@ -198,6 +200,31 @@ function memoryStore(): ResearchStore {
   };
 }
 
+const made = new WeakMap<ResearchDesk, number>();
+
+/** Prepares a forecast and keeps it as an agent's call does, each under an id of its own, with a vote on it between where `vote` holds one. */
+async function forecast(
+  desk: ResearchDesk,
+  { id, ...draft }: ForecastDraft & { id?: string },
+  vote?: (prepared: PreparedForecast) => Promise<Council[]>
+) {
+  const count = (made.get(desk) ?? 0) + 1;
+
+  made.set(desk, count);
+
+  const asked = { ...draft, id: id ?? `f-${count}` };
+  const prepared = await desk.prepareForecast(asked);
+
+  if (!("prepared" in prepared)) return prepared;
+
+  return desk.keepForecast(
+    asked,
+    prepared.prepared,
+    // A scenario is voted against its base rate, so a listing without them has no motion to put.
+    vote && prepared.prepared.baseRates ? await vote(prepared.prepared) : null
+  );
+}
+
 function setup() {
   const clock = { now: AT_ANCHOR };
   const bars = { daily: [ANCHOR_BAR] };
@@ -232,7 +259,6 @@ function setup() {
     fundamentals: { statements },
     onChange,
     now: () => clock.now,
-    createId: () => "f-1",
   });
 
   const cover = () =>
@@ -285,7 +311,7 @@ test("a forecast is stamped with the newest daily bar and the report it was made
 
   await cover();
 
-  expect(await desk.forecast(draft)).toEqual({
+  expect(await forecast(desk, draft)).toEqual({
     ok: true,
     forecast: {
       ...draft,
@@ -315,7 +341,7 @@ test("a proposal's basis is the report in force and the newest forecast made und
     forecast: null,
   });
 
-  await desk.forecast(draft);
+  await forecast(desk, draft);
 
   expect(desk.basis(TSMC).forecast).toEqual({
     id: "f-1",
@@ -344,7 +370,7 @@ test("a forecast keeps the base rates of its bands, from the listing's own moves
   await cover();
   bars.daily = HISTORY;
 
-  const result = await desk.forecast(draft);
+  const result = await forecast(desk, draft);
 
   // Below 1000 and from 1000 up, carried from the anchor's 1000.
   expect(result.ok && result.forecast.baseRates).toEqual([32 / 62, 30 / 62]);
@@ -358,7 +384,7 @@ test("a direction the probabilities lean away from history's is refused, and one
 
   // History puts 52% below 1000 and 48% from it up; the draft gives them 40% and 60%.
   expect(
-    await desk.forecast({
+    await forecast(desk, {
       ...draft,
       direction: ForecastDirection.Short,
       plan: null,
@@ -374,7 +400,7 @@ test("a direction the probabilities lean away from history's is refused, and one
     ],
   });
 
-  expect(await desk.forecast({ ...draft, plan: null })).toMatchObject({
+  expect(await forecast(desk, { ...draft, plan: null })).toMatchObject({
     ok: true,
     forecast: { direction: ForecastDirection.Long, plan: null },
   });
@@ -402,7 +428,7 @@ test("the horizon's history is the listing's moves of that length and where they
 test("a refused forecast keeps nothing", async () => {
   const { desk, store } = setup();
 
-  expect(await desk.forecast(draft)).toEqual({
+  expect(await forecast(desk, draft)).toEqual({
     ok: false,
     violations: [{ code: ForecastViolationCode.NoReport }],
   });
@@ -413,9 +439,9 @@ test("a session takes one forecast, and the next takes another", async () => {
   const { desk, cover, bars } = setup();
 
   await cover();
-  await desk.forecast(draft);
+  await forecast(desk, draft);
 
-  expect(await desk.forecast(draft)).toEqual({
+  expect(await forecast(desk, draft)).toEqual({
     ok: false,
     violations: [
       { code: ForecastViolationCode.AlreadyForecast, date: "2026-09-29" },
@@ -424,7 +450,7 @@ test("a session takes one forecast, and the next takes another", async () => {
 
   bars.daily = [ANCHOR_BAR, LATER_BARS[0]];
 
-  expect((await desk.forecast(draft)).ok).toBe(true);
+  expect((await forecast(desk, draft)).ok).toBe(true);
 });
 
 test("forecasting under an id again returns the forecast already made", async () => {
@@ -432,11 +458,11 @@ test("forecasting under an id again returns the forecast already made", async ()
 
   await cover();
 
-  const first = await desk.forecast({ ...draft, id: "run-1" });
+  const first = await forecast(desk, { ...draft, id: "run-1" });
 
   candles.mockClear();
 
-  expect(await desk.forecast({ ...draft, id: "run-1" })).toEqual(first);
+  expect(await forecast(desk, { ...draft, id: "run-1" })).toEqual(first);
   expect(store.forecasts()).toHaveLength(1);
   expect(candles).not.toHaveBeenCalled();
 });
@@ -445,7 +471,7 @@ test("a forecast waits for its horizon's session to take its reference, and is j
   const { desk, store, cover, clock, bars } = setup();
 
   await cover();
-  await desk.forecast(draft);
+  await forecast(desk, draft);
 
   clock.now = AFTER_HORIZON;
   // The horizon's session closed at 980, its bar built from the session's own as yet.
@@ -472,7 +498,7 @@ test("a listing without bars cannot anchor a forecast", async () => {
   await cover();
   bars.daily = [];
 
-  await expect(desk.forecast(draft)).rejects.toThrow(
+  await expect(forecast(desk, draft)).rejects.toThrow(
     "TW:2330 has no daily bars"
   );
 });
@@ -481,7 +507,7 @@ test("coverage settles a forecast once its horizon has closed, and keeps the out
   const { desk, store, cover, clock, bars, candles, onChange } = setup();
 
   await cover();
-  await desk.forecast(draft);
+  await forecast(desk, draft);
 
   expect((await desk.coverage(TSMC)).forecasts[0].outcome).toBe(null);
 
@@ -554,7 +580,7 @@ test("coverage still reads what is kept while bars are out of reach", async () =
   const { desk, cover, candles } = setup();
 
   await cover();
-  await desk.forecast(draft);
+  await forecast(desk, draft);
   candles.mockRejectedValue(new Error("No source covers TW"));
 
   expect(await desk.coverage(TSMC)).toMatchObject({
@@ -567,7 +593,7 @@ test("the track record settles every listing's forecasts", async () => {
   const { desk, cover, clock, bars } = setup();
 
   await cover();
-  await desk.forecast(draft);
+  await forecast(desk, draft);
 
   clock.now = AFTER_HORIZON;
   bars.daily = [ANCHOR_BAR, ...LATER_BARS];
@@ -583,7 +609,7 @@ test("a search names each listing's newest revision and settles the forecasts it
   const { desk, store, cover, clock, bars } = setup();
 
   await cover();
-  await desk.forecast(draft);
+  await forecast(desk, draft);
   await desk.revise({ symbol: TSMC, thesis: "Margins hold." });
 
   clock.now = AFTER_HORIZON;
@@ -612,7 +638,7 @@ test("a newer quarter makes the report stale until it is revised", async () => {
   expect(await desk.coverage(TSMC)).toMatchObject({
     newerFinancials: "2026-09-30",
   });
-  expect(await desk.forecast(draft)).toEqual({
+  expect(await forecast(desk, draft)).toEqual({
     ok: false,
     violations: [
       { code: ForecastViolationCode.ReportStale, periodEnd: "2026-09-30" },
@@ -622,7 +648,7 @@ test("a newer quarter makes the report stale until it is revised", async () => {
   await desk.revise({ symbol: TSMC, thesis: "Third-quarter margins held." });
 
   expect((await desk.coverage(TSMC)).newerFinancials).toBe(null);
-  expect((await desk.forecast(draft)).ok).toBe(true);
+  expect((await forecast(desk, draft)).ok).toBe(true);
 });
 
 test("research goes on while fundamentals are out of reach", async () => {
@@ -632,7 +658,7 @@ test("research goes on while fundamentals are out of reach", async () => {
   await cover();
 
   expect(store.report(TSMC)?.financialsThrough).toBe(null);
-  expect((await desk.forecast(draft)).ok).toBe(true);
+  expect((await forecast(desk, draft)).ok).toBe(true);
 });
 
 test("claims are read against their quotes as they are kept, and stay when the model fails", async () => {
@@ -672,7 +698,7 @@ test("claims are read against their quotes as they are kept, and stay when the m
 
   const claims = [claim("The average held.")];
 
-  expect(await desk.forecast({ ...draft, claims })).toEqual({
+  expect(await forecast(desk, { ...draft, claims })).toEqual({
     ok: false,
     violations: [
       {
@@ -682,7 +708,7 @@ test("claims are read against their quotes as they are kept, and stay when the m
       },
     ],
   });
-  expect(await desk.forecast({ ...draft, claims })).toMatchObject({
+  expect(await forecast(desk, { ...draft, claims })).toMatchObject({
     ok: true,
     forecast: { claims: [{ support: { model: "jev", supported: 0.8 } }] },
   });
@@ -881,15 +907,15 @@ test("a forecast's scenarios are put to a vote against their base rates, and it 
   await cover();
   bars.daily = HISTORY;
 
-  expect(await desk.forecast(draft, vote)).toMatchObject({
+  expect(await forecast(desk, draft, vote)).toMatchObject({
     ok: true,
     forecast: { motions },
   });
   expect(vote).toHaveBeenCalledExactlyOnceWith({
-    draft,
     anchor: { date: "2026-09-29", price: 1000 },
-    report: expect.objectContaining({ revision: 1 }),
     baseRates: [32 / 62, 30 / 62],
+    newestQuarter: "2026-06-30",
+    support: [],
     evidence: null,
   });
 });
@@ -946,7 +972,8 @@ test("the facts a forecast rests on are each read alone once it passes, and it i
   };
 
   expect(
-    await desk.forecast(
+    await forecast(
+      desk,
       { ...draft, claims: [fact("Revenue rose."), fact("The low was 990.")] },
       vote
     )
@@ -966,7 +993,7 @@ test("a fact the model cannot be reached for is left out, and a forecast none wa
       .mockResolvedValueOnce(readAs(Stance.Negative))
   );
 
-  expect(await one.desk.forecast({ ...draft, claims })).toMatchObject({
+  expect(await forecast(one.desk, { ...draft, claims })).toMatchObject({
     ok: true,
     forecast: { evidence: { facts: 1, stance: { negative: 1 } } },
   });
@@ -975,7 +1002,7 @@ test("a fact the model cannot be reached for is left out, and a forecast none wa
     vi.fn<FactReader["read"]>().mockRejectedValue(unreachable)
   );
 
-  expect(await none.desk.forecast({ ...draft, claims })).toMatchObject({
+  expect(await forecast(none.desk, { ...draft, claims })).toMatchObject({
     ok: true,
     forecast: { evidence: null },
   });
@@ -998,7 +1025,7 @@ test("a forecast is checked again once its facts are read, since the report or t
     await revised.desk.revise({ symbol: TSMC, thesis: "Margins hold." });
   });
 
-  expect(await revised.desk.forecast({ ...draft, claims })).toMatchObject({
+  expect(await forecast(revised.desk, { ...draft, claims })).toMatchObject({
     ok: true,
     forecast: { reportRevision: 2 },
   });
@@ -1015,10 +1042,10 @@ test("a forecast is checked again once its facts are read, since the report or t
   });
 
   meanwhile.mockImplementationOnce(async () => {
-    await other.forecast(draft);
+    await forecast(other, { ...draft, id: "other" });
   });
 
-  expect(await raced.desk.forecast({ ...draft, claims })).toEqual({
+  expect(await forecast(raced.desk, { ...draft, claims })).toEqual({
     ok: false,
     violations: [
       { code: ForecastViolationCode.AlreadyForecast, date: "2026-09-29" },
@@ -1027,13 +1054,46 @@ test("a forecast is checked again once its facts are read, since the report or t
   expect(raced.store.forecasts()).toHaveLength(1);
 });
 
+test("a prepared forecast is kept under the report in force, and refused once a session has gone by", async () => {
+  const { desk, store, cover, bars } = setup();
+  const asked = { ...draft, id: "waited" };
+
+  await cover();
+
+  const preparation = await desk.prepareForecast(asked);
+
+  if (!("prepared" in preparation)) throw new Error("The forecast was refused");
+
+  expect(store.forecasts()).toEqual([]);
+
+  // What is prepared is kept with a call while its vote is held, so it must come back from JSON as it was.
+  const prepared: PreparedForecast = JSON.parse(
+    JSON.stringify(preparation.prepared)
+  );
+
+  bars.daily = [ANCHOR_BAR, LATER_BARS[0]];
+  await expect(desk.keepForecast(asked, prepared, null)).rejects.toThrow(
+    "TW:2330 has a daily bar for 2026-09-30 since this forecast was made from 2026-09-29"
+  );
+  expect(store.forecasts()).toEqual([]);
+
+  bars.daily = [ANCHOR_BAR];
+  await desk.revise({ symbol: TSMC, thesis: "Margins hold." });
+
+  const kept = await desk.keepForecast(asked, prepared, null);
+
+  expect(kept).toMatchObject({ ok: true, forecast: { reportRevision: 2 } });
+  expect(await desk.keepForecast(asked, prepared, null)).toEqual(kept);
+  expect(store.forecasts()).toHaveLength(1);
+});
+
 test("no fact is read for a forecast the checks refuse, or for one that cites none", async () => {
   const read = vi.fn<FactReader["read"]>(async () => readAs(Stance.Positive));
   const { desk } = await reading(read);
 
   expect(
     (
-      await desk.forecast({
+      await forecast(desk, {
         ...draft,
         claims: [fact("Revenue rose.")],
         scenarios: draft.scenarios.map((scenario) => ({
@@ -1046,7 +1106,7 @@ test("no fact is read for a forecast the checks refuse, or for one that cites no
   ).toBe(false);
   expect(read).not.toHaveBeenCalled();
 
-  expect(await desk.forecast(draft)).toMatchObject({
+  expect(await forecast(desk, draft)).toMatchObject({
     ok: true,
     forecast: { evidence: null },
   });
@@ -1059,7 +1119,7 @@ test("a listing whose bars give its bands no base rates has no motion to put, an
 
   await cover();
 
-  expect(await desk.forecast(draft, vote)).toMatchObject({
+  expect(await forecast(desk, draft, vote)).toMatchObject({
     ok: true,
     forecast: { baseRates: null, motions: null },
   });
@@ -1072,7 +1132,7 @@ test("no vote is spent on a forecast the checks refuse", async () => {
 
   bars.daily = HISTORY;
 
-  expect((await desk.forecast(draft, vote)).ok).toBe(false);
+  expect((await forecast(desk, draft, vote)).ok).toBe(false);
   expect(vote).not.toHaveBeenCalled();
 });
 
