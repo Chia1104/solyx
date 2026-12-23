@@ -2,6 +2,7 @@ import { lstat, readdir, rm } from "node:fs/promises";
 import { basename, join, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import type { MotokoEventType } from "@chia1104/motoko-wire";
 import type { Tracer } from "@opentelemetry/api";
 import { omit, sum } from "es-toolkit";
 
@@ -45,7 +46,7 @@ import type { WatchlistPort } from "@solyx/agent/watchlist";
 import { createWebTools } from "@solyx/agent/web";
 import { ApprovalMode } from "@solyx/agent/wire";
 import type { AgentSession, AgentSessionSetup } from "@solyx/agent/wire";
-import { previewText } from "@solyx/api/agent";
+import { AgentUpdateType, previewText } from "@solyx/api/agent";
 import type { AgentScreen, AgentUpdate } from "@solyx/api/agent";
 import { OverviewTab, overviewLink } from "@solyx/api/overview-tab";
 import type { Locale, TimeZone } from "@solyx/api/settings";
@@ -71,6 +72,7 @@ import type { ThemeDesk } from "@solyx/core/theme";
 import type { WebReader, WebSearch } from "@solyx/core/web-search";
 import type { AgentStore } from "@solyx/db/agent";
 import { isErrnoError } from "@solyx/utils/error";
+import { isEnumValue } from "@solyx/utils/is";
 
 import type { Calendar } from "../calendar/calendar.ts";
 import type { Macro } from "../macro/macro.ts";
@@ -98,7 +100,6 @@ import type { McpServers } from "./mcp-servers.ts";
 import { messageContext, screenContext } from "./message-context.ts";
 import { createPdfThreads } from "./pdf-threads.ts";
 import { loginShellPath } from "./shell-path.ts";
-import { createWaitingCalls } from "./waiting-calls.ts";
 
 interface AgentServiceOptions extends AgentModelsOptions {
   /** Each run is a trace of its model requests and tool calls. */
@@ -166,7 +167,7 @@ interface AgentServiceOptions extends AgentModelsOptions {
   setup: AgentSetupSources;
   /** A run started or ended, or one of its calls began or stopped waiting for the user. */
   onActivity: () => void;
-  /** Every event of every conversation's runs, which every window shows. */
+  /** What happened in a conversation, whichever it is, that changes what a window shows elsewhere. */
   onUpdate: (update: AgentUpdate) => void;
   /** The conversations' store failed, which `storeFailed` tells from then on. */
   onStoreFailed: () => void;
@@ -189,6 +190,14 @@ const PDF_FILES = {
   cmaps: join(import.meta.dirname, "cmaps") + sep,
   worker: pathToFileURL(join(import.meta.dirname, "../worker/pdf.mjs")),
 };
+
+// What starts or ends a run, or a wait for the user.
+const ACTIVITY = new Set<MotokoEventType>([
+  "run:start",
+  "run:end",
+  "approval:request",
+  "approval:resolved",
+]);
 
 const TAB_OF_PLACE: Record<AppPlace, OverviewTab> = {
   [AppPlace.Moves]: OverviewTab.Today,
@@ -237,7 +246,9 @@ export function createAgentService(options: AgentServiceOptions) {
 
   const traces = createRunTraces(options.tracer);
 
-  const waitingCalls = createWaitingCalls();
+  // Reading the conversations opens their store and carries on the runs left in it, so what goes on
+  // in them is read only once `resume` has.
+  let resumed = false;
 
   // Set for good: only the app starting again opens the store anew.
   let storeFailed = false;
@@ -245,16 +256,17 @@ export function createAgentService(options: AgentServiceOptions) {
   // Every window hears every run, so lists and the tray follow conversations they do not show.
   const onEvent: NonNullable<AgentRuntimeOptions["onEvent"]> = (
     sessionId,
-    { event },
-    view
+    event
   ) => {
-    const update: AgentUpdate = { sessionId, event };
+    const { type } = event;
 
     traces.event(sessionId, event);
 
-    options.onUpdate(update);
+    if (isEnumValue(AgentUpdateType, type)) {
+      options.onUpdate({ sessionId, type });
+    }
 
-    if (waitingCalls.follow(sessionId, view)) options.onActivity();
+    if (ACTIVITY.has(type)) options.onActivity();
   };
 
   // A command still reaches what the sandbox leaves it, and on Windows, where it runs unsandboxed,
@@ -547,11 +559,16 @@ export function createAgentService(options: AgentServiceOptions) {
     })
     .catch((error) => options.diagnostics.report(error, "agent.convert"));
 
+  /** The conversations something may go on in: none before the app carried them on or once their store failed. */
+  const underWay = async () =>
+    resumed && !storeFailed ? runtime.sessions() : [];
+
   /** Erases the conversation, then the folder its shell commands worked in. */
   async function deleteSession(id: string) {
     await runtime.delete(id);
+    // Deleting it may stop a run whose end the runtime never tells.
+    traces.event(id, { type: "run:end", reason: "aborted" });
     await rm(workspace(id), { recursive: true, force: true });
-    waitingCalls.forget(id);
     options.onActivity();
   }
 
@@ -652,6 +669,8 @@ export function createAgentService(options: AgentServiceOptions) {
       await models.restoreServerModels();
       void models.listServerModels();
       await runtime.resume();
+      resumed = true;
+      options.onActivity();
     },
 
     sessions: () => runtime.sessions(),
@@ -748,10 +767,14 @@ export function createAgentService(options: AgentServiceOptions) {
     fileText: async (file: File) => previewText(await fileText(file, pdfs)),
 
     /** Whether a run is going in the conversation; one since deleted has none. */
-    busy: (id: string) => runtime.busy(id),
+    busy: async (id: string) =>
+      (await underWay()).some(
+        (session) => session.id === id && session.status !== "idle"
+      ),
 
     /** The conversations with a call waiting for the user to allow it. */
-    waiting: () => waitingCalls.sessions(),
+    waiting: async () =>
+      (await underWay()).filter(({ status }) => status === "awaiting_approval"),
 
     /**
      * Starts a conversation of its own for a scheduled task and sends it the task's prompt, on the

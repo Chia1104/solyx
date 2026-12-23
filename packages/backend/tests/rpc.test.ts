@@ -284,6 +284,7 @@ test("a paired device starts only conversations that ask, and its messages' runs
     createSession: async (setup) => ({
       id: "s1",
       title: "",
+      status: "idle",
       createdAt: 0,
       updatedAt: 0,
       ...setup,

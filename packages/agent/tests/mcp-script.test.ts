@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { foldEvents } from "@chia1104/motoko-wire";
+import { emptySessionView, foldEvents } from "@chia1104/motoko-wire";
 import type { ToolItem } from "@chia1104/motoko-wire";
 import {
   contentText,
@@ -143,15 +143,17 @@ async function setup(
     return id;
   }
 
-  const tools = () =>
-    foldEvents(events).items.filter(
-      (item): item is ToolItem => item.kind === "tool"
-    );
+  /** The agent's one conversation as it stands, what went on before a restart included. */
+  async function conversation() {
+    const [session] = await runtime.sessions();
+
+    return session ? runtime.view(session.id) : emptySessionView();
+  }
 
   /** The id of the script's call of `toolName` once it waits for the user. */
   async function waiting(toolName: string) {
-    const asking = () => {
-      const view = foldEvents(events);
+    const asking = async () => {
+      const view = await conversation();
 
       return view.items
         .flatMap((item) => (item.kind === "tool" && item.nestedApprovals) || [])
@@ -163,9 +165,9 @@ async function setup(
         );
     };
 
-    await vi.waitFor(() => expect(asking()).toBeDefined());
+    await vi.waitFor(async () => expect(await asking()).toBeDefined());
 
-    return asking()?.toolCallId ?? "";
+    return (await asking())?.toolCallId ?? "";
   }
 
   /** Resolves once the run has ended, with what its script returned to the model. */
@@ -174,12 +176,13 @@ async function setup(
       expect(events.at(-1)).toMatchObject({ type: "run:end" })
     );
 
-    const [script] = tools();
+    const tools = (await conversation()).items.filter(
+      (item): item is ToolItem => item.kind === "tool"
+    );
 
-    return {
-      output: script && results.get(script.toolCallId),
-      tools: tools(),
-    };
+    const [script] = tools;
+
+    return { output: script && results.get(script.toolCallId), tools };
   };
 
   return { runtime, events, offered, start, waiting, ended, close };

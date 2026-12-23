@@ -67,7 +67,7 @@ The app's backend, composed in `services.ts`. The desktop runs it in a utility p
 
 - While `tray.show` is on, the app stays open in the menu bar or system tray once its last window closes, so the clock's work goes on; off, it quits with its last window, except on macOS, where it stays in the Dock. `tray.hideDock` takes it out of the Dock only while no window is open and the icon is there to bring it back.
 - The tray module decides what the icon and the Dock show through the `Host` port, and the main process draws them. Whatever tells the windows of a change to what the menu lists tells the tray, which then reads it all afresh. A row opens the window at its place through the workspace module and never confirms an order or answers an approval itself.
-- The agent module knows which conversations have a call waiting from the views the runtime folds of the conversations something goes on in. A question outlives its run's process, so the conversations are read once as the app starts to find those still waiting.
+- The agent module knows which conversations run or have a call waiting from the status Motoko lists each with, read again at every event that starts or ends either. Listing them opens their store and carries on the runs left in it, so none counts as going on before the app has resumed them. Windows hear only that something happened in a conversation (`AgentUpdateType`), never its content; a thread follows its own conversation.
 - The inbox module reads what waits as the tray's menu reads it, and research's backlog through `ResearchDesk.backlog`. It keeps nothing of its own, since each item leaves once it is handled, and tells windows whenever a proposal, a waiting call, research or the watchlist changes.
 
 ## Markets and providers
