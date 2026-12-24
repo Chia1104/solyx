@@ -508,6 +508,11 @@ export function createAgentService(options: AgentServiceOptions) {
     env: shell.env,
     images: createImageThreads(IMAGE_FILES),
     names: () => options.config.read().agent.titleModel,
+    onNamed(sessionId) {
+      options.onUpdate({ sessionId, type: AgentUpdateType.Named });
+      // What lists the conversations that wait for the user shows their names.
+      options.onActivity();
+    },
     onEvent,
     onReport(instanceReport) {
       if (instanceReport.source === "runtime") {
