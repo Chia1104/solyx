@@ -6,6 +6,7 @@ import {
   fauxToolCall,
 } from "@earendil-works/pi-ai";
 import type { FauxResponseFactory, ToolCall } from "@earendil-works/pi-ai";
+import { section } from "@earendil-works/pi-durable";
 import type {
   ToolExecutionApi,
   ToolRegistration,
@@ -50,11 +51,16 @@ import { listedTradingDays, weekdays } from "@solyx/core/session";
 import { HOUR_MS } from "@solyx/utils/date";
 
 import { SkillSource } from "../src/skill-source.ts";
-import { createTradingExtension, describeProposal } from "../src/tools.ts";
+import {
+  createProposeOrder,
+  createTradingExtension,
+  describeProposal,
+} from "../src/tools.ts";
 import type { TradingToolPorts } from "../src/tools.ts";
 import { AgentToolName } from "../src/wire.ts";
 
 import { agentFixture } from "./fixtures/agent.ts";
+import { runDelegate } from "./fixtures/delegate.ts";
 import { LINKS } from "./fixtures/links.ts";
 
 /** What pi hands a tool after checking it against the JSON Schema. */
@@ -283,6 +289,7 @@ function sentiment(relevance: number, positive: number): SentimentScore {
 /** The agent on the trading tools, answering as `faux` scripts it. */
 function agentOn(ports: TradingToolPorts) {
   const fixture = agentFixture({
+    delegates: [createProposeOrder({ desk: ports.desk })],
     tools: async () => ({
       offered: [createTradingExtension(ports)],
       deferred: [],
@@ -830,13 +837,37 @@ test("a proposal says what the user's mandate made of it", () => {
 });
 
 test("under the MAGI a rejected proposal is never made, and a carried one keeps its votes", async () => {
-  const { desk, ports } = setup();
+  const { desk } = setup();
   const motions: string[] = [];
 
-  const verdicts = [
-    [MagiVote.Approve, MagiVote.Reject, MagiVote.Reject],
-    [MagiVote.Approve, MagiVote.Approve, MagiVote.Reject],
-  ].map((cast) =>
+  const tool = createProposeOrder({
+    desk,
+    magi: async () => ({
+      model: async () => ({ provider: "faux", modelId: "faux" }),
+    }),
+  });
+
+  /** Puts the order to units that vote as `cast` says, in their order. */
+  const put = (...cast: MagiVote[]) => {
+    const units: string[] = Object.values(MagiUnit);
+
+    return runDelegate(
+      tool,
+      { order, rationale: "breakout above 1000" },
+      ({ key, task }) => {
+        motions.push(task);
+
+        return {
+          data: {
+            vote: cast[units.indexOf(key)],
+            reason: `${key} has its reason.`,
+          },
+        };
+      }
+    );
+  };
+
+  const counted = (...cast: MagiVote[]) =>
     resolveCouncil(
       Object.values(MagiUnit).map((unit, index) => ({
         unit,
@@ -844,95 +875,167 @@ test("under the MAGI a rejected proposal is never made, and a carried one keeps 
         reason: `${unit} has its reason.`,
         model: "faux",
       }))
-    )
-  );
-
-  const [rejected, carried] = verdicts;
-
-  const { faux, runtime, ended, calls } = agentOn({
-    ...ports,
-    magi: async () => ({
-      motion: async (motion) => {
-        motions.push(motion);
-
-        return verdicts[motions.length - 1];
-      },
-      scenarios: vi.fn(),
-    }),
-  });
-
-  const { id } = await runtime.create();
-
-  const propose = () =>
-    fauxAssistantMessage(
-      fauxToolCall(AgentToolName.ProposeOrder, {
-        order,
-        rationale: "breakout above 1000",
-      }),
-      { stopReason: "toolUse" }
     );
 
+  const rejected = [MagiVote.Approve, MagiVote.Reject, MagiVote.Reject];
+  const carried = [MagiVote.Approve, MagiVote.Approve, MagiVote.Reject];
+
+  // A rejection is the vote's answer, not a failed call.
+  expect(await put(...rejected)).toEqual({
+    text: expect.stringContaining("No proposal was made"),
+    details: { council: counted(...rejected) },
+  });
+  expect(desk.propose).not.toHaveBeenCalled();
+  expect(motions[0]).toContain(
+    "put before the user an order to buy 1000 shares of TW:2330 at 1000"
+  );
+
+  expect(await put(...carried)).toEqual({
+    text: expect.stringContaining("The MAGI carried the motion, 2 to 1."),
+    details: { proposalId: "p1", council: counted(...carried) },
+  });
+  expect(desk.propose).toHaveBeenCalledOnce();
+});
+
+test("under the MAGI an order the checks refuse goes to the desk without a vote", async () => {
+  const { desk } = setup();
+  const vote = vi.fn();
+
+  desk.check.mockResolvedValue([
+    { code: RiskViolationCode.MissingReferencePrice },
+  ]);
+
+  await runDelegate(
+    createProposeOrder({
+      desk,
+      magi: async () => ({
+        model: async () => ({ provider: "faux", modelId: "faux" }),
+      }),
+    }),
+    { order, rationale: "breakout above 1000" },
+    vote
+  );
+
+  expect(vote).not.toHaveBeenCalled();
+  // The desk refuses it for this even where its own checks pass by then.
+  expect(desk.propose).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      refused: [{ code: RiskViolationCode.MissingReferencePrice }],
+    })
+  );
+});
+
+test("two proposals of one id in a reply cannot be told apart, so neither is made", async () => {
+  const { desk, ports } = setup();
+  const { faux, runtime, ended } = agentOn(ports);
+  const { id } = await runtime.create();
+
+  const twin = fauxToolCall(
+    AgentToolName.ProposeOrder,
+    { order, rationale: "breakout above 1000" },
+    { id: "call_0" }
+  );
+
   faux.setResponses([
-    propose(),
-    fauxAssistantMessage("The MAGI rejected it."),
-    propose(),
-    fauxAssistantMessage("It waits for you."),
+    fauxAssistantMessage([twin, twin], { stopReason: "toolUse" }),
+    fauxAssistantMessage("Neither was made."),
   ]);
 
   await runtime.send(id, { text: "Buy 2330", context: "" });
   await ended(1);
 
   expect(desk.propose).not.toHaveBeenCalled();
-  expect(motions[0]).toContain(
-    "put before the user an order to buy 1000 shares of TW:2330 at 1000"
-  );
-
-  await runtime.send(id, { text: "Try again", context: "" });
-  await ended(2);
-
-  expect(desk.propose).toHaveBeenCalledOnce();
-
-  // A rejection is the vote's answer, not a failed call.
-  expect(calls(id).map((call) => call.status)).toEqual(["ok", "ok"]);
-  expect(calls(id).map((call) => call.details)).toEqual([
-    { council: rejected },
-    { proposalId: "p1", council: carried },
-  ]);
 
   await runtime.close();
 });
 
-test("under the MAGI an order the checks refuse goes to the desk without a vote", async () => {
+test("a call that runs again proposes under the same id, and another call under its own", async () => {
+  const { desk } = setup();
+  const tool = createProposeOrder({ desk });
+  const args = { order, rationale: "breakout above 1000" };
+  const run = (callId: string) => runDelegate(tool, args, vi.fn(), callId);
+
+  await run("a");
+  await run("a");
+  await run("b");
+
+  const [first, again, other] = desk.propose.mock.calls.map(([{ id }]) => id);
+
+  expect(again).toBe(first);
+  expect(other).not.toBe(first);
+});
+
+test("a proposal refused for its arguments does not take the reply's one, and an earlier round's does", async () => {
   const { desk, ports } = setup();
-  const convene = vi.fn();
-
-  desk.check.mockResolvedValue([
-    { code: RiskViolationCode.MissingReferencePrice },
-  ]);
-
-  const { faux, runtime, ended } = agentOn({
-    ...ports,
-    magi: async () => ({ motion: convene, scenarios: vi.fn() }),
-  });
-
+  const { faux, runtime, ended, calls } = agentOn(ports);
   const { id } = await runtime.create();
 
-  faux.setResponses([
+  const propose = (rationale: string) =>
     fauxAssistantMessage(
-      fauxToolCall(AgentToolName.ProposeOrder, {
-        order,
-        rationale: "breakout above 1000",
-      }),
+      // A provider may give every round's call the same id.
+      fauxToolCall(
+        AgentToolName.ProposeOrder,
+        { order, rationale },
+        { id: "call_0" }
+      ),
       { stopReason: "toolUse" }
-    ),
-    fauxAssistantMessage("The checks refused it."),
+    );
+
+  faux.setResponses([
+    propose(""),
+    propose("breakout above 1000"),
+    propose("and once more"),
+    fauxAssistantMessage("One waits for you."),
   ]);
 
   await runtime.send(id, { text: "Buy 2330", context: "" });
   await ended(1);
 
-  expect(convene).not.toHaveBeenCalled();
+  // The thread shows calls of one id as one, which the last of them leaves refused.
+  expect(calls(id)).toMatchObject([
+    { error: expect.stringContaining("Only one proposal") },
+  ]);
   expect(desk.propose).toHaveBeenCalledOnce();
+  expect(desk.propose.mock.calls[0][0].rationale).toBe("breakout above 1000");
+
+  await runtime.close();
+});
+
+test("a script reaches no tool that proposes", async () => {
+  const { ports } = setup();
+  let callable: string[] = [];
+  let offered: string[] = [];
+
+  const { faux, runtime, ended } = agentFixture({
+    delegates: [createProposeOrder({ desk: ports.desk })],
+    tools: async () => ({
+      offered: [
+        createTradingExtension(ports),
+        {
+          name: "seen",
+          sections: [
+            section("seen", ({ agent }) => {
+              callable = agent.callable.map(({ name }) => name);
+              offered = agent.tools.map(({ name }) => name);
+
+              return undefined;
+            }),
+          ],
+        },
+      ],
+      deferred: [],
+    }),
+  });
+
+  const { id } = await runtime.create();
+
+  faux.setResponses([fauxAssistantMessage("ok")]);
+
+  await runtime.send(id, { text: "hi", context: "" });
+  await ended(1);
+
+  expect(offered).toContain(AgentToolName.ProposeOrder);
+  expect(callable).toEqual([]);
 
   await runtime.close();
 });

@@ -1,12 +1,12 @@
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import type { Context } from "@earendil-works/chord/context";
 import { contentText } from "@earendil-works/pi-ai";
 import type { ImageContent, UserMessage } from "@earendil-works/pi-ai";
 import type {
-  ConversationId,
   Cursor,
+  EntryId,
   EntryRecord,
+  HookApi,
   Page,
-  ToolExecutionApi,
 } from "@earendil-works/pi-durable";
 import { escape } from "es-toolkit";
 
@@ -101,28 +101,35 @@ export function readTexts(entries: readonly EntryRecord[]): string[] {
 
 const PAGE = 200;
 
-/** Every entry of a conversation, oldest first, what a compaction no longer shows the model among them. */
-async function conversationEntries(
-  api: Pick<ToolExecutionApi, "commit">,
-  conversationId: ConversationId
+/**
+ * A call's conversation, oldest first, what a compaction no longer shows the model among it; from the
+ * entry `first` where one is given.
+ */
+export async function conversationEntries(
+  api: Pick<HookApi, "entries">,
+  context: Context,
+  first?: EntryId
 ): Promise<EntryRecord[]> {
   const entries: EntryRecord[] = [];
   let cursor: Cursor | undefined;
 
   do {
-    const page: Page<EntryRecord, Cursor> = await api.commit(
-      (tx) => tx.scanEntries({ conversationId }, PAGE, cursor),
-      BACKGROUND_CONTEXT
+    const page: Page<EntryRecord, Cursor> = await api.entries(
+      { order: "ascending", ...(first !== undefined && { minEntryId: first }) },
+      PAGE,
+      cursor,
+      context
     );
 
     entries.push(...page.items);
     cursor = page.next;
   } while (cursor !== undefined);
 
-  return entries.sort((a, b) => a.id - b.id);
+  return entries;
 }
 
 /** Everything the call's conversation read, as `readTexts` gives it. */
 export const conversationTexts = async (
-  api: Pick<ToolExecutionApi, "commit" | "conversationId">
-) => readTexts(await conversationEntries(api, api.conversationId));
+  api: Pick<HookApi, "entries">,
+  context: Context
+) => readTexts(await conversationEntries(api, context));

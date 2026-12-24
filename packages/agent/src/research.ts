@@ -1,6 +1,14 @@
-import { defineExtension } from "@earendil-works/pi-durable";
-import type { Extension, ToolExecutionApi } from "@earendil-works/pi-durable";
-import { median, takeRight } from "es-toolkit";
+import { defineDelegate } from "@chia1104/motoko-core";
+import type { DelegateDefinition } from "@chia1104/motoko-core";
+import type { Context } from "@earendil-works/chord/context";
+import type { JsonRepresentation } from "@earendil-works/chord/json";
+import { ToolTask, defineExtension, hook } from "@earendil-works/pi-durable";
+import type {
+  Extension,
+  HookApi,
+  ToolHookCall,
+} from "@earendil-works/pi-durable";
+import { median, pick, takeRight } from "es-toolkit";
 import * as z from "zod";
 
 import { Interval, candleDate } from "@solyx/core/candles";
@@ -65,12 +73,16 @@ import { WatchGap } from "@solyx/core/research";
 import type {
   FalsifierCheck,
   FalsifierWatch,
+  ForecastResult,
+  PreparedForecast,
   ResearchDesk,
 } from "@solyx/core/research";
 import { regularHours } from "@solyx/core/session";
 import { errorMessage } from "@solyx/utils/error";
 import { counted, truncate } from "@solyx/utils/text";
 
+import { ToolTier } from "./approval.ts";
+import { idOfCall } from "./call-id.ts";
 import { evidenceText } from "./evidence-text.ts";
 import {
   bandText,
@@ -81,14 +93,15 @@ import {
   signed,
 } from "./figures.ts";
 import {
-  durableScenarioBox,
+  countScenarios,
   forecastMotion,
+  holdScenarios,
+  scenarioAgents,
   scenarioCouncilsText,
 } from "./magi.ts";
-import type { MagiPort } from "./magi.ts";
+import type { MagiPort, Seats } from "./magi.ts";
 import { quoteChecker } from "./provenance.ts";
 import { defineTool, eventDay, publishedTime } from "./tools.ts";
-import type { ToolOutput } from "./tools.ts";
 import { AgentToolName } from "./wire.ts";
 import type { ReviseReportDetails, SubmitForecastDetails } from "./wire.ts";
 
@@ -96,13 +109,11 @@ export interface ResearchOptions {
   desk: ResearchDesk;
   fundamentals: Fundamentals;
   marketData: Pick<MarketData, "candles">;
-  /** Puts each forecast to a vote while the user has decisions go to the MAGI. */
-  magi?: MagiPort;
   /**
    * Everything a conversation's tools returned and its user wrote, which a new quote must be the
    * words of; without it no quote is checked.
    */
-  read?: (api: ToolExecutionApi) => Promise<string[]>;
+  read?: (api: HookApi, context: Context) => Promise<string[]>;
   /** @default () => new Date() */
   now?: () => Date;
 }
@@ -776,50 +787,108 @@ async function valuationText(
   ].join("\n");
 }
 
+/** What a call would keep that quotes a source. */
+interface Quoting {
+  symbol: SymbolRef;
+  quoted: Quoted[];
+  /** What the model is told before the quotes nothing it read holds. */
+  refusal: string;
+}
+
+/** What each call that keeps quotes would keep; `undefined` for arguments its tool refuses itself. */
+const QUOTING = new Map<
+  string,
+  (args: ToolHookCall["arguments"]) => Quoting | undefined
+>([
+  [
+    AgentToolName.ReviseReport,
+    (args) => {
+      const draft = reviseParameters.safeParse(args).data;
+
+      return (
+        draft && {
+          symbol: draft.symbol,
+          quoted: [
+            ...[...(draft.drivers ?? []), ...(draft.risks ?? [])].map(
+              ({ text, quote }) => ({ about: text, quote })
+            ),
+            ...(draft.events ?? []).map(({ label, quote }) => ({
+              about: label,
+              quote,
+            })),
+          ],
+          refusal: "The report was not kept.",
+        }
+      );
+    },
+  ],
+  [
+    AgentToolName.SubmitForecast,
+    (args) => {
+      const draft = forecastParameters.safeParse(args).data;
+
+      return (
+        draft && {
+          symbol: draft.instrument,
+          quoted: draft.claims.map(({ text, quote }) => ({
+            about: text,
+            quote,
+          })),
+          refusal: "The forecast was not kept. Fix these and submit again.",
+        }
+      );
+    },
+  ],
+]);
+
+/**
+ * Refuses a report or a forecast before it is kept while a new quote in it is not the words of
+ * something its conversation read. A quote the listing's report already holds was read when it was
+ * first kept.
+ */
+const readQuotes = ({ desk, read }: Pick<ResearchOptions, "desk" | "read">) =>
+  hook(ToolTask, {
+    async beforeTool(call, api, context) {
+      const quoting = QUOTING.get(call.name)?.(call.arguments);
+
+      if (!read || !quoting) return undefined;
+
+      const report = desk.report(quoting.symbol);
+
+      const kept = new Set(
+        [
+          ...(report?.drivers ?? []),
+          ...(report?.risks ?? []),
+          ...(report?.events ?? []),
+        ].map(({ quote }) => quote)
+      );
+
+      const fresh = quoting.quoted.filter(({ quote }) => !kept.has(quote));
+
+      if (fresh.length === 0) return undefined;
+
+      const unfound = quoteChecker(await read(api, context));
+
+      const unread = fresh.flatMap((each) => {
+        const line = unfound(each.quote);
+
+        return line === undefined ? [] : [unreadQuoteText(each, line)];
+      });
+
+      return unread.length > 0
+        ? { block: [quoting.refusal, ...unread].join("\n") }
+        : undefined;
+    },
+  });
+
 /**
  * The agent's research on a listing: `get_research` to read it, `revise_report` to keep its view
- * over quarters, and `submit_forecast` to put a forecast on record, where it is frozen and later
- * scored. `get_fundamentals` reads the filed figures a report rests on. None of them reaches an
- * order, and none changes anything outside the app, so none asks.
+ * over quarters. `get_fundamentals` reads the filed figures a report rests on. None of them reaches
+ * an order, and none changes anything outside the app, so none asks.
  */
 export function createResearch(options: ResearchOptions): Extension {
   const { desk, fundamentals } = options;
   const now = options.now ?? (() => new Date());
-
-  /**
-   * Why each of `quoted` that is new cannot be kept: a quote the listing's report already holds
-   * was read when it was first kept, and any other must be the words of something this
-   * conversation read.
-   */
-  async function unreadQuotes(
-    api: ToolExecutionApi,
-    symbol: SymbolRef,
-    quoted: readonly Quoted[]
-  ): Promise<string[]> {
-    if (!options.read) return [];
-
-    const report = desk.report(symbol);
-
-    const kept = new Set(
-      [
-        ...(report?.drivers ?? []),
-        ...(report?.risks ?? []),
-        ...(report?.events ?? []),
-      ].map(({ quote }) => quote)
-    );
-
-    const fresh = quoted.filter(({ quote }) => !kept.has(quote));
-
-    if (fresh.length === 0) return [];
-
-    const unfound = quoteChecker(await options.read(api));
-
-    return fresh.flatMap((each) => {
-      const line = unfound(each.quote);
-
-      return line === undefined ? [] : [unreadQuoteText(each, line)];
-    });
-  }
 
   return defineExtension({
     name: "solyx-research",
@@ -1187,21 +1256,7 @@ export function createResearch(options: ResearchOptions): Extension {
         description:
           "Keeps a new revision of a listing's report: your view over quarters, which forecasts are then made under. Send only what changed; a part you leave out stays as the last revision had it, and every revision is kept.",
         parameters: reviseParameters,
-        async execute(draft, api) {
-          const unread = await unreadQuotes(api, draft.symbol, [
-            ...[...(draft.drivers ?? []), ...(draft.risks ?? [])].map(
-              ({ text, quote }) => ({ about: text, quote })
-            ),
-            ...(draft.events ?? []).map(({ label, quote }) => ({
-              about: label,
-              quote,
-            })),
-          ]);
-
-          if (unread.length > 0) {
-            throw new Error(`The report was not kept.\n${unread.join("\n")}`);
-          }
-
+        async execute(draft) {
           const revision = await desk.revise(draft);
 
           if (!revision.ok) {
@@ -1218,73 +1273,109 @@ export function createResearch(options: ResearchOptions): Extension {
           };
         },
       }),
-
-      defineTool({
-        name: AgentToolName.SubmitForecast,
-        // The forecast's id is kept with the call, so a call that runs again finds what it made.
-        replay: "safe",
-        description:
-          "Puts a forecast for a listing on record under its report. The app anchors it on the newest daily bar, freezes it, and scores it once its horizon's session closes: the probabilities against the band the close lands in, and the plan against the bars, with every tie counted against the plan. The bars are judged on the anchor's terms, with what goes ex, splits or is reduced inside the horizon made up for from their reference prices, so set no band or level lower for an ex-dividend day or a split. One per listing per session. It is no order and reaches no broker.",
-        parameters: forecastParameters,
-        async execute(draft, api, context): Promise<ToolOutput> {
-          const id = await api.memo(
-            "forecast-id",
-            crypto.randomUUID(),
-            context
-          );
-
-          const unread = await unreadQuotes(
-            api,
-            draft.instrument,
-            draft.claims.map(({ text, quote }) => ({ about: text, quote }))
-          );
-
-          if (unread.length > 0) {
-            throw new Error(
-              `The forecast was not kept. Fix these and submit again.\n${unread.join("\n")}`
-            );
-          }
-
-          const magi = await options.magi?.(api.conversationId);
-
-          const result = await desk.forecast(
-            { ...draft, id },
-            magi &&
-              ((motion) =>
-                magi.scenarios(
-                  forecastMotion(motion),
-                  motion.draft.scenarios.length,
-                  durableScenarioBox(api, context)
-                ))
-          );
-
-          const symbol = {
-            market: draft.instrument.market,
-            symbol: draft.instrument.symbol,
-          };
-
-          if (!result.ok) {
-            throw new Error(
-              `The forecast was not kept. Fix these and submit again.\n${result.violations
-                .map((violation) => forecastViolationText(violation, draft))
-                .join("\n")}`
-            );
-          }
-
-          const { forecast } = result;
-
-          return {
-            text: [
-              ...votedText(forecast, magi !== undefined),
-              `Kept and frozen:\n${forecastText(forecast)}`,
-            ].join("\n"),
-            details: {
-              symbol,
-              forecastId: forecast.id,
-            } satisfies SubmitForecastDetails,
-          };
-        },
-      }),
     ],
+    hooks: [readQuotes(options)],
+  });
+}
+
+export interface ForecastPorts {
+  desk: ResearchDesk;
+  /** Puts each forecast's scenarios to a vote while the user has decisions go to the MAGI. */
+  magi?: MagiPort;
+}
+
+/**
+ * `submit_forecast`, which puts a forecast on record, where it is frozen and later scored. While the
+ * user has decisions go to the MAGI, the call hands its scenarios to the units and keeps their count
+ * beside it, however they voted.
+ */
+export function createSubmitForecast({
+  desk,
+  magi: council,
+}: ForecastPorts): DelegateDefinition {
+  /** What a call that kept a forecast says, or the failure of one the desk refused. */
+  function outcome(
+    draft: ForecastDraft,
+    result: ForecastResult,
+    asked: boolean
+  ) {
+    if (!result.ok) {
+      throw new Error(
+        `The forecast was not kept. Fix these and submit again.\n${result.violations
+          .map((violation) => forecastViolationText(violation, draft))
+          .join("\n")}`
+      );
+    }
+
+    const { forecast } = result;
+
+    return {
+      text: [
+        ...votedText(forecast, asked),
+        `Kept and frozen:\n${forecastText(forecast)}`,
+      ].join("\n"),
+      details: {
+        symbol: pick(draft.instrument, ["market", "symbol"]),
+        forecastId: forecast.id,
+      } satisfies SubmitForecastDetails,
+    };
+  }
+
+  return defineDelegate({
+    name: AgentToolName.SubmitForecast,
+    tier: ToolTier.Read,
+    description:
+      "Puts a forecast for a listing on record under its report. The app anchors it on the newest daily bar, freezes it, and scores it once its horizon's session closes: the probabilities against the band the close lands in, and the plan against the bars, with every tie counted against the plan. The bars are judged on the anchor's terms, with what goes ex, splits or is reduced inside the horizon made up for from their reference prices, so set no band or level lower for an ex-dividend day or a split. One per listing per session. It is no order and reaches no broker.",
+    parameters: forecastParameters,
+    agents: scenarioAgents,
+    async start(draft, call) {
+      const asked = { ...draft, id: idOfCall(call, draft) };
+      const magi = await council?.(call.sessionId);
+      const preparation = await desk.prepareForecast(asked);
+
+      if (!("prepared" in preparation)) {
+        return outcome(draft, preparation, magi !== undefined);
+      }
+
+      const { prepared, report } = preparation;
+
+      // A scenario is voted against its base rate, so a listing without them has no motion to put.
+      if (!magi || !prepared.baseRates) {
+        return outcome(
+          draft,
+          await desk.keepForecast(asked, prepared, null),
+          magi !== undefined
+        );
+      }
+
+      const { tasks, seats } = await holdScenarios(
+        magi,
+        forecastMotion({
+          draft,
+          report,
+          anchor: prepared.anchor,
+          evidence: prepared.evidence,
+          baseRates: prepared.baseRates,
+        })
+      );
+
+      const state: JsonRepresentation<{
+        prepared: PreparedForecast;
+        seats: Seats;
+      }> = { prepared, seats };
+
+      return { tasks, state };
+    },
+    async finish(draft, { answers, state }, call) {
+      return outcome(
+        draft,
+        await desk.keepForecast(
+          { ...draft, id: idOfCall(call, draft) },
+          state.prepared,
+          countScenarios(answers, state.seats, draft.scenarios.length)
+        ),
+        true
+      );
+    },
   });
 }

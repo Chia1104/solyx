@@ -66,7 +66,7 @@ import { createAgentRuntime } from "../src/runtime.ts";
 import { createScriptRunner } from "../src/script-runner.ts";
 import type { ScriptRunner } from "../src/script-runner.ts";
 import { loadSkillCatalog } from "../src/skills.ts";
-import { createTradingExtension } from "../src/tools.ts";
+import { createProposeOrder, createTradingExtension } from "../src/tools.ts";
 import { AgentToolName, runAnalysisDetailsSchema } from "../src/wire.ts";
 
 import { BACKTEST_REQUESTS, ENGINE_RUBRIC } from "./backtest-requests.ts";
@@ -468,6 +468,7 @@ async function runRequest(request: BacktestRequest): Promise<Run> {
     models: catalog.models,
     model: async () => ({ model, thinking }),
     tools: async () => ({ offered: [trading, analysis], deferred: [] }),
+    delegates: [createProposeOrder({ desk })],
     onEvent(_sessionId, { event }) {
       events.push(event);
 
