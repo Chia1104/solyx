@@ -6,6 +6,7 @@
   "exports": {
     "./agent": "./src/agent.ts",
     "./cache": "./src/cache.ts",
+    "./database-file": "./src/database-file.ts",
     "./memory": "./src/memory.ts",
     "./news": "./src/news.ts",
     "./research": "./src/research.ts",

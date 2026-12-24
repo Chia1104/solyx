@@ -14,8 +14,13 @@ import * as z from "zod";
 import { isErrnoError } from "@solyx/utils/error";
 import { readJsonSync } from "@solyx/utils/server";
 
-import { backupPlaces } from "./backup-places.ts";
-import type { DataFolders } from "./backup-places.ts";
+import {
+  CONVERSION_PROGRESS,
+  OLD_AGENT_DATABASE,
+  backupPlaces,
+  databasePlace,
+} from "./backup-places.ts";
+import type { BackupPlace, DataFolders } from "./backup-places.ts";
 
 // A database in WAL mode keeps these beside it, which belong to the file they were written for.
 const SIDE_FILES = ["-wal", "-shm"];
@@ -92,6 +97,20 @@ function move(from: string, to: string) {
   }
 }
 
+/**
+ * The places a restore clears: a backup's, the old conversations a backup from before Motoko holds
+ * in place of the new, and the note of how far converting them got, which would otherwise have the
+ * restored ones passed by.
+ */
+const restorePlaces = (folders: DataFolders): BackupPlace[] => [
+  ...backupPlaces(folders),
+  databasePlace(folders, OLD_AGENT_DATABASE),
+  {
+    part: CONVERSION_PROGRESS,
+    path: join(folders.dataDir, CONVERSION_PROGRESS),
+  },
+];
+
 /** A restore whose files could not all be put in place, so the app must not start on them. */
 export class RestoreFailure extends Error {
   /** The folder that holds the restore, for the user to find. */
@@ -116,7 +135,7 @@ export function takeRestore(folders: DataFolders): StagedRestore | null {
   const paths = restorePaths(folders.dataDir);
 
   if (readMarker(paths.pending)) {
-    const places = backupPlaces(folders);
+    const places = restorePlaces(folders);
 
     try {
       if (!existsSync(paths.cleared)) {
