@@ -367,6 +367,27 @@ test("a call that cannot run fails before the user is asked", async () => {
   await runtime.close();
 });
 
+test("a memory forgotten while its rewrite waits for the user is not saved again", async () => {
+  const { store, calls, ended, start, runtime } = setup();
+
+  store.save(note("lot-size"), NOW.getTime());
+
+  const id = await start(ApprovalMode.Ask, [
+    AgentToolName.Remember,
+    { id: "lot-size", kind: MemoryKind.Note, description: "Rewrite" },
+  ]);
+
+  await vi.waitFor(() => expect(calls()[0]?.status).toBe("awaiting_approval"));
+  store.forget("lot-size");
+  await runtime.approve(id, calls()[0].toolCallId, true);
+  await ended();
+
+  expect(calls()[0].error).toContain("No memory has the id lot-size");
+  expect(store.list()).toEqual([]);
+
+  await runtime.close();
+});
+
 test("recall reads memories by id and by search, and says which are gone", async () => {
   const store = fakeStore();
 

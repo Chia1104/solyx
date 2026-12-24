@@ -162,6 +162,15 @@ export function createThemeTools({
     },
   });
 
+  /** Refuses to rewrite a theme that is gone, which the user may remove while the call waits for them. */
+  function checkKept(id: string | undefined) {
+    if (id !== undefined && !desk.list().some(({ theme }) => theme.id === id)) {
+      throw new Error(
+        `No theme has the id ${id}; leave the id out to keep a new one`
+      );
+    }
+  }
+
   const saveTheme = defineTool({
     name: AgentToolName.SaveTheme,
     // A new theme's id is kept with the call, so a call that runs again writes the same theme.
@@ -170,6 +179,8 @@ export function createThemeTools({
       "Keeps a theme for the app to watch, or writes one again whole under its id, once the user allows it. The user sees exactly what you pass, so write it for them too. From then on the app searches its queries for news once a day and reads what it finds against its signposts.",
     parameters: saveThemeArgumentsSchema,
     async execute({ id, ...draft }, api, context) {
+      checkKept(id);
+
       const theme = desk.save(
         draft,
         id ??
@@ -192,16 +203,9 @@ export function createThemeTools({
           getThemes,
           searchTheme,
           guard(saveTheme, {
-            first: checkFirst(saveThemeArgumentsSchema, ({ id }) => {
-              if (
-                id !== undefined &&
-                !desk.list().some(({ theme }) => theme.id === id)
-              ) {
-                throw new Error(
-                  `No theme has the id ${id}; leave the id out to keep a new one`
-                );
-              }
-            }),
+            first: checkFirst(saveThemeArgumentsSchema, ({ id }) =>
+              checkKept(id)
+            ),
           }),
         ],
       }),

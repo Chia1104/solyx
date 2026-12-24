@@ -115,6 +115,15 @@ export function createMemory(options: MemoryOptions) {
 
   const missing = (id: string) => store.read([id]).length === 0;
 
+  /** Refuses to rewrite a memory that is gone, which the user may forget while the call waits for them. */
+  function checkKept(id: string | undefined) {
+    if (id !== undefined && missing(id)) {
+      throw new Error(
+        `No memory has the id ${id}; leave the id out to save a new one`
+      );
+    }
+  }
+
   /** A short id no memory has. */
   function unusedId() {
     let id: string;
@@ -269,6 +278,8 @@ export function createMemory(options: MemoryOptions) {
       "Saves a memory for later conversations, or rewrites one whole under its id. A new note waits for the user where they set the conversation to ask first; a rewrite and a profile or feedback memory wait unless they let every call run. They read exactly what you pass, there and in the app, so write it for them too.",
     parameters: rememberArgumentsSchema,
     async execute({ id, kind, listing, description, body }, api, context) {
+      checkKept(id);
+
       const saved = store.save(
         {
           id: id ?? (await api.memo("memory-id", unusedId(), context)),
@@ -326,11 +337,7 @@ export function createMemory(options: MemoryOptions) {
             first: checkFirst(
               rememberArgumentsSchema,
               async ({ id, distinct, ...draft }) => {
-                if (id !== undefined && missing(id)) {
-                  throw new Error(
-                    `No memory has the id ${id}; leave the id out to save a new one`
-                  );
-                }
+                checkKept(id);
 
                 if (id !== undefined || distinct) return;
 
