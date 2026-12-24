@@ -128,7 +128,7 @@ export function subscriptionOf(
  */
 export const DEFAULT_MODEL: Partial<Record<AgentProvider, string>> = {
   anthropic: "claude-fable-5-1",
-  "ant-ling": "Ring-2.6-1T",
+  "ant-ling": "Ling-3.2-flash",
   baseten: "zai-org/GLM-5.2",
   cerebras: "gpt-oss-120b",
   deepseek: "deepseek-v4-pro",
@@ -146,7 +146,7 @@ export const DEFAULT_MODEL: Partial<Record<AgentProvider, string>> = {
   "moonshotai-cn": "kimi-k2.6",
   nvidia: "nvidia/nemotron-3-ultra-550b-a55b",
   openai: "gpt-6.1-sol",
-  opencode: "kimi-k2.6",
+  opencode: "kimi-k3.1-pro",
   "opencode-go": "kimi-k3",
   openrouter: "anthropic/claude-fable-5.1",
   "qwen-token-plan": "qwen3.7-max",

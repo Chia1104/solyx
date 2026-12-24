@@ -6,7 +6,7 @@ import {
   defineExtension,
   defineTask,
   hook,
-  runEndTask,
+  hookTask,
 } from "@earendil-works/pi-durable";
 import type {
   ConversationId,
@@ -176,7 +176,7 @@ export function titleExtension(keeper: TitleKeeper): Extension {
           const input: TitleInput = { first: run.first, answer: run.answer };
 
           return {
-            tasks: [runEndTask(TitleTask, input)],
+            tasks: [hookTask(TitleTask, input)],
           };
         },
       }),

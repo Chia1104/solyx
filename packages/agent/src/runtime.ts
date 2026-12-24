@@ -940,7 +940,7 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
 
     try {
       await conversation.commit(async (tx) => {
-        await conversation.submit(tx, draft);
+        await conversation.admit(tx, draft);
         await configureModel(tx, conversation.id, choice);
         await toolset.offer(tx, conversation.id);
 

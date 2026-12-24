@@ -1,6 +1,9 @@
 import { defineExtension, section } from "@earendil-works/pi-durable";
-import type { Extension, ToolRegistration } from "@earendil-works/pi-durable";
-import type { CodemodeNamespace } from "@earendil-works/pi-durable/codemode";
+import type {
+  Extension,
+  ToolNamespace,
+  ToolRegistration,
+} from "@earendil-works/pi-durable";
 import { createToolSearchTool } from "@earendil-works/pi-durable/tool-search";
 import {
   McpAuthRequiredError,
@@ -118,10 +121,11 @@ const mcpArgumentsSchema = z.record(z.string(), z.json());
 export interface McpExtensions {
   /** `tool_search` and the list of servers, offered in every request. */
   search: Extension;
-  /** Every server's tools, offered once `tool_search` loads them; a script calls them unloaded. */
+  /**
+   * Every server's tools, offered once `tool_search` loads them; a script calls them unloaded,
+   * each server's as the namespace it finds them in.
+   */
   tools: Extension;
-  /** The servers with tools to call, each as the group a script finds its tools in. */
-  namespaces: CodemodeNamespace[];
 }
 
 /** A connected server as the prompt lists it. */
@@ -639,9 +643,9 @@ export function createMcpHub(options: McpHubOptions) {
 
     /**
      * Every connected server's tools under their policies, as `tools`, which wait for the agent to
-     * load them, `search`, which lists the servers and finds and loads their tools, and
-     * `namespaces`, the servers as a script groups those tools. A call cut off by the app exiting
-     * runs again only for a tool that may run without asking, which its server marks read-only.
+     * load them, and `search`, which lists the servers and finds and loads their tools. A call cut
+     * off by the app exiting runs again only for a tool that may run without asking, which its
+     * server marks read-only.
      */
     extensions({ policies, guard, unasked }: McpToolOptions): McpExtensions {
       const tools: ToolRegistration[] = [];
@@ -656,6 +660,14 @@ export function createMcpHub(options: McpHubOptions) {
         }
 
         const before = tools.length;
+
+        const summary =
+          configOf(connection.entry)?.description ??
+          client.serverInfo?.title ??
+          client.serverInfo?.name ??
+          "";
+
+        const namespace: ToolNamespace = { name: server, description: summary };
 
         for (const tool of connection.tools) {
           const readOnly = tool.annotations?.readOnlyHint === true;
@@ -676,6 +688,7 @@ export function createMcpHub(options: McpHubOptions) {
 
           const registration: ToolRegistration = {
             name,
+            namespace,
             description: `${tool.description ?? tool.title ?? tool.name}\n(A tool from the ${server} MCP server.)`,
             // Providers require an object schema, and some reject one without properties.
             parameters: {
@@ -724,11 +737,7 @@ export function createMcpHub(options: McpHubOptions) {
         if (tools.length > before) {
           servers.push({
             name: server,
-            summary:
-              configOf(connection.entry)?.description ??
-              client.serverInfo?.title ??
-              client.serverInfo?.name ??
-              "",
+            summary,
             tools: tools.length - before,
           });
         }
@@ -748,11 +757,6 @@ export function createMcpHub(options: McpHubOptions) {
           ],
         }),
         tools: defineExtension({ name: "mcp", tools }),
-        namespaces: servers.map(({ name, summary }) => ({
-          name,
-          ...(summary && { description: summary }),
-          prefix: toolName(name, ""),
-        })),
       };
     },
 
