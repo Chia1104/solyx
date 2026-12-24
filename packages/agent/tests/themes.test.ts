@@ -2,10 +2,7 @@ import type { Context } from "@earendil-works/chord/context";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { JsonValue } from "@earendil-works/chord/json";
 import { contentText } from "@earendil-works/pi-ai";
-import type {
-  ToolExecutionApi,
-  ToolRegistration,
-} from "@earendil-works/pi-durable";
+import type { ToolExecutionApi } from "@earendil-works/pi-durable";
 import { expect, test, vi } from "vite-plus/test";
 
 import { Market } from "@solyx/core/market";
@@ -22,7 +19,8 @@ import { MINUTE_MS, HOUR_MS } from "@solyx/utils/date";
 import { createThemeTools } from "../src/themes.ts";
 import { AgentToolName } from "../src/wire.ts";
 
-type ToolArguments = Parameters<ToolRegistration["execute"]>[0];
+import { callTool } from "./fixtures/tool.ts";
+import type { ToolArguments } from "./fixtures/tool.ts";
 
 const AT = Date.parse("2026-10-10T09:00:00+08:00");
 
@@ -111,11 +109,9 @@ function setup() {
     ]);
   });
 
-  const { tools = [] } = createThemeTools({
-    desk,
-    search,
-    now: () => clock.now,
-  }).extension((tool, checks) => ({
+  const themes = createThemeTools({ desk, search, now: () => clock.now });
+
+  const { tools = [] } = themes.extension((tool, checks) => ({
     ...tool,
     async execute(params, toolApi, context) {
       const answer = await checks?.first?.(params, toolApi, context);
@@ -129,6 +125,10 @@ function setup() {
   }));
 
   async function run(name: AgentToolName, params: ToolArguments) {
+    if (name !== AgentToolName.SaveTheme) {
+      return callTool(themes.tools, name, params);
+    }
+
     const tool = tools.find((candidate) => candidate.name === name);
 
     if (!tool) throw new Error(`No tool ${name}`);

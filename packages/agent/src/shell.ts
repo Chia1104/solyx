@@ -118,16 +118,13 @@ export function createShell(options: ShellOptions) {
   };
 
   /** In a conversation set to auto, a command runs unasked only when every risk is unlikely. */
-  const harmless: AutoCheck = async (args, _api, context) => {
+  const harmless: AutoCheck = async ({ args, signal }) => {
     const command = bashArgumentsSchema.safeParse(args).data?.command;
 
     if (command === undefined) return false;
 
     const risks = Object.values(
-      (await options.judge(
-        { command, shell: SHELL_NAME },
-        context.abortSignal
-      )) ?? {}
+      (await options.judge({ command, shell: SHELL_NAME }, signal)) ?? {}
     );
 
     return risks.length > 0 && risks.every((risk) => risk < AUTO_THRESHOLD);

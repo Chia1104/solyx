@@ -2,10 +2,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { defineTool } from "@chia1104/motoko-core";
 import {
   fauxAssistantMessage,
   fauxProvider,
   fauxToolCall,
+  getCurrentTools,
 } from "@earendil-works/pi-ai";
 import type {
   AssistantMessage,
@@ -20,7 +22,7 @@ import type { ImageProcessor } from "@earendil-works/pi-durable/tools";
 import { expect, onTestFinished, test, vi } from "vite-plus/test";
 import * as z from "zod";
 
-import { checkFirst } from "../src/approval.ts";
+import { ToolTier, checkFirst } from "../src/approval.ts";
 import type { AutoCheck, ToolGuards } from "../src/approval.ts";
 import { AttachmentImageType, AttachmentKind } from "../src/attachment.ts";
 import { AgentThinking } from "../src/providers.ts";
@@ -110,6 +112,51 @@ test("a run answers through the host's tools, and its message keeps the app's co
     title: "What do I watch?",
     approvalMode: ApprovalMode.Ask,
   });
+
+  await runtime.close();
+});
+
+test("a run goes without the tools withheld as it starts, and one that starts later has them again", async () => {
+  const search = defineTool({
+    name: "search",
+    tier: ToolTier.Read,
+    description: "search",
+    parameters: z.object({}),
+    execute: async () => ({ text: "Nothing found." }),
+  });
+
+  const { requests, respond } = recording();
+  let withheld = ["search"];
+
+  const { runtime, faux, ended } = agentFixture({
+    tools: [search],
+    withheld: async () => withheld,
+  });
+
+  const { id } = await runtime.create();
+
+  faux.setResponses([
+    respond(fauxAssistantMessage("Without.")),
+    respond(fauxAssistantMessage("With.")),
+    respond(fauxAssistantMessage("Without again.")),
+  ]);
+
+  await runtime.send(id, { text: "Search", context: "" });
+  await ended();
+
+  withheld = [];
+  await runtime.send(id, { text: "Again", context: "" });
+  await ended(2);
+
+  withheld = ["search"];
+  await runtime.send(id, { text: "Once more", context: "" });
+  await ended(3);
+
+  expect(
+    requests.map(({ messages }) =>
+      getCurrentTools(messages).map(({ name }) => name)
+    )
+  ).toEqual([[], ["search"], []]);
 
   await runtime.close();
 });
@@ -211,7 +258,7 @@ test("a conversation set to bypass runs guarded calls unasked, but a message tha
 
 test("in a conversation set to auto, a call runs unasked once its tool's check says so", async () => {
   const harmless = vi.fn<AutoCheck>(
-    async (args) => z.object({ key: z.string() }).parse(args).key === "safe"
+    async ({ args }) => z.object({ key: z.string() }).parse(args).key === "safe"
   );
 
   const { runtime, faux, view, ended, asked, remove } = guarded({

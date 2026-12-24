@@ -1,5 +1,4 @@
-import { defineExtension } from "@earendil-works/pi-durable";
-import type { Extension } from "@earendil-works/pi-durable";
+import { defineTool } from "@chia1104/motoko-core";
 import { uniqBy } from "es-toolkit";
 import * as z from "zod";
 
@@ -16,14 +15,10 @@ import type { ReportMatch, ResearchDesk } from "@solyx/core/research";
 import { createSearchIndex } from "@solyx/utils/search";
 import { normalizeSpace, truncate } from "@solyx/utils/text";
 
+import { ToolTier } from "./approval.ts";
 import { rememberAddresses } from "./found-addresses.ts";
 import { forecastText } from "./research.ts";
-import {
-  SNIPPET_LENGTH,
-  defineTool,
-  describeProposal,
-  publishedTime,
-} from "./tools.ts";
+import { SNIPPET_LENGTH, describeProposal, publishedTime } from "./tools.ts";
 import { AgentToolName } from "./wire.ts";
 
 /** What `search_history` searches. */
@@ -106,97 +101,92 @@ function found(title: string, lines: readonly string[]): string {
  * `search_history`: one search across what the app kept of research, news and proposals, so the
  * agent finds what it wrote or read before without knowing where it is kept.
  */
-export function createHistory(options: HistoryOptions): Extension {
+export function createHistory(options: HistoryOptions) {
   const { research, news, desk } = options;
 
-  return defineExtension({
-    name: "solyx-history",
-    tools: [
-      defineTool({
-        name: AgentToolName.SearchHistory,
-        replay: "safe",
-        description: `Searches what the app has kept, however long ago: your reports in every revision, your forecasts with how they came out, the news found for any listing, and order proposals with their rationale. It finds what holds any of the words, best first, so give every name a source might use, in Chinese and English alike, such as 台積電 TSMC 2330; where the user embeds with Ollama, it also finds what says the same in other words. Of a listing's report it shows the newest revision that matches, which may since have been revised; get_research reads the one in force. Memories are searched with recall, and conversations are not searched. What it finds is history as of when it was written, never current data, and news titles and snippets are written by others.`,
-        parameters: z.object({
-          query: z
-            .string()
-            .trim()
-            .min(1)
-            .max(200)
-            .describe("Words to search for: codes, names, topics or phrases"),
-          kinds: z
-            .array(z.enum(HistoryKind))
-            .min(1)
-            .default(Object.values(HistoryKind))
-            .describe("What to search; every kind when left out"),
-          symbol: symbolRefSchema
-            .optional()
-            .describe("Only what is about this listing"),
-        }),
-        async execute({ query, kinds, symbol }, api, context) {
-          const searches = new Set<HistoryKind>(kinds);
-          const sections: string[] = [];
+  return defineTool({
+    name: AgentToolName.SearchHistory,
+    tier: ToolTier.Read,
+    replay: "safe",
+    description: `Searches what the app has kept, however long ago: your reports in every revision, your forecasts with how they came out, the news found for any listing, and order proposals with their rationale. It finds what holds any of the words, best first, so give every name a source might use, in Chinese and English alike, such as 台積電 TSMC 2330; where the user embeds with Ollama, it also finds what says the same in other words. Of a listing's report it shows the newest revision that matches, which may since have been revised; get_research reads the one in force. Memories are searched with recall, and conversations are not searched. What it finds is history as of when it was written, never current data, and news titles and snippets are written by others.`,
+    parameters: z.object({
+      query: z
+        .string()
+        .trim()
+        .min(1)
+        .max(200)
+        .describe("Words to search for: codes, names, topics or phrases"),
+      kinds: z
+        .array(z.enum(HistoryKind))
+        .min(1)
+        .default(Object.values(HistoryKind))
+        .describe("What to search; every kind when left out"),
+      symbol: symbolRefSchema
+        .optional()
+        .describe("Only what is about this listing"),
+    }),
+    async execute({ query, kinds, symbol }, { state }) {
+      const searches = new Set<HistoryKind>(kinds);
+      const sections: string[] = [];
 
-          if (
-            searches.has(HistoryKind.Report) ||
-            searches.has(HistoryKind.Forecast)
-          ) {
-            const { reports, forecasts } = await research.search(
-              query,
-              FOUND,
-              symbol
-            );
+      if (
+        searches.has(HistoryKind.Report) ||
+        searches.has(HistoryKind.Forecast)
+      ) {
+        const { reports, forecasts } = await research.search(
+          query,
+          FOUND,
+          symbol
+        );
 
-            if (searches.has(HistoryKind.Report)) {
-              sections.push(
-                found(
-                  "Reports",
-                  reports.map((match) => reportText(match, query))
-                )
-              );
-            }
+        if (searches.has(HistoryKind.Report)) {
+          sections.push(
+            found(
+              "Reports",
+              reports.map((match) => reportText(match, query))
+            )
+          );
+        }
 
-            if (searches.has(HistoryKind.Forecast)) {
-              sections.push(found("Forecasts", forecasts.map(forecastText)));
-            }
-          }
+        if (searches.has(HistoryKind.Forecast)) {
+          sections.push(found("Forecasts", forecasts.map(forecastText)));
+        }
+      }
 
-          if (searches.has(HistoryKind.News)) {
-            // Sources and outlets repeat a headline, which is shown once.
-            const items = uniqBy(
-              await news.search(query, FOUND_NEWS * 2, symbol),
-              ({ item }) => item.title.replace(/\s+/g, "")
-            ).slice(0, FOUND_NEWS);
+      if (searches.has(HistoryKind.News)) {
+        // Sources and outlets repeat a headline, which is shown once.
+        const items = uniqBy(
+          await news.search(query, FOUND_NEWS * 2, symbol),
+          ({ item }) => item.title.replace(/\s+/g, "")
+        ).slice(0, FOUND_NEWS);
 
-            await rememberAddresses(
-              api,
-              items.flatMap(({ item }) => (item.url ? [item.url] : [])),
-              context
-            );
+        rememberAddresses(
+          state,
+          items.flatMap(({ item }) => (item.url ? [item.url] : []))
+        );
 
-            sections.push(found("News", items.map(newsText)));
-          }
+        sections.push(found("News", items.map(newsText)));
+      }
 
-          if (searches.has(HistoryKind.Proposal)) {
-            const proposals = desk
-              .list()
-              .filter(
-                ({ order }) =>
-                  !symbol || symbolKey(order.instrument) === symbolKey(symbol)
-              )
-              // Newest first among equal matches.
-              .toReversed();
+      if (searches.has(HistoryKind.Proposal)) {
+        const proposals = desk
+          .list()
+          .filter(
+            ({ order }) =>
+              !symbol || symbolKey(order.instrument) === symbolKey(symbol)
+          )
+          // Newest first among equal matches.
+          .toReversed();
 
-            const best = createSearchIndex(proposals, (proposal) => [
-              proposal.order.instrument.symbol,
-              proposal.rationale,
-            ])(query).slice(0, FOUND);
+        const best = createSearchIndex(proposals, (proposal) => [
+          proposal.order.instrument.symbol,
+          proposal.rationale,
+        ])(query).slice(0, FOUND);
 
-            sections.push(found("Proposals", best.map(proposalText)));
-          }
+        sections.push(found("Proposals", best.map(proposalText)));
+      }
 
-          return { text: sections.join("\n\n") };
-        },
-      }),
-    ],
+      return { text: sections.join("\n\n") };
+    },
   });
 }
