@@ -179,11 +179,11 @@ ignoredOptionalDependencies:
 overrides:
   vite@*: "catalog:"
   "@opentelemetry/api": "catalog:otel"
-  "@chia1104/motoko-client": "file:../motoko-tgz/3204bf5/chia1104-motoko-client-0.1.0.tgz"
-  "@chia1104/motoko-core": "file:../motoko-tgz/3204bf5/chia1104-motoko-core-0.1.0.tgz"
-  "@chia1104/motoko-node": "file:../motoko-tgz/3204bf5/chia1104-motoko-node-0.1.0.tgz"
-  "@chia1104/motoko-pi": "file:../motoko-tgz/3204bf5/chia1104-motoko-pi-0.1.0.tgz"
-  "@chia1104/motoko-wire": "file:../motoko-tgz/3204bf5/chia1104-motoko-wire-0.1.0.tgz"
+  "@chia1104/motoko-client": "file:../motoko-tgz/5632246/chia1104-motoko-client-0.1.0.tgz"
+  "@chia1104/motoko-core": "file:../motoko-tgz/5632246/chia1104-motoko-core-0.1.0.tgz"
+  "@chia1104/motoko-node": "file:../motoko-tgz/5632246/chia1104-motoko-node-0.1.0.tgz"
+  "@chia1104/motoko-pi": "file:../motoko-tgz/5632246/chia1104-motoko-pi-0.1.0.tgz"
+  "@chia1104/motoko-wire": "file:../motoko-tgz/5632246/chia1104-motoko-wire-0.1.0.tgz"
 # Chord names the one ws release its own servers were tested on, and Solyx starts none of them:
 # the agent takes only Chord's types, and the backend's edge runs on the ws of the server catalog.
 peerDependencyRules:

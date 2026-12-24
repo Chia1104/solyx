@@ -122,7 +122,7 @@ function setup({
   if (box) closers.push(box.close);
 
   const { runtime, faux, events, ended } = agentFixture({
-    tools: async ({ guard }) => ({
+    extensions: async ({ guard }) => ({
       offered: on() ? [shell.extension(guard)] : [],
       deferred: [],
     }),
