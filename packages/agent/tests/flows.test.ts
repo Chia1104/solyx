@@ -1,9 +1,3 @@
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { contentText } from "@earendil-works/pi-ai";
-import type {
-  ToolExecutionApi,
-  ToolRegistration,
-} from "@earendil-works/pi-durable";
 import { expect, test, vi } from "vite-plus/test";
 
 import { Investor } from "@solyx/core/flows";
@@ -12,6 +6,9 @@ import { Market } from "@solyx/core/market";
 
 import { createFlowTools } from "../src/flows.ts";
 import { AgentToolName } from "../src/wire.ts";
+
+import { callTool } from "./fixtures/tool.ts";
+import type { ToolArguments } from "./fixtures/tool.ts";
 
 // 2026-10-09 10:00 in Taipei.
 const NOW = new Date("2026-10-09T02:00:00Z");
@@ -116,23 +113,16 @@ function setup() {
     market: vi.fn<Flows["market"]>(async () => MARKET),
   };
 
-  const [tool] = createFlowTools({ flows, now: () => NOW }).tools ?? [];
+  const tools = createFlowTools({ flows, now: () => NOW });
 
-  const run = async (params: Parameters<ToolRegistration["execute"]>[0]) => {
-    // SAFETY: get_flows never uses its call's api.
-    const api = {} as ToolExecutionApi;
-    const result = await tool.execute(params, api, BACKGROUND_CONTEXT);
+  const run = (params: ToolArguments) =>
+    callTool(tools, AgentToolName.GetFlows, params);
 
-    return { text: contentText(result.output ?? []), details: result.details };
-  };
-
-  return { tool, run, flows };
+  return { run, flows };
 }
 
 test("reads a listing's flows in lots and the market's in millions, as the app computed them", async () => {
-  const { tool, run, flows } = setup();
-
-  expect(tool.name).toBe(AgentToolName.GetFlows);
+  const { run, flows } = setup();
 
   const { text, details } = await run({ symbol: TSMC });
 

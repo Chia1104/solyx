@@ -80,7 +80,7 @@ async function setup(
 
   const { runtime, faux, events } = agentFixture({
     host: memoryHost(storage),
-    async tools(guards) {
+    async extensions(guards) {
       const mcp = hub.extensions({ policies, ...guards });
 
       return {

@@ -1,9 +1,3 @@
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { contentText } from "@earendil-works/pi-ai";
-import type {
-  ToolExecutionApi,
-  ToolRegistration,
-} from "@earendil-works/pi-durable";
 import { expect, test, vi } from "vite-plus/test";
 
 import { Interval } from "@solyx/core/candles";
@@ -31,6 +25,9 @@ import type { SectorMovers, SectorQuote } from "@solyx/core/sectors";
 
 import { createSectorTools } from "../src/sectors.ts";
 import { AgentToolName } from "../src/wire.ts";
+
+import { callTool } from "./fixtures/tool.ts";
+import type { ToolArguments } from "./fixtures/tool.ts";
 
 // 2026-10-13 10:42 in Taipei.
 const NOW = new Date("2026-10-13T02:42:00Z");
@@ -118,40 +115,25 @@ function setup(
       }
   );
 
-  const [tool, moversTool, rotationTool] =
-    createSectorTools({
-      sectors: sectorsRead,
-      movers: async () => movers,
-      rotations: rotationsRead,
-      listingRotations,
-      marketData,
-      now: () => NOW,
-    }).tools ?? [];
+  const tools = createSectorTools({
+    sectors: sectorsRead,
+    movers: async () => movers,
+    rotations: rotationsRead,
+    listingRotations,
+    marketData,
+    now: () => NOW,
+  });
 
-  const execute = async (
-    registered: ToolRegistration,
-    params: Parameters<ToolRegistration["execute"]>[0]
-  ) => {
-    // SAFETY: neither sector tool uses its call's api.
-    const api = {} as ToolExecutionApi;
-    const result = await registered.execute(params, api, BACKGROUND_CONTEXT);
+  const run = (params: ToolArguments) =>
+    callTool(tools, AgentToolName.GetSectors, params);
 
-    return { text: contentText(result.output ?? []), details: result.details };
-  };
+  const runMovers = (params: ToolArguments) =>
+    callTool(tools, AgentToolName.GetSectorMovers, params);
 
-  const run = (params: Parameters<ToolRegistration["execute"]>[0]) =>
-    execute(tool, params);
-
-  const runMovers = (params: Parameters<ToolRegistration["execute"]>[0]) =>
-    execute(moversTool, params);
-
-  const runRotation = (params: Parameters<ToolRegistration["execute"]>[0]) =>
-    execute(rotationTool, params);
+  const runRotation = (params: ToolArguments) =>
+    callTool(tools, AgentToolName.GetRotation, params);
 
   return {
-    tool,
-    moversTool,
-    rotationTool,
     run,
     runMovers,
     runRotation,
@@ -164,9 +146,7 @@ function setup(
 
 test("lists the market's index and each traded sector, largest rise first, as the app computed them", async () => {
   const sectors = sectorsOf(QUOTES);
-  const { tool, run, marketData } = setup(sectors);
-
-  expect(tool.name).toBe(AgentToolName.GetSectors);
+  const { run, marketData } = setup(sectors);
 
   const { text, details } = await run({});
 
@@ -252,7 +232,7 @@ test("reads the US's sectors from its Select Sector funds against SPY, each fund
 });
 
 test("names the companies that moved a sector's market value most over the exchange's last session, and sums the rest", async () => {
-  const { moversTool, runMovers } = setup(null, {
+  const { runMovers } = setup(null, {
     sector: TwSector.Semiconductors,
     date: "2026-10-16",
     marketValue: 100_000_000_000_000,
@@ -263,8 +243,6 @@ test("names the companies that moved a sector's market value most over the excha
     ],
     rest: { companies: 150, valueChange: -162_000_000_000 },
   });
-
-  expect(moversTool.name).toBe(AgentToolName.GetSectorMovers);
 
   const { text } = await runMovers({ sector: TwSector.Semiconductors });
 
@@ -347,9 +325,7 @@ test("places every sector by quadrant from the host's readings, the highest leve
     },
   ];
 
-  const { rotationTool, runRotation } = setup(null, null, rotations);
-
-  expect(rotationTool.name).toBe(AgentToolName.GetRotation);
+  const { runRotation } = setup(null, null, rotations);
 
   const { text } = await runRotation({});
   const lines = text.split("\n");

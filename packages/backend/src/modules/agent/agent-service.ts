@@ -34,7 +34,7 @@ import type { StrategiesPort } from "@solyx/agent/strategies";
 import { createTaskTools } from "@solyx/agent/tasks";
 import type { TaskPort } from "@solyx/agent/tasks";
 import { createThemeTools } from "@solyx/agent/themes";
-import { createProposeOrder, createTradingExtension } from "@solyx/agent/tools";
+import { createProposeOrder, createTrading } from "@solyx/agent/tools";
 import { createRunTraces } from "@solyx/agent/traces";
 import { conversationTexts } from "@solyx/agent/transcript";
 import { createWatchlistTools } from "@solyx/agent/watchlist";
@@ -277,8 +277,7 @@ export function createAgentService(options: AgentServiceOptions) {
 
   const attachmentTools = createAttachmentTools({
     reader: {
-      text: (conversationId, path) =>
-        attachmentText(workspace(String(conversationId)), path),
+      text: (sessionId, path) => attachmentText(workspace(sessionId), path),
     },
   });
 
@@ -320,7 +319,7 @@ export function createAgentService(options: AgentServiceOptions) {
     };
   };
 
-  const trading = createTradingExtension({
+  const trading = createTrading({
     marketData: options.marketData,
     watchlist: options.watchlist.list,
     news: options.news,
@@ -452,7 +451,7 @@ export function createAgentService(options: AgentServiceOptions) {
     host: options.conversations.host,
     models: models.models,
     model: (pick) => models.choice(pick),
-    async tools(guards) {
+    async extensions(guards) {
       const { guard, unasked } = guards;
       const mcp = await options.mcp.extensions({ guard, unasked });
       const webOn = (await options.web()) !== undefined;
@@ -463,13 +462,9 @@ export function createAgentService(options: AgentServiceOptions) {
       // MCP tools wait until the agent finds them, so only the servers' names ride every request.
       return {
         offered: [
-          trading,
+          trading.extension,
           analysis,
-          quotes,
-          research,
-          flows,
-          macro,
-          sectors,
+          research.extension,
           history,
           headlines,
           themes.extension(guard),
@@ -484,14 +479,20 @@ export function createAgentService(options: AgentServiceOptions) {
             : []),
           mcp.search,
           mcpScriptExtension(mcp, scripts),
-          attachmentTools,
           traces.extension,
         ],
         deferred: [mcp.tools],
         delegated: [traces.delegated],
       };
     },
-    delegates: [
+    tools: [
+      ...trading.tools,
+      ...quotes,
+      ...research.tools,
+      ...flows,
+      ...macro,
+      ...sectors,
+      ...attachmentTools,
       createProposeOrder({ desk: options.desk, magi }),
       createSubmitForecast({ desk: options.research, magi }),
     ],

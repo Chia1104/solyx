@@ -32,7 +32,7 @@ import { SANDBOX_SUPPORTED, createSandbox } from "@solyx/agent/sandbox";
 import { createScriptRunner } from "@solyx/agent/script-runner";
 import { loadSkillCatalog } from "@solyx/agent/skills";
 import { createStrategyTools } from "@solyx/agent/strategies";
-import { createProposeOrder, createTradingExtension } from "@solyx/agent/tools";
+import { createProposeOrder, createTrading } from "@solyx/agent/tools";
 import {
   AgentToolName,
   ApprovalMode,
@@ -279,7 +279,7 @@ async function runRequest(request: StrategyRequest) {
       )
     ).skills.filter((skill) => skill.offered);
 
-  const trading = createTradingExtension({
+  const trading = createTrading({
     marketData,
     watchlist: () => [],
     news: { collect: unavailable("News") },
@@ -327,12 +327,12 @@ async function runRequest(request: StrategyRequest) {
     host: openAgentStore(join(directory, "conversations.sqlite")).host,
     models: catalog.models,
     model: async () => ({ model, thinking }),
-    delegates: [createProposeOrder({ desk })],
-    async tools(guards) {
+    tools: [...trading.tools, createProposeOrder({ desk })],
+    async extensions(guards) {
       const listed = (await port.catalog()).strategies.length > 0;
 
       return {
-        offered: [trading, analysis, tools.extension(guards, listed)],
+        offered: [trading.extension, analysis, tools.extension(guards, listed)],
         deferred: [],
       };
     },
