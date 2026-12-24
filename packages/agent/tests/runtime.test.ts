@@ -585,7 +585,7 @@ test("compacting while a run goes on leaves that run on its own model", async ()
   await runtime.close();
 });
 
-test("at start, only the conversations something still goes on in are read", async () => {
+test("at start, a call left waiting still waits, and what goes on from there is told", async () => {
   const directory = await mkdtemp(join(tmpdir(), "solyx-agent-"));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
@@ -612,20 +612,19 @@ test("at start, only the conversations something still goes on in are read", asy
 
   await before.runtime.close();
 
-  const heard = new Set<string>();
-
   const after = guarded(undefined, {
     host: memoryHost(await openNodeSqliteStorage(path)),
-    onEvent: (sessionId) => heard.add(sessionId),
   });
 
   after.faux.setResponses([fauxAssistantMessage("Removed.")]);
 
   await after.runtime.resume();
 
-  expect([...heard]).toEqual([waiting.id]);
-  expect(after.runtime.busy(waiting.id)).toBe(true);
-  expect(after.runtime.busy(done.id)).toBe(false);
+  expect(await after.runtime.sessions()).toMatchObject([
+    { id: waiting.id, status: "awaiting_approval" },
+    { id: done.id, status: "idle" },
+  ]);
+  expect(after.events).toEqual([]);
 
   await after.runtime.approve(waiting.id, call, true);
   await after.ended();
