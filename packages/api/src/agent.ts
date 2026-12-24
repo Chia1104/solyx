@@ -51,21 +51,22 @@ export const agentScreenSchema = z.discriminatedUnion("kind", [
 
 export type AgentScreen = z.infer<typeof agentScreenSchema>;
 
-/** The events of a conversation that change what a window shows elsewhere, by Motoko's names for them. */
+/** What happens in a conversation that changes what a window shows elsewhere, by Motoko's names for its events. */
 export const AgentUpdateType = {
   RunStart: "run:start",
   RunEnd: "run:end",
-  WrapUpEnd: "wrapup:end",
   Message: "user",
   Reply: "assistant:end",
   CallEnd: "tool:end",
   Compacted: "session:compacted",
-} as const satisfies Record<string, MotokoEventType>;
+  /** A model named it, which is no event of Motoko's. */
+  Named: "named",
+} as const satisfies Record<string, MotokoEventType | "named">;
 
 export type AgentUpdateType =
   (typeof AgentUpdateType)[keyof typeof AgentUpdateType];
 
-/** That such an event happened in a conversation, as every window hears it; what it holds, only a thread that follows the conversation reads. */
+/** That this happened in a conversation, as every window hears it; what it holds, only a thread that follows the conversation reads. */
 export interface AgentUpdate {
   sessionId: string;
   type: AgentUpdateType;
