@@ -571,9 +571,12 @@ export class OrderDesk {
    */
   async propose({
     id,
+    refused = [],
     ...input
   }: {
     id?: string;
+    /** What the caller's own check refused the order for, which refuses it here even where the checks would pass by now. */
+    refused?: readonly RiskViolation[];
     source: ProposalSource;
     rationale: string;
   } & (
@@ -595,11 +598,12 @@ export class OrderDesk {
       return this.#proposeExit(id ?? createId(), input);
     }
 
-    const [{ violations, session, band }, price] = await Promise.all([
+    const [{ violations: found, session, band }, price] = await Promise.all([
       this.#checked(input.order),
       this.#lastPrice(input.order.instrument),
     ]);
 
+    const violations = found.length > 0 ? found : [...refused];
     const passed = violations.length === 0;
     const fromAgent = passed && input.source === ProposalSource.Agent;
     const proposalId = id ?? createId();

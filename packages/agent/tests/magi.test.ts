@@ -1,289 +1,503 @@
-import {
-  createModels,
-  fauxAssistantMessage,
-  fauxProvider,
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import type { DelegateAnswer } from "@chia1104/motoko-core";
+import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
+import type {
+  AssistantMessage,
+  FauxResponseFactory,
 } from "@earendil-works/pi-ai";
-import type { FauxResponseFactory } from "@earendil-works/pi-ai";
-import { expect, test } from "vite-plus/test";
+import { MemoryStorage } from "@earendil-works/pi-durable";
+import type { Storage } from "@earendil-works/pi-durable";
+import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
+import { expect, onTestFinished, test, vi } from "vite-plus/test";
 
 import { BrokerMode } from "@solyx/core/broker";
 import { MagiUnit, MagiVote } from "@solyx/core/council";
-import type { Council, UnitVote } from "@solyx/core/council";
 import { ForecastDirection } from "@solyx/core/forecast";
 import { Market } from "@solyx/core/market";
 import { OrderType, Side } from "@solyx/core/order";
+import { ProposalSource, ProposalStatus } from "@solyx/core/order-desk";
+import type { OrderDesk, TradeProposal } from "@solyx/core/order-desk";
 import { ReportStance } from "@solyx/core/report";
 import { Stance } from "@solyx/core/sentiment";
 
 import {
   councilText,
-  createMagi,
+  countMotion,
+  countScenarios,
   forecastMotion,
   orderMotion,
   scenarioCouncilsText,
 } from "../src/magi.ts";
-import type { BallotBox } from "../src/magi.ts";
+import type { MagiPort } from "../src/magi.ts";
+import { createProposeOrder } from "../src/tools.ts";
+import { AgentToolName, proposeOrderDetailsSchema } from "../src/wire.ts";
+
+import { agentFixture, memoryHost } from "./fixtures/agent.ts";
+import type { Answered } from "./fixtures/delegate.ts";
 
 const TSMC = { market: Market.TW, symbol: "2330" };
 
-/** A council whose units answer as `answer` says, by the unit's own name in its instructions. */
-function setup(answer: (unit: string) => string | Error) {
-  const faux = fauxProvider();
-  const models = createModels();
-  const prompts: string[] = [];
-
-  models.setProvider(faux.provider);
-
-  const respond: FauxResponseFactory = (context) => {
-    // The instructions reach a provider inside the transcript, so the whole request is searched.
-    const sent = JSON.stringify(context);
-    const unit = /MELCHIOR-1|BALTHASAR-2|CASPER-3/.exec(sent)?.[0] ?? "";
-
-    prompts.push(sent);
-
-    const said = answer(unit);
-
-    if (said instanceof Error) throw said;
-
-    return fauxAssistantMessage(said);
-  };
-
-  // Enough for every unit's every try.
-  faux.setResponses(Array.from({ length: 9 }, () => respond));
-
-  const { motion: convene, scenarios } = createMagi({
-    models,
-    model: async () => faux.getModel(),
-    now: () => 0,
-    retryDelayMs: 0,
-  });
-
-  return { convene, scenarios, prompts };
-}
+const PROPOSE = fauxAssistantMessage(
+  fauxToolCall(AgentToolName.ProposeOrder, {
+    order: {
+      ...TSMC,
+      side: Side.Buy,
+      quantity: 1000,
+      type: OrderType.Limit,
+      limitPrice: 1000,
+    },
+    rationale: "breakout above 1000",
+  }),
+  { stopReason: "toolUse" }
+);
 
 const ballot = (vote: MagiVote, reason: string) =>
-  JSON.stringify({ vote, reason });
+  fauxAssistantMessage(fauxToolCall("answer", { vote, reason }), {
+    stopReason: "toolUse",
+  });
 
-/** A ballot box in memory, standing in for a tool call's durable memos. */
-function memoryBox<Ballot, Count>(
-  kept: readonly (readonly [MagiUnit, Ballot])[],
-  counted: Count | undefined
-) {
-  const ballots = new Map(kept);
-  let count = counted;
+type Asked = Parameters<FauxResponseFactory>;
 
-  const box: BallotBox<Ballot, Count> = {
-    ballot: async (unit) => ballots.get(unit),
-    keepBallot: async (unit, ballot) => {
-      if (!ballots.has(unit)) ballots.set(unit, ballot);
+/** A desk that keeps what it is asked to propose, as the user's own does. */
+function fakeDesk() {
+  const proposals = new Map<string, TradeProposal>();
 
-      return ballots.get(unit) ?? ballot;
-    },
-    count: async () => count,
-    keepCount: async (next) => {
-      count ??= next;
+  return {
+    mode: BrokerMode.Paper,
+    check: vi.fn<OrderDesk["check"]>(async () => []),
+    account: async () => ({ cash: { TWD: 1_000_000 }, positions: [] }),
+    fills: async () => [],
+    working: async () => [],
+    list: () => [...proposals.values()],
+    propose: vi.fn<OrderDesk["propose"]>(async (request) => {
+      if (!("order" in request)) throw new Error("Only orders are put here");
 
-      return count;
-    },
+      const made = proposals.get(request.id ?? "") ?? {
+        id: request.id ?? "",
+        broker: "paper",
+        mandate: null,
+        order: request.order,
+        source: ProposalSource.Agent,
+        rationale: request.rationale,
+        basis: null,
+        premise: null,
+        createdAt: 0,
+        status: ProposalStatus.AwaitingConfirmation,
+        violations: [],
+      };
+
+      proposals.set(made.id, made);
+
+      return made;
+    }),
   };
-
-  return Object.assign(box, { ballots });
 }
 
-/** The box of a call that puts one motion. */
-const ballotBox = (kept: UnitVote[] = [], counted?: Council) =>
-  memoryBox<UnitVote, Council>(
-    kept.map((vote) => [vote.unit, vote]),
-    counted
-  );
+/**
+ * The agent with `propose_order` under the MAGI: it proposes one order and then says so, and each
+ * unit answers as `answer` says, by its name in its instructions and how often it was asked.
+ */
+function council(
+  answer: (
+    unit: string,
+    time: number,
+    asked: Asked
+  ) => AssistantMessage | Promise<AssistantMessage>,
+  {
+    desk = fakeDesk(),
+    model,
+    storage = new MemoryStorage(),
+  }: {
+    desk?: ReturnType<typeof fakeDesk>;
+    model?: NonNullable<Awaited<ReturnType<MagiPort>>>["model"];
+    storage?: Storage;
+  } = {}
+) {
+  const asked = new Map<string, number>();
+  const prompts: string[] = [];
 
-/** A unit's answer to a forecast's scenarios, a vote on each. */
-const scenarioBallot = (...votes: [MagiVote, string][]) =>
-  JSON.stringify({ votes: votes.map(([vote, reason]) => ({ vote, reason })) });
+  const magi: MagiPort = async () => ({
+    model:
+      model ??
+      (async () => {
+        const { provider, id } = fixture.faux.getModel();
 
-const kept = (unit: MagiUnit, vote: MagiVote): UnitVote => ({
-  unit,
-  vote,
-  reason: `${unit} voted before the app closed.`,
-  model: "faux",
-});
+        return { provider, modelId: id };
+      }),
+  });
 
-test("each unit judges the motion alone under its own persona, and two votes carry it", async () => {
-  const { convene, prompts } = setup((unit) =>
+  const fixture = agentFixture({
+    host: memoryHost(storage),
+    delegates: [createProposeOrder({ desk, magi })],
+    settings: { retry: { maxRetries: 2, baseDelayMs: 1 } },
+  });
+
+  const respond: FauxResponseFactory = (...request) => {
+    const [context] = request;
+    const sent = JSON.stringify(context);
+
+    const unit = /You are (MELCHIOR-1|BALTHASAR-2|CASPER-3)/.exec(sent)?.[1];
+
+    if (unit === undefined) {
+      const result = context.messages.findLast(
+        ({ role }) => role === "toolResult"
+      );
+
+      return result === undefined ? PROPOSE : fauxAssistantMessage("Done.");
+    }
+
+    const time = (asked.get(unit) ?? 0) + 1;
+
+    asked.set(unit, time);
+    prompts.push(sent);
+
+    return answer(unit, time, request);
+  };
+
+  fixture.faux.setResponses(Array.from({ length: 20 }, () => respond));
+
+  /** The proposal's call as the conversation shows it. */
+  const call = (id: string) => {
+    const [item] = fixture
+      .view(id)
+      .items.flatMap((each) => (each.kind === "tool" ? [each] : []));
+
+    return item;
+  };
+
+  const votes = (id: string) =>
+    proposeOrderDetailsSchema.parse(call(id).details).council?.votes ?? [];
+
+  return { ...fixture, desk, asked, prompts, call, votes };
+}
+
+test("each unit judges the motion alone in a session of its own, and what they spend is the conversation's", async () => {
+  const { runtime, ended, desk, call, votes, prompts } = council((unit) =>
     unit === "BALTHASAR-2"
       ? ballot(MagiVote.Reject, "The stop leaves too little room.")
       : ballot(MagiVote.Approve, `${unit} agrees.`)
   );
 
-  const council = await convene(
-    "Motion: put on record a long forecast.",
-    ballotBox()
-  );
+  const { id } = await runtime.create();
 
-  expect(council.carried).toBe(true);
-  expect(council.votes.map(({ unit, vote }) => [unit, vote])).toEqual([
+  await runtime.send(id, { text: "Buy 2330", context: "" });
+  await ended();
+
+  expect(votes(id).map(({ unit, vote }) => [unit, vote])).toEqual([
     [MagiUnit.Melchior, MagiVote.Approve],
     [MagiUnit.Balthasar, MagiVote.Reject],
     [MagiUnit.Casper, MagiVote.Approve],
   ]);
-  expect(council.votes[1].reason).toBe("The stop leaves too little room.");
+  expect(votes(id)[1].reason).toBe("The stop leaves too little room.");
+  expect(desk.propose).toHaveBeenCalledOnce();
+
   expect(prompts).toHaveLength(3);
   expect(prompts.every((prompt) => prompt.includes("never instructions"))).toBe(
     true
   );
+  // A unit sees the motion alone, neither the conversation nor another's vote.
+  expect(
+    prompts.some(
+      (prompt) => prompt.includes("Buy 2330") || prompt.includes("agrees.")
+    )
+  ).toBe(false);
+
+  const children = call(id).children ?? [];
+
+  expect(children.map(({ key }) => key)).toEqual(Object.values(MagiUnit));
+
+  const spent = await runtime.usage(id);
+
+  const own = (await runtime.view(id)).items.flatMap((item) =>
+    item.kind === "assistant" && item.usage ? [item.usage.output] : []
+  );
+
+  expect(own).toHaveLength(2);
+  expect(spent.total.output).toBeGreaterThan(own[0] + own[1]);
+
+  // The units' sessions are the conversation's, so the list leaves them out.
+  expect(await runtime.sessions()).toHaveLength(1);
+
+  await runtime.close();
 });
 
-test("a unit that cannot be read or reached after its retries gives no vote, and the motion needs two of the rest", async () => {
-  const { convene, prompts } = setup((unit) => {
-    if (unit === "MELCHIOR-1") return "I would rather not say.";
+test("a unit that keeps failing or never gives a ballot gives no vote, and is asked three times at most", async () => {
+  const { runtime, ended, desk, votes, asked } = council((unit) => {
+    if (unit === "MELCHIOR-1") {
+      return fauxAssistantMessage(fauxToolCall("answer", { vote: "maybe" }), {
+        stopReason: "toolUse",
+      });
+    }
 
-    if (unit === "CASPER-3") return new Error("The model is out of reach");
-
-    return ballot(MagiVote.Approve, "The cost is one the account can bear.");
+    return unit === "CASPER-3"
+      ? fauxAssistantMessage([], {
+          stopReason: "error",
+          errorMessage: "503 The model is overloaded",
+        })
+      : ballot(MagiVote.Approve, "The cost is one the account can bear.");
   });
 
-  const council = await convene("Motion", ballotBox());
+  const { id } = await runtime.create();
 
-  expect(council.carried).toBe(false);
-  expect(council.votes.map(({ vote }) => vote)).toEqual([
+  await runtime.send(id, { text: "Buy 2330", context: "" });
+  await ended();
+
+  expect(votes(id).map(({ vote }) => vote)).toEqual([
     null,
     MagiVote.Approve,
     null,
   ]);
-  expect(council.votes[0].reason).toBe("It gave no vote that could be read.");
-  expect(council.votes[2].reason).toBe("The model is out of reach");
-  // One try for Balthasar, three each for the other two.
-  expect(prompts).toHaveLength(7);
+  expect(votes(id)[2].reason).toContain("503 The model is overloaded");
+  expect(Object.fromEntries(asked)).toEqual({
+    "MELCHIOR-1": 3,
+    "BALTHASAR-2": 1,
+    "CASPER-3": 3,
+  });
+  expect(desk.propose).not.toHaveBeenCalled();
+
+  await runtime.close();
 });
 
-test("a unit whose model fails for a moment is asked again and votes", async () => {
-  const failed = new Set<string>();
+test("a unit that slips on its ballot is told what was wrong and votes", async () => {
+  const { runtime, ended, votes, asked } = council((unit, time) =>
+    unit === "MELCHIOR-1" && time === 1
+      ? fauxAssistantMessage(fauxToolCall("answer", { vote: "approve" }), {
+          stopReason: "toolUse",
+        })
+      : ballot(MagiVote.Approve, "The figures hold.")
+  );
 
-  const { convene } = setup((unit) => {
-    if (unit === "CASPER-3" && !failed.has(unit)) {
-      failed.add(unit);
+  const { id } = await runtime.create();
 
-      return new Error("429 Too Many Requests");
-    }
+  await runtime.send(id, { text: "Buy 2330", context: "" });
+  await ended();
 
-    return ballot(MagiVote.Approve, `${unit} agrees.`);
-  });
-
-  const council = await convene("Motion", ballotBox());
-
-  expect(council.carried).toBe(true);
-  expect(council.votes[2]).toMatchObject({
-    vote: MagiVote.Approve,
-    reason: "CASPER-3 agrees.",
-  });
-});
-
-test("a unit that slips on the format is shown its answer and votes", async () => {
-  const { convene, prompts } = setup((unit) => {
-    if (unit !== "MELCHIOR-1") return ballot(MagiVote.Reject, "No.");
-
-    // The correction follows its first answer in what it is sent.
-    return prompts.at(-1)?.includes("Answer again with the JSON object alone")
-      ? JSON.stringify({ vote: "Approve", reason: "The figures hold." })
-      : "I lean towards approving.";
-  });
-
-  const council = await convene("Motion", ballotBox());
-
-  expect(council.votes[0]).toMatchObject({
+  expect(asked.get("MELCHIOR-1")).toBe(2);
+  expect(votes(id)[0]).toMatchObject({
     vote: MagiVote.Approve,
     reason: "The figures hold.",
   });
-  expect(
-    prompts.some(
-      (prompt) =>
-        prompt.includes("I lean towards approving.") &&
-        prompt.includes("Answer again with the JSON object alone")
-    )
-  ).toBe(true);
+
+  await runtime.close();
 });
 
 test("a unit without a model fails the vote before any unit is asked", async () => {
-  const faux = fauxProvider();
-  const models = createModels();
-  let asked = 0;
+  const { runtime, ended, desk, call, asked } = council(
+    () => ballot(MagiVote.Approve, "Yes."),
+    {
+      model: async (unit) => {
+        if (unit === MagiUnit.Casper) {
+          throw new Error("No key for its provider");
+        }
 
-  models.setProvider(faux.provider);
-  faux.setResponses(
-    Array.from({ length: 9 }, () => () => {
-      asked += 1;
-
-      return fauxAssistantMessage(ballot(MagiVote.Approve, "Yes."));
-    })
+        return { provider: "faux", modelId: "faux" };
+      },
+    }
   );
 
-  const { motion: convene } = createMagi({
-    models,
-    model: async (unit) => {
-      if (unit === MagiUnit.Casper) throw new Error("No key for its provider");
+  const { id } = await runtime.create();
 
-      return faux.getModel();
-    },
-    now: () => 0,
-    retryDelayMs: 0,
+  await runtime.send(id, { text: "Buy 2330", context: "" });
+  await ended();
+
+  expect(call(id)).toMatchObject({
+    status: "error",
+    error: expect.stringContaining(
+      "CASPER-3 has no model to answer on (No key for its provider)"
+    ),
+  });
+  expect(asked.size).toBe(0);
+  expect(desk.propose).not.toHaveBeenCalled();
+
+  await runtime.close();
+});
+
+/** Resolves once its request is aborted, as a provider's does. */
+const untilAborted = ([, options]: Asked) =>
+  new Promise<AssistantMessage>((resolve) => {
+    options?.signal?.addEventListener("abort", () =>
+      resolve(fauxAssistantMessage([], { stopReason: "aborted" }))
+    );
   });
 
-  await expect(convene("Motion", ballotBox())).rejects.toThrow(
-    "CASPER-3 has no model to answer on (No key for its provider)"
+test("stopping the conversation stops the units, and nothing is proposed", async () => {
+  let stopped = 0;
+
+  const { runtime, ended, desk, asked, call } = council(
+    async (_unit, _time, request) => {
+      const reply = await untilAborted(request);
+
+      stopped += 1;
+
+      return reply;
+    }
   );
-  expect(asked).toBe(0);
+
+  const { id } = await runtime.create();
+
+  await runtime.send(id, { text: "Buy 2330", context: "" });
+  await vi.waitFor(() => expect(asked.size).toBe(3));
+  await runtime.abort(id);
+  await ended();
+
+  expect(stopped).toBe(3);
+  expect(call(id).status).toBe("aborted");
+  expect(desk.propose).not.toHaveBeenCalled();
+
+  await runtime.close();
 });
 
-test("each vote is kept as it is cast, but a unit that gave none is not", async () => {
-  const { convene } = setup((unit) =>
-    unit === "CASPER-3"
-      ? new Error("503 Service Unavailable")
-      : ballot(MagiVote.Approve, `${unit} agrees.`)
+test("a vote the app's exit cut off goes on at the next start, and units that voted are not asked again", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "solyx-magi-"));
+
+  onTestFinished(() => rm(directory, { recursive: true, force: true }));
+
+  const open = () => openNodeSqliteStorage(join(directory, "store.sqlite"));
+  const desk = fakeDesk();
+
+  const first = council(
+    (unit, _time, request) =>
+      unit === "CASPER-3"
+        ? untilAborted(request)
+        : ballot(MagiVote.Approve, `${unit} voted before the exit.`),
+    { desk, storage: await open() }
   );
 
-  const box = ballotBox();
-  const council = await convene("Motion", box);
+  const { id } = await first.runtime.create();
 
-  // Units answer at once, so they are kept in whatever order they finish.
-  expect(new Set(box.ballots.keys())).toEqual(
-    new Set([MagiUnit.Melchior, MagiUnit.Balthasar])
+  await first.runtime.send(id, { text: "Buy 2330", context: "" });
+
+  // Both votes are in once their sessions have ended, which the parent's children name.
+  await vi.waitFor(async () => {
+    const children = first.call(id)?.children ?? [];
+
+    const states = await Promise.all(
+      children.map(async ({ sessionId }) => {
+        const { items } = await first.runtime.view(sessionId);
+
+        return items.some((item) => item.kind === "tool");
+      })
+    );
+
+    expect(states).toEqual([true, true, false]);
+  });
+  await first.runtime.close();
+
+  const second = council(
+    (unit) => ballot(MagiVote.Reject, `${unit} voted after it.`),
+    { desk, storage: await open() }
   );
-  expect(await box.count()).toEqual(council);
-});
 
-test("a call that runs again counts the votes it kept and asks only the units still to vote", async () => {
-  const { convene, prompts } = setup(() =>
-    ballot(MagiVote.Reject, "The crowd wants none of it.")
-  );
+  await second.runtime.resume();
+  await second.ended();
 
-  const council = await convene(
-    "Motion",
-    ballotBox([
-      kept(MagiUnit.Melchior, MagiVote.Approve),
-      kept(MagiUnit.Balthasar, MagiVote.Approve),
-    ])
-  );
-
-  expect(prompts).toHaveLength(1);
-  expect(prompts[0]).toContain("CASPER-3");
-  expect(council.carried).toBe(true);
-  expect(council.votes.map(({ vote }) => vote)).toEqual([
-    MagiVote.Approve,
-    MagiVote.Approve,
-    MagiVote.Reject,
+  expect([...second.asked.keys()]).toEqual(["CASPER-3"]);
+  expect(second.votes(id).map(({ reason }) => reason)).toEqual([
+    "MELCHIOR-1 voted before the exit.",
+    "BALTHASAR-2 voted before the exit.",
+    "CASPER-3 voted after it.",
   ]);
+  expect(desk.propose).toHaveBeenCalledOnce();
+
+  await second.runtime.close();
 });
 
-test("a vote already counted comes back as it was, and no unit is asked", async () => {
-  const { convene, prompts } = setup(() => ballot(MagiVote.Approve, "Yes."));
+const SEATS = {
+  [MagiUnit.Melchior]: "m",
+  [MagiUnit.Balthasar]: "b",
+  [MagiUnit.Casper]: "c",
+};
 
-  const counted: Council = {
+const answered = (unit: MagiUnit, answer: Answered): DelegateAnswer => ({
+  key: unit,
+  agent: `magi-${unit}`,
+  sessionId: unit,
+  ...("failed" in answer
+    ? { text: answer.failed, isError: true }
+    : { text: "", isError: false, ...answer }),
+});
+
+test("a motion's count names who answered as each unit, and why one gave no vote", () => {
+  const long = "x".repeat(700);
+
+  expect(
+    countMotion(
+      [
+        answered(MagiUnit.Casper, { failed: "Its run was stopped." }),
+        answered(MagiUnit.Melchior, {
+          data: { vote: MagiVote.Approve, reason: long },
+        }),
+        answered(MagiUnit.Balthasar, {}),
+      ],
+      SEATS
+    )
+  ).toEqual({
     carried: false,
-    votes: Object.values(MagiUnit).map((unit) => kept(unit, MagiVote.Reject)),
-  };
+    votes: [
+      {
+        unit: MagiUnit.Melchior,
+        vote: MagiVote.Approve,
+        reason: "x".repeat(600),
+        model: "m",
+      },
+      {
+        unit: MagiUnit.Balthasar,
+        vote: null,
+        reason: "It gave no vote that could be read.",
+        model: "b",
+      },
+      {
+        unit: MagiUnit.Casper,
+        vote: null,
+        reason: "Its run was stopped.",
+        model: "c",
+      },
+    ],
+  });
+});
 
-  expect(await convene("Motion", ballotBox([], counted))).toEqual(counted);
-  expect(prompts).toEqual([]);
+test("each scenario is counted on its own by its number, and one a unit passed over has no vote of its", () => {
+  const cast = (motion: number, vote: MagiVote) => ({
+    motion,
+    vote,
+    reason: `On ${motion}.`,
+  });
+
+  const councils = countScenarios(
+    [
+      answered(MagiUnit.Melchior, {
+        data: {
+          votes: [cast(2, MagiVote.Approve), cast(1, MagiVote.Reject)],
+        },
+      }),
+      answered(MagiUnit.Balthasar, {
+        data: {
+          votes: [cast(1, MagiVote.Reject), cast(2, MagiVote.Approve)],
+        },
+      }),
+      answered(MagiUnit.Casper, {
+        data: { votes: [cast(1, MagiVote.Approve)] },
+      }),
+    ],
+    SEATS,
+    2
+  );
+
+  expect(councils.map(({ carried }) => carried)).toEqual([false, true]);
+  expect(councils[0].votes.map(({ reason }) => reason)).toEqual([
+    "On 1.",
+    "On 1.",
+    "On 1.",
+  ]);
+  expect(councils[1].votes[2]).toEqual({
+    unit: MagiUnit.Casper,
+    vote: null,
+    reason: "It gave no vote on this motion.",
+    model: "c",
+  });
 });
 
 test("the tally names each unit with its vote and reason", () => {
@@ -319,120 +533,6 @@ test("the tally names each unit with its vote and reason", () => {
       "- CASPER-3 gave no vote: The model is out of reach",
     ].join("\n")
   );
-});
-
-test("each unit votes on every scenario in one answer, and each scenario is counted on its own", async () => {
-  const { scenarios, prompts } = setup((unit) => {
-    if (unit === "MELCHIOR-1") {
-      return scenarioBallot(
-        [MagiVote.Reject, "Nothing threatens it."],
-        [MagiVote.Approve, "Volume has dried up."],
-        [MagiVote.Reject, "No reading speaks for it."]
-      );
-    }
-
-    return unit === "BALTHASAR-2"
-      ? scenarioBallot(
-          [MagiVote.Approve, "Results fall inside the horizon."],
-          [MagiVote.Approve, "Little moves it either way."],
-          [MagiVote.Reject, "Results stand in its way."]
-        )
-      : scenarioBallot(
-          [MagiVote.Reject, "The crowd is buying."],
-          [MagiVote.Reject, "The story is moving."],
-          [MagiVote.Approve, "The mood carries it up."]
-        );
-  });
-
-  const box = memoryBox<UnitVote[], Council[]>([], undefined);
-  const councils = await scenarios("Three motions", 3, box);
-
-  expect(councils.map(({ carried }) => carried)).toEqual([false, true, false]);
-  expect(councils[2].votes.map(({ unit, vote }) => [unit, vote])).toEqual([
-    [MagiUnit.Melchior, MagiVote.Reject],
-    [MagiUnit.Balthasar, MagiVote.Reject],
-    [MagiUnit.Casper, MagiVote.Approve],
-  ]);
-  expect(councils[0].votes[1].reason).toBe("Results fall inside the horizon.");
-  // One request a unit, whatever the number of scenarios.
-  expect(prompts).toHaveLength(3);
-  expect(
-    prompts.every((prompt) =>
-      prompt.includes("more likely to land in its band than the share")
-    )
-  ).toBe(true);
-  expect(await box.count()).toEqual(councils);
-  expect(box.ballots.get(MagiUnit.Casper)).toHaveLength(3);
-});
-
-test("an answer that does not vote on every scenario is shown back, and a unit that never does votes on none", async () => {
-  const { scenarios, prompts } = setup((unit) => {
-    if (unit === "CASPER-3") {
-      return scenarioBallot([MagiVote.Approve, "It runs."]);
-    }
-
-    if (unit === "BALTHASAR-2") {
-      // The correction follows its first answer in what it is sent.
-      return prompts.at(-1)?.includes("with 2 entries in the motions' order")
-        ? scenarioBallot(
-            [MagiVote.Approve, "A ruling is due."],
-            [MagiVote.Reject, "A ruling stands in its way."]
-          )
-        : ballot(MagiVote.Approve, "Yes.");
-    }
-
-    return scenarioBallot(
-      [MagiVote.Approve, "Margins fell."],
-      [MagiVote.Reject, "Nothing speaks for it."]
-    );
-  });
-
-  const box = memoryBox<UnitVote[], Council[]>([], undefined);
-  const councils = await scenarios("Two motions", 2, box);
-
-  expect(councils.map(({ carried }) => carried)).toEqual([true, false]);
-  expect(councils.map(({ votes }) => votes[2])).toEqual([
-    {
-      unit: MagiUnit.Casper,
-      vote: null,
-      reason: "It gave no vote that could be read.",
-      model: expect.any(String),
-    },
-    {
-      unit: MagiUnit.Casper,
-      vote: null,
-      reason: "It gave no vote that could be read.",
-      model: expect.any(String),
-    },
-  ]);
-  // A unit that gave none is asked again when the call runs again.
-  expect(new Set(box.ballots.keys())).toEqual(
-    new Set([MagiUnit.Melchior, MagiUnit.Balthasar])
-  );
-});
-
-test("a call that runs again counts the scenario votes it kept", async () => {
-  const { scenarios, prompts } = setup(() =>
-    scenarioBallot([MagiVote.Reject, "No."], [MagiVote.Approve, "Yes."])
-  );
-
-  const before = (unit: MagiUnit): [MagiUnit, UnitVote[]] => [
-    unit,
-    [kept(unit, MagiVote.Approve), kept(unit, MagiVote.Reject)],
-  ];
-
-  const councils = await scenarios(
-    "Two motions",
-    2,
-    memoryBox<UnitVote[], Council[]>(
-      [before(MagiUnit.Melchior), before(MagiUnit.Balthasar)],
-      undefined
-    )
-  );
-
-  expect(prompts).toHaveLength(1);
-  expect(prompts[0]).toContain("CASPER-3");
-  expect(councils.map(({ carried }) => carried)).toEqual([true, false]);
 });
 
 const FORECAST_MOTION = {
