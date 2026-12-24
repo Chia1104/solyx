@@ -1,5 +1,3 @@
-import { join } from "node:path";
-
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -14,7 +12,7 @@ import desktop from "../desktop/package.json" with { type: "json" };
 const rendererUrl = process.env.SOLYX_RENDERER_URL;
 
 // Set only by the package workflow, which uploads the source maps so Sentry can read minified
-// stacks, and deletes them so they never ship.
+// stacks, and keeps them out of the output so they never ship.
 const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
 
 const uploadSourceMaps = sentryAuthToken
@@ -26,9 +24,7 @@ const uploadSourceMaps = sentryAuthToken
       // Named as the main process names its reports. Maps match by the debug ids injected into the
       // bundle, so the release is not injected.
       release: { name: `solyx@${desktop.version}`, inject: false },
-      sourcemaps: {
-        filesToDeleteAfterUpload: join(import.meta.dirname, "dist/**/*.map"),
-      },
+      sourcemaps: { delete: true },
     })
   : [];
 

@@ -1,6 +1,8 @@
+import content from "virtual:content";
+
 import { Locale, localePath, translators } from "./i18n.ts";
 import { socialCardMeta } from "./social-card.ts";
-import { legal } from "./source.ts";
+import { legalText } from "./source.ts";
 
 /** The site's legal pages, by the path each takes. */
 export const LegalPage = {
@@ -14,10 +16,14 @@ export type LegalPage = (typeof LegalPage)[keyof typeof LegalPage];
 export const legalFile = (page: LegalPage, locale: Locale) =>
   locale === Locale.EnUS ? `${page}.mdx` : `${page}.${locale}.mdx`;
 
+/** A legal page's frontmatter in a locale. */
+export const legalEntry = (page: LegalPage, locale: Locale) =>
+  content.legal.find(({ path }) => path === legalFile(page, locale))?.data;
+
 /** What a legal page tells search engines and social cards, from its own frontmatter. */
 export function legalHead(page: LegalPage, locale: Locale) {
   const { t } = translators[locale];
-  const entry = legal.get(legalFile(page, locale));
+  const entry = legalEntry(page, locale);
 
   if (!entry) return { meta: [] };
 
@@ -34,5 +40,5 @@ export function legalHead(page: LegalPage, locale: Locale) {
 
 /** Loads a legal page's text before it draws, so the prerender writes it out whole. */
 export async function preloadLegal(page: LegalPage, locale: Locale) {
-  await legal.get(legalFile(page, locale))?.preload();
+  await legalText.get(legalFile(page, locale))?.preload();
 }

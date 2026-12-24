@@ -1,3 +1,12 @@
+declare module "virtual:content" {
+  import type { Content } from "#lib/content";
+
+  /** Every docs and legal page's frontmatter and the docs' order, read when the site was built. */
+  const content: Content;
+
+  export default content;
+}
+
 declare module "virtual:latest-releases" {
   import type { latestReleases } from "#lib/releases";
 

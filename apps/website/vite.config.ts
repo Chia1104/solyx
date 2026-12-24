@@ -1,4 +1,4 @@
-import { glob, readFile, readdir } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 
@@ -7,9 +7,8 @@ import { createElement } from "react";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
-import { frontmatter } from "fumadocs-core/content/md/frontmatter";
+import { remarkStructureDefaultOptions } from "fumadocs-core/mdx-plugins";
 import { createGetUrl, getSlugs } from "fumadocs-core/source";
-import { pageSchema } from "fumadocs-core/source/schema";
 import { fumadocsMdx } from "fumadocs-mdx/vite";
 import { generateOGImage } from "fumadocs-ui/og/takumi";
 import rehypeKatex from "rehype-katex";
@@ -22,6 +21,7 @@ import { voidPlugin } from "void";
 import websiteEnUS from "@solyx/i18n/website/en-US.json";
 import websiteZhTW from "@solyx/i18n/website/zh-TW.json";
 
+import { readContent } from "./src/lib/content.ts";
 import {
   latestReleases,
   readReleases,
@@ -32,7 +32,7 @@ import { socialCardPath } from "./src/lib/social-card.ts";
 
 const docsUrl = createGetUrl("/docs");
 
-const docsDir = join(import.meta.dirname, "content/docs");
+const contentDir = join(import.meta.dirname, "content");
 
 // The crawler only follows links, and the language switcher is a button, so every page in every
 // locale is listed for the prerender as well. A translated page is `name.<locale>.mdx`, whose URL
@@ -64,37 +64,55 @@ const cards: { path: string; title: string; description?: string }[] = [
   },
 ]);
 
-for await (const file of glob("**/*.mdx", { cwd: docsDir })) {
-  const [, name, locale] =
-    /^(.+?)(?:\.([a-z]{2}-[A-Z]{2}))?\.mdx$/.exec(file) ?? [];
+const content = await readContent(contentDir);
+
+/** A page's name and locale, from its file: `name.<locale>.mdx`, or `name.mdx` in English. */
+const fileParts = (file: string) =>
+  /^(.+?)(?:\.([a-z]{2}-[A-Z]{2}))?\.mdx$/.exec(file) ?? [];
+
+for (const { path: file, data } of content.docs) {
+  const [, name, locale] = fileParts(file);
 
   const url = docsUrl(getSlugs(`${name}.mdx`));
   const path = locale ? `/${locale}${url}` : url;
 
-  const { title, description } = pageSchema.parse(
-    frontmatter(await readFile(join(docsDir, file), "utf8")).data
-  );
-
   pages.push({ path });
-  cards.push({ path, title, description });
+  cards.push({ path, title: data.title, description: data.description });
 }
 
-const legalDir = join(import.meta.dirname, "content/legal");
-
 // The terms and the privacy policy take the site's own paths, `/terms` and `/zh-TW/terms`.
-for await (const file of glob("*.mdx", { cwd: legalDir })) {
-  const [, name, locale] =
-    /^(.+?)(?:\.([a-z]{2}-[A-Z]{2}))?\.mdx$/.exec(file) ?? [];
+for (const { path: file, data } of content.legal) {
+  const [, name, locale] = fileParts(file);
 
   const path = locale ? `/${locale}/${name}` : `/${name}`;
 
-  const { title, description } = pageSchema.parse(
-    frontmatter(await readFile(join(legalDir, file), "utf8")).data
-  );
-
   pages.push({ path });
-  cards.push({ path, title, description });
+  cards.push({ path, title: data.title, description: data.description });
 }
+
+const CONTENT = "virtual:content";
+
+// Fumadocs gives the browser a page's text alone, while a loader there also needs its title and
+// the page tree, and no server answers for them, so the build hands them over.
+const contentData = {
+  name: "solyx:content",
+  resolveId: (id) => (id === CONTENT ? `\0${CONTENT}` : undefined),
+  async load(id) {
+    if (id !== `\0${CONTENT}`) return undefined;
+
+    const read = await readContent(contentDir);
+
+    for (const { path } of [...read.docs, ...read.metas]) {
+      this.addWatchFile(join(contentDir, "docs", path));
+    }
+
+    for (const { path } of read.legal) {
+      this.addWatchFile(join(contentDir, "legal", path));
+    }
+
+    return `export default ${JSON.stringify(read)};`;
+  },
+} satisfies Plugin;
 
 const LATEST_RELEASES = "virtual:latest-releases";
 
@@ -134,7 +152,7 @@ const screenshotData = {
   async load(id) {
     if (id !== `\0${REMOTE_SCREENSHOTS}`) return undefined;
 
-    remoteScreenshots ??= readRemoteScreenshots(docsDir).then(
+    remoteScreenshots ??= readRemoteScreenshots(join(contentDir, "docs")).then(
       ({ offered, unanswered }) => {
         if (unanswered.length > 0) {
           this.warn(
@@ -213,6 +231,10 @@ export default defineConfig({
       // Math is written between `$$`, since prose quotes prices such as NT$20 and US$30,000.
       globalOptions: {
         mdxOptions: {
+          // Otherwise search offers a component's tag, such as a screenshot's, as a result.
+          remarkStructureOptions: {
+            filterElement: remarkStructureDefaultOptions.filterElement,
+          },
           remarkPlugins: [[remarkMath, { singleDollarTextMath: false }]],
           rehypePlugins: (plugins) => [rehypeKatex, ...plugins],
         },
@@ -234,6 +256,7 @@ export default defineConfig({
       pages,
     }),
     react(),
+    contentData,
     releaseData,
     screenshotData,
     socialCards,
@@ -262,6 +285,8 @@ export default defineConfig({
             "!node_modules/.mf/**",
           ],
           output: [{ auto: true }, "!.void/**", "!node_modules/.mf/**"],
+          // Reads GitHub's releases past the limit on requests that name no one.
+          untrackedEnv: ["GITHUB_TOKEN"],
         },
       },
       // Void builds the site itself before it uploads, and a deploy is never replayed from a cache.

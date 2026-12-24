@@ -1,6 +1,6 @@
 import { Kbd, ListBox, Modal, SearchField } from "@heroui/react";
 import { Search01Icon } from "@hugeicons/core-free-icons";
-import { formatForDisplay } from "@tanstack/react-hotkeys";
+import { useFormatForDisplay } from "@tanstack/react-hotkeys";
 import type { Hotkey } from "@tanstack/react-hotkeys";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -33,6 +33,7 @@ interface Found {
 export function ListingSearchButton({ hotkey }: { hotkey: Hotkey }) {
   const { t } = useTranslation();
   const open = useListingSearchStore((state) => state.open);
+  const formatForDisplay = useFormatForDisplay();
 
   return (
     <Button
@@ -42,7 +43,7 @@ export function ListingSearchButton({ hotkey }: { hotkey: Hotkey }) {
       <Icon icon={Search01Icon} />
       <span className="flex-1 truncate text-left">{t("search.trigger")}</span>
       <Kbd>
-        <Kbd.Content>{formatForDisplay(hotkey, {})}</Kbd.Content>
+        <Kbd.Content>{formatForDisplay(hotkey)}</Kbd.Content>
       </Kbd>
     </Button>
   );
