@@ -74,7 +74,7 @@ export const gridAxisSchema = z
   })
   // Aborting, so no check of the grid it belongs to reads an axis this long.
   .refine(axisFits, {
-    message: `An axis takes 1 to ${MAX_AXIS_VALUES} values`,
+    error: `An axis takes 1 to ${MAX_AXIS_VALUES} values`,
     abort: true,
   });
 
