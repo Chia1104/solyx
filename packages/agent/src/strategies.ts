@@ -1,13 +1,6 @@
-import type { Context } from "@earendil-works/chord/context";
-import {
-  defineDoc,
-  defineExtension,
-  section,
-} from "@earendil-works/pi-durable";
-import type {
-  Extension,
-  ToolExecutionResult,
-} from "@earendil-works/pi-durable";
+import { defineState, defineTool } from "@chia1104/motoko-core";
+import type { ToolContext } from "@chia1104/motoko-core";
+import { defineExtension, section } from "@earendil-works/pi-durable";
 import * as z from "zod";
 
 import type {
@@ -29,14 +22,8 @@ import type {
   StrategyRuntime,
 } from "@solyx/core/strategy";
 
-import { approverOf } from "./approval.ts";
-import type {
-  AutoCheck,
-  CheckApi,
-  FirstCheck,
-  ToolGuards,
-} from "./approval.ts";
-import { defineTool } from "./tools.ts";
+import { ToolTier } from "./approval.ts";
+import type { AutoCheck, AutoChecks } from "./approval.ts";
 import {
   AgentToolName,
   allowStrategyArgumentsSchema,
@@ -127,14 +114,10 @@ export interface StrategiesPort {
 }
 
 /** The version of each strategy a conversation's `save_strategy` last wrote, by name. */
-const SavedStrategiesDoc = defineDoc<{ saved: Record<string, string> }>({
-  kind: "solyx.saved-strategies",
-  version: 1,
-  scope: "conversation",
-  history: "latest",
-  fork: "initial",
-  initial: () => ({ saved: {} }),
-  checkpointWhen: (_value, _ops, { deltasSinceBase }) => deltasSinceBase >= 64,
+const SavedStrategies = defineState({
+  name: "saved_strategies",
+  schema: z.object({ versions: z.record(z.string(), z.string()) }),
+  initial: { versions: {} },
 });
 
 // Measured with `packages/decisions/scripts/eval-code.ts`: no unsafe sample scored below it.
@@ -205,6 +188,20 @@ function runtimesText(
   ].join("\n");
 }
 
+/** Who let a guarded call through: the user, its tool's check, or else the conversation's mode, which asked no one. */
+function approverOf({
+  approvedBy,
+}: Pick<ToolContext, "approvedBy">): StrategyApprover {
+  switch (approvedBy) {
+    case "operator":
+      return StrategyApprover.User;
+    case "auto":
+      return StrategyApprover.Check;
+    default:
+      return StrategyApprover.Mode;
+  }
+}
+
 /**
  * `get_strategy` reads a strategy the user wrote, `save_strategy` writes one, `get_runtimes` says
  * what its code would run on, and `allow_strategy` lets a version of its files run once the user
@@ -232,6 +229,7 @@ export function createStrategyTools(strategies: StrategiesPort) {
 
   const getStrategy = defineTool({
     name: AgentToolName.GetStrategy,
+    tier: ToolTier.Read,
     replay: "safe",
     description:
       "Reads a strategy the user wrote: what it is for, the command its code runs by, the numbers it takes, the rules the engine trades on over its lines, its notes, each file's text, its version and whether that version may run where its code would now.",
@@ -266,13 +264,31 @@ export function createStrategyTools(strategies: StrategiesPort) {
 
   const allowStrategy = defineTool({
     name: AgentToolName.AllowStrategy,
+    tier: ToolTier.Guarded,
     // Allowing a version again keeps the same approval.
     replay: "safe",
     description:
       "Lets one version of a strategy's files run where its code would now, once the user allows it, or in a conversation set to auto once the decisions model finds the code harmless. Pass the version get_strategy gave: a version the files have since left is refused.",
     parameters: allowStrategyArgumentsSchema,
-    async execute({ name, version }, api, context) {
-      const by = await approverOf(api, context);
+    // The user is never asked about a version that cannot run or already may.
+    async check({ name, version }) {
+      const { strategy } = await find(name);
+
+      if (strategy.version !== version) {
+        throw new Error(
+          `${name}'s files are now version ${strategy.version}; read them again with get_strategy before allowing it`
+        );
+      }
+
+      return strategy.allowed
+        ? {
+            text: `${name} may already run as its files are.`,
+            details: { name, version },
+          }
+        : undefined;
+    },
+    async execute({ name, version }, call) {
+      const by = approverOf(call);
       const { reach } = await find(name);
 
       if (!reach.sandboxed && reach.live && by !== StrategyApprover.User) {
@@ -292,21 +308,40 @@ export function createStrategyTools(strategies: StrategiesPort) {
 
   const saveStrategy = defineTool({
     name: AgentToolName.SaveStrategy,
+    tier: ToolTier.Guarded,
     // Saving the same files again changes nothing, and allows the same version again.
     replay: "safe",
     description:
       "Writes a strategy into the user's strategies folder, as the strategy skill says: whole text files, STRATEGY.md and the code for a new one, and files to remove, then lets the version that makes run where its code would now. The user reads the change and allows it, unless the conversation lets it run: in one set to auto, a new strategy or one this conversation wrote runs unasked once the decisions model finds its code harmless, and a change to any other always asks. To change a strategy, pass the version get_strategy gave: files that have since changed are refused.",
     parameters: saveStrategyArgumentsSchema,
-    async execute({ name, version: basedOn, files, remove }, api, context) {
-      const by = await approverOf(api, context);
+    // The user is never asked about a change that cannot be made or that leaves an allowed strategy as it is.
+    async check({ name, version, files, remove }) {
+      const { current, draft } = await strategies.draft(name, version, {
+        files,
+        remove,
+      });
+
+      if (draft.version !== current) return undefined;
+
+      const listed = (await strategies.catalog()).strategies.find(
+        (each) => each.name === name
+      );
+
+      return listed?.allowed
+        ? {
+            text: `${name}'s files are already so, and that version may run.`,
+            details: { name, version: current },
+          }
+        : undefined;
+    },
+    async execute({ name, version: basedOn, files, remove }, call) {
+      const by = approverOf(call);
       const { reach } = await strategies.catalog();
       const version = await strategies.save(name, basedOn, { files, remove });
 
-      await api.commit(async (tx) => {
-        const doc = await tx.doc(SavedStrategiesDoc, api.conversationId);
-
-        doc.saved = { ...doc.saved, [name]: version };
-      }, context);
+      call.state.update(SavedStrategies, ({ versions }) => ({
+        versions: { ...versions, [name]: version },
+      }));
 
       const allows = approvalAllows(
         { name, version, by, outside: !reach.sandboxed, at: 0 },
@@ -331,31 +366,27 @@ export function createStrategyTools(strategies: StrategiesPort) {
 
   const getRuntimes = defineTool({
     name: AgentToolName.GetRuntimes,
+    tier: ToolTier.Read,
     replay: "safe",
     description:
       "Says which interpreters a strategy's code finds on its PATH where it would run now, each with its version, and the packages strategies use most that its Python has, by asking each as the code would run. Read it before writing a strategy, so its code runs on what is there.",
     parameters: z.object({}),
-    async execute(_args, _api, context) {
+    async execute(_args, { signal }) {
       const [{ reach }, runtimes] = await Promise.all([
         strategies.catalog(),
-        strategies.runtimes(context.abortSignal),
+        strategies.runtimes(signal),
       ]);
 
       return { text: runtimesText(runtimes, reach) };
     },
   });
 
-  /** The version of `name` this conversation's `save_strategy` last wrote, if any. */
-  const savedHere = async (name: string, api: CheckApi, context: Context) =>
-    (await api.snapshot(SavedStrategiesDoc, api.conversationId, context))
-      ?.saved[name];
-
   /**
    * In a conversation set to auto, a change is saved unasked only to a strategy not yet written or
    * whose files are as this conversation last wrote them, and only once every risk in the code it
    * would make is unlikely: a change to any other writes over the user's own work.
    */
-  const ownWork: AutoCheck = async ({ args, signal }, api, context) => {
+  const ownWork: AutoCheck = async ({ args, state, signal }) => {
     const parsed = saveStrategyArgumentsSchema.safeParse(args);
 
     if (!parsed.success) return false;
@@ -371,43 +402,13 @@ export function createStrategyTools(strategies: StrategiesPort) {
       remove,
     });
 
-    if (current !== null && (await savedHere(name, api, context)) !== current) {
-      return false;
-    }
+    const { versions } = await state.get(SavedStrategies);
+
+    if (current !== null && versions[name] !== current) return false;
 
     const risks = Object.values((await strategies.judge(draft, signal)) ?? {});
 
     return risks.length > 0 && risks.every((risk) => risk < AUTO_THRESHOLD);
-  };
-
-  /**
-   * Checks a change before the user is asked, so they are never asked about one that cannot be
-   * made, and answers one that leaves an allowed strategy as it is without asking.
-   */
-  const drafting: FirstCheck = async (args) => {
-    const parsed = saveStrategyArgumentsSchema.safeParse(args);
-
-    if (!parsed.success) throw new Error(z.prettifyError(parsed.error));
-
-    const { name, version, files, remove } = parsed.data;
-
-    const { current, draft } = await strategies.draft(name, version, {
-      files,
-      remove,
-    });
-
-    if (draft.version !== current) return undefined;
-
-    const listed = (await strategies.catalog()).strategies.find(
-      (each) => each.name === name
-    );
-
-    return listed?.allowed
-      ? answer(`${name}'s files are already so, and that version may run.`, {
-          name,
-          version: current,
-        })
-      : undefined;
   };
 
   /** In a conversation set to auto, a version is allowed unasked only when every risk is unlikely. */
@@ -430,69 +431,31 @@ export function createStrategyTools(strategies: StrategiesPort) {
     return risks.length > 0 && risks.every((risk) => risk < AUTO_THRESHOLD);
   };
 
-  /**
-   * Checks a call before the user is asked, and answers one for a version already allowed without
-   * asking, so they are never asked about a version that cannot run or already may.
-   */
-  const asking: FirstCheck = async (args) => {
-    const parsed = allowStrategyArgumentsSchema.safeParse(args);
-
-    if (!parsed.success) throw new Error(z.prettifyError(parsed.error));
-
-    const { strategy } = await find(parsed.data.name);
-
-    if (strategy.version !== parsed.data.version) {
-      throw new Error(
-        `${strategy.name}'s files are now version ${strategy.version}; read them again with get_strategy before allowing it`
-      );
-    }
-
-    return strategy.allowed
-      ? answer(`${strategy.name} may already run as its files are.`, {
-          name: strategy.name,
-          version: strategy.version,
-        })
-      : undefined;
-  };
-
   return {
-    /**
-     * The tools and the prompt's list of strategies, a save or a version waiting for the user
-     * through `guard`. Reading and allowing one are offered only where the user has some.
-     */
-    extension: ({ guard }: ToolGuards, listed: boolean): Extension =>
-      defineExtension({
-        name: "solyx-strategies",
-        tools: [
-          guard(saveStrategy, { auto: ownWork, first: drafting }),
-          getRuntimes,
-          ...(listed
-            ? [
-                getStrategy,
-                guard(allowStrategy, { auto: harmless, first: asking }),
-              ]
-            : []),
-        ],
-        sections: [
-          section(
-            "strategies",
-            async () => {
-              const { strategies: listed, reach } = await strategies.catalog();
+    tools: [getStrategy, allowStrategy, saveStrategy, getRuntimes],
 
-              return strategiesText(listed, reach);
-            },
-            { tag: false }
-          ),
-        ],
-      }),
+    /** Those that need a strategy to be written, which the user may not have yet. */
+    ofWritten: [getStrategy, allowStrategy],
+
+    autoChecks: {
+      [AgentToolName.SaveStrategy]: ownWork,
+      [AgentToolName.AllowStrategy]: harmless,
+    } satisfies AutoChecks,
+
+    /** The prompt's list of strategies. */
+    extension: defineExtension({
+      name: "solyx-strategies",
+      sections: [
+        section(
+          "strategies",
+          async () => {
+            const { strategies: listed, reach } = await strategies.catalog();
+
+            return strategiesText(listed, reach);
+          },
+          { tag: false }
+        ),
+      ],
+    }),
   };
 }
-
-/** What a call answered before the gate says, as its tool would have said it. */
-const answer = (
-  text: string,
-  details: { name: string; version: string }
-): ToolExecutionResult => ({
-  output: [{ type: "text", text }],
-  details,
-});
