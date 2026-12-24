@@ -23,7 +23,7 @@ import { orpc } from "../../app/rpc.ts";
 import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
 import { Icon } from "../../components/icon.tsx";
 
-import { agentQueryKeys, agentSessionsQuery } from "./agent-query.ts";
+import { agentSessionsQuery } from "./agent-query.ts";
 import { useAgentStore } from "./agent-store.ts";
 
 /** Asks before a conversation is erased, naming it so it cannot be taken for another. */
@@ -46,8 +46,6 @@ function DeleteSessionDialog({
   const remove = useMutation(
     orpc.agent.deleteSession.mutationOptions({
       onSuccess: (_result, id) => {
-        queryClient.removeQueries({ queryKey: agentQueryKeys.transcript(id) });
-
         if (id === openId) select(null);
 
         onClose();

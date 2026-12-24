@@ -1,5 +1,5 @@
 import { defineExtension } from "@earendil-works/pi-durable";
-import type { Extension, ToolRegistration } from "@earendil-works/pi-durable";
+import type { Extension } from "@earendil-works/pi-durable";
 import { uniqBy } from "es-toolkit";
 import * as z from "zod";
 
@@ -7,7 +7,7 @@ import { symbolKey, symbolLabel } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
 import type { MarketData } from "@solyx/core/market-data";
 
-import type { ToolGuard } from "./approval.ts";
+import type { FirstCheck, ToolGuard } from "./approval.ts";
 import { defineTool } from "./tools.ts";
 import { AgentToolName, changeWatchlistArgumentsSchema } from "./wire.ts";
 
@@ -126,34 +126,37 @@ export function createWatchlistTools({
   });
 
   /**
-   * Checks a call before the user is asked, and lets one that would change nothing answer without
+   * Checks a call before the user is asked, and answers one that would change nothing without
    * asking, so they are never asked about a call that cannot run or does nothing.
    */
-  function asking(guarded: ToolRegistration): ToolRegistration {
+  const asking: FirstCheck = async (args) => {
+    const parsed = changeWatchlistArgumentsSchema.safeParse(args);
+
+    if (!parsed.success) throw new Error(z.prettifyError(parsed.error));
+
+    const plan = planned(parsed.data);
+
+    await named(plan.adding);
+
+    if (plan.adding.length + plan.removing.length > 0) return undefined;
+
     return {
-      ...guarded,
-      async execute(params, api, context) {
-        const parsed = changeWatchlistArgumentsSchema.safeParse(params);
-
-        if (!parsed.success) throw new Error(z.prettifyError(parsed.error));
-
-        const plan = planned(parsed.data);
-
-        await named(plan.adding);
-
-        return plan.adding.length + plan.removing.length === 0
-          ? changeWatchlist.execute(params, api, context)
-          : guarded.execute(params, api, context);
-      },
+      output: [
+        {
+          type: "text",
+          text: [...unchanged(plan), "The watchlist is as it was."].join("\n"),
+        },
+      ],
+      details: { added: [], removed: [] },
     };
-  }
+  };
 
   return {
     /** A change waits for the user through `guard`. */
     extension: (guard: ToolGuard): Extension =>
       defineExtension({
         name: "solyx-watchlist",
-        tools: [asking(guard(changeWatchlist))],
+        tools: [guard(changeWatchlist, { first: asking })],
       }),
   };
 }

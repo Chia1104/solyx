@@ -115,9 +115,13 @@ function setup() {
     desk,
     search,
     now: () => clock.now,
-  }).extension((tool) => ({
+  }).extension((tool, checks) => ({
     ...tool,
     async execute(params, toolApi, context) {
+      const answer = await checks?.first?.(params, toolApi, context);
+
+      if (answer) return answer;
+
       asked(params);
 
       return tool.execute(params, toolApi, context);

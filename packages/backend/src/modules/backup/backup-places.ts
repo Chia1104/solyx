@@ -13,8 +13,8 @@ export interface DataFolders {
 /** The databases the app's own migrations keep, each `<name>.sqlite` in `userData`. */
 export const DRIZZLE_DATABASES = ["user", "research", "memory", "news"];
 
-/** The agent's conversations, in pi-durable's schema. */
-export const AGENT_DATABASE = "agent";
+/** The agent's conversations, in the pi-durable schema Motoko keeps. */
+export const AGENT_DATABASE = "conversations";
 
 /** One file or folder of a backup: its path inside the bundle and where the app keeps it. */
 export interface BackupPlace {

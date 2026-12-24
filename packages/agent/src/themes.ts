@@ -9,7 +9,7 @@ import { Market, exchangeDate, symbolLabel } from "@solyx/core/market";
 import type { ThemeDesk, ThemeItem, ThemeWatch } from "@solyx/core/theme";
 import { MINUTE_MS, HOUR_MS } from "@solyx/utils/date";
 
-import { checkedFirst } from "./approval.ts";
+import { checkFirst } from "./approval.ts";
 import type { ToolGuard } from "./approval.ts";
 import { rememberAddresses } from "./found-addresses.ts";
 import { defineTool } from "./tools.ts";
@@ -191,15 +191,17 @@ export function createThemeTools({
         tools: [
           getThemes,
           searchTheme,
-          checkedFirst(guard(saveTheme), saveThemeArgumentsSchema, ({ id }) => {
-            if (
-              id !== undefined &&
-              !desk.list().some(({ theme }) => theme.id === id)
-            ) {
-              throw new Error(
-                `No theme has the id ${id}; leave the id out to keep a new one`
-              );
-            }
+          guard(saveTheme, {
+            first: checkFirst(saveThemeArgumentsSchema, ({ id }) => {
+              if (
+                id !== undefined &&
+                !desk.list().some(({ theme }) => theme.id === id)
+              ) {
+                throw new Error(
+                  `No theme has the id ${id}; leave the id out to keep a new one`
+                );
+              }
+            }),
           }),
         ],
       }),

@@ -47,9 +47,13 @@ function setup(watched: SymbolRef[] = [TSMC]) {
         return name ? { name, englishName: null } : null;
       },
     },
-  }).extension((tool) => ({
+  }).extension((tool, checks) => ({
     ...tool,
     async execute(params, api, context) {
+      const answer = await checks?.first?.(params, api, context);
+
+      if (answer) return answer;
+
       asked(params);
 
       return tool.execute(params, api, context);

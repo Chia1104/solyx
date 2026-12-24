@@ -1,15 +1,14 @@
+import { foldEvents } from "@chia1104/motoko-wire";
+import type { ToolItem } from "@chia1104/motoko-wire";
 import type { Context } from "@earendil-works/chord/context";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { JsonValue } from "@earendil-works/chord/json";
 import {
   contentText,
-  createModels,
   fauxAssistantMessage,
-  fauxProvider,
   fauxToolCall,
 } from "@earendil-works/pi-ai";
 import type { ToolCall } from "@earendil-works/pi-ai";
-import { MemoryStorage } from "@earendil-works/pi-durable";
 import type {
   PromptInput,
   ToolExecutionApi,
@@ -22,18 +21,11 @@ import { Market } from "@solyx/core/market";
 import { MemoryKind } from "@solyx/core/memory";
 import type { Memory, MemoryDraft, MemoryStore } from "@solyx/core/memory";
 
+import type { ToolGuard } from "../src/approval.ts";
 import { createMemory } from "../src/memory.ts";
-import { AgentThinking } from "../src/providers.ts";
-import { createAgentRuntime } from "../src/runtime.ts";
-import {
-  AgentEventType,
-  AgentItemKind,
-  AgentToolName,
-  ApprovalMode,
-  ToolCallStatus,
-  foldEvents,
-} from "../src/wire.ts";
-import type { AgentWireEvent, ToolCallView } from "../src/wire.ts";
+import { AgentToolName, ApprovalMode } from "../src/wire.ts";
+
+import { agentFixture } from "./fixtures/agent.ts";
 
 type ToolArguments = Parameters<ToolRegistration["execute"]>[0];
 
@@ -109,41 +101,19 @@ function note(id: string, patch: Partial<MemoryDraft> = {}): MemoryDraft {
 function setup() {
   const store = fakeStore();
   const memory = createMemory({ store, now: () => NOW });
-  const faux = fauxProvider();
-  const models = createModels();
-  const events: AgentWireEvent[] = [];
   /** What each request carried, as JSON. */
   const requests: string[] = [];
 
-  models.setProvider(faux.provider);
-
-  const runtime = createAgentRuntime({
-    store: Promise.resolve({
-      storage: new MemoryStorage(),
-      deleteConversation: vi.fn(async () => undefined),
-    }),
-    models,
-    model: async () => ({
-      model: faux.getModel(),
-      thinking: AgentThinking.Off,
-    }),
+  const { runtime, faux, events, ended } = agentFixture({
     tools: async ({ guard }) => ({
       offered: [memory.extension(guard)],
       deferred: [],
     }),
-    onEvent: (_sessionId, event) => events.push(event),
   });
 
   const calls = () =>
     foldEvents(events).items.filter(
-      (item): item is ToolCallView => item.kind === AgentItemKind.Tool
-    );
-
-  const ended = (runs = 1) =>
-    vi.waitFor(() =>
-      expect(
-        events.filter((event) => event.type === AgentEventType.RunEnd)
-      ).toHaveLength(runs)
+      (item): item is ToolItem => item.kind === "tool"
     );
 
   /** Starts a run whose replies call each tool in turn, in a conversation set to `mode`. */
@@ -151,9 +121,12 @@ function setup() {
     mode: ApprovalMode,
     ...toolCalls: [AgentToolName, ToolCall["arguments"]][]
   ) {
-    const { id } = await runtime.create();
+    const { id } = await runtime.create({
+      model: null,
+      thinking: null,
+      approvalMode: mode,
+    });
 
-    await runtime.setApprovalMode(id, mode);
     faux.setResponses([
       ...toolCalls.map(([name, args]) =>
         fauxAssistantMessage(fauxToolCall(name, args), {
@@ -191,13 +164,23 @@ function callApi(callId: string): ToolExecutionApi {
   } as ToolExecutionApi;
 }
 
+/** Lets every call run unasked, after its first check as the gate runs it. */
+const checkedOnly: ToolGuard = (tool, checks) => ({
+  ...tool,
+  async execute(args, api, context) {
+    const answer = await checks?.first?.(args, api, context);
+
+    return answer ?? tool.execute(args, api, context);
+  },
+});
+
 /** The extension's tools with nothing to ask, called as pi-durable would call them. */
 function direct(store: MemoryStore, embedder?: Embedder) {
   const extension = createMemory({
     store,
     embedder: () => embedder,
     now: () => NOW,
-  }).extension((tool) => tool);
+  }).extension(checkedOnly);
 
   async function run(
     name: AgentToolName,
@@ -239,13 +222,11 @@ test("remember waits for the user, and what they allow joins the list the next r
   ]);
 
   await vi.waitFor(() =>
-    expect(calls()[0]).toMatchObject({
-      status: ToolCallStatus.AwaitingApproval,
-    })
+    expect(calls()[0]).toMatchObject({ status: "awaiting_approval" })
   );
   expect(store.list()).toEqual([]);
 
-  runtime.approve(id, calls()[0].toolCallId, true);
+  await runtime.approve(id, calls()[0].toolCallId, true);
   await ended();
 
   expect(store.list()).toMatchObject([
@@ -275,14 +256,12 @@ test("a memory the user does not allow is not saved, and bypass saves without as
   ]);
 
   await vi.waitFor(() =>
-    expect(denied.calls()[0]).toMatchObject({
-      status: ToolCallStatus.AwaitingApproval,
-    })
+    expect(denied.calls()[0]).toMatchObject({ status: "awaiting_approval" })
   );
-  denied.runtime.approve(id, denied.calls()[0].toolCallId, false);
+  await denied.runtime.approve(id, denied.calls()[0].toolCallId, false);
   await denied.ended();
 
-  expect(denied.calls()[0]).toMatchObject({ status: ToolCallStatus.Error });
+  expect(denied.calls()[0]).toMatchObject({ status: "error" });
   expect(denied.store.list()).toEqual([]);
   await denied.runtime.close();
 
@@ -330,29 +309,22 @@ test("a conversation set to auto saves a new note unasked, and asks before it sa
 
   for (const index of [1, 2, 3, 4]) {
     await vi.waitFor(() =>
-      expect(calls()[index]).toMatchObject({
-        status: ToolCallStatus.AwaitingApproval,
-      })
+      expect(calls()[index]).toMatchObject({ status: "awaiting_approval" })
     );
-    runtime.approve(id, calls()[index].toolCallId, false);
+    await runtime.approve(id, calls()[index].toolCallId, false);
   }
 
   await ended();
 
   expect(calls()[0]).toMatchObject({
-    status: ToolCallStatus.Ok,
-    autoApproved: true,
+    status: "ok",
+    approval: { approved: true, auto: true },
   });
   expect(
     calls()
       .slice(1)
       .map((call) => call.status)
-  ).toEqual([
-    ToolCallStatus.Error,
-    ToolCallStatus.Error,
-    ToolCallStatus.Error,
-    ToolCallStatus.Error,
-  ]);
+  ).toEqual(["error", "error", "error", "error"]);
   expect(
     store
       .list()
@@ -384,14 +356,12 @@ test("a call that cannot run fails before the user is asked", async () => {
   await ended();
 
   expect(calls().map((call) => call.status)).toEqual([
-    ToolCallStatus.Error,
-    ToolCallStatus.Error,
-    ToolCallStatus.Error,
+    "error",
+    "error",
+    "error",
   ]);
   expect(calls()[0].error).toContain("No memory has the id nope");
-  expect(
-    events.some((event) => event.type === AgentEventType.ApprovalRequest)
-  ).toBe(false);
+  expect(events.some((event) => event.type === "approval:request")).toBe(false);
   expect(store.list()).toEqual([]);
 
   await runtime.close();

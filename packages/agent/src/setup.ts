@@ -2,7 +2,7 @@ import { defineExtension } from "@earendil-works/pi-durable";
 import type { Extension } from "@earendil-works/pi-durable";
 import * as z from "zod";
 
-import { checkedFirst } from "./approval.ts";
+import { checkFirst } from "./approval.ts";
 import type { ToolGuard } from "./approval.ts";
 import { defineTool } from "./tools.ts";
 import { AgentToolName, changeSettingArgumentsSchema } from "./wire.ts";
@@ -102,11 +102,11 @@ export function createSetupTools({
           };
         },
       }),
-      checkedFirst(
-        guard(changeSetting),
-        changeSettingArgumentsSchema,
-        (change) => setup.check(change)
-      ),
+      guard(changeSetting, {
+        first: checkFirst(changeSettingArgumentsSchema, (change) =>
+          setup.check(change)
+        ),
+      }),
     ],
   });
 }

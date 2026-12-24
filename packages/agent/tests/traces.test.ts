@@ -1,23 +1,16 @@
-import {
-  createModels,
-  fauxAssistantMessage,
-  fauxProvider,
-  fauxToolCall,
-} from "@earendil-works/pi-ai";
-import { MemoryStorage, defineExtension } from "@earendil-works/pi-durable";
+import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
+import { defineExtension } from "@earendil-works/pi-durable";
 import { SpanStatusCode } from "@opentelemetry/api";
 import {
   TracerProvider,
   InMemorySpanExporter,
   SimpleSpanProcessor,
 } from "@opentelemetry/sdk-trace";
-import { expect, test, vi } from "vite-plus/test";
+import { expect, test } from "vite-plus/test";
 
-import { AgentThinking } from "../src/providers.ts";
-import { createAgentRuntime } from "../src/runtime.ts";
 import { createRunTraces } from "../src/traces.ts";
-import { AgentEventType } from "../src/wire.ts";
-import type { AgentWireEvent } from "../src/wire.ts";
+
+import { agentFixture } from "./fixtures/agent.ts";
 
 function setup() {
   const exporter = new InMemorySpanExporter();
@@ -28,23 +21,7 @@ function setup() {
 
   const traces = createRunTraces(provider.getTracer("test"));
 
-  const faux = fauxProvider();
-  const models = createModels();
-
-  models.setProvider(faux.provider);
-
-  const events: AgentWireEvent[] = [];
-
-  const runtime = createAgentRuntime({
-    store: Promise.resolve({
-      storage: new MemoryStorage(),
-      deleteConversation: vi.fn(async () => undefined),
-    }),
-    models,
-    model: async () => ({
-      model: faux.getModel(),
-      thinking: AgentThinking.Off,
-    }),
+  const { runtime, faux, ended } = agentFixture({
     tools: async () => ({
       offered: [
         defineExtension({
@@ -65,18 +42,8 @@ function setup() {
       ],
       deferred: [],
     }),
-    onEvent: (sessionId, event) => {
-      traces.event(sessionId, event);
-      events.push(event);
-    },
+    onEvent: (sessionId, item) => traces.event(sessionId, item.event),
   });
-
-  const ended = () =>
-    vi.waitFor(() =>
-      expect(
-        events.filter((event) => event.type === AgentEventType.RunEnd)
-      ).toHaveLength(1)
-    );
 
   return { exporter, faux, runtime, ended };
 }

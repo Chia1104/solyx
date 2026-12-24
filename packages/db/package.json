@@ -17,6 +17,8 @@
     "test": "vp test"
   },
   "dependencies": {
+    "@chia1104/motoko-node": "catalog:motoko",
+    "@chia1104/motoko-pi": "catalog:motoko",
     "@earendil-works/pi-durable": "catalog:pi",
     "@solyx/core": "workspace:*",
     "@solyx/utils": "workspace:*",

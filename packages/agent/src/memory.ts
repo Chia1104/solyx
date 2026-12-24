@@ -14,7 +14,7 @@ import type { Memory, MemoryStore } from "@solyx/core/memory";
 import { fuseRankings } from "@solyx/utils/search";
 import { normalizeSpace } from "@solyx/utils/text";
 
-import { checkedFirst } from "./approval.ts";
+import { checkFirst } from "./approval.ts";
 import type { AutoCheck, ToolGuard } from "./approval.ts";
 import { defineTool } from "./tools.ts";
 import {
@@ -321,29 +321,33 @@ export function createMemory(options: MemoryOptions) {
         name: "solyx-memory",
         tools: [
           recall,
-          checkedFirst(
-            guard(remember, newNote),
-            rememberArgumentsSchema,
-            async ({ id, distinct, ...draft }) => {
-              if (id !== undefined && missing(id)) {
-                throw new Error(
-                  `No memory has the id ${id}; leave the id out to save a new one`
-                );
+          guard(remember, {
+            auto: newNote,
+            first: checkFirst(
+              rememberArgumentsSchema,
+              async ({ id, distinct, ...draft }) => {
+                if (id !== undefined && missing(id)) {
+                  throw new Error(
+                    `No memory has the id ${id}; leave the id out to save a new one`
+                  );
+                }
+
+                if (id !== undefined || distinct) return;
+
+                const kept = await saidAgain(draft);
+
+                if (kept) {
+                  throw new Error(
+                    `Memory ${kept.id} reads as holding this already: "${kept.description}". Rewrite it under its id if this updates it, or call remember again with distinct true if this holds something it does not.`
+                  );
+                }
               }
-
-              if (id !== undefined || distinct) return;
-
-              const kept = await saidAgain(draft);
-
-              if (kept) {
-                throw new Error(
-                  `Memory ${kept.id} reads as holding this already: "${kept.description}". Rewrite it under its id if this updates it, or call remember again with distinct true if this holds something it does not.`
-                );
-              }
-            }
-          ),
-          checkedFirst(guard(forget), forgetArgumentsSchema, ({ id }) => {
-            if (missing(id)) throw new Error(`No memory has the id ${id}`);
+            ),
+          }),
+          guard(forget, {
+            first: checkFirst(forgetArgumentsSchema, ({ id }) => {
+              if (missing(id)) throw new Error(`No memory has the id ${id}`);
+            }),
           }),
         ],
         sections: [

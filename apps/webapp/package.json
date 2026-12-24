@@ -7,6 +7,8 @@
     "test": "vp test"
   },
   "dependencies": {
+    "@chia1104/motoko-client": "catalog:motoko",
+    "@chia1104/motoko-wire": "catalog:motoko",
     "@heroui/react": "catalog:heroui-v3",
     "@heroui/styles": "catalog:heroui-v3",
     "@hookform/resolvers": "catalog:forms",

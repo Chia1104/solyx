@@ -13,8 +13,6 @@ import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 
 import { AgentThinking } from "@solyx/agent/providers";
 import { createAgentRuntime } from "@solyx/agent/runtime";
-import { AgentEventType } from "@solyx/agent/wire";
-import type { AgentWireEvent } from "@solyx/agent/wire";
 import { openAgentStore } from "@solyx/db/agent";
 
 let directory: string;
@@ -45,37 +43,34 @@ function setup() {
 
   models.setProvider(faux.provider);
 
-  const events: AgentWireEvent[] = [];
-  const storeFailed = vi.fn();
+  const ends: string[] = [];
   const reported = vi.fn();
+  const store = openAgentStore(join(directory, "conversations.sqlite"));
 
   const open = () =>
     createAgentRuntime({
-      store: openAgentStore(join(directory, "agent.sqlite")),
+      host: store.host,
       models,
       model: async () => ({
         model: faux.getModel(),
         thinking: AgentThinking.Off,
       }),
       tools: async () => ({ offered: [WATCHLIST], deferred: [] }),
-      onEvent: (_sessionId, event) => events.push(event),
-      onStoreFailure: storeFailed,
+      onEvent(sessionId, { event }) {
+        if (event.type === "run:end") ends.push(sessionId);
+      },
       onReport: reported,
     });
 
   /** Resolves once `count` runs have ended. */
   const ended = (count: number) =>
-    vi.waitFor(() =>
-      expect(
-        events.filter((event) => event.type === AgentEventType.RunEnd)
-      ).toHaveLength(count)
-    );
+    vi.waitFor(() => expect(ends).toHaveLength(count));
 
-  return { faux, open, ended, storeFailed, reported };
+  return { faux, open, ends, ended, reported, store };
 }
 
-test("a conversation deleted while it answers is gone, and the others carry on", async () => {
-  const { faux, open, ended, storeFailed, reported } = setup();
+test("a conversation deleted while it answers is erased, and the others carry on", async () => {
+  const { faux, open, ends, ended, reported, store } = setup();
   const runtime = open();
 
   const gone = await runtime.create();
@@ -94,31 +89,30 @@ test("a conversation deleted while it answers is gone, and the others carry on",
   await runtime.send(kept.id, { text: "Hi", context: "" });
   await ended(2);
 
+  const bytes = store.bytes();
+
   await runtime.send(gone.id, { text: "Tell me more", context: "" });
   await runtime.delete(gone.id);
-  await ended(3);
 
-  // pi-durable still holds what it read of the conversation, and reading the rest of it from the
-  // file would fail the store for every conversation.
-  await expect(runtime.transcript(gone.id)).rejects.toThrow("not found");
   await expect(
     runtime.send(gone.id, { text: "Still there?", context: "" })
-  ).rejects.toThrow("not found");
-  expect(await runtime.busy(gone.id)).toBe(false);
+  ).rejects.toThrow();
+  expect(runtime.busy(gone.id)).toBe(false);
   expect((await runtime.sessions()).map(({ id }) => id)).toEqual([kept.id]);
 
   await runtime.send(kept.id, { text: "Hi again", context: "" });
-  await ended(4);
+  await vi.waitFor(() =>
+    expect(ends.filter((id) => id === kept.id)).toHaveLength(2)
+  );
 
-  expect(storeFailed).not.toHaveBeenCalled();
   expect(reported).not.toHaveBeenCalled();
+  expect(bytes).toBeGreaterThan(0);
 
   await runtime.close();
 
   const reopened = open();
 
   expect((await reopened.sessions()).map(({ id }) => id)).toEqual([kept.id]);
-  await expect(reopened.transcript(gone.id)).rejects.toThrow("not found");
 
   await reopened.close();
 });

@@ -41,7 +41,7 @@ The app's backend, composed in `services.ts`. The desktop runs it in a utility p
 - `agent.decisionMode` says who judges the agent's forecasts and order proposals: the agent alone, or the MAGI, which votes an order up or down and votes on each of a forecast's scenarios. Each MAGI unit answers on the model `agent.magi` names for it, or else on the conversation's, and each turn's context tells the agent the mode.
 - `agent.titleModel` names the model that writes conversations' names, read for every name; without one each conversation is named by its own model.
 - Sign-in callbacks: Sign in with ChatGPT listens on port 1455, a remote MCP server's sign-in on the port its client registration redirects to, each taking any free port when that one is taken; OpenRouter's and Longbridge's sign-ins listen on any free port. A sign-in that runs on a code opens no listener: the settings module pushes the code to the windows.
-- pi-durable's reports, such as a task that threw or a run the app's exit ended, are `report`ed as `agent.durable`, naming the task's kind and extension.
+- pi-durable's reports, such as a task that threw or a run the app's exit ended, are `report`ed as `agent.durable`, naming the task's kind and extension, and Motoko's own, such as a check that threw or an erase that failed, as `agent.runtime`, naming their kind.
 - Once the conversations' store fails, the agent module reports it, tells every window, and answers so to any window that asks later; a window then offers a restart, which quits as the app always does, so what is open closes first. Orders are not held up: the desk keeps its own database.
 
 ## Backtests
@@ -66,7 +66,7 @@ The app's backend, composed in `services.ts`. The desktop runs it in a utility p
 
 - While `tray.show` is on, the app stays open in the menu bar or system tray once its last window closes, so the clock's work goes on; off, it quits with its last window, except on macOS, where it stays in the Dock. `tray.hideDock` takes it out of the Dock only while no window is open and the icon is there to bring it back.
 - The tray module decides what the icon and the Dock show through the `Host` port, and the main process draws them. Whatever tells the windows of a change to what the menu lists tells the tray, which then reads it all afresh. A row opens the window at its place through the workspace module and never confirms an order or answers an approval itself.
-- The agent module knows which conversations have a call waiting from its runs' events alone, since a question lives only as long as its run.
+- The agent module knows which conversations have a call waiting from the views the runtime folds of the conversations something goes on in. A question outlives its run's process, so the conversations are read once as the app starts to find those still waiting.
 - The inbox module reads what waits as the tray's menu reads it, and research's backlog through `ResearchDesk.backlog`. It keeps nothing of its own, since each item leaves once it is handled, and tells windows whenever a proposal, a waiting call, research or the watchlist changes.
 
 ## Markets and providers

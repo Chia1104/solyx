@@ -15,6 +15,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 
 import {
@@ -26,7 +28,6 @@ import { Secret } from "@solyx/api/settings";
 import { createBucket } from "@solyx/backup/s3";
 import type { Bucket } from "@solyx/backup/s3";
 import { Market } from "@solyx/core/market";
-import { openAgentStore } from "@solyx/db/agent";
 import { openMemory } from "@solyx/db/memory";
 import { openNews } from "@solyx/db/news";
 import { openResearch } from "@solyx/db/research";
@@ -163,7 +164,9 @@ async function computer(
     join(folders.dataDir, "research.sqlite"),
     join(MIGRATIONS, "research")
   ).close();
-  await openAgentStore(join(folders.dataDir, "agent.sqlite"));
+  await (
+    await openNodeSqliteStorage(join(folders.dataDir, "conversations.sqlite"))
+  ).close(BACKGROUND_CONTEXT);
 
   const restart = vi.fn();
   const onChange = vi.fn();

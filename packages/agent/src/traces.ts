@@ -1,3 +1,4 @@
+import type { MotokoEvent, RunEndReason } from "@chia1104/motoko-wire";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import {
   GenerationTask,
@@ -8,9 +9,6 @@ import {
 import type { Extension, HookApi } from "@earendil-works/pi-durable";
 import { ROOT_CONTEXT, SpanStatusCode, trace } from "@opentelemetry/api";
 import type { Attributes, Span, Tracer } from "@opentelemetry/api";
-
-import { AgentEventType, RunEndReason } from "./wire.ts";
-import type { AgentWireEvent } from "./wire.ts";
 
 // OpenTelemetry's GenAI conventions are incubating, so their names are copied rather than imported.
 const ATTR_GEN_AI_OPERATION_NAME = "gen_ai.operation.name";
@@ -136,7 +134,7 @@ export function createRunTraces(tracer: Tracer) {
       span.end();
     }
 
-    if (reason !== RunEndReason.Done) fail(run.span, reason);
+    if (reason !== "done") fail(run.span, reason);
 
     run.span.end();
   }
@@ -228,10 +226,9 @@ export function createRunTraces(tracer: Tracer) {
     extension,
 
     /** Follows a conversation's runs through the events the runtime sends for it. */
-    event(sessionId: string, event: AgentWireEvent) {
-      if (event.type === AgentEventType.RunStart) runOf(sessionId);
-      else if (event.type === AgentEventType.RunEnd)
-        endRun(sessionId, event.reason);
+    event(sessionId: string, event: MotokoEvent) {
+      if (event.type === "run:start") runOf(sessionId);
+      else if (event.type === "run:end") endRun(sessionId, event.reason);
     },
   };
 }

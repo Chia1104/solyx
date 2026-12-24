@@ -1,54 +1,41 @@
-import { AgentEventType } from "@solyx/agent/wire";
-import type { AgentWireEvent } from "@solyx/agent/wire";
+import { isBusy } from "@chia1104/motoko-wire";
+import type { MotokoSessionView } from "@chia1104/motoko-wire";
+import { isEqual } from "es-toolkit";
 
-/**
- * The calls waiting for the user to allow them, by conversation, as the runs' events tell of them.
- * A question lives only as long as its run, so nothing waits that no event here told of.
- */
+/** The calls waiting for the user to allow them, by conversation, as the runs' views tell of them. */
 export function createWaitingCalls() {
-  const calls = new Map<string, Set<string>>();
+  const waiting = new Map<string, readonly string[]>();
+  const running = new Set<string>();
 
   return {
-    /** Takes one event in, and says whether a run started or ended or a call began or stopped waiting. */
-    follow(sessionId: string, event: AgentWireEvent): boolean {
-      switch (event.type) {
-        case AgentEventType.RunStart:
-          return true;
-        case AgentEventType.ApprovalRequest: {
-          const waiting = calls.get(sessionId) ?? new Set();
+    /**
+     * Takes a conversation's view as its latest event folds it, and says whether a run started or
+     * ended or a call began or stopped waiting.
+     */
+    follow(sessionId: string, view: MotokoSessionView): boolean {
+      const asked = view.pendingApprovals;
+      const busy = isBusy(view);
 
-          waiting.add(event.toolCallId);
-          calls.set(sessionId, waiting);
+      const changed =
+        !isEqual(waiting.get(sessionId) ?? [], asked) ||
+        busy !== running.has(sessionId);
 
-          return true;
-        }
+      if (asked.length > 0) waiting.set(sessionId, asked);
+      else waiting.delete(sessionId);
 
-        case AgentEventType.ApprovalResolved: {
-          const waiting = calls.get(sessionId);
+      if (busy) running.add(sessionId);
+      else running.delete(sessionId);
 
-          waiting?.delete(event.toolCallId);
-
-          if (waiting?.size === 0) calls.delete(sessionId);
-
-          return true;
-        }
-
-        // A question still open is withdrawn with its run.
-        case AgentEventType.RunEnd:
-          calls.delete(sessionId);
-
-          return true;
-        default:
-          return false;
-      }
+      return changed;
     },
 
     /** Drops what a conversation since deleted was asked. */
     forget(sessionId: string) {
-      calls.delete(sessionId);
+      waiting.delete(sessionId);
+      running.delete(sessionId);
     },
 
     /** The conversations with a call waiting. */
-    sessions: (): string[] => [...calls.keys()],
+    sessions: (): string[] => [...waiting.keys()],
   };
 }

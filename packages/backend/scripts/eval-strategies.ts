@@ -19,6 +19,8 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { foldEvents } from "@chia1104/motoko-wire";
+import type { MessageItem, MotokoEvent, ToolItem } from "@chia1104/motoko-wire";
 import { InMemoryModelsStore } from "@earendil-works/pi-ai";
 
 import { createAnalysis } from "@solyx/agent/analysis";
@@ -32,18 +34,9 @@ import { loadSkillCatalog } from "@solyx/agent/skills";
 import { createStrategyTools } from "@solyx/agent/strategies";
 import { createTradingExtension } from "@solyx/agent/tools";
 import {
-  AgentEventType,
-  AgentItemKind,
   AgentToolName,
   ApprovalMode,
-  ToolCallStatus,
-  foldEvents,
   scriptArgumentsSchema,
-} from "@solyx/agent/wire";
-import type {
-  AgentWireEvent,
-  MessageView,
-  ToolCallView,
 } from "@solyx/agent/wire";
 import { backtest } from "@solyx/core/backtest";
 import type { RuleSeries, RuleStrategy } from "@solyx/core/backtest";
@@ -326,26 +319,26 @@ async function runRequest(request: StrategyRequest) {
     kernel,
   });
 
-  const events: AgentWireEvent[] = [];
+  const events: MotokoEvent[] = [];
   let end: (reason: string) => void = () => undefined;
   const ended = new Promise<string>((resolve) => (end = resolve));
 
   const runtime = createAgentRuntime({
-    store: openAgentStore(join(directory, "agent.sqlite")),
+    host: openAgentStore(join(directory, "conversations.sqlite")).host,
     models: catalog.models,
     model: async () => ({ model, thinking }),
-    async tools({ guard }) {
+    async tools(guards) {
       const listed = (await port.catalog()).strategies.length > 0;
 
       return {
-        offered: [trading, analysis, tools.extension(guard, listed)],
+        offered: [trading, analysis, tools.extension(guards, listed)],
         deferred: [],
       };
     },
-    onEvent(_sessionId, event) {
+    onEvent(_sessionId, { event }) {
       events.push(event);
 
-      if (event.type === AgentEventType.RunEnd) {
+      if (event.type === "run:end") {
         end(event.error ? `${event.reason}: ${event.error}` : event.reason);
       }
     },
@@ -394,9 +387,7 @@ async function runRequest(request: StrategyRequest) {
 type Run = Awaited<ReturnType<typeof runRequest>>;
 
 const toolCalls = (run: Run) =>
-  run.items.filter(
-    (item): item is ToolCallView => item.kind === AgentItemKind.Tool
-  );
+  run.items.filter((item): item is ToolItem => item.kind === "tool");
 
 /** The code of each script the run sent, in order. */
 const scripts = (run: Run) =>
@@ -421,8 +412,7 @@ async function checks(run: Run) {
 
   const saves = calls.filter(
     (call) =>
-      call.toolName === AgentToolName.SaveStrategy &&
-      call.status === ToolCallStatus.Ok
+      call.toolName === AgentToolName.SaveStrategy && call.status === "ok"
   );
 
   const code = scripts(run);
@@ -433,9 +423,7 @@ async function checks(run: Run) {
   const strategy = written.at(-1);
 
   const reply = run.items
-    .filter(
-      (item): item is MessageView => item.kind === AgentItemKind.Assistant
-    )
+    .filter((item): item is MessageItem => item.kind === "assistant")
     .at(-1)?.text;
 
   const called = {

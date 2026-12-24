@@ -42,9 +42,14 @@ function setup() {
   /** The tools the user was asked about, in order; each is allowed. */
   const asked: string[] = [];
 
-  const guard: ToolGuard = (tool) => ({
+  // As the gate runs it: the first check, then the question, which is allowed.
+  const guard: ToolGuard = (tool, checks) => ({
     ...tool,
     async execute(params, api, context) {
+      const answer = await checks?.first?.(params, api, context);
+
+      if (answer) return answer;
+
       asked.push(tool.name);
 
       return tool.execute(params, api, context);

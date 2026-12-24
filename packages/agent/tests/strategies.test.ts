@@ -1,12 +1,9 @@
-import {
-  createModels,
-  fauxAssistantMessage,
-  fauxProvider,
-  fauxToolCall,
-} from "@earendil-works/pi-ai";
+import { foldEvents } from "@chia1104/motoko-wire";
+import type { ToolItem } from "@chia1104/motoko-wire";
+import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import type { FauxResponseFactory } from "@earendil-works/pi-ai";
 import { getCurrentSystemPrompt } from "@earendil-works/pi-ai/utils/transcript";
-import { MemoryStorage } from "@earendil-works/pi-durable";
+import type { ToolRegistration } from "@earendil-works/pi-durable";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { StrategyApprover } from "@solyx/core/strategy";
@@ -16,19 +13,11 @@ import type {
   StrategyRuntime,
 } from "@solyx/core/strategy";
 
-import { AgentThinking } from "../src/providers.ts";
-import { createAgentRuntime } from "../src/runtime.ts";
 import { createStrategyTools } from "../src/strategies.ts";
 import type { StrategiesPort, StrategyView } from "../src/strategies.ts";
-import {
-  AgentEventType,
-  AgentItemKind,
-  AgentToolName,
-  ApprovalMode,
-  ToolCallStatus,
-  foldEvents,
-} from "../src/wire.ts";
-import type { AgentWireEvent } from "../src/wire.ts";
+import { AgentToolName, ApprovalMode } from "../src/wire.ts";
+
+import { agentFixture } from "./fixtures/agent.ts";
 
 const VERSION = "a1b2c3d4e5f6a7b8c9d0";
 
@@ -71,16 +60,11 @@ function setup({
   strategy?: StrategyView;
   listed?: boolean;
 } = {}) {
-  const faux = fauxProvider();
-  const models = createModels();
-  const events: AgentWireEvent[] = [];
   const prompts: string[] = [];
   const results: string[] = [];
 
   // Each strategy's version as its files are now, which a save moves on.
   const versions = new Map(listed ? [[strategy.name, strategy.version]] : []);
-
-  models.setProvider(faux.provider);
 
   const approve = vi.fn<StrategiesPort["approve"]>(
     async (name, version, by): Promise<StrategyApproval> => ({
@@ -158,21 +142,11 @@ function setup({
 
   const tools = createStrategyTools(port);
 
-  const runtime = createAgentRuntime({
-    store: Promise.resolve({
-      storage: new MemoryStorage(),
-      deleteConversation: vi.fn(async () => undefined),
-    }),
-    models,
-    model: async () => ({
-      model: faux.getModel(),
-      thinking: AgentThinking.Off,
-    }),
-    tools: async ({ guard }) => ({
-      offered: [tools.extension(guard, listed)],
+  const { runtime, faux, events, ended } = agentFixture({
+    tools: async (guards) => ({
+      offered: [tools.extension(guards, listed)],
       deferred: [],
     }),
-    onEvent: (_sessionId, event) => events.push(event),
   });
 
   closers.push(() => runtime.close());
@@ -197,25 +171,23 @@ function setup({
   };
 
   const calls = () =>
-    foldEvents(events).items.filter((item) => item.kind === AgentItemKind.Tool);
+    foldEvents(events).items.filter(
+      (item): item is ToolItem => item.kind === "tool"
+    );
 
   const call = () => calls().at(0);
-
-  const ended = () =>
-    vi.waitFor(() =>
-      expect(
-        events.filter((event) => event.type === AgentEventType.RunEnd)
-      ).toHaveLength(1)
-    );
 
   /** Starts a run whose reply allows `version` of the strategy, in a conversation set to `mode`. */
   async function allow(
     mode: ApprovalMode = ApprovalMode.Ask,
     version = VERSION
   ) {
-    const { id } = await runtime.create();
+    const { id } = await runtime.create({
+      model: null,
+      thinking: null,
+      approvalMode: mode,
+    });
 
-    await runtime.setApprovalMode(id, mode);
     faux.setResponses([
       fauxAssistantMessage(
         fauxToolCall(AgentToolName.AllowStrategy, {
@@ -238,9 +210,12 @@ function setup({
     tool: AgentToolName,
     ...args: Parameters<typeof fauxToolCall>[1][]
   ) {
-    const { id } = await runtime.create();
+    const { id } = await runtime.create({
+      model: null,
+      thinking: null,
+      approvalMode: mode,
+    });
 
-    await runtime.setApprovalMode(id, mode);
     faux.setResponses([
       ...args.map((each) =>
         fauxAssistantMessage(fauxToolCall(tool, each), {
@@ -257,6 +232,7 @@ function setup({
 
   return {
     runtime,
+    faux,
     call,
     calls,
     ended,
@@ -292,16 +268,16 @@ test("a version waits for the user, and is kept as theirs once they allow it", a
   const id = await allow();
 
   await vi.waitFor(() =>
-    expect(call()).toMatchObject({ status: ToolCallStatus.AwaitingApproval })
+    expect(call()).toMatchObject({ status: "awaiting_approval" })
   );
 
   const waiting = call();
 
-  if (waiting?.kind !== AgentItemKind.Tool) throw new Error("No call");
+  if (!waiting) throw new Error("No call");
 
   expect(approve).not.toHaveBeenCalled();
 
-  runtime.approve(id, waiting.toolCallId, true);
+  await runtime.approve(id, waiting.toolCallId, true);
   await ended();
 
   expect(approve).toHaveBeenCalledWith(
@@ -334,9 +310,7 @@ test("in auto, code the model finds risky, or no model at all, waits for the use
 
     await allow(ApprovalMode.Auto);
     await vi.waitFor(() =>
-      expect(call()).toMatchObject({
-        status: ToolCallStatus.AwaitingApproval,
-      })
+      expect(call()).toMatchObject({ status: "awaiting_approval" })
     );
 
     expect(approve).not.toHaveBeenCalled();
@@ -349,9 +323,7 @@ test("outside the sandbox beside a live account the model is not asked, and a co
 
   await auto.allow(ApprovalMode.Auto);
   await vi.waitFor(() =>
-    expect(auto.call()).toMatchObject({
-      status: ToolCallStatus.AwaitingApproval,
-    })
+    expect(auto.call()).toMatchObject({ status: "awaiting_approval" })
   );
 
   expect(auto.judge).not.toHaveBeenCalled();
@@ -362,7 +334,55 @@ test("outside the sandbox beside a live account the model is not asked, and a co
   await bypass.ended();
 
   expect(bypass.approve).not.toHaveBeenCalled();
-  expect(bypass.call()).toMatchObject({ status: ToolCallStatus.Error });
+  expect(bypass.call()).toMatchObject({ status: "error" });
+});
+
+test("a call that reuses the id of one the user allowed is not taken for theirs once the conversation lets every call run", async () => {
+  const { runtime, faux, call, ended, approve } = setup({
+    reach: { sandboxed: false, live: true },
+  });
+
+  // A provider may give every turn's call the same id.
+  const allowing = () =>
+    fauxAssistantMessage(
+      fauxToolCall(
+        AgentToolName.AllowStrategy,
+        { name: "crossing", version: VERSION },
+        { id: "call-0" }
+      ),
+      { stopReason: "toolUse" }
+    );
+
+  const { id } = await runtime.create({
+    model: null,
+    thinking: null,
+    approvalMode: ApprovalMode.Ask,
+  });
+
+  faux.setResponses([
+    allowing(),
+    fauxAssistantMessage("Allowed."),
+    allowing(),
+    fauxAssistantMessage("Done."),
+  ]);
+  await runtime.send(id, { text: "Allow it", context: "" });
+  await vi.waitFor(() =>
+    expect(call()).toMatchObject({ status: "awaiting_approval" })
+  );
+  await runtime.approve(id, "call-0", true);
+  await ended(1);
+
+  expect(approve).toHaveBeenCalledWith(
+    "crossing",
+    VERSION,
+    StrategyApprover.User
+  );
+
+  await runtime.setApprovalMode(id, ApprovalMode.Bypass);
+  await runtime.send(id, { text: "Allow it again", context: "" });
+  await ended(2);
+
+  expect(approve).toHaveBeenCalledOnce();
 });
 
 test("a conversation that lets every call run allows a version in the sandbox as its mode's", async () => {
@@ -384,7 +404,7 @@ test("a version the files have left is refused, and one already allowed answers 
   await stale.allow(ApprovalMode.Ask, "0000");
   await stale.ended();
 
-  expect(stale.call()).toMatchObject({ status: ToolCallStatus.Error });
+  expect(stale.call()).toMatchObject({ status: "error" });
   expect(stale.approve).not.toHaveBeenCalled();
 
   const allowed = setup({
@@ -403,7 +423,7 @@ test("a version the files have left is refused, and one already allowed answers 
   await allowed.allow();
   await allowed.ended();
 
-  expect(allowed.call()).toMatchObject({ status: ToolCallStatus.Ok });
+  expect(allowed.call()).toMatchObject({ status: "ok" });
   expect(allowed.approve).not.toHaveBeenCalled();
 });
 
@@ -416,16 +436,16 @@ test("a new strategy waits for the user, and saving it allows the version it mak
   });
 
   await vi.waitFor(() =>
-    expect(call()).toMatchObject({ status: ToolCallStatus.AwaitingApproval })
+    expect(call()).toMatchObject({ status: "awaiting_approval" })
   );
 
   const waiting = call();
 
-  if (waiting?.kind !== AgentItemKind.Tool) throw new Error("No call");
+  if (!waiting) throw new Error("No call");
 
   expect(save).not.toHaveBeenCalled();
 
-  runtime.approve(id, waiting.toolCallId, true);
+  await runtime.approve(id, waiting.toolCallId, true);
   await ended();
 
   const version = drafted("breakout", { files: NEW_FILES, remove: [] }, null);
@@ -439,7 +459,7 @@ test("a new strategy waits for the user, and saving it allows the version it mak
     version,
     StrategyApprover.User
   );
-  expect(call()).toMatchObject({ status: ToolCallStatus.Ok });
+  expect(call()).toMatchObject({ status: "ok" });
   expect(results).toEqual([
     `Saved breakout as version ${version}, which may now run in the sandbox.`,
   ]);
@@ -460,9 +480,9 @@ test("in auto, a new strategy and this conversation's own save unasked once the 
 
   await vi.waitFor(() =>
     expect(calls().map((each) => each.status)).toEqual([
-      ToolCallStatus.Ok,
-      ToolCallStatus.Ok,
-      ToolCallStatus.AwaitingApproval,
+      "ok",
+      "ok",
+      "awaiting_approval",
     ])
   );
 
@@ -482,9 +502,7 @@ test("outside the sandbox beside a live account the model is not asked, and a sa
     files: NEW_FILES,
   });
   await vi.waitFor(() =>
-    expect(auto.call()).toMatchObject({
-      status: ToolCallStatus.AwaitingApproval,
-    })
+    expect(auto.call()).toMatchObject({ status: "awaiting_approval" })
   );
 
   expect(auto.judge).not.toHaveBeenCalled();
@@ -499,7 +517,7 @@ test("outside the sandbox beside a live account the model is not asked, and a sa
 
   expect(bypass.save).toHaveBeenCalledOnce();
   expect(bypass.approve).not.toHaveBeenCalled();
-  expect(bypass.call()).toMatchObject({ status: ToolCallStatus.Ok });
+  expect(bypass.call()).toMatchObject({ status: "ok" });
   expect(bypass.results[0]).toContain("only the user allows a strategy's code");
 });
 
@@ -513,7 +531,7 @@ test("a change to files that left the version read is refused before the user is
   });
   await stale.ended();
 
-  expect(stale.call()).toMatchObject({ status: ToolCallStatus.Error });
+  expect(stale.call()).toMatchObject({ status: "error" });
   expect(stale.save).not.toHaveBeenCalled();
 
   const allowed = setup({
@@ -536,21 +554,26 @@ test("a change to files that left the version read is refused before the user is
   });
   await allowed.ended();
 
-  expect(allowed.call()).toMatchObject({ status: ToolCallStatus.Ok });
+  expect(allowed.call()).toMatchObject({ status: "ok" });
   expect(allowed.save).not.toHaveBeenCalled();
 });
 
 test("with no strategy written, the agent is offered saving one and reading the interpreters, which it is told of", async () => {
   const { call, ended, run, results, tools } = setup({ listed: false });
 
+  const guards = {
+    guard: (tool: ToolRegistration) => tool,
+    unasked: (tool: ToolRegistration) => tool,
+  };
+
   expect(
-    tools.extension((tool) => tool, false).tools?.map((tool) => tool.name)
+    tools.extension(guards, false).tools?.map((tool) => tool.name)
   ).toEqual([AgentToolName.SaveStrategy, AgentToolName.GetRuntimes]);
 
   await run(ApprovalMode.Ask, AgentToolName.GetRuntimes, {});
   await ended();
 
-  expect(call()).toMatchObject({ status: ToolCallStatus.Ok });
+  expect(call()).toMatchObject({ status: "ok" });
   expect(results[0]).toContain(
     "- python3: Python 3.12.1, with numpy 2.1.0\n- node: v22.0.0"
   );
