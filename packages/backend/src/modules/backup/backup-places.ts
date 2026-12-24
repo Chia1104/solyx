@@ -16,6 +16,15 @@ export const DRIZZLE_DATABASES = ["user", "research", "memory", "news"];
 /** The agent's conversations, in the pi-durable schema Motoko keeps. */
 export const AGENT_DATABASE = "conversations";
 
+/**
+ * The agent's conversations from before the app ran on Motoko, which a backup made then holds in
+ * place of `AGENT_DATABASE`, and which the agent module converts as the app opens.
+ */
+export const OLD_AGENT_DATABASE = "agent";
+
+/** The note of how far converting the old conversations got, which no backup holds. */
+export const CONVERSION_PROGRESS = "agent-conversion.json";
+
 /** One file or folder of a backup: its path inside the bundle and where the app keeps it. */
 export interface BackupPlace {
   part: string;

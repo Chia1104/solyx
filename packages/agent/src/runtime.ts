@@ -1,9 +1,11 @@
 import { SessionBusyError, defineAgent } from "@chia1104/motoko-core";
 import type {
+  HistoryEntry,
   Image,
   JsonObject,
   ModelRef,
   SessionInfo,
+  Spent,
 } from "@chia1104/motoko-core";
 import { createPiRuntime, defineContext } from "@chia1104/motoko-pi";
 import type {
@@ -121,6 +123,23 @@ export interface AgentTurn {
    */
   asksEveryCall?: boolean;
   attachments?: readonly AgentAttachment[];
+}
+
+/** A conversation the app kept before it ran on Motoko, as `importConversations` takes it. */
+export interface ImportedConversation {
+  /** Its id where it was kept before. */
+  id: string;
+  createdAt: number;
+  updatedAt: number;
+  /** The name the model gave it; one it never named goes by `firstMessage`. */
+  title?: string;
+  firstMessage?: string;
+  setup: AgentSessionSetup;
+  schedule: SessionSchedule | null;
+  /** The tool rounds a run of it takes at most, which its scheduled task set. */
+  maxTurns?: number;
+  history: HistoryEntry[];
+  ownUsage: Spent;
 }
 
 /** The metadata `send` admits a message with, which names the turn its context waits under. */
@@ -520,6 +539,58 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
       }
 
       return view;
+    },
+
+    /**
+     * Makes each conversation a session of the instance and answers its session's id by its id in
+     * `conversations`. The instance must hold no session of its own yet; importing the same
+     * conversations again answers the ids the first import gave.
+     */
+    async importConversations(
+      conversations: readonly ImportedConversation[]
+    ): Promise<Readonly<Record<string, string>>> {
+      const { sessionIds } = await instance.import({
+        format: "motoko.instance",
+        version: 1,
+        scope: { kind: solyx.kind, name: INSTANCE },
+        exportedAt: Date.now(),
+        sessions: conversations.map((conversation) => {
+          const kept: SessionMetadata = {
+            approvalMode: conversation.setup.approvalMode,
+            model: conversation.setup.model,
+            thinking: conversation.setup.thinking,
+            schedule: conversation.schedule,
+            named: conversation.title !== undefined,
+          };
+
+          const rule = ruleOf(conversation.setup.approvalMode);
+
+          return {
+            id: conversation.id,
+            createdAt: conversation.createdAt,
+            updatedAt: conversation.updatedAt,
+            ...(conversation.title !== undefined && {
+              title: conversation.title,
+            }),
+            ...(conversation.firstMessage !== undefined && {
+              firstMessage: conversation.firstMessage,
+            }),
+            metadata: kept,
+            settings: {
+              model: PLACEHOLDER_MODEL,
+              ...(conversation.maxTurns !== undefined && {
+                maxTurns: conversation.maxTurns,
+              }),
+              ...(rule && { requiresApproval: rule }),
+            },
+            history: conversation.history,
+            submissions: [],
+            ownUsage: conversation.ownUsage,
+          };
+        }),
+      });
+
+      return sessionIds;
     },
 
     /** Sets what the conversation runs on from its next run: a model of its own, or the default. */
