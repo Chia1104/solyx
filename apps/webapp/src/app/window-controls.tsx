@@ -6,7 +6,7 @@ import {
   SidebarRight01Icon,
   SidebarRightIcon,
 } from "@hugeicons/core-free-icons";
-import { formatForDisplay } from "@tanstack/react-hotkeys";
+import { useFormatForDisplay } from "@tanstack/react-hotkeys";
 import { useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
@@ -35,6 +35,7 @@ function PaneToggle({ pane }: { pane: Pane }) {
   const peeking = usePeekStore((state) => state.pane === pane) && !open;
   const peek = usePeekStore((state) => state.peek);
   const leave = usePeekStore((state) => state.leave);
+  const formatForDisplay = useFormatForDisplay();
 
   const label = t(peeking ? "workspace.pin" : "workspace.toggle", {
     pane: t(`workspace.${pane}`),
@@ -64,7 +65,7 @@ function PaneToggle({ pane }: { pane: Pane }) {
       <Tooltip.Content className="flex items-center gap-2">
         {label}
         <Kbd>
-          <Kbd.Content>{formatForDisplay(PANE_HOTKEY[pane], {})}</Kbd.Content>
+          <Kbd.Content>{formatForDisplay(PANE_HOTKEY[pane])}</Kbd.Content>
         </Kbd>
       </Tooltip.Content>
     </Tooltip>
@@ -82,6 +83,7 @@ function BackButton() {
   const navigate = useNavigate();
   const canGoBack = useCanGoBack();
   const settings = useSettingsOpen();
+  const formatForDisplay = useFormatForDisplay();
 
   return (
     <Tooltip delay={TOOLTIP_DELAY}>
@@ -99,7 +101,7 @@ function BackButton() {
       <Tooltip.Content className="flex items-center gap-2">
         {t("nav.back")}
         <Kbd>
-          <Kbd.Content>{formatForDisplay(BACK_HOTKEYS[0], {})}</Kbd.Content>
+          <Kbd.Content>{formatForDisplay(BACK_HOTKEYS[0])}</Kbd.Content>
         </Kbd>
       </Tooltip.Content>
     </Tooltip>
