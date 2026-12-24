@@ -1,6 +1,6 @@
 import type { Context } from "@earendil-works/chord/context";
 import { contentText } from "@earendil-works/pi-ai";
-import type { ImageContent, UserMessage } from "@earendil-works/pi-ai";
+import type { ImageContent } from "@earendil-works/pi-ai";
 import type {
   Cursor,
   EntryId,
@@ -28,9 +28,6 @@ export type MessageAttachment = AttachmentView & {
   );
 
 const ATTACHMENT_CLOSE = "</attachment>";
-
-// The blocks the app's contexts add after what the user typed, as Motoko tags them.
-const CONTEXT_BLOCKS = ["<app_context>\n", "<attachments>\n"];
 
 /** A file's tag and, for text short enough to carry, its text; an image rides in its message. */
 function attachmentText(attachment: MessageAttachment): string {
@@ -63,22 +60,6 @@ function attachmentText(attachment: MessageAttachment): string {
  */
 export const attachmentsText = (attachments: readonly MessageAttachment[]) =>
   attachments.map(attachmentText).join("\n");
-
-// pi-ai lets a user message be one string, which the app never writes.
-const partsOf = ({ content }: UserMessage) =>
-  Array.isArray(content) ? content : [{ type: "text" as const, text: content }];
-
-/** What the user typed, without the context and the files the app added after it. */
-export function userText(message: UserMessage): string {
-  return partsOf(message)
-    .flatMap((part) =>
-      part.type === "text" &&
-      !CONTEXT_BLOCKS.some((opening) => part.text.startsWith(opening))
-        ? [part.text]
-        : []
-    )
-    .join("\n");
-}
 
 /**
  * What a conversation read, oldest first as `entries` are given: every text a tool returned and

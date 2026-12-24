@@ -4,11 +4,11 @@ import { AgentUpdateType } from "@solyx/api/agent";
 
 import { client, forEachEvent, orpc } from "../../app/rpc.ts";
 
-// A run reorders the conversations as it starts and ends, and its wrap-up may have named one.
+// A run reorders the conversations as it starts and ends, and a name changes one of them.
 const LISTED = new Set<AgentUpdateType>([
   AgentUpdateType.RunStart,
   AgentUpdateType.RunEnd,
-  AgentUpdateType.WrapUpEnd,
+  AgentUpdateType.Named,
 ]);
 
 // What is stored in a conversation, which its next request holds.
