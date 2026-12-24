@@ -21,12 +21,9 @@ import { createRunTraces } from "../src/traces.ts";
 import { agentFixture, memoryHost } from "./fixtures/agent.ts";
 
 function setup({
-  delegates,
+  tools,
   host,
-}: Pick<
-  Parameters<typeof agentFixture>[0] & object,
-  "delegates" | "host"
-> = {}) {
+}: Pick<Parameters<typeof agentFixture>[0] & object, "tools" | "host"> = {}) {
   const exporter = new InMemorySpanExporter();
 
   const provider = new TracerProvider({
@@ -36,10 +33,10 @@ function setup({
   const traces = createRunTraces(provider.getTracer("test"));
 
   const { runtime, faux, events, ended } = agentFixture({
-    ...(delegates && { delegates }),
+    ...(tools && { tools }),
     ...(host && { host }),
     settings: { retry: { maxRetries: 1, baseDelayMs: 1 } },
-    tools: async () => ({
+    extensions: async () => ({
       offered: [
         defineExtension({
           name: "test",
@@ -220,7 +217,7 @@ const answering = (
 
 test("each sub-agent is an agent under the call that asked it, over every request it made", async () => {
   const { exporter, faux, runtime, events, ended } = setup({
-    delegates: [council],
+    tools: [council],
   });
 
   const { id } = await runtime.create();
@@ -292,7 +289,7 @@ test("each sub-agent is an agent under the call that asked it, over every reques
 });
 
 test("a run stopped while its sub-agents work ends their traces as stopped", async () => {
-  const { exporter, faux, runtime, ended } = setup({ delegates: [council] });
+  const { exporter, faux, runtime, ended } = setup({ tools: [council] });
   const { id } = await runtime.create();
   let asked = 0;
 

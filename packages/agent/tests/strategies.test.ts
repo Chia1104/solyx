@@ -143,7 +143,7 @@ function setup({
   const tools = createStrategyTools(port);
 
   const { runtime, faux, events, ended } = agentFixture({
-    tools: async (guards) => ({
+    extensions: async (guards) => ({
       offered: [tools.extension(guards, listed)],
       deferred: [],
     }),

@@ -1,15 +1,15 @@
-import { defineExtension } from "@earendil-works/pi-durable";
-import type { ConversationId, Extension } from "@earendil-works/pi-durable";
+import { defineTool } from "@chia1104/motoko-core";
+import type { ToolDefinition } from "@chia1104/motoko-core";
 import * as z from "zod";
 
+import { ToolTier } from "./approval.ts";
 import { ATTACHMENT_PATH } from "./attachment.ts";
-import { defineTool } from "./tools.ts";
 import { AgentToolName } from "./wire.ts";
 
 /** The text of the files the conversation's messages carried, as the host keeps them. */
 export interface AttachmentReader {
   /** A file's whole text, a PDF's as `pdfText` sets it under its pages; an image has none. */
-  text(conversationId: ConversationId, path: string): Promise<string>;
+  text(sessionId: string, path: string): Promise<string>;
 }
 
 /** How much text a read hands back, a few thousand tokens. */
@@ -100,51 +100,49 @@ export function createAttachmentTools({
   reader,
 }: {
   reader: AttachmentReader;
-}): Extension {
-  return defineExtension({
-    name: "solyx-attachments",
-    tools: [
-      defineTool({
-        name: AgentToolName.ReadAttachment,
-        replay: "safe",
-        description: `Reads the text of a file the user attached to a message in this conversation, by the path its <attachment> tag names: a text file or a PDF too long to ride inside its message, whose tag gives its length in characters. It hands back ${READ_CHARACTERS} characters from start, or, given search, each place those words appear with the start to read it from. A PDF's text sits under a [page n] line for each page.`,
-        parameters: z.object({
-          path: z
-            .string()
-            .regex(ATTACHMENT_PATH)
-            .describe("The path the file's <attachment> tag gives"),
-          start: z
-            .number()
-            .int()
-            .min(0)
-            .optional()
-            .describe(
-              "The character to read from: 0, or what the last read or a search gave"
-            ),
-          search: z
-            .string()
-            .trim()
-            .min(1)
-            .max(200)
-            .optional()
-            .describe("Words to find in place of reading"),
-        }),
-        async execute({ path, start = 0, search }, api) {
-          const text = await reader.text(api.conversationId, path);
-
-          if (search !== undefined) {
-            return { text: searchText(path, text, search), details: { path } };
-          }
-
-          if (start >= text.length) {
-            throw new Error(
-              `${nameOf(path)} holds ${text.length} characters, so it has none from ${start}`
-            );
-          }
-
-          return { text: readText(path, text, start), details: { path } };
-        },
+}): readonly ToolDefinition[] {
+  return [
+    defineTool({
+      name: AgentToolName.ReadAttachment,
+      tier: ToolTier.Read,
+      replay: "safe",
+      description: `Reads the text of a file the user attached to a message in this conversation, by the path its <attachment> tag names: a text file or a PDF too long to ride inside its message, whose tag gives its length in characters. It hands back ${READ_CHARACTERS} characters from start, or, given search, each place those words appear with the start to read it from. A PDF's text sits under a [page n] line for each page.`,
+      parameters: z.object({
+        path: z
+          .string()
+          .regex(ATTACHMENT_PATH)
+          .describe("The path the file's <attachment> tag gives"),
+        start: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .describe(
+            "The character to read from: 0, or what the last read or a search gave"
+          ),
+        search: z
+          .string()
+          .trim()
+          .min(1)
+          .max(200)
+          .optional()
+          .describe("Words to find in place of reading"),
       }),
-    ],
-  });
+      async execute({ path, start = 0, search }, { sessionId }) {
+        const text = await reader.text(sessionId, path);
+
+        if (search !== undefined) {
+          return { text: searchText(path, text, search), details: { path } };
+        }
+
+        if (start >= text.length) {
+          throw new Error(
+            `${nameOf(path)} holds ${text.length} characters, so it has none from ${start}`
+          );
+        }
+
+        return { text: readText(path, text, start), details: { path } };
+      },
+    }),
+  ];
 }

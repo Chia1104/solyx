@@ -46,7 +46,7 @@ export function agentFixture({
       model: faux.getModel(),
       thinking: AgentThinking.Off,
     }),
-    tools: async () => ({ offered: [], deferred: [] }),
+    extensions: async () => ({ offered: [], deferred: [] }),
     ...options,
     onEvent(sessionId, event) {
       events.push(event);

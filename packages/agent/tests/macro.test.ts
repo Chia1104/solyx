@@ -1,9 +1,3 @@
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { contentText } from "@earendil-works/pi-ai";
-import type {
-  ToolExecutionApi,
-  ToolRegistration,
-} from "@earendil-works/pi-durable";
 import { expect, test, vi } from "vite-plus/test";
 
 import { MacroFigure, MacroIndicator, MacroUnit } from "@solyx/core/macro";
@@ -13,6 +7,9 @@ import { Market } from "@solyx/core/market";
 import { createMacroTools } from "../src/macro.ts";
 import type { MacroToolsOptions } from "../src/macro.ts";
 import { AgentToolName } from "../src/wire.ts";
+
+import { callTool } from "./fixtures/tool.ts";
+import type { ToolArguments } from "./fixtures/tool.ts";
 
 // 2026-10-12 10:00 in Taipei.
 const NOW = new Date("2026-10-12T02:00:00Z");
@@ -44,25 +41,20 @@ function setup() {
     market === Market.TW ? [EXPORTS, SIGNAL] : []
   );
 
-  const [tool] =
-    createMacroTools({ series, yields: async () => [], now: () => NOW })
-      .tools ?? [];
+  const tools = createMacroTools({
+    series,
+    yields: async () => [],
+    now: () => NOW,
+  });
 
-  const run = async (params: Parameters<ToolRegistration["execute"]>[0]) => {
-    // SAFETY: get_macro never uses its call's api.
-    const api = {} as ToolExecutionApi;
-    const result = await tool.execute(params, api, BACKGROUND_CONTEXT);
+  const run = (params: ToolArguments) =>
+    callTool(tools, AgentToolName.GetMacro, params);
 
-    return { text: contentText(result.output ?? []), details: result.details };
-  };
-
-  return { tool, run, series };
+  return { run, series };
 }
 
 test("reads each figure's periods oldest first, with the growth on the year the app computed", async () => {
-  const { tool, run, series } = setup();
-
-  expect(tool.name).toBe(AgentToolName.GetMacro);
+  const { run, series } = setup();
 
   const { text, details } = await run({});
 
@@ -113,36 +105,26 @@ test("a US figure reads with what the market expected of each period and of the 
     expected: null,
   };
 
-  const [tool] =
-    createMacroTools({
-      series: async () => [prices, rate],
-      yields: async () => [
-        {
-          date: "2026-10-27",
-          yields: { "3m": 4.22, "2y": 4.7, "10y": 4.99, "30y": null },
-        },
-        {
-          date: "2026-10-28",
-          yields: { "3m": 4.18, "2y": 5.1, "10y": 5.05, "30y": 5.37 },
-        },
-      ],
-      now: () => NOW,
-    }).tools ?? [];
+  const tools = createMacroTools({
+    series: async () => [prices, rate],
+    yields: async () => [
+      {
+        date: "2026-10-27",
+        yields: { "3m": 4.22, "2y": 4.7, "10y": 4.99, "30y": null },
+      },
+      {
+        date: "2026-10-28",
+        yields: { "3m": 4.18, "2y": 5.1, "10y": 5.05, "30y": 5.37 },
+      },
+    ],
+    now: () => NOW,
+  });
 
-  // SAFETY: get_macro never uses its call's api.
-  const api = {} as ToolExecutionApi;
+  const { text } = await callTool(tools, AgentToolName.GetMacro, {
+    market: Market.US,
+  });
 
-  const result = await tool.execute(
-    { market: Market.US },
-    api,
-    BACKGROUND_CONTEXT
-  );
-
-  expect(
-    contentText(result.output ?? [])
-      .split("\n")
-      .slice(1)
-  ).toEqual([
+  expect(text.split("\n").slice(1)).toEqual([
     "consumer prices, of consumer prices, in percent growth on the year:",
     "period,value,on the year,expected",
     "2026-08,3.4,+3.40%,n/a",

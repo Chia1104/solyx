@@ -131,7 +131,7 @@ function council(
 
   const fixture = agentFixture({
     host: memoryHost(storage),
-    delegates: [createProposeOrder({ desk, magi })],
+    tools: [createProposeOrder({ desk, magi })],
     settings: { retry: { maxRetries: 2, baseDelayMs: 1 } },
   });
 

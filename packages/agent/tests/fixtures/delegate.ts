@@ -8,7 +8,9 @@ import type {
   DelegateDefinition,
   StartedTask,
 } from "@chia1104/motoko-core";
-import type { ToolHookCall } from "@earendil-works/pi-durable";
+
+import { callContext } from "./tool.ts";
+import type { ToolArguments } from "./tool.ts";
 
 /** What a sub-agent answered its task, or why its run ended without an answer. */
 export type Answered = Pick<DelegateAnswer, "data"> | { failed: string };
@@ -16,7 +18,7 @@ export type Answered = Pick<DelegateAnswer, "data"> | { failed: string };
 /** Runs a delegate's call as a runtime does, with `answer` in the place of its sub-agents. */
 export async function runDelegate(
   tool: DelegateDefinition,
-  params: ToolHookCall["arguments"],
+  params: ToolArguments,
   answer: (task: StartedTask) => Answered,
   callId = "call-1"
 ) {
@@ -24,14 +26,7 @@ export async function runDelegate(
 
   if (!args.success) throw new Error(args.error);
 
-  const context = async () => ({
-    ports: {},
-    signal: new AbortController().signal,
-    scope: { kind: "solyx", name: "test" },
-    sessionId: "7",
-    toolCallId: callId,
-    requestId: `delegate:${callId}`,
-  });
+  const context = async () => callContext(callId);
 
   const started = await startDelegate(tool, args.data, context);
 

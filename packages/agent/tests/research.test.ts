@@ -1,12 +1,6 @@
 import type { StartedTask } from "@chia1104/motoko-core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { contentText } from "@earendil-works/pi-ai";
-import type {
-  HookApi,
-  ToolExecutionApi,
-  ToolHookCall,
-  ToolHooks,
-} from "@earendil-works/pi-durable";
+import type { HookApi, ToolHooks } from "@earendil-works/pi-durable";
 import { omit } from "es-toolkit";
 import { expect, test } from "vite-plus/test";
 
@@ -51,8 +45,8 @@ import { AgentToolName } from "../src/wire.ts";
 
 import { runDelegate } from "./fixtures/delegate.ts";
 import type { Answered } from "./fixtures/delegate.ts";
-
-type ToolArguments = ToolHookCall["arguments"];
+import { callTool } from "./fixtures/tool.ts";
+import type { ToolArguments } from "./fixtures/tool.ts";
 
 const TSMC = { market: Market.TW, symbol: "2330" };
 
@@ -388,7 +382,7 @@ function setup(councils?: Council[], read?: string[], watched = false) {
 
   const conversation = { read: read ?? [] };
 
-  const { tools = [], hooks = [] } = createResearch({
+  const { tools, extension } = createResearch({
     desk,
     fundamentals,
     marketData,
@@ -426,7 +420,7 @@ function setup(councils?: Council[], read?: string[], watched = false) {
 
   /** What the extension's checks refuse the call with, before it runs. */
   async function refused(name: AgentToolName, params: ToolArguments) {
-    for (const { handlers } of hooks) {
+    for (const { handlers } of extension.hooks ?? []) {
       // SAFETY: the extension's one hook is on the tool task and reads only what the call would keep.
       const { beforeTool } = handlers as Pick<ToolHooks, "beforeTool">;
 
@@ -463,18 +457,7 @@ function setup(councils?: Council[], read?: string[], watched = false) {
       return { text, details };
     }
 
-    const tool = tools.find((candidate) => candidate.name === name);
-
-    if (!tool) throw new Error(`No tool ${name}`);
-
-    const result = await tool.execute(
-      params,
-      // SAFETY: no tool of the extension reads its call's api.
-      {} as ToolExecutionApi,
-      BACKGROUND_CONTEXT
-    );
-
-    return { text: contentText(result.output ?? []), details: result.details };
+    return callTool(tools, name, params);
   }
 
   return { run, store, clock, bars, filed, motions, conversation };

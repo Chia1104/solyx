@@ -109,7 +109,7 @@ async function read(
   };
 
   const { runtime, faux, ended } = agentFixture({
-    tools: async () => ({
+    extensions: async () => ({
       offered: [createHeadlineTools(options)],
       deferred: [],
     }),

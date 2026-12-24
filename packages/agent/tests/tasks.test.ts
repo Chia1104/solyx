@@ -419,7 +419,7 @@ async function withRuns() {
   };
 
   const fixture = agentFixture({
-    async tools({ guard }) {
+    async extensions({ guard }) {
       const { tools = [] } = createTaskTools({
         tasks: {
           list: async () => [task],

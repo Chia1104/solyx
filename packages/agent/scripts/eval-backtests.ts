@@ -66,7 +66,7 @@ import { createAgentRuntime } from "../src/runtime.ts";
 import { createScriptRunner } from "../src/script-runner.ts";
 import type { ScriptRunner } from "../src/script-runner.ts";
 import { loadSkillCatalog } from "../src/skills.ts";
-import { createProposeOrder, createTradingExtension } from "../src/tools.ts";
+import { createProposeOrder, createTrading } from "../src/tools.ts";
 import { AgentToolName, runAnalysisDetailsSchema } from "../src/wire.ts";
 
 import { BACKTEST_REQUESTS, ENGINE_RUBRIC } from "./backtest-requests.ts";
@@ -423,7 +423,7 @@ async function runRequest(request: BacktestRequest): Promise<Run> {
     listing: (symbol: SymbolRef) => fugle.getListing(symbol),
   };
 
-  const trading = createTradingExtension({
+  const trading = createTrading({
     marketData,
     watchlist: () => [],
     news: { collect: unavailable("News") },
@@ -467,8 +467,11 @@ async function runRequest(request: BacktestRequest): Promise<Run> {
     },
     models: catalog.models,
     model: async () => ({ model, thinking }),
-    tools: async () => ({ offered: [trading, analysis], deferred: [] }),
-    delegates: [createProposeOrder({ desk })],
+    extensions: async () => ({
+      offered: [trading.extension, analysis],
+      deferred: [],
+    }),
+    tools: [...trading.tools, createProposeOrder({ desk })],
     onEvent(_sessionId, event) {
       events.push(event);
 

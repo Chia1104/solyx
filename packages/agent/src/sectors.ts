@@ -1,5 +1,5 @@
-import { defineExtension } from "@earendil-works/pi-durable";
-import type { Extension } from "@earendil-works/pi-durable";
+import { defineTool } from "@chia1104/motoko-core";
+import type { ToolDefinition } from "@chia1104/motoko-core";
 import { orderBy, sumBy } from "es-toolkit";
 import * as z from "zod";
 
@@ -40,6 +40,7 @@ import {
 } from "@solyx/core/sectors";
 import type { SectorMovers, SectorQuote } from "@solyx/core/sectors";
 
+import { ToolTier } from "./approval.ts";
 import {
   millions,
   named,
@@ -48,7 +49,6 @@ import {
   signed,
   signedFigure,
 } from "./figures.ts";
-import { defineTool } from "./tools.ts";
 import { AgentToolName } from "./wire.ts";
 import type { GetSectorsDetails } from "./wire.ts";
 
@@ -232,7 +232,9 @@ const rotationLegend = (
  * indices and the app computes their moves, so the model cites what the overview's map shows. It
  * changes nothing.
  */
-export function createSectorTools(options: SectorToolsOptions): Extension {
+export function createSectorTools(
+  options: SectorToolsOptions
+): readonly ToolDefinition[] {
   const now = options.now ?? (() => new Date());
 
   /** The market's own index over its newest daily bar, which is the session under way once it trades. */
@@ -248,239 +250,228 @@ export function createSectorTools(options: SectorToolsOptions): Extension {
     return `${heading} on ${candleDate(market, last.time)}: ${last.close}, ${percentChange(last.close / before.close - 1)} on the session before`;
   }
 
-  return defineExtension({
-    name: "solyx-sectors",
-    tools: [
-      defineTool({
-        name: AgentToolName.GetSectors,
-        replay: "safe",
-        description: `One market's sectors in their newest session, Taiwan's unless the call names the US, computed by the app from what the overview's sector map shows: the market's index's last value and move (the ${BENCHMARK[Market.TW].name}; ${BENCHMARK[Market.US].name} in the US), then each sector with its last value, its move from the reference price in points and percent, the value traded and that value's share of what all the sectors traded, largest rise first, with how many rose and fell and each group's share of the trading. Taiwan's are the Taiwan Stock Exchange's ${SECTOR_INDICES[Market.TW].length} industry indices, grouped ${SECTOR_GROUPS[Market.TW].join(", ")}, the last the traditional industries and the rest; they cover TWSE listings only, not the TPEx. The US has no sector index a source quotes, so its ${SECTOR_INDICES[Market.US].length} are the S&P 500's sectors as State Street's Select Sector funds hold them, grouped ${SECTOR_GROUPS[Market.US].join(", ")} by how the economy moves them; what each traded is the fund's own, not its sector's, so its share is of the funds' trading alone. While the session is open these are the session so far, and a sector has no row until it trades. They say nothing of which listings moved them: read those listings before naming any. An index's or fund's symbol reads as a listing's does, so get_candles and get_indicators take it, as TW IX0028 or US XLK, for its bars over days and weeks, and get_rotation reads the US's funds given as symbols. The app draws these sectors as a map under this call, so do not draw them again. Cite these rather than work them out again.`,
-        parameters: z.object({
-          market: marketSchema
-            .default(Market.TW)
-            .describe("TW for Taiwan's sectors, US for the S&P 500's"),
-        }),
-        async execute({ market }) {
-          const sectors = await options.sectors(market);
+  return [
+    defineTool({
+      name: AgentToolName.GetSectors,
+      tier: ToolTier.Read,
+      replay: "safe",
+      description: `One market's sectors in their newest session, Taiwan's unless the call names the US, computed by the app from what the overview's sector map shows: the market's index's last value and move (the ${BENCHMARK[Market.TW].name}; ${BENCHMARK[Market.US].name} in the US), then each sector with its last value, its move from the reference price in points and percent, the value traded and that value's share of what all the sectors traded, largest rise first, with how many rose and fell and each group's share of the trading. Taiwan's are the Taiwan Stock Exchange's ${SECTOR_INDICES[Market.TW].length} industry indices, grouped ${SECTOR_GROUPS[Market.TW].join(", ")}, the last the traditional industries and the rest; they cover TWSE listings only, not the TPEx. The US has no sector index a source quotes, so its ${SECTOR_INDICES[Market.US].length} are the S&P 500's sectors as State Street's Select Sector funds hold them, grouped ${SECTOR_GROUPS[Market.US].join(", ")} by how the economy moves them; what each traded is the fund's own, not its sector's, so its share is of the funds' trading alone. While the session is open these are the session so far, and a sector has no row until it trades. They say nothing of which listings moved them: read those listings before naming any. An index's or fund's symbol reads as a listing's does, so get_candles and get_indicators take it, as TW IX0028 or US XLK, for its bars over days and weeks, and get_rotation reads the US's funds given as symbols. The app draws these sectors as a map under this call, so do not draw them again. Cite these rather than work them out again.`,
+      parameters: z.object({
+        market: marketSchema
+          .default(Market.TW)
+          .describe("TW for Taiwan's sectors, US for the S&P 500's"),
+      }),
+      async execute({ market }) {
+        const sectors = await options.sectors(market);
 
-          if (!sectors) {
-            return {
-              text: `No sectors: no market data source covers ${MARKET_NAME[market]} yet. get_setup says what is missing.`,
-            };
-          }
-
-          const moves = orderBy(
-            sectorMoves(sectors),
-            [(move) => move.percent],
-            ["desc"]
-          );
-
-          // ISO dates sort as text, and the newest is the session the others are read against.
-          const session = moves
-            .map((move) => move.quote.date)
-            .toSorted()
-            .at(-1);
-
-          const details: GetSectorsDetails = { market, sectors };
-          const asOf = `as_of ${exchangeTime(market, now())} ${CITY[market]}`;
-
-          if (session === undefined) {
-            return {
-              text: `${SECTORS_NAME[market]} ${asOf}: no sector has traded yet in this session.\n${await benchmarkText(market)}`,
-              details,
-            };
-          }
-
-          const untraded = sectors.filter(({ quote }) => !quote);
-
+        if (!sectors) {
           return {
-            text: [
-              `${SECTORS_NAME[market]} ${asOf}, session ${session}; value in ${currencyOf(market)} millions, share of what all the sectors traded`,
-              await benchmarkText(market),
-              `${moves.filter((move) => move.change > 0).length} sectors up, ${moves.filter((move) => move.change < 0).length} down, ${moves.filter((move) => move.change === 0).length} unchanged`,
-              `Share of the trading by group: ${SECTOR_GROUPS[market]
-                .map(
-                  (group) =>
-                    `${group} ${percent(
-                      sumBy(
-                        moves.filter((move) => move.group === group),
-                        (move) => move.share
-                      )
-                    )}`
-                )
-                .join(", ")}`,
-              `sector,group,${market === Market.TW ? "index" : "fund"},last,change,percent,value,share`,
-              ...moves.map((move) =>
-                [
-                  named(move.sector),
-                  move.group,
-                  move.symbol,
-                  move.quote.last,
-                  signed(move.change),
-                  percentChange(move.percent),
-                  millions(move.quote.tradeValue),
-                  percent(move.share),
-                ].join(",")
-              ),
-              ...(untraded.length > 0
-                ? [
-                    `Not traded yet: ${untraded.map(({ sector, symbol }) => `${named(sector)} (${symbol})`).join(", ")}`,
-                  ]
-                : []),
-            ].join("\n"),
+            text: `No sectors: no market data source covers ${MARKET_NAME[market]} yet. get_setup says what is missing.`,
+          };
+        }
+
+        const moves = orderBy(
+          sectorMoves(sectors),
+          [(move) => move.percent],
+          ["desc"]
+        );
+
+        // ISO dates sort as text, and the newest is the session the others are read against.
+        const session = moves
+          .map((move) => move.quote.date)
+          .toSorted()
+          .at(-1);
+
+        const details: GetSectorsDetails = { market, sectors };
+        const asOf = `as_of ${exchangeTime(market, now())} ${CITY[market]}`;
+
+        if (session === undefined) {
+          return {
+            text: `${SECTORS_NAME[market]} ${asOf}: no sector has traded yet in this session.\n${await benchmarkText(market)}`,
             details,
           };
-        },
+        }
+
+        const untraded = sectors.filter(({ quote }) => !quote);
+
+        return {
+          text: [
+            `${SECTORS_NAME[market]} ${asOf}, session ${session}; value in ${currencyOf(market)} millions, share of what all the sectors traded`,
+            await benchmarkText(market),
+            `${moves.filter((move) => move.change > 0).length} sectors up, ${moves.filter((move) => move.change < 0).length} down, ${moves.filter((move) => move.change === 0).length} unchanged`,
+            `Share of the trading by group: ${SECTOR_GROUPS[market]
+              .map(
+                (group) =>
+                  `${group} ${percent(
+                    sumBy(
+                      moves.filter((move) => move.group === group),
+                      (move) => move.share
+                    )
+                  )}`
+              )
+              .join(", ")}`,
+            `sector,group,${market === Market.TW ? "index" : "fund"},last,change,percent,value,share`,
+            ...moves.map((move) =>
+              [
+                named(move.sector),
+                move.group,
+                move.symbol,
+                move.quote.last,
+                signed(move.change),
+                percentChange(move.percent),
+                millions(move.quote.tradeValue),
+                percent(move.share),
+              ].join(",")
+            ),
+            ...(untraded.length > 0
+              ? [
+                  `Not traded yet: ${untraded.map(({ sector, symbol }) => `${named(sector)} (${symbol})`).join(", ")}`,
+                ]
+              : []),
+          ].join("\n"),
+          details,
+        };
+      },
+    }),
+    defineTool({
+      name: AgentToolName.GetSectorMovers,
+      tier: ToolTier.Read,
+      replay: "safe",
+      description: `Which of one Taiwan sector's companies moved its market value most over the Taiwan Stock Exchange's last session, the same list the overview shows under its sector map: each one's shares as the exchange lists them times its change from the close before, largest move first either way, the top ${SECTOR_MOVERS} named and the rest summed. A sector's index weighs its listings by market value, so these are what moved it; the companies are TWSE's alone, as its index is. It is the last session the exchange has published, which is the one before today's until the afternoon after the close, so name its date. Taiwan only.`,
+      parameters: z.object({
+        sector: z.enum(TwSector).describe("A sector as get_sectors names it"),
       }),
-      defineTool({
-        name: AgentToolName.GetSectorMovers,
-        replay: "safe",
-        description: `Which of one Taiwan sector's companies moved its market value most over the Taiwan Stock Exchange's last session, the same list the overview shows under its sector map: each one's shares as the exchange lists them times its change from the close before, largest move first either way, the top ${SECTOR_MOVERS} named and the rest summed. A sector's index weighs its listings by market value, so these are what moved it; the companies are TWSE's alone, as its index is. It is the last session the exchange has published, which is the one before today's until the afternoon after the close, so name its date. Taiwan only.`,
-        parameters: z.object({
-          sector: z.enum(TwSector).describe("A sector as get_sectors names it"),
-        }),
-        async execute({ sector }) {
-          const movers = await options.movers(sector);
+      async execute({ sector }) {
+        const movers = await options.movers(sector);
 
-          if (!movers) {
-            return {
-              text: `No session the exchange has published lists a company of ${named(sector)}.`,
-            };
-          }
+        if (!movers) {
+          return {
+            text: `No session the exchange has published lists a company of ${named(sector)}.`,
+          };
+        }
 
-          const currency = currencyOf(MARKET);
+        const currency = currencyOf(MARKET);
 
-          const names = await Promise.all(
-            movers.movers.map(async ({ symbol }) => {
-              const listing = await options.marketData
-                .listing({ market: MARKET, symbol })
-                .catch(() => null);
+        // A company's part of the move in points of the sector's market value, which add up to it.
+        const contribution = (value: number) =>
+          percentChange(value / movers.marketValue);
 
-              return listing?.name ?? "";
-            })
+        return {
+          text: [
+            `${named(sector)} over the Taiwan Stock Exchange's session of ${movers.date}: its companies' shares were worth ${millions(movers.marketValue)} million ${currency} at the close before and moved ${signedFigure(millions(movers.valueChange), 0)} million (${percentChange(movers.valueChange / movers.marketValue)}). By what each one's shares gained, in ${currency} millions, and that in points of the sector's market value, which add up to its move:`,
+            "symbol,percent,value change,contribution",
+            ...movers.movers.map((mover) =>
+              [
+                mover.symbol,
+                percentChange(mover.percent),
+                signedFigure(millions(mover.valueChange), 0),
+                contribution(mover.valueChange),
+              ].join(",")
+            ),
+            ...(movers.rest.companies > 0
+              ? [
+                  `the other ${movers.rest.companies},,${signedFigure(millions(movers.rest.valueChange), 0)},${contribution(movers.rest.valueChange)}`,
+                ]
+              : []),
+          ].join("\n"),
+        };
+      },
+    }),
+    defineTool({
+      name: AgentToolName.GetRotation,
+      tier: ToolTier.Read,
+      replay: "safe",
+      description: `Where listings stand on a relative rotation graph against their market's index, as the app computes it from daily bars: by default every Taiwan sector index against the ${BENCHMARK[MARKET].name}, the same chart the overview draws, so do not draw it again, as it stands now or as it stood at the close of a session you name; or, given symbols, each listing against its market's index (the ${BENCHMARK[Market.TW].name} in Taiwan, ${BENCHMARK[Market.US].name} in the US), against its own sector's index, or against one benchmark you name, on prices adjusted for splits and what went ex. The US's sectors are funds rather than indices, so read them as symbols against the market's index: ${SECTOR_INDICES[Market.US].map(({ symbol }) => `US ${symbol}`).join(", ")}, the chart the overview draws for the US. Each reading is standardized over a period of sessions, or of closed weeks, and the last ${ROTATION_TRAIL} bars are its trail, so a reading takes twice the period of bars. The level is not a return against the index and the momentum not the index's: read the legend the call returns. It changes nothing.`,
+      parameters: rotationArgumentsSchema,
+      async execute({
+        interval,
+        period: asked,
+        symbols,
+        through,
+        benchmark,
+        against,
+      }) {
+        const period = asked ?? ROTATION_PERIODS[interval][1];
+        const asOf = `as_of ${exchangeTime(MARKET, now())} Taipei${through ? `, read as it stood at the close of ${through}` : ""}`;
+
+        if (symbols) {
+          const set = await options.listingRotations(symbols, {
+            through,
+            benchmark,
+            against,
+          });
+
+          const unread = set.entries
+            .filter((entry) => entry.benchmark === null)
+            .map(({ symbol }) => symbolLabel(symbol));
+
+          const rows = set.entries.flatMap(
+            ({ symbol, benchmark: own, readings }) => {
+              const reading = readings.find(
+                (each) => each.interval === interval && each.period === period
+              );
+
+              if (!reading || !own) return [];
+
+              // Each against its own sector's index, which the row names since they differ.
+              const name =
+                against === RotationAgainst.Sector
+                  ? `${symbolLabel(symbol)} vs ${own.symbol}`
+                  : symbolLabel(symbol);
+
+              return [{ name, reading }];
+            }
           );
 
-          // A company's part of the move in points of the sector's market value, which add up to it.
-          const contribution = (value: number) =>
-            percentChange(value / movers.marketValue);
+          const markets = [...new Set(symbols.map(({ market }) => market))];
+
+          const againstText = benchmark
+            ? symbolLabel(benchmark)
+            : against === RotationAgainst.Sector
+              ? "its own sector's index"
+              : markets.map((market) => BENCHMARK[market].name).join(" or ");
 
           return {
             text: [
-              `${named(sector)} over the Taiwan Stock Exchange's session of ${movers.date}: its companies' shares were worth ${millions(movers.marketValue)} million ${currency} at the close before and moved ${signedFigure(millions(movers.valueChange), 0)} million (${percentChange(movers.valueChange / movers.marketValue)}). By what each one's shares gained, in ${currency} millions, and that in points of the sector's market value, which add up to its move:`,
-              "symbol,name,percent,value change,contribution",
-              ...movers.movers.map((mover, index) =>
-                [
-                  mover.symbol,
-                  names[index],
-                  percentChange(mover.percent),
-                  signedFigure(millions(mover.valueChange), 0),
-                  contribution(mover.valueChange),
-                ].join(",")
-              ),
-              ...(movers.rest.companies > 0
+              `Rotation of ${rows.length} listings against ${benchmark ? againstText : against === RotationAgainst.Sector ? "each its own sector's index" : "their market's index"} over ${period} ${BAR_NAMES[interval]} ${asOf}: ${rotationLegend(interval, period, againstText)}`,
+              ...rotationTable(rows),
+              ...(unread.length > 0
                 ? [
-                    `the other ${movers.rest.companies},,,${signedFigure(millions(movers.rest.valueChange), 0)},${contribution(movers.rest.valueChange)}`,
+                    `No sector index applies to ${unread.join(", ")}: only a TWSE company in an industry with one is read this way.`,
                   ]
                 : []),
             ].join("\n"),
           };
-        },
-      }),
-      defineTool({
-        name: AgentToolName.GetRotation,
-        replay: "safe",
-        description: `Where listings stand on a relative rotation graph against their market's index, as the app computes it from daily bars: by default every Taiwan sector index against the ${BENCHMARK[MARKET].name}, the same chart the overview draws, so do not draw it again, as it stands now or as it stood at the close of a session you name; or, given symbols, each listing against its market's index (the ${BENCHMARK[Market.TW].name} in Taiwan, ${BENCHMARK[Market.US].name} in the US), against its own sector's index, or against one benchmark you name, on prices adjusted for splits and what went ex. The US's sectors are funds rather than indices, so read them as symbols against the market's index: ${SECTOR_INDICES[Market.US].map(({ symbol }) => `US ${symbol}`).join(", ")}, the chart the overview draws for the US. Each reading is standardized over a period of sessions, or of closed weeks, and the last ${ROTATION_TRAIL} bars are its trail, so a reading takes twice the period of bars. The level is not a return against the index and the momentum not the index's: read the legend the call returns. It changes nothing.`,
-        parameters: rotationArgumentsSchema,
-        async execute({
-          interval,
-          period: asked,
-          symbols,
-          through,
-          benchmark,
-          against,
-        }) {
-          const period = asked ?? ROTATION_PERIODS[interval][1];
-          const asOf = `as_of ${exchangeTime(MARKET, now())} Taipei${through ? `, read as it stood at the close of ${through}` : ""}`;
+        }
 
-          if (symbols) {
-            const set = await options.listingRotations(symbols, {
-              through,
-              benchmark,
-              against,
-            });
+        const set = await options.rotations(through, benchmark);
 
-            const unread = set.entries
-              .filter((entry) => entry.benchmark === null)
-              .map(({ symbol }) => symbolLabel(symbol));
-
-            const rows = set.entries.flatMap(
-              ({ symbol, benchmark: own, readings }) => {
-                const reading = readings.find(
-                  (each) => each.interval === interval && each.period === period
-                );
-
-                if (!reading || !own) return [];
-
-                // Each against its own sector's index, which the row names since they differ.
-                const name =
-                  against === RotationAgainst.Sector
-                    ? `${symbolLabel(symbol)} vs ${own.symbol}`
-                    : symbolLabel(symbol);
-
-                return [{ name, reading }];
-              }
-            );
-
-            const markets = [...new Set(symbols.map(({ market }) => market))];
-
-            const againstText = benchmark
-              ? symbolLabel(benchmark)
-              : against === RotationAgainst.Sector
-                ? "its own sector's index"
-                : markets.map((market) => BENCHMARK[market].name).join(" or ");
-
-            return {
-              text: [
-                `Rotation of ${rows.length} listings against ${benchmark ? againstText : against === RotationAgainst.Sector ? "each its own sector's index" : "their market's index"} over ${period} ${BAR_NAMES[interval]} ${asOf}: ${rotationLegend(interval, period, againstText)}`,
-                ...rotationTable(rows),
-                ...(unread.length > 0
-                  ? [
-                      `No sector index applies to ${unread.join(", ")}: only a TWSE company in an industry with one is read this way.`,
-                    ]
-                  : []),
-              ].join("\n"),
-            };
-          }
-
-          const set = await options.rotations(through, benchmark);
-
-          if (!set) {
-            return {
-              text: "No sector indices: no market data source covers Taiwan yet. get_setup says what is missing.",
-            };
-          }
-
-          const rows = set.entries.flatMap(({ sector, symbol, readings }) => {
-            const reading = readings.find((each) => each.period === period);
-
-            return reading
-              ? [{ name: `${named(sector)} (${symbol})`, reading }]
-              : [];
-          });
-
-          const session = rows
-            .flatMap(({ reading }) => reading.trail.at(-1)?.date ?? [])
-            .toSorted()
-            .at(-1);
-
+        if (!set) {
           return {
-            text: [
-              `Taiwan's listed sectors' rotation against ${benchmark ? symbolLabel(benchmark) : `the ${BENCHMARK[MARKET].name}`} over ${period} ${BAR_NAMES[interval]}${session ? ` to ${session}` : ""} ${asOf}: ${rotationLegend(interval, period, benchmark ? symbolLabel(benchmark) : `the ${BENCHMARK[MARKET].name}`)}`,
-              ...rotationTable(rows),
-            ].join("\n"),
+            text: "No sector indices: no market data source covers Taiwan yet. get_setup says what is missing.",
           };
-        },
-      }),
-    ],
-  });
+        }
+
+        const rows = set.entries.flatMap(({ sector, symbol, readings }) => {
+          const reading = readings.find((each) => each.period === period);
+
+          return reading
+            ? [{ name: `${named(sector)} (${symbol})`, reading }]
+            : [];
+        });
+
+        const session = rows
+          .flatMap(({ reading }) => reading.trail.at(-1)?.date ?? [])
+          .toSorted()
+          .at(-1);
+
+        return {
+          text: [
+            `Taiwan's listed sectors' rotation against ${benchmark ? symbolLabel(benchmark) : `the ${BENCHMARK[MARKET].name}`} over ${period} ${BAR_NAMES[interval]}${session ? ` to ${session}` : ""} ${asOf}: ${rotationLegend(interval, period, benchmark ? symbolLabel(benchmark) : `the ${BENCHMARK[MARKET].name}`)}`,
+            ...rotationTable(rows),
+          ].join("\n"),
+        };
+      },
+    }),
+  ];
 }

@@ -102,7 +102,7 @@ function setup() {
     model: async () => {
       throw new Error("No model in this test");
     },
-    tools: async () => ({ offered: [], deferred: [] }),
+    extensions: async () => ({ offered: [], deferred: [] }),
   });
 
   const schedules = memoryStore();

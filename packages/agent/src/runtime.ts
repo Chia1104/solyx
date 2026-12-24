@@ -1,12 +1,12 @@
 import { SessionBusyError, defineAgent } from "@chia1104/motoko-core";
 import type {
-  DelegateDefinition,
   HistoryEntry,
   Image,
   JsonObject,
   ModelRef,
   SessionInfo,
   Spent,
+  ToolDefinition,
 } from "@chia1104/motoko-core";
 import { createPiRuntime, defineContext } from "@chia1104/motoko-pi";
 import type {
@@ -64,17 +64,14 @@ export interface AgentRuntimeOptions {
    * Rejects with a message the user can act on while that model or its key is not set up.
    */
   model(pick: AgentModelPick): Promise<AgentModelChoice>;
+  /** The agent's own tools, offered in every conversation. */
+  tools?: readonly ToolDefinition[];
   /**
-   * The host's tools, built again as the agent opens and on `refreshTools`, so runs see the tools,
-   * servers and policies of the moment. A tool that must ask goes through `guard`, and one the user
-   * lets run unasked through `unasked`.
+   * The host's pi-durable extensions, built again as the agent opens and on `refreshTools`, so runs
+   * see the tools, servers and policies of the moment. A tool of theirs that must ask goes through
+   * `guard`, and one the user lets run unasked through `unasked`.
    */
-  tools(guards: ToolGuards): Promise<Toolset>;
-  /**
-   * The agent's own tools that hand work to sub-agents, offered in every conversation. Each runs its
-   * sub-agents in sessions of their own under the conversation, which stop and go with it.
-   */
-  delegates?: readonly DelegateDefinition[];
+  extensions(guards: ToolGuards): Promise<Toolset>;
   /** Where a conversation's shell commands run; without it no tool has an environment. */
   env?: HarnessOptions["env"];
   /**
@@ -203,18 +200,17 @@ const ruleOf = (mode: ApprovalMode) =>
  * whether the model named it are kept in its session's metadata.
  */
 export function createAgentRuntime(options: AgentRuntimeOptions) {
-  // The one agent. Its other tools are the host's too, handed in as the app's extensions.
   const solyx = defineAgent({
     kind: "solyx",
     instructions: "",
-    tools: options.delegates ?? [],
+    tools: options.tools ?? [],
     policy: { requiresApproval: GUARDED_TIERS },
     // Which tools ask is the user's to change, so a run may add a tier no tool has at the moment.
     tiers: ASKING_TIERS,
   });
 
-  const subAgents = (options.delegates ?? []).flatMap(({ agents }) =>
-    agents.map(({ kind }) => kind)
+  const subAgents = solyx.tools.flatMap((tool) =>
+    tool.kind === "delegate" ? tool.agents.map(({ kind }) => kind) : []
   );
 
   // Each conversation's metadata, read once at start and kept as this runtime changes it. A session
@@ -296,7 +292,7 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
         offered,
         deferred,
         delegated = [],
-      } = await options.tools(toolset.guards);
+      } = await options.extensions(toolset.guards);
 
       toolset.use();
 

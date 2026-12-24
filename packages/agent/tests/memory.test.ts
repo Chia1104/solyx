@@ -105,7 +105,7 @@ function setup() {
   const requests: string[] = [];
 
   const { runtime, faux, events, ended } = agentFixture({
-    tools: async ({ guard }) => ({
+    extensions: async ({ guard }) => ({
       offered: [memory.extension(guard)],
       deferred: [],
     }),

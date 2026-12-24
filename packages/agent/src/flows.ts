@@ -1,5 +1,5 @@
-import { defineExtension } from "@earendil-works/pi-durable";
-import type { Extension } from "@earendil-works/pi-durable";
+import { defineTool } from "@chia1104/motoko-core";
+import type { ToolDefinition } from "@chia1104/motoko-core";
 import * as z from "zod";
 
 import {
@@ -26,8 +26,8 @@ import {
 import type { SymbolRef } from "@solyx/core/market";
 import { TW_BOARD_LOT, twLots } from "@solyx/core/rules/tw";
 
+import { ToolTier } from "./approval.ts";
 import { millions, named, percent, signedFigure } from "./figures.ts";
-import { defineTool } from "./tools.ts";
 import { AgentToolName } from "./wire.ts";
 
 export interface FlowToolsOptions {
@@ -159,48 +159,48 @@ function marketText(market: Market, flows: MarketFlows): string[] {
  * `get_flows`: who trades a listing and its market, as the host's flows serve them and the app
  * computes them, so the model cites the figures rather than works them out. It changes nothing.
  */
-export function createFlowTools(options: FlowToolsOptions): Extension {
+export function createFlowTools(
+  options: FlowToolsOptions
+): readonly ToolDefinition[] {
   const { flows } = options;
   const now = options.now ?? (() => new Date());
 
-  return defineExtension({
-    name: "solyx-flows",
-    tools: [
-      defineTool({
-        name: AgentToolName.GetFlows,
-        replay: "safe",
-        description: `Who trades a listing and its market, computed by the app from what Taiwan's exchanges report after each session: each investor group's net buying (foreign investors, investment trusts, dealers on their own account, and dealers hedging the warrants they issued, which follows warrant holders rather than a view) over the newest session, a week (${WEEK_SESSIONS} sessions) and a month (${MONTH_SESSIONS}), with its run of sessions on one side; the listing's margin and short balances and foreign investors' holding; and the market's net buying, margin lending, short sales and each group's net position in TAIEX futures. A session's figures come out between 15:00 and 21:00 Taipei, so until then the newest is the session before. Taiwan only. Cite these rather than work them out again.`,
-        parameters: z.object({
-          symbol: symbolRefSchema
-            .optional()
-            .describe("A listing; the market's flows alone when left out"),
-        }),
-        async execute({ symbol }) {
-          const market = symbol?.market ?? Market.TW;
-          const details = { market, symbol: symbol ?? null };
+  return [
+    defineTool({
+      name: AgentToolName.GetFlows,
+      tier: ToolTier.Read,
+      replay: "safe",
+      description: `Who trades a listing and its market, computed by the app from what Taiwan's exchanges report after each session: each investor group's net buying (foreign investors, investment trusts, dealers on their own account, and dealers hedging the warrants they issued, which follows warrant holders rather than a view) over the newest session, a week (${WEEK_SESSIONS} sessions) and a month (${MONTH_SESSIONS}), with its run of sessions on one side; the listing's margin and short balances and foreign investors' holding; and the market's net buying, margin lending, short sales and each group's net position in TAIEX futures. A session's figures come out between 15:00 and 21:00 Taipei, so until then the newest is the session before. Taiwan only. Cite these rather than work them out again.`,
+      parameters: z.object({
+        symbol: symbolRefSchema
+          .optional()
+          .describe("A listing; the market's flows alone when left out"),
+      }),
+      async execute({ symbol }) {
+        const market = symbol?.market ?? Market.TW;
+        const details = { market, symbol: symbol ?? null };
 
-          if (market !== Market.TW) {
-            return {
-              text: `No flows for ${market}: only Taiwan's exchanges report who trades each session.`,
-              details,
-            };
-          }
-
-          const [listing, whole] = await Promise.all([
-            symbol ? flows.listing(symbol) : undefined,
-            flows.market(market),
-          ]);
-
+        if (market !== Market.TW) {
           return {
-            text: [
-              `Flows as_of ${exchangeTime(market, now())} Taipei; a week is ${WEEK_SESSIONS} sessions and a month ${MONTH_SESSIONS}`,
-              ...(symbol && listing ? listingText(symbol, listing) : []),
-              ...marketText(market, whole),
-            ].join("\n"),
+            text: `No flows for ${market}: only Taiwan's exchanges report who trades each session.`,
             details,
           };
-        },
-      }),
-    ],
-  });
+        }
+
+        const [listing, whole] = await Promise.all([
+          symbol ? flows.listing(symbol) : undefined,
+          flows.market(market),
+        ]);
+
+        return {
+          text: [
+            `Flows as_of ${exchangeTime(market, now())} Taipei; a week is ${WEEK_SESSIONS} sessions and a month ${MONTH_SESSIONS}`,
+            ...(symbol && listing ? listingText(symbol, listing) : []),
+            ...marketText(market, whole),
+          ].join("\n"),
+          details,
+        };
+      },
+    }),
+  ];
 }

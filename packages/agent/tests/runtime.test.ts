@@ -78,7 +78,7 @@ test("a run answers through the host's tools, and its message keeps the app's co
   const { requests, respond } = recording();
 
   const { runtime, faux, view, ended } = agentFixture({
-    tools: async () => ({
+    extensions: async () => ({
       offered: [
         defineExtension({ name: "test", tools: [watchlist.registration] }),
       ],
@@ -123,7 +123,7 @@ function guarded(
 
   const fixture = agentFixture({
     ...options,
-    tools: async ({ guard }) => ({
+    extensions: async ({ guard }) => ({
       offered: [
         defineExtension({
           name: "test",
@@ -360,7 +360,7 @@ test("a tool the user lets run unasked asks only in a run that asks every call",
   const quote = tool("quote");
 
   const { runtime, faux, ended, asked } = agentFixture({
-    tools: async ({ unasked }) => ({
+    extensions: async ({ unasked }) => ({
       offered: [
         defineExtension({
           name: "test",
@@ -394,7 +394,7 @@ test("a tool the user lets run unasked while a run that asks every call goes on 
   let asks = true;
 
   const { runtime, faux, view, ended, asked } = agentFixture({
-    tools: async ({ guard, unasked }) => ({
+    extensions: async ({ guard, unasked }) => ({
       offered: [
         defineExtension({
           name: "test",

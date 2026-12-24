@@ -1,5 +1,5 @@
-import { defineExtension } from "@earendil-works/pi-durable";
-import type { Extension } from "@earendil-works/pi-durable";
+import { defineTool } from "@chia1104/motoko-core";
+import type { ToolDefinition } from "@chia1104/motoko-core";
 import { takeRight } from "es-toolkit";
 import * as z from "zod";
 
@@ -16,9 +16,9 @@ import { TreasuryTenor, curveSpread } from "@solyx/core/yields";
 import type { YieldCurve } from "@solyx/core/yields";
 import { errorMessage } from "@solyx/utils/error";
 
+import { ToolTier } from "./approval.ts";
 import { figure, named, percentChange, signedFigure } from "./figures.ts";
 import { valueText } from "./macro-text.ts";
-import { defineTool } from "./tools.ts";
 import { AgentToolName } from "./wire.ts";
 
 export interface MacroToolsOptions {
@@ -106,39 +106,39 @@ async function yieldsText(
  * `get_macro`: the figures of a market's economic indicators, as the host keeps them, with the
  * growth the app computed, and for the US the Treasury's yield curve. It changes nothing.
  */
-export function createMacroTools(options: MacroToolsOptions): Extension {
+export function createMacroTools(
+  options: MacroToolsOptions
+): readonly ToolDefinition[] {
   const now = options.now ?? (() => new Date());
 
-  return defineExtension({
-    name: "solyx-macro",
-    tools: [
-      defineTool({
-        name: AgentToolName.GetMacro,
-        replay: "safe",
-        description: `The figures of a market's economic indicators over their last ${LISTED_PERIODS} periods, oldest first, with the growth on the year the app computed and what the market expected of each where its source says. Taiwan's come from its statistics agency's database: consumer prices and core consumer prices, exports and imports, export orders, industrial production, the business signal's score and real GDP growth, with no expectations, and neither the purchasing managers' indices nor the official forecast, which get_calendar links to their agency's page. The US's come from Longbridge while the user is signed in to it: the Fed's target rate (the middle of its range, by the day it was decided), CPI and core CPI, PCE and core PCE prices, nonfarm payrolls added, unemployment and average hourly earnings, retail sales against the month before, the ISM's manufacturing and services indices, GDP's advance estimate at an annual rate against the quarter before, producer prices, initial jobless claims (by the week's last day) and the University of Michigan's preliminary consumer sentiment, each with the consensus, and the next period's consensus once its release is scheduled, a few weeks ahead. A period is a month, a quarter, or a day for a decision or a week, and the newest is the last one out, which get_calendar's releases say when the next follows. Growth is "n/a" for a score, a rate or a count. For the US it also gives US Treasury debt's par yields at three months and two, ten and thirty years over the last ${LISTED_CURVES} days, from the Treasury's own files, with how far ten years' stands above two years', below zero while the curve is inverted. The VIX is a quote: get_quotes reads it as ${symbolLabel(US_VOLATILITY_INDEX)}, an index nothing trades. Cite these rather than work them out again.`,
-        parameters: z.object({ market: marketSchema.default(Market.TW) }),
-        async execute({ market }) {
-          const [series, rates] = await Promise.all([
-            options.series(market),
-            market === Market.US ? yieldsText(options.yields) : [],
-          ]);
+  return [
+    defineTool({
+      name: AgentToolName.GetMacro,
+      tier: ToolTier.Read,
+      replay: "safe",
+      description: `The figures of a market's economic indicators over their last ${LISTED_PERIODS} periods, oldest first, with the growth on the year the app computed and what the market expected of each where its source says. Taiwan's come from its statistics agency's database: consumer prices and core consumer prices, exports and imports, export orders, industrial production, the business signal's score and real GDP growth, with no expectations, and neither the purchasing managers' indices nor the official forecast, which get_calendar links to their agency's page. The US's come from Longbridge while the user is signed in to it: the Fed's target rate (the middle of its range, by the day it was decided), CPI and core CPI, PCE and core PCE prices, nonfarm payrolls added, unemployment and average hourly earnings, retail sales against the month before, the ISM's manufacturing and services indices, GDP's advance estimate at an annual rate against the quarter before, producer prices, initial jobless claims (by the week's last day) and the University of Michigan's preliminary consumer sentiment, each with the consensus, and the next period's consensus once its release is scheduled, a few weeks ahead. A period is a month, a quarter, or a day for a decision or a week, and the newest is the last one out, which get_calendar's releases say when the next follows. Growth is "n/a" for a score, a rate or a count. For the US it also gives US Treasury debt's par yields at three months and two, ten and thirty years over the last ${LISTED_CURVES} days, from the Treasury's own files, with how far ten years' stands above two years', below zero while the curve is inverted. The VIX is a quote: get_quotes reads it as ${symbolLabel(US_VOLATILITY_INDEX)}, an index nothing trades. Cite these rather than work them out again.`,
+      parameters: z.object({ market: marketSchema.default(Market.TW) }),
+      async execute({ market }) {
+        const [series, rates] = await Promise.all([
+          options.series(market),
+          market === Market.US ? yieldsText(options.yields) : [],
+        ]);
 
-          const figures =
-            series.length === 0
-              ? [
-                  `No source has ${market}'s economic figures yet. That says nothing of the economy.`,
-                ]
-              : [
-                  `${market} economic figures as_of ${exchangeTime(market, now())}, each figure's last ${LISTED_PERIODS} periods out`,
-                  ...series.flatMap(seriesText),
-                ];
+        const figures =
+          series.length === 0
+            ? [
+                `No source has ${market}'s economic figures yet. That says nothing of the economy.`,
+              ]
+            : [
+                `${market} economic figures as_of ${exchangeTime(market, now())}, each figure's last ${LISTED_PERIODS} periods out`,
+                ...series.flatMap(seriesText),
+              ];
 
-          return {
-            text: [...figures, ...rates].join("\n"),
-            details: { market },
-          };
-        },
-      }),
-    ],
-  });
+        return {
+          text: [...figures, ...rates].join("\n"),
+          details: { market },
+        };
+      },
+    }),
+  ];
 }
