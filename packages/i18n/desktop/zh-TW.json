@@ -1498,6 +1498,8 @@
     "carried": "可決",
     "rejected": "否決",
     "undecided": "未決",
+    "deliberating": "審議中",
+    "held": "MAGI 審議中",
     "tally": "{{approved, number}} 比 {{rejected, number}}",
     "question": "各走勢是否比歷史基準更可能發生？",
     "personas": {
