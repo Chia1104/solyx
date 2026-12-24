@@ -131,7 +131,7 @@ function setup(vendor = fakeVendor()) {
   const web = createWebTools({ vendor: async () => vendor, now: () => NOW });
 
   const { runtime, faux, events, ended } = agentFixture({
-    tools: trading.tools,
+    tools: [...trading.tools, ...web.tools],
     extensions: async ({ guard }) => ({
       offered: [trading.extension, web.extension(guard)],
       deferred: [],

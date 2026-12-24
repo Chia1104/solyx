@@ -380,6 +380,7 @@ export function createAgentService(options: AgentServiceOptions) {
   });
 
   const web = createWebTools({ vendor: options.web });
+  const webOn = async () => (await options.web()) !== undefined;
 
   const memory = createMemory({
     store: options.memory,
@@ -464,7 +465,6 @@ export function createAgentService(options: AgentServiceOptions) {
     async extensions(guards) {
       const { guard, unasked } = guards;
       const mcp = await options.mcp.extensions({ guard, unasked });
-      const webOn = (await options.web()) !== undefined;
 
       const strategiesOn =
         (await options.strategies.catalog()).strategies.length > 0;
@@ -473,17 +473,14 @@ export function createAgentService(options: AgentServiceOptions) {
       return {
         offered: [
           trading.extension,
-          analysis,
           research.extension,
-          history,
-          headlines,
           themes.extension(guard),
           tasks.extension(guard),
           watched.extension(guard),
           createSetupTools({ setup, guard }),
           strategyTools.extension(guards, strategiesOn),
           ...(shellOn() ? [shell.extension(guard)] : []),
-          ...(webOn ? [web.extension(guard)] : []),
+          ...((await webOn()) ? [web.extension(guard)] : []),
           ...(options.config.read().agent.memory
             ? [memory.extension(guard)]
             : []),
@@ -497,15 +494,22 @@ export function createAgentService(options: AgentServiceOptions) {
     },
     tools: [
       ...trading.tools,
+      analysis,
       ...quotes,
       ...research.tools,
       ...flows,
       ...macro,
       ...sectors,
+      history,
+      ...headlines,
+      ...themes.tools,
+      ...web.tools,
       ...attachmentTools,
       createProposeOrder({ desk: options.desk, magi }),
       createSubmitForecast({ desk: options.research, magi }),
     ],
+    withheld: async () =>
+      (await webOn()) ? [] : web.tools.map(({ name }) => name),
     env: shell.env,
     images: createImageThreads(IMAGE_FILES),
     names: () => options.config.read().agent.titleModel,

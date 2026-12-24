@@ -1,8 +1,6 @@
-import type { JsonValue } from "@earendil-works/chord/json";
+import { defineState, defineTool } from "@chia1104/motoko-core";
 import { renderDeclarations } from "@earendil-works/pi-codemode";
 import type { CodemodeTool } from "@earendil-works/pi-codemode";
-import { defineDoc, defineExtension } from "@earendil-works/pi-durable";
-import type { Extension, ToolRegistration } from "@earendil-works/pi-durable";
 import { isEqual, omit } from "es-toolkit";
 import * as z from "zod";
 
@@ -64,6 +62,7 @@ import {
   sourceFunctions,
 } from "./analysis-sources.ts";
 import type { AnalysisSources } from "./analysis-sources.ts";
+import { ToolTier } from "./approval.ts";
 import { scriptFunction } from "./script-runner.ts";
 import type { ScriptRunner } from "./script-runner.ts";
 import type { StrategiesPort } from "./strategies.ts";
@@ -110,17 +109,11 @@ const historyBudget = () =>
   );
 
 /** What a conversation's scripts stored for its later scripts to load. */
-const AnalysisStoreDoc = defineDoc<{ values: Record<string, JsonValue> }>({
-  kind: "solyx.analysis-store",
-  version: 1,
-  scope: "conversation",
-  history: "latest",
-  fork: "initial",
-  initial: () => ({ values: {} }),
-  checkpointWhen: (_value, _ops, { deltasSinceBase }) => deltasSinceBase >= 64,
+const AnalysisStore = defineState({
+  name: "analysis_store",
+  schema: z.object({ values: z.record(z.string(), z.json()) }),
+  initial: { values: {} },
 });
-
-const storedSchema = z.record(z.string(), z.json());
 
 const barSchema = z.object({
   time: z.string().describe("Bar open on the exchange's clock"),
@@ -1039,14 +1032,15 @@ function dataFunctions(
  * has no network, files or timers, and nothing it can call changes anything, so its calls need no
  * approval.
  */
-export function createAnalysis(options: AnalysisOptions): Extension {
+export function createAnalysis(options: AnalysisOptions) {
   const now = options.now ?? (() => new Date());
 
   // Declared with budgets nothing is counted against.
   const declared = historyReader(options, () => undefined, now);
 
-  const tool: ToolRegistration = {
+  return defineTool({
     name: AgentToolName.RunAnalysis,
+    tier: ToolTier.Read,
     description: [
       "Runs JavaScript you write, to compute over market data: backtests, statistics, comparisons and screens across listings. `code` is the body of an async function, so `await` and `return` work.",
       "It can call only the functions declared below; there is no network, file, timer or module. Print with text(value) or console.log, or return a JSON value. store(key, value) and load(key) keep JSON values for this conversation's later scripts.",
@@ -1064,28 +1058,11 @@ export function createAnalysis(options: AnalysisOptions): Extension {
         ],
       }),
     ].join("\n\n"),
-    parameters: omit(z.toJSONSchema(scriptArgumentsSchema, { io: "input" }), [
-      "$schema",
-    ]),
+    parameters: scriptArgumentsSchema,
     // A script changes nothing but what it stores, and only a script that finished stores.
     replay: "safe",
-    async execute(params, api, context) {
-      const parsed = scriptArgumentsSchema.safeParse(params);
-
-      if (!parsed.success) throw new Error(z.prettifyError(parsed.error));
-
-      const saved = await api.commit(
-        async (tx) =>
-          storedSchema.parse(
-            // Copied out of the commit's draft, which a worker cannot be sent.
-            JSON.parse(
-              JSON.stringify(
-                (await tx.doc(AnalysisStoreDoc, api.conversationId)).values
-              )
-            )
-          ),
-        context
-      );
+    async execute({ code }, { state, signal }) {
+      const { values } = await state.get(AnalysisStore);
 
       // The bars a script reads itself and those its backtests read count against one budget.
       const history = historyReader(options, historyBudget(), now);
@@ -1102,7 +1079,7 @@ export function createAnalysis(options: AnalysisOptions): Extension {
         }
       };
 
-      const result = await options.scripts.run(parsed.data.code, {
+      const result = await options.scripts.run(code, {
         tools: dataFunctions(options, history),
         globals: [
           ...indicators,
@@ -1110,21 +1087,17 @@ export function createAnalysis(options: AnalysisOptions): Extension {
           ...sourceFunctions(options, sourceBudget()),
         ],
         timeoutMs: TIMEOUT_MS,
-        signal: context.abortSignal,
-        store: saved,
+        signal,
+        store: values,
       });
 
       if (result.ok) {
         const { set, delete: removed } = result.storeWrites;
 
         if (Object.keys(set).length > 0 || removed.length > 0) {
-          const written = storedSchema.parse(set);
-
-          await api.commit(async (tx) => {
-            const store = await tx.doc(AnalysisStoreDoc, api.conversationId);
-
-            store.values = { ...omit(store.values, removed), ...written };
-          }, context);
+          state.update(AnalysisStore, (store) => ({
+            values: { ...omit(store.values, removed), ...set },
+          }));
         }
       }
 
@@ -1132,13 +1105,7 @@ export function createAnalysis(options: AnalysisOptions): Extension {
 
       if (ran.length > 0) details.backtests = ran;
 
-      return {
-        output: [{ type: "text", text: result.output }],
-        details,
-        isError: !result.ok,
-      };
+      return { text: result.output, details, isError: !result.ok };
     },
-  };
-
-  return defineExtension({ name: "solyx-analysis", tools: [tool] });
+  });
 }
