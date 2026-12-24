@@ -54,6 +54,11 @@ import { createAgentService } from "./modules/agent/agent-service.ts";
 import { createMcpServers } from "./modules/agent/mcp-servers.ts";
 import { loginShellPath } from "./modules/agent/shell-path.ts";
 import { createBacktests } from "./modules/backtests/backtests.ts";
+import {
+  CONVERSION_PROGRESS,
+  OLD_AGENT_DATABASE,
+  databasePlace,
+} from "./modules/backup/backup-places.ts";
 import { createBackupThreads } from "./modules/backup/backup-threads.ts";
 import { createBackups } from "./modules/backup/backups.ts";
 import { settleRestore, takeRestore } from "./modules/backup/staged-restore.ts";
@@ -576,6 +581,11 @@ export function createServices(config: ConfigFile, host: Host) {
       return judgement && omit(judgement, ["model"]);
     },
     conversations: openAgentStore(join(userDataDir, "conversations.sqlite")),
+    oldConversations: {
+      file: databasePlace(folders, OLD_AGENT_DATABASE).path,
+      progress: join(userDataDir, CONVERSION_PROGRESS),
+      schedules: userData.schedules,
+    },
     diagnostics,
     marketData,
     searchListings: (input) =>
@@ -661,6 +671,7 @@ export function createServices(config: ConfigFile, host: Host) {
     timeZone: userTimeZone,
     diagnostics,
     onChange: () => void windowEvents.publish("backup:changed", {}),
+    conversion: agent.conversion,
   });
 
   /** What the user holds, then what they watch, each once; a broker that cannot be read leaves the watchlist. */
