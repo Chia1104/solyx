@@ -174,7 +174,7 @@ const forecastParameters = forecastDraftSchema.extend({
     "Bands for the horizon's close that together hold every price once: the lowest has low null, the highest has high null, and each band's high is the next band's low. A band holds its low and not its high. Probabilities are whole percents adding to 100. Each path gives expected closes by session, 1 being the next session, and ends at the horizon inside its band"
   ),
   rationale: forecastDraftSchema.shape.rationale.describe(
-    "Why, with the evidence and its as_of times, in the user's language"
+    "What the evidence shows and why it bears on where the close lands, with its as_of times, in the user's language. It is read by others who judge the scenarios for themselves, so it never says how likely you make one, what history gives one, or which way you moved a probability: the scenarios hold that"
   ),
   claims: z
     .array(claimSchema)
