@@ -41,6 +41,7 @@ import type {
 import {
   AGENT_DATABASE,
   DRIZZLE_DATABASES,
+  OLD_AGENT_DATABASE,
   databasePlace,
   filePlaces,
 } from "./backup-places.ts";
@@ -287,18 +288,33 @@ export function createBackupJobs(
     }
   }
 
-  /** Refuses a backup unpacked into `content` that lacks a database, holds a damaged one or was made by a newer build. */
+  /**
+   * Refuses a backup unpacked into `content` that lacks a database, holds a damaged one or was made
+   * by a newer build. A backup from before the app ran on Motoko holds the conversations in their
+   * old file, which the app converts as it opens.
+   */
   function verify(folders: DataFolders, migrations: string, content: string) {
-    for (const name of [...DRIZZLE_DATABASES, AGENT_DATABASE]) {
+    const held = (name: string) => {
       const file = join(content, databasePlace(folders, name).part);
 
-      if (!existsSync(file)) {
-        throw new Error(`The backup holds no ${name} database`);
-      }
+      return existsSync(file) ? file : undefined;
+    };
 
-      if (name === AGENT_DATABASE) verifyAgentSnapshot(file);
-      else verifySnapshot(file, join(migrations, name));
+    for (const name of DRIZZLE_DATABASES) {
+      const file = held(name);
+
+      if (!file) throw new Error(`The backup holds no ${name} database`);
+
+      verifySnapshot(file, join(migrations, name));
     }
+
+    const conversations = held(AGENT_DATABASE) ?? held(OLD_AGENT_DATABASE);
+
+    if (!conversations) {
+      throw new Error(`The backup holds no ${AGENT_DATABASE} database`);
+    }
+
+    verifyAgentSnapshot(conversations);
   }
 
   return {

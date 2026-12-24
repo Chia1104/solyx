@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
+import { noop } from "es-toolkit";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 
 import {
@@ -25,6 +26,7 @@ import {
   BackupSetting,
 } from "@solyx/api/backup";
 import { Secret } from "@solyx/api/settings";
+import { readBundle, writeBundle } from "@solyx/backup/bundle";
 import { createBucket } from "@solyx/backup/s3";
 import type { Bucket } from "@solyx/backup/s3";
 import { Market } from "@solyx/core/market";
@@ -120,7 +122,8 @@ async function computer(
   shared: ReturnType<typeof memoryBucket>,
   passphrase = "correct horse battery staple",
   // The jobs run where the test stands, on the bucket in memory, as a thread runs them in the app.
-  engine = createBackupJobs(() => shared.bucket)
+  engine = createBackupJobs(() => shared.bucket),
+  conversion = Promise.resolve()
 ) {
   const folders = {
     dataDir: join(directory, name, "data"),
@@ -188,6 +191,7 @@ async function computer(
     diagnostics,
     onChange,
     engine,
+    conversion,
     now: () => clock.now,
   });
 
@@ -355,6 +359,105 @@ test("a restore puts a backup in place as the app next starts, and keeps what wa
   expect(takeRestore(laptop.folders)).toEqual({ key, createdAt: AT });
   settleRestore(laptop.folders.dataDir);
   expect(takeRestore(laptop.folders)).toBeNull();
+});
+
+/** Makes the backup at `key` one from before Motoko, which held the conversations in `agent.sqlite`. */
+async function fromBeforeMotoko(
+  shared: ReturnType<typeof memoryBucket>,
+  key: string
+) {
+  const file = join(directory, "old.solyx-backup");
+  const content = join(directory, "old-content");
+  const passphrase = "correct horse battery staple";
+
+  await writeFile(file, shared.objects.get(key) ?? "");
+
+  const origin = await readBundle({ file, folder: content, passphrase });
+
+  await fs.rename(
+    join(content, "databases", "conversations.sqlite"),
+    join(content, "databases", "agent.sqlite")
+  );
+  await writeBundle({ folder: content, file, passphrase, origin });
+  shared.objects.set(key, await readFile(file));
+}
+
+test("a backup from before Motoko is restored as its old conversations, for the app to convert as it opens", async () => {
+  const shared = memoryBucket();
+  const desk = await computer("desk", shared);
+  const laptop = await computer("laptop", shared);
+  const { key } = await desk.backups.backUp();
+
+  await fromBeforeMotoko(shared, key);
+
+  // A conversion the laptop left unfinished would otherwise take the restored conversations for done.
+  await writeFile(join(laptop.folders.dataDir, "agent-conversion.json"), "{}");
+
+  await laptop.backups.restore(key);
+  laptop.opened.close();
+
+  expect(takeRestore(laptop.folders)).toEqual({ key, createdAt: AT });
+
+  const { dataDir } = laptop.folders;
+  const { previous } = restorePaths(dataDir);
+
+  expect(existsSync(join(dataDir, "agent.sqlite"))).toBe(true);
+  expect(existsSync(join(dataDir, "conversations.sqlite"))).toBe(false);
+  expect(existsSync(join(dataDir, "agent-conversion.json"))).toBe(false);
+  expect(existsSync(join(previous, "databases", "conversations.sqlite"))).toBe(
+    true
+  );
+  expect(existsSync(join(previous, "agent-conversion.json"))).toBe(true);
+});
+
+test("a restore takes away old conversations not converted yet, which the backup's stand in for", async () => {
+  const shared = memoryBucket();
+  const desk = await computer("desk", shared);
+  const laptop = await computer("laptop", shared);
+  const { key } = await desk.backups.backUp();
+
+  await copyFile(
+    join(laptop.folders.dataDir, "conversations.sqlite"),
+    join(laptop.folders.dataDir, "agent.sqlite")
+  );
+
+  await laptop.backups.restore(key);
+  laptop.opened.close();
+  takeRestore(laptop.folders);
+
+  const { dataDir } = laptop.folders;
+
+  expect(existsSync(join(dataDir, "agent.sqlite"))).toBe(false);
+  expect(existsSync(join(dataDir, "conversations.sqlite"))).toBe(true);
+  expect(
+    existsSync(
+      join(restorePaths(dataDir).previous, "databases", "agent.sqlite")
+    )
+  ).toBe(true);
+});
+
+test("no backup is made before the old conversations are converted", async () => {
+  const shared = memoryBucket();
+  let converted: () => void = noop;
+
+  const desk = await computer(
+    "desk",
+    shared,
+    undefined,
+    undefined,
+    new Promise<void>((resolve) => {
+      converted = resolve;
+    })
+  );
+
+  const made = desk.backups.backUp();
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(shared.objects.size).toBe(0);
+
+  converted();
+  await made;
+  expect(shared.objects.size).toBe(1);
 });
 
 test("a setting kept through a link is backed up as what it says, and a link inside a folder left out", async () => {

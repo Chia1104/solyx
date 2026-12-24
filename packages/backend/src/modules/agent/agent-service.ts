@@ -90,6 +90,8 @@ import {
   keepAttachments,
   keptText,
 } from "./attachments.ts";
+import { convertConversations } from "./conversion.ts";
+import type { ConversionOptions } from "./conversion.ts";
 import { createImageThreads } from "./image-threads.ts";
 import type { McpServers } from "./mcp-servers.ts";
 import { messageContext, screenContext } from "./message-context.ts";
@@ -113,6 +115,8 @@ interface AgentServiceOptions extends AgentModelsOptions {
   strategies: StrategiesPort;
   /** Where conversations persist. */
   conversations: AgentStore;
+  /** The conversations the app kept before it ran on Motoko, which become sessions as it opens. */
+  oldConversations: Pick<ConversionOptions, "file" | "progress" | "schedules">;
   diagnostics: Pick<Diagnostics, "report">;
   /** The market data, with what the overview reads of a listing or a market. */
   marketData: MarketData &
@@ -520,6 +524,18 @@ export function createAgentService(options: AgentServiceOptions) {
     },
   });
 
+  // Before anything makes a session, since an import takes only an instance that holds none.
+  const converted = convertConversations({
+    ...options.oldConversations,
+    workspaces: options.workspaces,
+    importConversations: (conversations) =>
+      runtime.importConversations(conversations),
+  })
+    .then((found) => {
+      if (found) options.onActivity();
+    })
+    .catch((error) => options.diagnostics.report(error, "agent.convert"));
+
   /** Erases the conversation, then the folder its shell commands worked in. */
   async function deleteSession(id: string) {
     await runtime.delete(id);
@@ -612,11 +628,15 @@ export function createAgentService(options: AgentServiceOptions) {
     skills,
     instructions,
 
+    /** Settles once the conversations from before the app ran on Motoko are sessions, or failed to be. */
+    conversion: converted,
+
     /**
      * Carries on the runs the app's exit cut off, once the models a server the user runs listed
      * last are back, and has that server list them again meanwhile.
      */
     async resume() {
+      await converted;
       await models.restoreServerModels();
       void models.listServerModels();
       await runtime.resume();
@@ -624,7 +644,11 @@ export function createAgentService(options: AgentServiceOptions) {
 
     sessions: () => runtime.sessions(),
 
-    createSession: (setup: AgentSessionSetup) => runtime.create(setup),
+    async createSession(setup: AgentSessionSetup) {
+      await converted;
+
+      return runtime.create(setup);
+    },
 
     deleteSession,
 
@@ -712,6 +736,8 @@ export function createAgentService(options: AgentServiceOptions) {
       task: ScheduledTask,
       changes: readonly Change[]
     ): Promise<AgentSession> {
+      await converted;
+
       const session = await runtime.create(
         {
           model: null,
