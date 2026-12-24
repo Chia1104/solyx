@@ -1,10 +1,8 @@
+import { defineDelegate } from "@chia1104/motoko-core";
+import type { DelegateDefinition, ToolResult } from "@chia1104/motoko-core";
 import type { Context } from "@earendil-works/chord/context";
 import type { JsonValue } from "@earendil-works/chord/json";
-import {
-  LiveDoc,
-  defineDoc,
-  defineExtension,
-} from "@earendil-works/pi-durable";
+import { defineExtension } from "@earendil-works/pi-durable";
 import type {
   Extension,
   ToolExecutionApi,
@@ -116,6 +114,7 @@ import type {
 import { recordsByStance, roundTrips } from "@solyx/core/review";
 import type { TradeRecord } from "@solyx/core/review";
 import { MAX_EXIT_DAYS } from "@solyx/core/risk";
+import type { RiskViolation } from "@solyx/core/risk";
 import { stanceValue } from "@solyx/core/sentiment";
 import { getSession, sessionsBetween, weekdays } from "@solyx/core/session";
 import type { MarketClosure, TradingDays } from "@solyx/core/session";
@@ -123,11 +122,20 @@ import { shiftDate, wallTime, HOUR_MS, DAY_MS } from "@solyx/utils/date";
 import { errorMessage } from "@solyx/utils/error";
 import { normalizeSpace, truncate, counted } from "@solyx/utils/text";
 
+import { ToolTier } from "./approval.ts";
+import { idOfCall } from "./call-id.ts";
 import { figure, percent, signed, signedFigure } from "./figures.ts";
 import { rememberAddresses } from "./found-addresses.ts";
 import { expectedText, rateText, readingText } from "./macro-text.ts";
-import { councilText, durableBallotBox, orderMotion } from "./magi.ts";
+import {
+  councilText,
+  countMotion,
+  holdMotion,
+  motionAgents,
+  orderMotion,
+} from "./magi.ts";
 import type { MagiPort } from "./magi.ts";
+import { oneProposal } from "./one-proposal.ts";
 import { promptSections } from "./prompt.ts";
 import type { PromptSources } from "./prompt.ts";
 import { AgentToolName } from "./wire.ts";
@@ -152,9 +160,14 @@ export interface TradingToolPorts extends PromptSources {
   /** The newest close of the US dollar in Taiwan dollars, as the host keeps it. */
   exchangeRate(): Promise<ExchangeRate>;
   desk: ProposingDesk;
+  now?: () => Date;
+}
+
+/** What `propose_order` reads, and the one thing it may do: propose. */
+export interface ProposalPorts {
+  desk: ProposingDesk;
   /** Puts each order proposal to a vote while the user has decisions go to the MAGI. */
   magi?: MagiPort;
-  now?: () => Date;
 }
 
 export interface ToolOutput {
@@ -206,47 +219,6 @@ export function defineTool<Parameters extends z.ZodObject>(
       return { output: [{ type: "text", text }], details };
     },
   };
-}
-
-/** The run that made the conversation's proposal, and the call that made it. */
-const ProposalClaimDoc = defineDoc<{
-  claim: { run: number | null; callId: string } | null;
-}>({
-  kind: "solyx.proposal-claim",
-  version: 1,
-  scope: "conversation",
-  history: "latest",
-  fork: "initial",
-  initial: () => ({ claim: null }),
-  checkpointWhen: () => true,
-});
-
-/**
- * Claims the reply's one proposal for this call in a commit, so calls the model makes at once in
- * one reply cannot both pass, whichever tool makes them.
- */
-async function claimProposal(api: ToolExecutionApi, context: Context) {
-  const claimed = await api.commit(async (tx) => {
-    const run =
-      (await tx.doc(LiveDoc, api.conversationId)).run?.inputs[0] ?? null;
-
-    const proposal = await tx.doc(ProposalClaimDoc, api.conversationId);
-    const { claim } = proposal;
-
-    if (claim && claim.run === run && claim.callId !== api.callId) {
-      return false;
-    }
-
-    proposal.claim = { run, callId: api.callId };
-
-    return true;
-  }, context);
-
-  if (!claimed) {
-    throw new Error(
-      "Only one proposal per reply; ask the user before proposing another"
-    );
-  }
 }
 
 const MAX_BARS = 200;
@@ -1288,88 +1260,6 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
     }),
 
     defineTool({
-      name: AgentToolName.ProposeOrder,
-      replay: "safe",
-      description:
-        "Puts one order in front of the user for confirmation, after the app's risk checks; where a trading mandate the user set covers it, the app sends it to the broker without waiting for them. Its answer says which. Once per reply.",
-      parameters: z.object({
-        order: orderSchema,
-        rationale: z
-          .string()
-          .min(1)
-          .max(4000)
-          .describe(
-            "Thesis, evidence with as_of times, entry, invalidation, target and reward-to-risk, in the user's language"
-          ),
-      }),
-      execute: async ({ order, rationale }, api, context) => {
-        const request = toOrderRequest(order);
-
-        await claimProposal(api, context);
-
-        // Kept with the call, so a call that runs again after a restart finds its proposal.
-        const id = await api.memo("proposal-id", crypto.randomUUID(), context);
-        const magi = await ports.magi?.(api.conversationId);
-        const box = durableBallotBox(api, context);
-        const made = ports.desk.list().some((each) => each.id === id);
-
-        // An order the checks refuse is kept as rejected without a vote, and one already made
-        // under this call shows the vote it kept rather than holding another.
-        let council: Council | undefined;
-
-        if (magi && made) {
-          council = await box.count();
-        } else if (magi && (await ports.desk.check(request)).length === 0) {
-          council = await magi.motion(
-            orderMotion(
-              request,
-              rationale,
-              await ports.desk.account(),
-              ports.desk.mode
-            ),
-            box
-          );
-        }
-
-        if (council && !council.carried) {
-          return {
-            text: `${councilText(council)}\nNo proposal was made, and this reply may put no other. ${
-              councilOutcome(council) === CouncilOutcome.Undecided
-                ? "Tell the user which units gave no vote and why; the same motion may be put again in a later reply if they ask."
-                : "Tell the user how the units voted."
-            }`,
-            details: { council } satisfies ProposeOrderDetails,
-          };
-        }
-
-        const proposal = await ports.desk.propose({
-          id,
-          order: request,
-          source: ProposalSource.Agent,
-          rationale,
-        });
-
-        return {
-          text: [
-            ...(council ? [councilText(council)] : []),
-            `Proposal ${describeProposal(proposal)}. ${
-              proposal.status === ProposalStatus.AwaitingConfirmation
-                ? "It waits for the user to confirm or dismiss it in the app."
-                : proposal.mandate?.violations.length === 0 &&
-                    !proposal.mandate.shadow
-                  ? "The user's trading mandate covered it, so the app sent it to the broker without waiting for them; its status says how sending went."
-                  : "The app's checks refused it."
-            }`,
-          ].join("\n"),
-          details: {
-            proposalId: proposal.id,
-            ...(council && { council }),
-          } satisfies ProposeOrderDetails,
-        };
-      },
-    }),
-
-    defineTool({
       name: AgentToolName.ProposeExit,
       replay: "safe",
       description:
@@ -1385,8 +1275,6 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
           ),
       }),
       execute: async ({ exit, rationale }, api, context) => {
-        await claimProposal(api, context);
-
         // Kept with the call, so a call that runs again after a restart finds its proposal.
         const id = await api.memo("proposal-id", crypto.randomUUID(), context);
 
@@ -1445,5 +1333,110 @@ export function createTradingExtension(ports: TradingToolPorts): Extension {
     name: "solyx",
     tools: createTradingTools(ports),
     sections: promptSections(ports),
+    hooks: [oneProposal],
+  });
+}
+
+const proposeOrderParameters = z.object({
+  order: orderSchema,
+  rationale: z
+    .string()
+    .min(1)
+    .max(4000)
+    .describe(
+      "Thesis, evidence with as_of times, entry, invalidation, target and reward-to-risk, in the user's language"
+    ),
+});
+
+/**
+ * `propose_order`, the agent's only road to an order. While the user has decisions go to the MAGI,
+ * the call hands the order to its units as one motion and proposes it only once they carry it.
+ */
+export function createProposeOrder({
+  desk,
+  magi: council,
+}: ProposalPorts): DelegateDefinition {
+  /** Puts the order before the user, with the vote that carried it where one was held. */
+  async function propose(
+    { order, rationale }: z.infer<typeof proposeOrderParameters>,
+    id: string,
+    {
+      carried,
+      refused,
+    }: { carried?: Council; refused?: readonly RiskViolation[] } = {}
+  ): Promise<ToolResult<ProposeOrderDetails>> {
+    const proposal = await desk.propose({
+      id,
+      order: toOrderRequest(order),
+      source: ProposalSource.Agent,
+      rationale,
+      ...(refused && { refused }),
+    });
+
+    return {
+      text: [
+        ...(carried ? [councilText(carried)] : []),
+        `Proposal ${describeProposal(proposal)}. ${
+          proposal.status === ProposalStatus.AwaitingConfirmation
+            ? "It waits for the user to confirm or dismiss it in the app."
+            : proposal.mandate?.violations.length === 0 &&
+                !proposal.mandate.shadow
+              ? "The user's trading mandate covered it, so the app sent it to the broker without waiting for them; its status says how sending went."
+              : "The app's checks refused it."
+        }`,
+      ].join("\n"),
+      details: {
+        proposalId: proposal.id,
+        ...(carried && { council: carried }),
+      },
+    };
+  }
+
+  return defineDelegate({
+    name: AgentToolName.ProposeOrder,
+    tier: ToolTier.Read,
+    description:
+      "Puts one order in front of the user for confirmation, after the app's risk checks; where a trading mandate the user set covers it, the app sends it to the broker without waiting for them. Its answer says which. Once per reply.",
+    parameters: proposeOrderParameters,
+    agents: motionAgents,
+    async start(args, call) {
+      const id = idOfCall(call, args);
+      const magi = await council?.(call.sessionId);
+      const request = toOrderRequest(args.order);
+
+      // One this call made before the app's exit cut it off is only read back.
+      if (!magi || desk.list().some((made) => made.id === id)) {
+        return propose(args, id);
+      }
+
+      const refused = await desk.check(request);
+
+      // Kept as rejected without a vote, and for what was found here, since the desk checks again
+      // and an order that passes by then would go on with no vote held on it.
+      if (refused.length > 0) return propose(args, id, { refused });
+
+      const { tasks, seats } = await holdMotion(
+        magi,
+        orderMotion(request, args.rationale, await desk.account(), desk.mode)
+      );
+
+      return { tasks, state: seats };
+    },
+    async finish(args, { answers, state }, call) {
+      const voted = countMotion(answers, state);
+
+      if (voted.carried) {
+        return propose(args, idOfCall(call, args), { carried: voted });
+      }
+
+      return {
+        text: `${councilText(voted)}\nNo proposal was made, and this reply may put no other. ${
+          councilOutcome(voted) === CouncilOutcome.Undecided
+            ? "Tell the user which units gave no vote and why; the same motion may be put again in a later reply if they ask."
+            : "Tell the user how the units voted."
+        }`,
+        details: { council: voted },
+      };
+    },
   });
 }

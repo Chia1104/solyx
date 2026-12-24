@@ -1044,6 +1044,25 @@ test("in shadow the mandate only marks what it would send", async () => {
   expect(placeOrder).not.toHaveBeenCalled();
 });
 
+test("an order its caller's check refused is kept as rejected, though the mandate covers it and the desk's own checks pass", async () => {
+  const { desk, placeOrder } = setup(undefined, { mandate: () => covering() });
+  const refused = [{ code: RiskViolationCode.MissingReferencePrice }] as const;
+
+  expect(
+    await desk.propose({
+      order,
+      source: ProposalSource.Agent,
+      rationale: "breakout",
+      refused,
+    })
+  ).toMatchObject({
+    status: ProposalStatus.Rejected,
+    mandate: null,
+    violations: refused,
+  });
+  expect(placeOrder).not.toHaveBeenCalled();
+});
+
 test("the user's own proposal waits for them, and none the checks refused is put to the mandate", async () => {
   const { desk, placeOrder } = setup(undefined, { mandate: () => covering() });
 
