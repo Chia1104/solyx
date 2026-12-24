@@ -768,14 +768,10 @@ export function createServices(config: ConfigFile, host: Host) {
 
   /** The conversations with a call waiting for the user to allow it. */
   async function approvals(): Promise<Approval[]> {
-    const asked = new Set(agent.waiting());
-
-    // Conversations are read only for the titles of those that ask.
-    const sessions = asked.size > 0 ? await agent.sessions() : [];
-
-    return sessions
-      .filter((session) => asked.has(session.id))
-      .map(({ id, title }) => ({ sessionId: id, title }));
+    return (await agent.waiting()).map(({ id, title }) => ({
+      sessionId: id,
+      title,
+    }));
   }
 
   /** What the tray's menu lists of the desk, the agent, the scheduled tasks and updates. */

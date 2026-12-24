@@ -16,7 +16,7 @@ import type {
   PiInstance,
 } from "@chia1104/motoko-pi";
 import { applyEvent, emptySessionView } from "@chia1104/motoko-wire";
-import type { MotokoSessionView } from "@chia1104/motoko-wire";
+import type { MotokoEvent, MotokoSessionView } from "@chia1104/motoko-wire";
 import { clampThinkingLevel } from "@earendil-works/pi-ai";
 import type { Api, Model, Models } from "@earendil-works/pi-ai";
 import type {
@@ -40,8 +40,6 @@ import {
 import type { ToolGuards } from "./approval.ts";
 import { AttachmentKind, MAX_TEXT_ATTACHMENT_BYTES } from "./attachment.ts";
 import type { MessageDetails, ReadAttachment } from "./attachment.ts";
-import { createSessionFollower } from "./follow.ts";
-import type { SessionListener } from "./follow.ts";
 import { agentModelRefSchema, agentThinkingSchema } from "./providers.ts";
 import type {
   AgentModelPick,
@@ -89,10 +87,12 @@ export interface AgentRuntimeOptions {
   /** Where a conversation's shell commands run; without it no tool has an environment. */
   env?: HarnessOptions["env"];
   /**
-   * Every event of a conversation something goes on in, whoever started it, with the view its
-   * events fold into, which tells what it waits for now.
+   * Every event of every conversation once it is stored, whoever started what it tells of, and none
+   * of the sessions its sub-agents work in. It tells nothing again, so what a conversation was
+   * doing before is its `status`, and the end of a run that deleting its conversation stopped may
+   * go untold.
    */
-  onEvent?: SessionListener;
+  onEvent?: (sessionId: string, event: MotokoEvent) => void;
   /** What went wrong without failing a call of the app's, such as a task that threw. */
   onReport?: (report: InstanceReport) => void;
   settings?: HarnessSettings;
@@ -234,7 +234,8 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
   );
 
   // Each conversation's metadata, read once at start and kept as this runtime changes it, since
-  // the gate's hook reads a conversation's mode at every call.
+  // the gate's hook reads a conversation's mode at every call. A session it does not hold is one a
+  // sub-agent works in.
   const metadata = new Map<string, SessionMetadata>();
 
   const gate = createToolGate(
@@ -288,6 +289,9 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     defaultModel: PLACEHOLDER_MODEL,
     settings: options.settings,
     onReport: options.onReport,
+    onEvent({ sessionId, event }) {
+      if (metadata.has(sessionId)) options.onEvent?.(sessionId, event);
+    },
     nestedApprovalTimeoutMs: NESTED_APPROVAL_MS,
     autoApprove: gate.autoApprove,
     ...(options.env && { envFor: () => options.env! }),
@@ -322,16 +326,6 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
   });
 
   const instance: PiInstance = runtime.get(solyx, INSTANCE);
-
-  const follower = createSessionFollower(
-    (sessionId, { from, live, signal }) =>
-      instance.session(sessionId).events({
-        ...(from !== undefined && { from }),
-        live,
-        signal,
-      }),
-    (sessionId, item, view) => options.onEvent?.(sessionId, item, view)
-  );
 
   // Metadata changes of one conversation, one after another, since each writes the whole object.
   const changes = new Map<string, Promise<unknown>>();
@@ -461,25 +455,12 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
 
   return {
     /**
-     * Reads every conversation's metadata, then opens the agent, which carries on every run the
-     * app's exit cut off. Runs once, as the app starts; until then nothing runs.
+     * Opens the agent, which carries on every run the app's exit cut off, and reads every
+     * conversation's metadata. Runs once, as the app starts; until then nothing runs.
      */
     async resume() {
-      // Listing opens the instance, which carries on what the app's exit cut off.
-      const sessions = await listed();
-
-      await follower.scan(
-        sessions
-          .filter((session) => session.status !== "idle")
-          .map((session) => session.id)
-      );
+      await listed();
     },
-
-    /**
-     * Whether something goes on in the conversation: a run, one waiting for the user among them,
-     * its naming, a queued message or a compaction.
-     */
-    busy: (sessionId: string) => follower.busy(sessionId),
 
     /** Builds the host's tools again, so the next request offers those of the moment. */
     refreshTools: () => instance.refreshExtensions(),
@@ -492,6 +473,7 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
         return {
           id: info.id,
           title: info.title ?? "",
+          status: info.status,
           createdAt: info.createdAt,
           updatedAt: info.updatedAt,
           approvalMode,
@@ -537,6 +519,7 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
       return {
         id: info.id,
         title: info.title ?? "",
+        status: info.status,
         createdAt: info.createdAt,
         updatedAt: info.updatedAt,
         ...setup,
@@ -689,8 +672,6 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
       } finally {
         turns.delete(id);
       }
-
-      follower.follow(sessionId);
     },
 
     /**
@@ -711,14 +692,11 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
       } catch (error) {
         throw error instanceof SessionBusyError ? new Error(BUSY) : error;
       }
-
-      follower.follow(sessionId);
     },
 
     /** Answers a call waiting for the user to allow it. */
     async approve(sessionId: string, toolCallId: string, approved: boolean) {
       await instance.session(sessionId).approve([{ toolCallId, approved }]);
-      follower.follow(sessionId);
     },
 
     /**
@@ -727,8 +705,10 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
      * the summary is admitted; its events show it go.
      */
     async compact(sessionId: string, instructions?: string) {
+      const session = (await listed()).find(({ id }) => id === sessionId);
+
       // A summary is written beside a run going on, on its model, which the pick must not switch.
-      if (!follower.busy(sessionId)) {
+      if (session?.status === "idle") {
         const { change } = await nextRun(sessionId);
 
         await instance.session(sessionId).configure(change);
@@ -737,7 +717,6 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
       await instance
         .session(sessionId)
         .compact(instructions === undefined ? {} : { instructions });
-      follower.follow(sessionId);
     },
 
     /** How many tokens the conversation's next request holds, as pi-ai estimates it. */
@@ -750,21 +729,16 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     /** Stops a run; what it streamed so far is kept, ending as aborted. */
     async abort(sessionId: string) {
       await instance.session(sessionId).abort();
-      follower.follow(sessionId);
     },
 
     /** Stops the conversation's run, if one is going, then erases it. */
     async delete(sessionId: string) {
-      await follower.forget(sessionId);
       await instance.session(sessionId).delete();
       metadata.delete(sessionId);
     },
 
     /** Closes the store as the app quits; runs still going continue at the next start. */
-    async close() {
-      await follower.close();
-      await runtime.close();
-    },
+    close: () => runtime.close(),
   };
 }
 
