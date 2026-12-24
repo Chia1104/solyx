@@ -6,8 +6,7 @@ import {
 } from "@earendil-works/pi-durable";
 import type {
   Extension,
-  ToolExecutionApi,
-  ToolRegistration,
+  ToolExecutionResult,
 } from "@earendil-works/pi-durable";
 import * as z from "zod";
 
@@ -30,8 +29,13 @@ import type {
   StrategyRuntime,
 } from "@solyx/core/strategy";
 
-import { ApprovalDoc } from "./approval.ts";
-import type { AutoCheck, ToolGuard } from "./approval.ts";
+import { approverOf } from "./approval.ts";
+import type {
+  AutoCheck,
+  CheckApi,
+  FirstCheck,
+  ToolGuards,
+} from "./approval.ts";
 import { defineTool } from "./tools.ts";
 import {
   AgentToolName,
@@ -201,18 +205,6 @@ function runtimesText(
   ].join("\n");
 }
 
-/** Who let `api`'s call through the approval gate: the user, the conversation's check, or its mode. */
-const approverOf = (api: ToolExecutionApi, context: Context) =>
-  api.commit(async (tx) => {
-    const record = await tx.doc(ApprovalDoc, api.conversationId);
-
-    if (record.answers[api.callId] === true) return StrategyApprover.User;
-
-    return record.auto.includes(api.callId)
-      ? StrategyApprover.Check
-      : StrategyApprover.Mode;
-  }, context);
-
 /**
  * `get_strategy` reads a strategy the user wrote, `save_strategy` writes one, `get_runtimes` says
  * what its code would run on, and `allow_strategy` lets a version of its files run once the user
@@ -354,12 +346,9 @@ export function createStrategyTools(strategies: StrategiesPort) {
   });
 
   /** The version of `name` this conversation's `save_strategy` last wrote, if any. */
-  const savedHere = (name: string, api: ToolExecutionApi, context: Context) =>
-    api.commit(
-      async (tx) =>
-        (await tx.doc(SavedStrategiesDoc, api.conversationId)).saved[name],
-      context
-    );
+  const savedHere = async (name: string, api: CheckApi, context: Context) =>
+    (await api.snapshot(SavedStrategiesDoc, api.conversationId, context))
+      ?.saved[name];
 
   /**
    * In a conversation set to auto, a change is saved unasked only to a strategy not yet written or
@@ -397,43 +386,31 @@ export function createStrategyTools(strategies: StrategiesPort) {
    * Checks a change before the user is asked, so they are never asked about one that cannot be
    * made, and answers one that leaves an allowed strategy as it is without asking.
    */
-  function drafting(guarded: ToolRegistration): ToolRegistration {
-    return {
-      ...guarded,
-      async execute(params, api, context) {
-        const parsed = saveStrategyArgumentsSchema.safeParse(params);
+  const drafting: FirstCheck = async (args) => {
+    const parsed = saveStrategyArgumentsSchema.safeParse(args);
 
-        if (!parsed.success) throw new Error(z.prettifyError(parsed.error));
+    if (!parsed.success) throw new Error(z.prettifyError(parsed.error));
 
-        const { name, version, files, remove } = parsed.data;
+    const { name, version, files, remove } = parsed.data;
 
-        const { current, draft } = await strategies.draft(name, version, {
-          files,
-          remove,
-        });
+    const { current, draft } = await strategies.draft(name, version, {
+      files,
+      remove,
+    });
 
-        if (draft.version === current) {
-          const listed = (await strategies.catalog()).strategies.find(
-            (each) => each.name === name
-          );
+    if (draft.version !== current) return undefined;
 
-          if (listed?.allowed) {
-            return {
-              output: [
-                {
-                  type: "text",
-                  text: `${name}'s files are already so, and that version may run.`,
-                },
-              ],
-              details: { name, version: current },
-            };
-          }
-        }
+    const listed = (await strategies.catalog()).strategies.find(
+      (each) => each.name === name
+    );
 
-        return guarded.execute(params, api, context);
-      },
-    };
-  }
+    return listed?.allowed
+      ? answer(`${name}'s files are already so, and that version may run.`, {
+          name,
+          version: current,
+        })
+      : undefined;
+  };
 
   /** In a conversation set to auto, a version is allowed unasked only when every risk is unlikely. */
   const harmless: AutoCheck = async (args, _api, context) => {
@@ -459,52 +436,43 @@ export function createStrategyTools(strategies: StrategiesPort) {
    * Checks a call before the user is asked, and answers one for a version already allowed without
    * asking, so they are never asked about a version that cannot run or already may.
    */
-  function asking(guarded: ToolRegistration): ToolRegistration {
-    return {
-      ...guarded,
-      async execute(params, api, context) {
-        const parsed = allowStrategyArgumentsSchema.safeParse(params);
+  const asking: FirstCheck = async (args) => {
+    const parsed = allowStrategyArgumentsSchema.safeParse(args);
 
-        if (!parsed.success) throw new Error(z.prettifyError(parsed.error));
+    if (!parsed.success) throw new Error(z.prettifyError(parsed.error));
 
-        const { strategy } = await find(parsed.data.name);
+    const { strategy } = await find(parsed.data.name);
 
-        if (strategy.version !== parsed.data.version) {
-          throw new Error(
-            `${strategy.name}'s files are now version ${strategy.version}; read them again with get_strategy before allowing it`
-          );
-        }
+    if (strategy.version !== parsed.data.version) {
+      throw new Error(
+        `${strategy.name}'s files are now version ${strategy.version}; read them again with get_strategy before allowing it`
+      );
+    }
 
-        if (strategy.allowed) {
-          return {
-            output: [
-              {
-                type: "text",
-                text: `${strategy.name} may already run as its files are.`,
-              },
-            ],
-            details: { name: strategy.name, version: strategy.version },
-          };
-        }
-
-        return guarded.execute(params, api, context);
-      },
-    };
-  }
+    return strategy.allowed
+      ? answer(`${strategy.name} may already run as its files are.`, {
+          name: strategy.name,
+          version: strategy.version,
+        })
+      : undefined;
+  };
 
   return {
     /**
      * The tools and the prompt's list of strategies, a save or a version waiting for the user
      * through `guard`. Reading and allowing one are offered only where the user has some.
      */
-    extension: (guard: ToolGuard, listed: boolean): Extension =>
+    extension: ({ guard }: ToolGuards, listed: boolean): Extension =>
       defineExtension({
         name: "solyx-strategies",
         tools: [
-          drafting(guard(saveStrategy, ownWork)),
+          guard(saveStrategy, { auto: ownWork, first: drafting }),
           getRuntimes,
           ...(listed
-            ? [getStrategy, asking(guard(allowStrategy, harmless))]
+            ? [
+                getStrategy,
+                guard(allowStrategy, { auto: harmless, first: asking }),
+              ]
             : []),
         ],
         sections: [
@@ -521,3 +489,12 @@ export function createStrategyTools(strategies: StrategiesPort) {
       }),
   };
 }
+
+/** What a call answered before the gate says, as its tool would have said it. */
+const answer = (
+  text: string,
+  details: { name: string; version: string }
+): ToolExecutionResult => ({
+  output: [{ type: "text", text }],
+  details,
+});

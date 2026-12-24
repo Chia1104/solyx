@@ -1,12 +1,10 @@
 import { memo } from "react";
 
+import type { RunNoticeItem } from "@chia1104/motoko-wire";
 import { Button, Disclosure, Spinner } from "@heroui/react";
 import { Clock01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-
-import { AgentItemKind, RunEndReason, ToolCallStatus } from "@solyx/agent/wire";
-import type { NoticeView } from "@solyx/agent/wire";
 
 import { orpc } from "../../app/rpc.ts";
 import { ErrorAlert } from "../../components/error-alert.tsx";
@@ -26,16 +24,9 @@ import {
   currentStep,
   stepCount,
   turnSeconds,
+  waitsOnUser,
 } from "./agent-turns.ts";
 import type { Step, Turn, WorkItem } from "./agent-turns.ts";
-
-// A store that failed takes no run until the app restarts.
-const CONTINUABLE = new Set<NoticeView["reason"]>([
-  RunEndReason.Error,
-  RunEndReason.Interrupted,
-  RunEndReason.Aborted,
-  RunEndReason.TurnLimit,
-]);
 
 /** Carries the run on from where it ended, without a new message. */
 function ContinueRun({ sessionId }: { sessionId: string }) {
@@ -61,49 +52,57 @@ function ContinueRun({ sessionId }: { sessionId: string }) {
   );
 }
 
-/** How a run ended; `sessionId` where the conversation ended there and can carry on from it. */
+/** Why a run ended, by the engine's code, where the app words it for itself. */
+const NOTICE_CODES = new Map<
+  string,
+  `agent.notices.${"turn-limit" | "nothing-to-answer"}`
+>([
+  ["turn_limit", "agent.notices.turn-limit"],
+  ["nothing_to_answer", "agent.notices.nothing-to-answer"],
+]);
+
+/** How a run ended; `sessionId` where the conversation can carry on from it. */
 function Notice({
   notice,
   sessionId,
 }: {
-  notice: NoticeView;
+  notice: RunNoticeItem;
   sessionId?: string;
 }) {
   const { t } = useTranslation();
 
+  const worded =
+    notice.code === undefined ? undefined : NOTICE_CODES.get(notice.code);
+
+  let said;
+
+  if (worded) {
+    said = <p className="text-xs text-muted">{t(worded)}</p>;
+  } else if (notice.reason === "error") {
+    said = (
+      <ErrorAlert
+        title={t("agent.notices.error")}
+        description={notice.error ?? notice.code}
+      />
+    );
+  } else {
+    said = (
+      <p className="text-xs text-muted">
+        {t(`agent.notices.${notice.reason}`)}
+      </p>
+    );
+  }
+
   return (
     <>
-      {notice.reason === RunEndReason.Error ? (
-        <ErrorAlert
-          title={t("agent.notices.error")}
-          description={notice.error}
-        />
-      ) : (
-        <p className="text-xs text-muted">
-          {t(`agent.notices.${notice.reason}`)}
-        </p>
-      )}
-      {sessionId !== undefined && CONTINUABLE.has(notice.reason) ? (
-        <ContinueRun sessionId={sessionId} />
-      ) : null}
+      {said}
+      {sessionId === undefined ? null : <ContinueRun sessionId={sessionId} />}
     </>
   );
 }
 
-/** A summary the app started on its own that could not be written. */
-function SummaryFailure({ error }: { error: string }) {
-  const { t } = useTranslation();
-
-  return (
-    <p className="text-xs text-muted">
-      {t("agent.notices.summary-failed", { error })}
-    </p>
-  );
-}
-
 const waits = (step: Step) =>
-  step.kind === StepKind.Tool &&
-  step.tool.status === ToolCallStatus.AwaitingApproval;
+  step.kind === StepKind.Tool && waitsOnUser(step.tool);
 
 // A call keeps its key from being written to being run, so the label moves on only to a new step.
 const stepKey = (step: Step) =>
@@ -199,7 +198,7 @@ function WorkRow({ sessionId, work }: { sessionId: string; work: WorkItem }) {
 const workKey = (work: WorkItem) =>
   work.kind === WorkKind.Tool
     ? work.tool.toolCallId
-    : `${work.kind}-${work.message.messageId}`;
+    : `${work.kind}-${work.at}`;
 
 /**
  * What the agent worked through, folded under a heading that says the step it is on while the
@@ -263,15 +262,17 @@ export const AgentTurn = memo(function AgentTurn({
   sessionId,
   turn,
   live,
-  ended,
+  continuable,
 }: {
   sessionId: string;
   turn: Turn;
   /** The run goes, and this is the turn it works on. */
   live: boolean;
-  /** The conversation ended on this turn, so a run that ended it without an answer can carry on. */
-  ended: boolean;
+  /** The conversation ended on this turn without an answer, and `continue` would carry it on. */
+  continuable: boolean;
 }) {
+  const lastNotice = turn.after.findLastIndex((item) => item.kind === "notice");
+
   return (
     <>
       {turn.user ? (
@@ -286,23 +287,19 @@ export const AgentTurn = memo(function AgentTurn({
         />
       ))}
       {turn.answer ? <AssistantReply message={turn.answer} /> : null}
-      {turn.after.map((item, index) => {
-        if (item.kind === AgentItemKind.Compaction) {
-          return <CompactionDivider key={item.messageId} compaction={item} />;
-        }
-
-        return item.kind === AgentItemKind.CompactionFailure ? (
-          <SummaryFailure key={`summary-${index}`} error={item.error} />
+      {turn.after.map((item, index) =>
+        item.kind === "compaction" ? (
+          <CompactionDivider key={item.messageId} compaction={item} />
         ) : (
           <Notice
             key={`notice-${index}`}
             notice={item}
             sessionId={
-              ended && index === turn.after.length - 1 ? sessionId : undefined
+              continuable && index === lastNotice ? sessionId : undefined
             }
           />
-        );
-      })}
+        )
+      )}
     </>
   );
 });

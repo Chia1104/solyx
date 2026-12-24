@@ -1,14 +1,16 @@
+import { cursorSchema } from "@chia1104/motoko-wire";
+import type { StreamItem } from "@chia1104/motoko-wire";
 import { asyncIteratorObject, oc, type } from "@orpc/contract";
 import * as z from "zod";
 
-import { MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES } from "@solyx/agent/attachment";
+import {
+  ATTACHMENT_PATH,
+  MAX_ATTACHMENT_BYTES,
+  MAX_ATTACHMENTS,
+} from "@solyx/agent/attachment";
 import { agentModelPickSchema } from "@solyx/agent/providers";
 import { agentSessionSetupSchema, approvalModeSchema } from "@solyx/agent/wire";
-import type {
-  AgentSession,
-  AgentWireEvent,
-  CompactionOutcome,
-} from "@solyx/agent/wire";
+import type { AgentSession } from "@solyx/agent/wire";
 import { timeZoneSchema } from "@solyx/core/schedule";
 
 import { agentScreenSchema } from "../agent.ts";
@@ -22,15 +24,10 @@ const idSchema = z.string().min(1);
 
 const textSchema = z.string().trim().min(1).max(20_000);
 
-/** A file a message of a conversation carried, by where it stands among the message's files. */
-const carriedFileSchema = z.object({
+/** A file a message of a conversation carried, by where its conversation's folder keeps its text. */
+const keptFileSchema = z.object({
   id: idSchema,
-  messageId: idSchema,
-  index: z
-    .number()
-    .int()
-    .min(0)
-    .max(MAX_ATTACHMENTS - 1),
+  path: z.string().regex(ATTACHMENT_PATH),
 });
 
 export const agentContract = {
@@ -42,8 +39,13 @@ export const agentContract = {
     .output(type<AgentSession>()),
   /** Stops its run first, if one is going. */
   deleteSession: deviceOc.input(idSchema).output(type<void>()),
-  /** The conversation as wire events to fold, including a run still going. */
-  transcript: deviceOc.input(idSchema).output(type<AgentWireEvent[]>()),
+  /**
+   * The conversation's events after `from`, or from its start, then as they happen, each with the
+   * cursor a reader passes back to carry on after it.
+   */
+  follow: deviceOc
+    .input(z.object({ id: idSchema, from: cursorSchema.nullable() }))
+    .output(asyncIteratorObject(type<StreamItem>())),
   /**
    * Starts a run and resolves once it is under way; its progress arrives through `events`.
    * `locale` is the app's language, which the agent replies in, and `timeZone` the user's own
@@ -65,17 +67,12 @@ export const agentContract = {
     )
     .output(type<void>()),
   /**
-   * The image a message of the conversation carried as its `index`th file, as scaled for the
-   * model, which is the one copy the app keeps of it, for the thread to show.
-   */
-  attachmentImage: deviceOc.input(carriedFileSchema).output(type<File>()),
-  /**
-   * The text a message of the conversation carried as its `index`th file, a text file's own or
-   * what was read of a PDF, for the thread to preview; `null` once the conversation's folder no
-   * longer keeps it, as when a command removed it.
+   * The text a message of the conversation carried as a file, a text file's own or what was read
+   * of a PDF, as its message's details name its place, for the thread to preview; `null` once the
+   * conversation's folder no longer keeps it, as when a command removed it.
    */
   attachmentText: deviceOc
-    .input(carriedFileSchema)
+    .input(keptFileSchema)
     .output(type<FileText | null>()),
   /** The text `send` would read of a file, a PDF's among them, for the composer to preview. */
   fileText: deviceOc
@@ -89,11 +86,13 @@ export const agentContract = {
   continue: deviceOc.input(idSchema).output(type<void>()),
   /**
    * Summarizes the conversation's older messages, guided by `instructions`, and resolves once the
-   * summary is placed or nothing is old enough. Stopping the conversation stops it.
+   * summary is under way; the conversation's events show it go. Stopping the conversation stops it.
    */
   compact: deviceOc
     .input(z.object({ id: idSchema, instructions: textSchema.nullable() }))
-    .output(type<CompactionOutcome>()),
+    .output(type<void>()),
+  /** How many tokens the conversation's next request holds, as the model's provider would count them roughly. */
+  contextTokens: deviceOc.input(idSchema).output(type<number>()),
   /** Answers a call waiting for the user to allow it. */
   approve: oc
     .input(
@@ -113,7 +112,7 @@ export const agentContract = {
    * the app starts again.
    */
   storeFailed: deviceOc.output(type<boolean>()),
-  /** Yields every event of every conversation's runs, whichever window or task started them. */
+  /** Yields every event of every conversation something goes on in, whichever window or task started it. */
   events: deviceOc.output(asyncIteratorObject(type<AgentUpdate>())),
   /** The conversations' store failed, which `storeFailed` tells from then on. */
   storeFailures: changesContract,

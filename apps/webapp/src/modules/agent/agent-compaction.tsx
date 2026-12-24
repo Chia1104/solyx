@@ -1,6 +1,5 @@
+import type { CompactionItem } from "@chia1104/motoko-wire";
 import { useTranslation } from "react-i18next";
-
-import type { CompactionView } from "@solyx/agent/wire";
 
 import { useClock } from "../../app/clock.ts";
 import { Expandable } from "../../components/expandable.tsx";
@@ -17,7 +16,7 @@ const SUMMARY_MAX_HEIGHT = 160;
 export function CompactionDivider({
   compaction,
 }: {
-  compaction: CompactionView;
+  compaction: CompactionItem;
 }) {
   const { t } = useTranslation();
   const clock = useClock();
@@ -27,12 +26,14 @@ export function CompactionDivider({
       <p className="flex items-center gap-2 text-xs text-muted">
         <span aria-hidden className="h-px flex-1 bg-separator" />
         {t("agent.compaction.summarized")}
-        <time
-          dateTime={new Date(compaction.at).toISOString()}
-          title={clock.fullTime(compaction.at)}
-          className="tabular-nums">
-          {clock.time(compaction.at)}
-        </time>
+        {compaction.at === undefined ? null : (
+          <time
+            dateTime={new Date(compaction.at).toISOString()}
+            title={clock.fullTime(compaction.at)}
+            className="tabular-nums">
+            {clock.time(compaction.at)}
+          </time>
+        )}
         <span aria-hidden className="h-px flex-1 bg-separator" />
       </p>
       <Expandable

@@ -4,6 +4,8 @@
  * host again as it arrives, on the same rules.
  */
 
+import * as z from "zod";
+
 /** The most files one message carries. */
 export const MAX_ATTACHMENTS = 5;
 
@@ -44,18 +46,27 @@ export type AttachmentKind =
   (typeof AttachmentKind)[keyof typeof AttachmentKind];
 
 /** A file a user message carried, as the thread lists it. */
-export interface AttachmentView {
-  name: string;
+export const attachmentViewSchema = z.object({
+  name: z.string(),
   /**
    * Where the conversation's folder keeps the text the agent reads of it, a text file's own or a
    * PDF's; an image is kept only as its message carries it.
    */
-  path?: string;
+  path: z.string().optional(),
   /** The type the app read from its bytes. */
-  mimeType: string;
+  mimeType: z.string(),
   /** Bytes as attached, before an image was scaled to fit the model. */
-  size: number;
-}
+  size: z.number(),
+});
+
+export type AttachmentView = z.infer<typeof attachmentViewSchema>;
+
+/** What a message shows of itself in the thread, beside its text and images: the files it carried. */
+export const messageDetailsSchema = z.object({
+  attachments: z.array(attachmentViewSchema),
+});
+
+export type MessageDetails = z.infer<typeof messageDetailsSchema>;
 
 export const PDF_TYPE = "application/pdf";
 
