@@ -82,7 +82,7 @@ export function verifySnapshot(file: string, migrationsFolder: string) {
 /** The same for a snapshot of the agent's conversations, by pi-durable's schema version. */
 export function verifyAgentSnapshot(file: string) {
   inspect(file, (db) => {
-    const schema = db.get<{ version: number } | undefined>(
+    const schema = db.get<{ version: number }>(
       sql`SELECT version FROM durable_schema WHERE singleton = 1`
     );
 

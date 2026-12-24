@@ -17,7 +17,7 @@ import { PencilBanner } from "../../../components/pencil-banner.tsx";
 import { Locale, localeOf, translators, useLocale } from "../../../lib/i18n.ts";
 import { baseOptions } from "../../../lib/layout.tsx";
 import { socialCardMeta } from "../../../lib/social-card.ts";
-import { docs, source } from "../../../lib/source.ts";
+import { docsText, source } from "../../../lib/source.ts";
 
 // The loader runs in the browser on client-side navigation, so it reads the source there rather
 // than through a server function: the Worker answers no navigation, and the prerender runs on
@@ -36,7 +36,7 @@ export const Route = createFileRoute("/{-$lang}/docs/$")({
 
     if (!page) throw notFound();
 
-    await docs.getPage(page.path)?.preload();
+    await docsText.getPage(page.path)?.preload();
 
     return {
       path: page.path,
@@ -62,8 +62,9 @@ export const Route = createFileRoute("/{-$lang}/docs/$")({
   },
 });
 
-function Content({ path }: { path: string }) {
-  const page = docs.getPage(path);
+function Content() {
+  const { path, title, description } = Route.useLoaderData();
+  const page = docsText.getPage(path);
 
   if (!page) throw new Error(`No docs page at ${path}`);
 
@@ -72,8 +73,8 @@ function Content({ path }: { path: string }) {
 
   return (
     <DocsPage toc={toc}>
-      <DocsTitle>{page.title}</DocsTitle>
-      <DocsDescription>{page.description}</DocsDescription>
+      <DocsTitle>{title}</DocsTitle>
+      <DocsDescription>{description}</DocsDescription>
       <DocsBody>
         <MDX components={useMDXComponents()} />
       </DocsBody>
@@ -82,7 +83,6 @@ function Content({ path }: { path: string }) {
 }
 
 function Page() {
-  const { path } = Route.useLoaderData();
   const locale = useLocale();
   const { t } = useTranslation();
 
@@ -91,7 +91,7 @@ function Page() {
       <PencilBanner id="docs-in-progress">{t("banner.docs")}</PencilBanner>
       <DocsLayout {...baseOptions(locale)} tree={source.getPageTree(locale)}>
         <Suspense>
-          <Content path={path} />
+          <Content />
         </Suspense>
       </DocsLayout>
     </>

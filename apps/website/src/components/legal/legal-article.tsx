@@ -3,9 +3,9 @@ import { useTranslation } from "react-i18next";
 
 import { useLocale } from "../../lib/i18n.ts";
 import { baseOptions } from "../../lib/layout.tsx";
-import { legalFile } from "../../lib/legal.ts";
+import { legalEntry, legalFile } from "../../lib/legal.ts";
 import type { LegalPage } from "../../lib/legal.ts";
-import { legal } from "../../lib/source.ts";
+import { legalText } from "../../lib/source.ts";
 import { Sheet, SheetRow } from "../landing/sheet.tsx";
 import { SiteFooter } from "../landing/site-footer.tsx";
 import { useMDXComponents } from "../mdx.tsx";
@@ -14,11 +14,12 @@ import { useMDXComponents } from "../mdx.tsx";
 export function LegalArticle({ page }: { page: LegalPage }) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const entry = legal.get(legalFile(page, locale));
+  const entry = legalEntry(page, locale);
+  const text = legalText.get(legalFile(page, locale));
 
-  if (!entry) throw new Error(`No ${page} page in ${locale}`);
+  if (!entry || !text) throw new Error(`No ${page} page in ${locale}`);
 
-  const MDX = entry.body;
+  const MDX = text.body;
 
   return (
     <HomeLayout {...baseOptions(locale)}>

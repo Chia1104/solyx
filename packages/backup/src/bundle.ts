@@ -5,7 +5,7 @@ import {
   scrypt,
 } from "node:crypto";
 import type { ScryptOptions } from "node:crypto";
-import { Stats, createReadStream, createWriteStream } from "node:fs";
+import { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, open, readdir } from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
 import { promisify } from "node:util";
@@ -131,8 +131,11 @@ export async function writeBundle({
         cwd: folder,
         gzip: true,
         portable: true,
+        // A file gone since its folder was read fails the bundle, where tar alone would only warn.
+        strict: true,
+        // Told by what it holds: on Windows tar hands over a stat of its own, not `node:fs`'s.
         filter: (_, entry) =>
-          entry instanceof Stats && (entry.isFile() || entry.isDirectory()),
+          "isFile" in entry && (entry.isFile() || entry.isDirectory()),
       },
       await readdir(folder)
     ),
@@ -220,10 +223,9 @@ export async function readBundle({
   // kept and thrown once it has stopped writing, when whoever asked may clear the folder away.
   let failed: Error | undefined;
 
-  await pipeline(
-    sealed(),
-    decipher(),
+  await pipeline(sealed(), decipher(), (input: AsyncIterable<Buffer>) =>
     extract({
+      input,
       cwd: folder,
       // What is unpacked was authenticated above as what `writeBundle` packed, so tar's guard
       // against an archive made to fill the disk would only refuse a folder of mostly zeroes.
