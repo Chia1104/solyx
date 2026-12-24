@@ -19,7 +19,6 @@ import { SectionLoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { OptionSelect } from "../../components/option-select.tsx";
 import { Section } from "../../components/section.tsx";
-import { agentQueryKeys } from "../agent/agent-query.ts";
 import { useAgentStore } from "../agent/agent-store.ts";
 import { SettingsList, SettingsRow } from "../settings/settings-list.tsx";
 import { newsRetentionQuery } from "../settings/settings-query.ts";
@@ -55,10 +54,7 @@ function ClearButton({
     onSuccess: () => setConfirming(false),
     onSettled: () => {
       // The conversation on screen may be gone, even when clearing stopped partway.
-      if (data === StoredData.Conversations) {
-        select(null);
-        queryClient.removeQueries({ queryKey: agentQueryKeys.transcripts });
-      }
+      if (data === StoredData.Conversations) select(null);
 
       const shown = SHOWN_ELSEWHERE[data];
 

@@ -1,13 +1,11 @@
+import type { ToolItem } from "@chia1104/motoko-wire";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import {
   contentText,
-  createModels,
   fauxAssistantMessage,
-  fauxProvider,
   fauxToolCall,
 } from "@earendil-works/pi-ai";
 import type { FauxResponseFactory, ToolCall } from "@earendil-works/pi-ai";
-import { MemoryStorage } from "@earendil-works/pi-durable";
 import type {
   ToolExecutionApi,
   ToolRegistration,
@@ -51,20 +49,12 @@ import type { SentimentScore } from "@solyx/core/sentiment";
 import { listedTradingDays, weekdays } from "@solyx/core/session";
 import { HOUR_MS } from "@solyx/utils/date";
 
-import { AgentThinking } from "../src/providers.ts";
-import { createAgentRuntime } from "../src/runtime.ts";
 import { SkillSource } from "../src/skill-source.ts";
 import { createTradingExtension, describeProposal } from "../src/tools.ts";
 import type { TradingToolPorts } from "../src/tools.ts";
-import {
-  AgentEventType,
-  AgentItemKind,
-  AgentToolName,
-  ToolCallStatus,
-  foldEvents,
-} from "../src/wire.ts";
-import type { AgentWireEvent } from "../src/wire.ts";
+import { AgentToolName } from "../src/wire.ts";
 
+import { agentFixture } from "./fixtures/agent.ts";
 import { LINKS } from "./fixtures/links.ts";
 
 /** What pi hands a tool after checking it against the JSON Schema. */
@@ -292,37 +282,20 @@ function sentiment(relevance: number, positive: number): SentimentScore {
 
 /** The agent on the trading tools, answering as `faux` scripts it. */
 function agentOn(ports: TradingToolPorts) {
-  const faux = fauxProvider();
-  const models = createModels();
-  const events: AgentWireEvent[] = [];
-
-  models.setProvider(faux.provider);
-
-  const runtime = createAgentRuntime({
-    store: Promise.resolve({
-      storage: new MemoryStorage(),
-      deleteConversation: vi.fn(async () => undefined),
-    }),
-    models,
-    model: async () => ({
-      model: faux.getModel(),
-      thinking: AgentThinking.Off,
-    }),
+  const fixture = agentFixture({
     tools: async () => ({
       offered: [createTradingExtension(ports)],
       deferred: [],
     }),
-    onEvent: (_sessionId, event) => events.push(event),
   });
 
-  const ended = (count: number) =>
-    vi.waitFor(() =>
-      expect(
-        events.filter((event) => event.type === AgentEventType.RunEnd)
-      ).toHaveLength(count)
-    );
+  /** The conversation's tool calls, as its events fold. */
+  const calls = (sessionId: string) =>
+    fixture
+      .view(sessionId)
+      .items.filter((item): item is ToolItem => item.kind === "tool");
 
-  return { faux, events, runtime, ended };
+  return { ...fixture, calls };
 }
 
 /** Runs get_news through the agent, since it notes the addresses it shows in the conversation. */
@@ -330,7 +303,7 @@ async function getNews(
   ports: ReturnType<typeof setup>["ports"],
   args: ToolCall["arguments"]
 ) {
-  const { faux, events, runtime, ended } = agentOn(ports);
+  const { faux, runtime, ended, calls } = agentOn(ports);
   let text = "";
 
   const done: FauxResponseFactory = (context) => {
@@ -354,14 +327,7 @@ async function getNews(
   await ended(1);
   await runtime.close();
 
-  const call = foldEvents(events).items.find(
-    (item) => item.kind === AgentItemKind.Tool
-  );
-
-  return {
-    text,
-    details: call?.kind === AgentItemKind.Tool ? call.details : undefined,
-  };
+  return { text, details: calls(id)[0]?.details };
 }
 
 const order = {
@@ -669,7 +635,7 @@ test("a proposal names the research it was made under, as the desk kept it", () 
 
 test("proposing goes through the desk as the agent, once per run", async () => {
   const { desk, ports } = setup();
-  const { faux, events, runtime, ended } = agentOn(ports);
+  const { faux, runtime, ended, calls } = agentOn(ports);
   const { id } = await runtime.create();
 
   const propose = (callId: string) =>
@@ -706,15 +672,12 @@ test("proposing goes through the desk as the agent, once per run", async () => {
     rationale: "breakout above 1000",
   });
 
-  const calls = foldEvents(events).items.filter(
-    (item) => item.kind === AgentItemKind.Tool
-  );
-
-  expect(calls.map((call) => call.status).toSorted()).toEqual([
-    ToolCallStatus.Error,
-    ToolCallStatus.Ok,
-  ]);
-  expect(calls).toContainEqual(
+  expect(
+    calls(id)
+      .map((call) => call.status)
+      .toSorted()
+  ).toEqual(["error", "ok"]);
+  expect(calls(id)).toContainEqual(
     expect.objectContaining({
       error: expect.stringContaining("Only one proposal"),
     })
@@ -731,7 +694,7 @@ test("proposing goes through the desk as the agent, once per run", async () => {
 
 test("an exit goes through the desk as the agent's proposal, and shares the reply's one proposal with an order", async () => {
   const { desk, ports, proposal } = setup();
-  const { faux, events, runtime, ended } = agentOn(ports);
+  const { faux, runtime, ended, calls } = agentOn(ports);
   const { id } = await runtime.create();
 
   desk.propose.mockResolvedValue(
@@ -791,11 +754,7 @@ test("an exit goes through the desk as the agent's proposal, and shares the repl
     rationale: "the swing low at 955 breaks the thesis",
   });
 
-  const calls = foldEvents(events).items.filter(
-    (item) => item.kind === AgentItemKind.Tool
-  );
-
-  expect(calls).toContainEqual(
+  expect(calls(id)).toContainEqual(
     expect.objectContaining({
       error: expect.stringContaining("Only one proposal"),
     })
@@ -885,7 +844,7 @@ test("under the MAGI a rejected proposal is never made, and a carried one keeps 
 
   const [rejected, carried] = verdicts;
 
-  const { faux, events, runtime, ended } = agentOn({
+  const { faux, runtime, ended, calls } = agentOn({
     ...ports,
     magi: async () => ({
       motion: async (motion) => {
@@ -928,16 +887,9 @@ test("under the MAGI a rejected proposal is never made, and a carried one keeps 
 
   expect(desk.propose).toHaveBeenCalledOnce();
 
-  const calls = foldEvents(events).items.filter(
-    (item) => item.kind === AgentItemKind.Tool
-  );
-
   // A rejection is the vote's answer, not a failed call.
-  expect(calls.map((call) => call.status)).toEqual([
-    ToolCallStatus.Ok,
-    ToolCallStatus.Ok,
-  ]);
-  expect(calls.map((call) => call.details)).toEqual([
+  expect(calls(id).map((call) => call.status)).toEqual(["ok", "ok"]);
+  expect(calls(id).map((call) => call.details)).toEqual([
     { council: rejected },
     { proposalId: "p1", council: carried },
   ]);

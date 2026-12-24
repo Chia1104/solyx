@@ -3,6 +3,8 @@ import { defineDoc } from "@earendil-works/pi-durable";
 import type { ToolExecutionApi } from "@earendil-works/pi-durable";
 import { uniq } from "es-toolkit";
 
+import type { CheckApi } from "./approval.ts";
+
 /**
  * The addresses the conversation's own searches and news showed the model. A page among them was
  * found by the app rather than written by the model, so it can carry nothing the model put in it.
@@ -33,13 +35,11 @@ export async function rememberAddresses(
 }
 
 /** Whether the conversation's searches or news showed exactly this address. */
-export const isFoundAddress = (
-  api: ToolExecutionApi,
+export const isFoundAddress = async (
+  api: CheckApi,
   url: string,
   context: Context
 ): Promise<boolean> =>
-  api.commit(
-    async (tx) =>
-      (await tx.doc(FoundAddressesDoc, api.conversationId)).urls.includes(url),
-    context
-  );
+  (
+    await api.snapshot(FoundAddressesDoc, api.conversationId, context)
+  )?.urls.includes(url) ?? false;

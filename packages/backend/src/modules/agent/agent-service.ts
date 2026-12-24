@@ -23,6 +23,7 @@ import type { QuoteToolsOptions } from "@solyx/agent/quotes";
 import { createAttachmentTools } from "@solyx/agent/read-attachment";
 import { createResearch } from "@solyx/agent/research";
 import { createAgentRuntime } from "@solyx/agent/runtime";
+import type { AgentRuntimeOptions } from "@solyx/agent/runtime";
 import type { Sandbox } from "@solyx/agent/sandbox";
 import { createScriptRunner } from "@solyx/agent/script-runner";
 import { createSectorTools } from "@solyx/agent/sectors";
@@ -39,15 +40,12 @@ import type { TaskPort } from "@solyx/agent/tasks";
 import { createThemeTools } from "@solyx/agent/themes";
 import { createTradingExtension } from "@solyx/agent/tools";
 import { createRunTraces } from "@solyx/agent/traces";
+import { conversationTexts } from "@solyx/agent/transcript";
 import { createWatchlistTools } from "@solyx/agent/watchlist";
 import type { WatchlistPort } from "@solyx/agent/watchlist";
 import { createWebTools } from "@solyx/agent/web";
 import { ApprovalMode } from "@solyx/agent/wire";
-import type {
-  AgentSession,
-  AgentSessionSetup,
-  AgentWireEvent,
-} from "@solyx/agent/wire";
+import type { AgentSession, AgentSessionSetup } from "@solyx/agent/wire";
 import { previewText } from "@solyx/api/agent";
 import type { AgentScreen, AgentUpdate } from "@solyx/api/agent";
 import { OverviewTab, overviewLink } from "@solyx/api/overview-tab";
@@ -115,8 +113,8 @@ interface AgentServiceOptions extends AgentModelsOptions {
   judgeCommand: ShellOptions["judge"];
   /** The user's strategies, which the agent writes, backtests and asks to run. */
   strategies: StrategiesPort;
-  /** Where conversations persist, opening as the app starts. */
-  conversations: Promise<AgentStore>;
+  /** Where conversations persist. */
+  conversations: AgentStore;
   diagnostics: Pick<Diagnostics, "report">;
   marketData: MarketData;
   /** The app's listing search, the one the workspace's search opens. */
@@ -241,15 +239,19 @@ export function createAgentService(options: AgentServiceOptions) {
   // Set for good: only the app starting again opens the store anew.
   let storeFailed = false;
 
-  // Every window shows the same conversations, so every window hears every run.
-  const onEvent = (sessionId: string, event: AgentWireEvent) => {
+  // Every window hears every run, so lists and the tray follow conversations they do not show.
+  const onEvent: NonNullable<AgentRuntimeOptions["onEvent"]> = (
+    sessionId,
+    { event },
+    view
+  ) => {
     const update: AgentUpdate = { sessionId, event };
 
     traces.event(sessionId, event);
 
     options.onUpdate(update);
 
-    if (waitingCalls.follow(sessionId, event)) options.onActivity();
+    if (waitingCalls.follow(sessionId, view)) options.onActivity();
   };
 
   // A command still reaches what the sandbox leaves it, and on Windows, where it runs unsandboxed,
@@ -377,7 +379,7 @@ export function createAgentService(options: AgentServiceOptions) {
     fundamentals: options.fundamentals,
     marketData: options.marketData,
     magi,
-    read: (conversationId) => runtime.read(String(conversationId)),
+    read: conversationTexts,
   });
 
   const flows = createFlowTools({ flows: options.flows });
@@ -404,7 +406,7 @@ export function createAgentService(options: AgentServiceOptions) {
     tasks: options.tasks,
     conversations: {
       sessions: () => runtime.sessions(),
-      transcript: (id) => runtime.transcript(id),
+      view: (sessionId) => runtime.view(sessionId),
     },
     themes: options.themes,
   });
@@ -445,10 +447,11 @@ export function createAgentService(options: AgentServiceOptions) {
   });
 
   const runtime = createAgentRuntime({
-    store: options.conversations,
+    host: options.conversations.host,
     models: models.models,
     model: (pick) => models.choice(pick),
-    async tools({ guard, unasked }) {
+    async tools(guards) {
+      const { guard, unasked } = guards;
       const mcp = await options.mcp.extensions({ guard, unasked });
       const webOn = (await options.web()) !== undefined;
 
@@ -471,7 +474,7 @@ export function createAgentService(options: AgentServiceOptions) {
           tasks.extension(guard),
           watched.extension(guard),
           createSetupTools({ setup, guard }),
-          strategyTools.extension(guard, strategiesOn),
+          strategyTools.extension(guards, strategiesOn),
           ...(shellOn() ? [shell.extension(guard)] : []),
           ...(webOn ? [web.extension(guard)] : []),
           ...(options.config.read().agent.memory
@@ -489,15 +492,28 @@ export function createAgentService(options: AgentServiceOptions) {
     images: createImageThreads(IMAGE_FILES),
     names: () => options.config.read().agent.titleModel,
     onEvent,
-    onStoreFailure(cause) {
-      storeFailed = true;
-      options.diagnostics.report(cause, "agent.store");
+    onReport(instanceReport) {
+      if (instanceReport.source === "runtime") {
+        const { kind } = instanceReport;
+        const error = "error" in instanceReport ? instanceReport.error : kind;
 
-      options.onStoreFailed();
-    },
-    onReport(report) {
-      // The Harness fails only as its store does, which `onStoreFailure` reports.
-      if (report.kind === "storage_failed") return;
+        options.diagnostics.report(error, "agent.runtime", { report: kind });
+
+        return;
+      }
+
+      const { report } = instanceReport;
+
+      // A storage error closes the instance for good: only the app starting again opens it anew.
+      if (report.kind === "storage_failed") {
+        if (storeFailed) return;
+
+        storeFailed = true;
+        options.diagnostics.report(report.error, "agent.store");
+        options.onStoreFailed();
+
+        return;
+      }
 
       const about = Object.entries({
         report: report.kind,
@@ -625,25 +641,30 @@ export function createAgentService(options: AgentServiceOptions) {
 
     /** How many conversations there are, and what they and their folders take up on disk. */
     async sessionsUsage(): Promise<ConversationsUsage> {
-      const [store, sessions, folders] = await Promise.all([
-        options.conversations,
+      const [sessions, folders] = await Promise.all([
         runtime.sessions(),
         diskBytes(options.workspaces),
       ]);
 
-      return { conversations: sessions.length, bytes: store.bytes() + folders };
+      return {
+        conversations: sessions.length,
+        bytes: options.conversations.bytes() + folders,
+      };
     },
 
-    /** Erases every conversation and its folder, then gives the space back to the disk. */
+    /** Erases every conversation and its folder. */
     async deleteAllSessions() {
       for (const session of await runtime.sessions()) {
         await deleteSession(session.id);
       }
-
-      await (await options.conversations).compact();
     },
 
-    transcript: (id: string) => runtime.transcript(id),
+    /** The conversation's events after `from`, or from its start, then as they happen. */
+    follow: (id: string, from: string | null, signal?: AbortSignal) =>
+      runtime.events(id, from ?? undefined, signal),
+
+    /** How many tokens the conversation's next request holds. */
+    contextTokens: (id: string) => runtime.contextTokens(id),
 
     abort: (id: string) => runtime.abort(id),
 
@@ -688,33 +709,12 @@ export function createAgentService(options: AgentServiceOptions) {
         attachments,
       }),
 
-    /** The image a message carried as its `index`th file, as scaled for the model, for its thumbnail. */
-    async attachmentImage(id: string, messageId: string, index: number) {
-      const kept = await runtime.carriedFile(id, messageId, index);
-
-      if (!kept || !("image" in kept)) {
-        throw new Error(`Message ${messageId} carried no image there`);
-      }
-
-      return new File([Buffer.from(kept.image.data, "base64")], kept.name, {
-        type: kept.image.mimeType,
-      });
-    },
-
     /**
-     * The text a message carried as its `index`th file, as the message holds it or, where too long
-     * for that, as its conversation's folder keeps it, for the thread to preview; `null` once the
-     * folder no longer keeps it.
+     * The text a message carried as a file, a text file's own or a PDF's, as its conversation's
+     * folder keeps it at `path`, for the thread to preview; `null` once the folder no longer keeps it.
      */
-    async attachmentText(id: string, messageId: string, index: number) {
-      const kept = await runtime.carriedFile(id, messageId, index);
-
-      if (!kept || "image" in kept) {
-        throw new Error(`Message ${messageId} carried no text there`);
-      }
-
-      const text =
-        "text" in kept ? kept.text : await keptText(workspace(id), kept.path);
+    async attachmentText(id: string, path: string) {
+      const text = await keptText(workspace(id), path);
 
       return text === undefined ? null : previewText(text);
     },

@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 
+import type { Usage } from "@chia1104/motoko-wire";
 import {
   Button,
   Label,
@@ -12,8 +13,6 @@ import {
 import { DashboardSpeed02Icon } from "@hugeicons/core-free-icons";
 import { memoize } from "es-toolkit";
 import { useTranslation } from "react-i18next";
-
-import type { ReplyUsage } from "@solyx/agent/wire";
 
 import { Icon } from "../../components/icon.tsx";
 import { numberFormats } from "../market/number-formats.ts";
@@ -109,12 +108,16 @@ export function ContextMeter({
   );
 }
 
-/** A reply's tokens, with how much of its prompt the provider's cache served or kept. */
-export function ReplyUsageMark({ usage }: { usage: ReplyUsage }) {
+/**
+ * A reply's tokens, with how much of its prompt the provider's cache served or kept. The prompt
+ * is `input`, `cacheRead` and `cacheWrite` together; a provider that reports no cache counted none.
+ */
+export function ReplyUsageMark({ usage }: { usage: Usage }) {
   const { t, i18n } = useTranslation();
   const { percent } = numberFormats(i18n.language);
   const tokens = tokenFormat(i18n.language);
-  const prompt = usage.input + usage.cacheRead + usage.cacheWrite;
+  const { input, output, cacheRead = 0, cacheWrite = 0 } = usage;
+  const prompt = input + cacheRead + cacheWrite;
 
   const share = (count: number) =>
     t("agent.usage.share", {
@@ -126,19 +129,16 @@ export function ReplyUsageMark({ usage }: { usage: ReplyUsage }) {
     { label: t("agent.usage.prompt"), value: tokens.format(prompt) },
     {
       label: t("agent.usage.cache-read"),
-      value: share(usage.cacheRead),
+      value: share(cacheRead),
       part: true,
     },
     {
       label: t("agent.usage.cache-write"),
-      value: share(usage.cacheWrite),
+      value: share(cacheWrite),
       part: true,
     },
-    { label: t("agent.usage.uncached"), value: share(usage.input), part: true },
-    {
-      label: t("agent.usage.output"),
-      value: tokens.format(usage.output),
-    },
+    { label: t("agent.usage.uncached"), value: share(input), part: true },
+    { label: t("agent.usage.output"), value: tokens.format(output) },
   ];
 
   return (
