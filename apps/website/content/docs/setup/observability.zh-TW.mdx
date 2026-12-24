@@ -14,7 +14,7 @@ Solyx 自己不寫日誌檔，在你要求之前也不會傳送追蹤、日誌�
   alt="設定 → 可觀測性，已填好 OTLP 端點並儲存 headers"
 />
 
-每次 Agent 執行就是一個 trace：`invoke_agent Solyx`，每次模型呼叫有一個 `chat` span，每個工具有一個 `execute_tool` span，服務名稱是 `solyx`。Span 依循 OpenTelemetry 的 GenAI 慣例，記錄供應商與模型、工具名稱、token 數、快取使用與回覆的費用，但絕不包含對話內容，也不包含工具收到或傳回的內容。
+每次 Agent 執行就是一個 trace：`invoke_agent Solyx`，每次模型呼叫有一個 `chat` span，每個工具有一個 `execute_tool` span，服務名稱是 `solyx`。MAGI 的表決會列在提出它的工具底下，每個單元各有一個 `invoke_agent` span，裡面是它自己的 `chat` span。Span 依循 OpenTelemetry 的 GenAI 慣例，記錄供應商與模型、工具名稱、token 數、快取使用與回覆的費用，但絕不包含對話內容，也不包含工具收到或傳回的內容。
 
 <Tabs items={["Grafana Cloud", "你自己的 Collector"]}>
   <Tab value="Grafana Cloud">
