@@ -1,17 +1,22 @@
-import type { MotokoEventType } from "@chia1104/motoko-wire";
 import type { QueryClient } from "@tanstack/react-query";
+
+import { AgentUpdateType } from "@solyx/api/agent";
 
 import { client, forEachEvent, orpc } from "../../app/rpc.ts";
 
 // A run reorders the conversations as it starts and ends, and its wrap-up may have named one.
-const LISTED = new Set<MotokoEventType>(["run:start", "run:end", "wrapup:end"]);
+const LISTED = new Set<AgentUpdateType>([
+  AgentUpdateType.RunStart,
+  AgentUpdateType.RunEnd,
+  AgentUpdateType.WrapUpEnd,
+]);
 
 // What is stored in a conversation, which its next request holds.
-const CONTEXT = new Set<MotokoEventType>([
-  "user",
-  "assistant:end",
-  "tool:end",
-  "session:compacted",
+const CONTEXT = new Set<AgentUpdateType>([
+  AgentUpdateType.Message,
+  AgentUpdateType.Reply,
+  AgentUpdateType.CallEnd,
+  AgentUpdateType.Compacted,
 ]);
 
 /**
@@ -20,20 +25,20 @@ const CONTEXT = new Set<MotokoEventType>([
  * it says so. Each thread follows its own conversation's events through `motoko`.
  */
 export function followAgentEvents(queryClient: QueryClient) {
-  void forEachEvent(client.agent.events(), ({ sessionId, event }) => {
-    if (LISTED.has(event.type)) {
+  void forEachEvent(client.agent.events(), ({ sessionId, type }) => {
+    if (LISTED.has(type)) {
       void queryClient.invalidateQueries({
         queryKey: orpc.agent.sessions.key(),
       });
     }
 
-    if (event.type === "run:end") {
+    if (type === AgentUpdateType.RunEnd) {
       void queryClient.invalidateQueries({
         queryKey: orpc.schedules.list.key(),
       });
     }
 
-    if (CONTEXT.has(event.type)) {
+    if (CONTEXT.has(type)) {
       void queryClient.invalidateQueries({
         queryKey: orpc.agent.contextTokens.key({ input: sessionId }),
       });

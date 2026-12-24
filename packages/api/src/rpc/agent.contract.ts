@@ -112,7 +112,7 @@ export const agentContract = {
    * the app starts again.
    */
   storeFailed: deviceOc.output(type<boolean>()),
-  /** Yields every event of every conversation something goes on in, whichever window or task started it. */
+  /** Yields what happens in every conversation that changes what a window shows elsewhere, whichever window or task started it. */
   events: deviceOc.output(asyncIteratorObject(type<AgentUpdate>())),
   /** The conversations' store failed, which `storeFailed` tells from then on. */
   storeFailures: changesContract,

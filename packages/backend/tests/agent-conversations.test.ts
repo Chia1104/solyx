@@ -56,7 +56,7 @@ function setup() {
         thinking: AgentThinking.Off,
       }),
       tools: async () => ({ offered: [WATCHLIST], deferred: [] }),
-      onEvent(sessionId, { event }) {
+      onEvent(sessionId, event) {
         if (event.type === "run:end") ends.push(sessionId);
       },
       onReport: reported,
@@ -97,7 +97,6 @@ test("a conversation deleted while it answers is erased, and the others carry on
   await expect(
     runtime.send(gone.id, { text: "Still there?", context: "" })
   ).rejects.toThrow();
-  expect(runtime.busy(gone.id)).toBe(false);
   expect((await runtime.sessions()).map(({ id }) => id)).toEqual([kept.id]);
 
   await runtime.send(kept.id, { text: "Hi again", context: "" });

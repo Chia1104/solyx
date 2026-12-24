@@ -48,13 +48,10 @@ export function agentFixture({
     }),
     tools: async () => ({ offered: [], deferred: [] }),
     ...options,
-    onEvent(sessionId, item, view) {
-      events.push(item.event);
-      bySession.set(sessionId, [
-        ...(bySession.get(sessionId) ?? []),
-        item.event,
-      ]);
-      options.onEvent?.(sessionId, item, view);
+    onEvent(sessionId, event) {
+      events.push(event);
+      bySession.set(sessionId, [...(bySession.get(sessionId) ?? []), event]);
+      options.onEvent?.(sessionId, event);
     },
   });
 

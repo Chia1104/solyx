@@ -64,13 +64,8 @@ export const agentRouter = agent.router({
   storeFailed: agent.storeFailed.handler(({ context }) =>
     context.agent.storeFailed()
   ),
-  // Deltas come many times a second, and one dropped would leave a reply short of its words, so
-  // this stream keeps every event it has not sent yet.
   events: agent.events.handler(({ context, signal }) =>
-    context.windowEvents.subscribe("agent:update", {
-      signal,
-      maxBufferedEvents: Number.POSITIVE_INFINITY,
-    })
+    context.windowEvents.subscribe("agent:update", { signal })
   ),
   storeFailures: agent.storeFailures.handler(({ context, signal }) =>
     context.windowEvents.subscribe("agent:store-failed", { signal })

@@ -82,6 +82,7 @@ function conversation(id: string, at: string, task?: string): AgentSession {
   return {
     id,
     title: "",
+    status: "idle",
     createdAt: taipei(at),
     updatedAt: taipei(at),
     approvalMode: ApprovalMode.Auto,

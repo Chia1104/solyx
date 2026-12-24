@@ -336,7 +336,7 @@ async function runRequest(request: StrategyRequest) {
         deferred: [],
       };
     },
-    onEvent(_sessionId, { event }) {
+    onEvent(_sessionId, event) {
       events.push(event);
 
       if (event.type === "run:end") {

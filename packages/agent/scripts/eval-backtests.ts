@@ -469,7 +469,7 @@ async function runRequest(request: BacktestRequest): Promise<Run> {
     model: async () => ({ model, thinking }),
     tools: async () => ({ offered: [trading, analysis], deferred: [] }),
     delegates: [createProposeOrder({ desk })],
-    onEvent(_sessionId, { event }) {
+    onEvent(_sessionId, event) {
       events.push(event);
 
       if (event.type === "run:end") {

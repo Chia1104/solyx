@@ -4,6 +4,7 @@
  * It imports nothing from pi, so the renderer can use it.
  */
 
+import type { RunStatus } from "@chia1104/motoko-wire";
 import { uniq } from "es-toolkit";
 import * as z from "zod";
 
@@ -61,6 +62,8 @@ export interface AgentSession {
   id: string;
   /** Empty until the first message names it. */
   title: string;
+  /** What it was doing as it was read: a run, a call that waits for the user, or nothing. */
+  status: RunStatus;
   createdAt: number;
   updatedAt: number;
   approvalMode: ApprovalMode;
