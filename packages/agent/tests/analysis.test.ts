@@ -175,7 +175,7 @@ async function analyzeWith(
   });
 
   const { runtime, faux, events, ended } = agentFixture({
-    tools: async () => ({ offered: [analysis], deferred: [] }),
+    extensions: async () => ({ offered: [analysis], deferred: [] }),
   });
 
   closers.push(async () => {

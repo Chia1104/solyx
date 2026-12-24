@@ -1,13 +1,9 @@
-import { defineDelegate } from "@chia1104/motoko-core";
+import { defineDelegate, defineTool } from "@chia1104/motoko-core";
 import type { DelegateDefinition } from "@chia1104/motoko-core";
 import type { Context } from "@earendil-works/chord/context";
 import type { JsonRepresentation } from "@earendil-works/chord/json";
 import { ToolTask, defineExtension, hook } from "@earendil-works/pi-durable";
-import type {
-  Extension,
-  HookApi,
-  ToolHookCall,
-} from "@earendil-works/pi-durable";
+import type { HookApi, ToolHookCall } from "@earendil-works/pi-durable";
 import { median, pick, takeRight } from "es-toolkit";
 import * as z from "zod";
 
@@ -102,7 +98,7 @@ import {
 } from "./magi.ts";
 import type { MagiPort, Seats } from "./magi.ts";
 import { quoteChecker } from "./provenance.ts";
-import { defineTool, eventDay, publishedTime } from "./tools.ts";
+import { eventDay, publishedTime } from "./tools.ts";
 import { AgentToolName } from "./wire.ts";
 import type { ReviseReportDetails, SubmitForecastDetails } from "./wire.ts";
 
@@ -894,15 +890,15 @@ const readQuotes = ({ desk, read }: Pick<ResearchOptions, "desk" | "read">) =>
  * over quarters. `get_fundamentals` reads the filed figures a report rests on. None of them reaches
  * an order, and none changes anything outside the app, so none asks.
  */
-export function createResearch(options: ResearchOptions): Extension {
+export function createResearch(options: ResearchOptions) {
   const { desk, fundamentals } = options;
   const now = options.now ?? (() => new Date());
 
-  return defineExtension({
-    name: "solyx-research",
+  return {
     tools: [
       defineTool({
         name: AgentToolName.GetResearch,
+        tier: ToolTier.Read,
         replay: "safe",
         description: `What the app holds of a listing's research: its report with when each part was written and which of its events have passed, how each stretch it kept one stance did against the market's index, its last ${LISTED_FORECASTS} forecasts with how those past their horizon came out, news a decisions model read as stating that one of its falsifiers happened and whether the news is read against them at all, and how your forecasts have held, for this listing and for every listing. A report is what you thought when you wrote it, never current data.`,
         parameters: z.object({ symbol: symbolRefSchema }),
@@ -951,6 +947,7 @@ export function createResearch(options: ResearchOptions): Extension {
 
       defineTool({
         name: AgentToolName.GetFundamentals,
+        tier: ToolTier.Read,
         replay: "safe",
         description: `A listing's filed figures, computed by the app: its last ${LISTED_QUARTERS} quarterly income statements, each for that quarter alone, with margins, growth on the year and on the quarter, and trailing four-quarter EPS; its monthly revenue with growth; its price-to-earnings multiple now against the range it has traded in; its balance sheets at those quarters' ends, with the current ratio and liabilities against assets; its cash flows for each quarter alone, with free cash flow and the four quarters each closes; and its last ${LISTED_DIVIDENDS} distributions with the days they go ex and are paid, those still to come among them, and the cash gone ex over the last year. Beside the app's own price-to-earnings multiple, the answer gives the multiples the listing's exchange works out from its last close, price to earnings, dividend yield and price to book, each "n/a" where the exchange works none out, as it does no price to earnings for a company whose earnings add up to a loss; a fund has none. Under them it says where each stands in the listing's industry, as the exchanges class it: against the median of the industry's other listings and the share of them it is above, counting only those with that multiple. For a fund the Taiwan Stock Exchange lists, the answer opens with what it is: its kind in the exchange's words, such as a leveraged, inverse, futures or actively managed fund, the index it tracks or what it measures itself against, whether it may hold securities listed abroad, the day it listed, its manager and its units outstanding. The Taipei Exchange publishes no such list, so a fund listed there, as bond ETFs are, opens with none. For a fund listed on either exchange, it then gives the newest net asset value its issuer struck, with the close of that session as a premium or a discount to it, and what the fund paid out of its assets over the newest month its issuer reported: management, custody, a guarantee, commission and tax on its own trades and the rest, each in percent of its net assets, and that month's pace over a year. A futures fund, or one listed abroad and offered here, has neither. The answer names its source, and each part says when that source has none on file, as it has no statements for a fund, or could not be read, which says nothing of the listing. A US listing's figures come from the user's Longbridge sign-in: quarterly statements dated by the release of their results, balance sheets without current assets and liabilities, borrowings or cash, so no current ratio, cash flows and distributions, but no monthly revenue, exchange multiples, peers, fund data or records of how the company is run. Cite these rather than work them out again.`,
         parameters: z.object({ symbol: symbolRefSchema }),
@@ -1192,6 +1189,7 @@ export function createResearch(options: ResearchOptions): Extension {
 
       defineTool({
         name: AgentToolName.GetBaseRates,
+        tier: ToolTier.Read,
         replay: "safe",
         description: `How a listing's close has moved over a horizon in its own daily bars, before any view of it: the spread of every move of that many sessions the bars hold, and, for band edges you give, how often those moves, carried from the newest bar, land in each band. Those shares are the base rates a forecast is scored against once kept, so call it with your edges before you set the probabilities. What went ex, split or was reduced inside a move reads as no move, from the bars' reference prices, as a forecast is judged.`,
         parameters: z.object({
@@ -1259,6 +1257,7 @@ export function createResearch(options: ResearchOptions): Extension {
 
       defineTool({
         name: AgentToolName.ReviseReport,
+        tier: ToolTier.Read,
         // A second run would keep the same revision twice.
         replay: "unsafe",
         description:
@@ -1282,8 +1281,12 @@ export function createResearch(options: ResearchOptions): Extension {
         },
       }),
     ],
-    hooks: [readQuotes(options)],
-  });
+    /** Checks a report's and a forecast's new quotes before either is kept. */
+    extension: defineExtension({
+      name: "solyx-research",
+      hooks: [readQuotes(options)],
+    }),
+  };
 }
 
 export interface ForecastPorts {
@@ -1337,7 +1340,7 @@ export function createSubmitForecast({
     parameters: forecastParameters,
     agents: scenarioAgents,
     async start(draft, call) {
-      const asked = { ...draft, id: idOfCall(call, draft) };
+      const asked = { ...draft, id: idOfCall(call) };
       const magi = await council?.(call.sessionId);
       const preparation = await desk.prepareForecast(asked);
 
@@ -1378,7 +1381,7 @@ export function createSubmitForecast({
       return outcome(
         draft,
         await desk.keepForecast(
-          { ...draft, id: idOfCall(call, draft) },
+          { ...draft, id: idOfCall(call) },
           state.prepared,
           countScenarios(answers, state.seats, draft.scenarios.length)
         ),

@@ -17,7 +17,7 @@ import { weekdays } from "@solyx/core/session";
 import { WebSearchKind } from "@solyx/core/web-search";
 import type { WebReader, WebSearch } from "@solyx/core/web-search";
 
-import { createTradingExtension } from "../src/tools.ts";
+import { createTrading } from "../src/tools.ts";
 import { createWebTools } from "../src/web.ts";
 import { AgentToolName, ApprovalMode } from "../src/wire.ts";
 
@@ -97,7 +97,7 @@ function setup(vendor = fakeVendor()) {
     return fauxAssistantMessage("Done.");
   };
 
-  const trading = createTradingExtension({
+  const trading = createTrading({
     marketData: { candles: vi.fn(), listing: vi.fn(async () => null) },
     watchlist: () => [],
     news: fakeNews(),
@@ -131,8 +131,9 @@ function setup(vendor = fakeVendor()) {
   const web = createWebTools({ vendor: async () => vendor, now: () => NOW });
 
   const { runtime, faux, events, ended } = agentFixture({
-    tools: async ({ guard }) => ({
-      offered: [trading, web.extension(guard)],
+    tools: trading.tools,
+    extensions: async ({ guard }) => ({
+      offered: [trading.extension, web.extension(guard)],
       deferred: [],
     }),
   });
