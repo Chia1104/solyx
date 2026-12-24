@@ -724,21 +724,81 @@ test("a message's files: text rides after it, images as its images, and the thre
   await runtime.close();
 });
 
-test("a model names the conversation once a run has answered", async () => {
-  const { runtime, faux, ended } = agentFixture({ names: () => null });
+test("a model names the conversation once a run has answered, while its next message already runs", async () => {
+  const { requests, respond } = recording();
+  const named = vi.fn();
+  let name = (_message: AssistantMessage): void => undefined;
+
+  const { runtime, faux, ended } = agentFixture({
+    names: () => null,
+    onNamed: named,
+  });
+
   const { id } = await runtime.create();
 
   faux.setResponses([
     fauxAssistantMessage("TSMC closed at 1,000."),
-    fauxAssistantMessage("「TSMC close」"),
+    (context, ...rest) => {
+      void respond(fauxAssistantMessage(""))(context, ...rest);
+
+      return new Promise((resolve) => (name = resolve));
+    },
+    fauxAssistantMessage("It rose."),
   ]);
 
-  await runtime.send(id, { text: "How did 2330 close?", context: "" });
-  await ended();
+  await runtime.send(id, {
+    text: "How did 2330 close?",
+    context: "account: paper",
+  });
+  await vi.waitFor(() => expect(requests).toHaveLength(1));
 
-  await vi.waitFor(async () =>
-    expect((await runtime.sessions())[0]?.title).toBe("TSMC close")
+  // The model is shown what was said and none of the app's context.
+  expect(JSON.stringify(requests[0].messages)).toContain(
+    "<user>\\nHow did 2330 close?\\n</user>\\n<agent>\\nTSMC closed at 1,000.\\n</agent>"
   );
+  expect(JSON.stringify(requests[0].messages)).not.toContain("account: paper");
+
+  await runtime.send(id, { text: "Did it rise?", context: "" });
+  await ended(2);
+
+  expect((await runtime.sessions())[0]?.title).toBe("How did 2330 close?");
+
+  name(fauxAssistantMessage("「TSMC close」"));
+  await vi.waitFor(() => expect(named).toHaveBeenCalledWith(id));
+
+  expect((await runtime.sessions())[0]?.title).toBe("TSMC close");
+
+  await runtime.close();
+});
+
+test("a conversation the provider failed to name is named after its next answer, and once", async () => {
+  const { runtime, faux, ended } = agentFixture({ names: () => null });
+  const { id } = await runtime.create();
+
+  faux.setResponses([
+    fauxAssistantMessage("Hello."),
+    fauxAssistantMessage("", { stopReason: "error", errorMessage: "503" }),
+    fauxAssistantMessage("Still here."),
+    fauxAssistantMessage("Greeting"),
+    fauxAssistantMessage("Bye."),
+  ]);
+
+  const answered = async (text: string, runs: number, left: number) => {
+    await runtime.send(id, { text, context: "" });
+    await ended(runs);
+    await vi.waitFor(() => expect(faux.getPendingResponseCount()).toBe(left));
+  };
+
+  await answered("Hi", 1, 3);
+  expect((await runtime.sessions())[0]?.title).toBe("Hi");
+
+  await answered("Are you there?", 2, 1);
+  await vi.waitFor(async () =>
+    expect((await runtime.sessions())[0]?.title).toBe("Greeting")
+  );
+
+  await answered("Bye", 3, 0);
+  expect((await runtime.sessions())[0]?.title).toBe("Greeting");
 
   await runtime.close();
 });
