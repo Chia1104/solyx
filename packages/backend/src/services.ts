@@ -572,7 +572,7 @@ export function createServices(config: ConfigFile, host: Host) {
 
       return judgement && omit(judgement, ["model"]);
     },
-    conversations: openAgentStore(join(userDataDir, "agent.sqlite")),
+    conversations: openAgentStore(join(userDataDir, "conversations.sqlite")),
     diagnostics,
     marketData,
     searchListings: (input) =>

@@ -1,9 +1,9 @@
+import type { MotokoSessionView } from "@chia1104/motoko-wire";
 import { Button } from "@heroui/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useMatch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
-import type { AgentView } from "@solyx/agent/wire";
 import { ScreenKind } from "@solyx/api/agent";
 import type { AgentScreen } from "@solyx/api/agent";
 import { ChartIndicator, offeredIndicators } from "@solyx/api/chart-indicator";
@@ -19,11 +19,13 @@ import { LowerView } from "../market/lower-view.ts";
 import { agentSettingsQuery } from "../settings/settings-query.ts";
 
 import { AgentComposer } from "./agent-composer.tsx";
-import { agentStoreFailedQuery, transcriptQuery } from "./agent-query.ts";
+import { agentStoreFailedQuery } from "./agent-query.ts";
+import { useSessionView } from "./agent-session.ts";
 import { AgentThread, EmptyThread } from "./agent-thread.tsx";
 
-// Streaming replaces the transcript every frame, while the composer needs only this.
-const isRunning = (view: AgentView) => view.running;
+// Streaming changes the view every frame, while the composer needs only this. A wrap-up after
+// the answer is not a run: a message sent then waits for it.
+const isRunning = (view: MotokoSessionView) => view.status !== "idle";
 
 /** What the window shows, which the agent is told about with each message. */
 function useScreen(): AgentScreen | null {
@@ -147,10 +149,7 @@ export function AgentChat({ sessionId }: { sessionId: string | null }) {
   const settings = useQuery(agentSettingsQuery());
   const storeFailed = useQuery(agentStoreFailedQuery());
 
-  const running = useQuery({
-    ...transcriptQuery(sessionId),
-    select: isRunning,
-  });
+  const running = useSessionView(sessionId, isRunning);
 
   const screen = useScreen();
 
@@ -171,7 +170,7 @@ export function AgentChat({ sessionId }: { sessionId: string | null }) {
       ) : ready ? (
         <AgentComposer
           sessionId={sessionId}
-          running={running.data ?? false}
+          running={running}
           screen={screen}
         />
       ) : (

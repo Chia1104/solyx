@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
+import type { StoredImage } from "@chia1104/motoko-wire";
 import { Tooltip } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "react-aria-components";
@@ -21,13 +22,6 @@ import {
 
 const TOOLTIP_DELAY = 300;
 
-/** A file a sent message carried, by where it stands among the message's files. */
-interface CarriedInput {
-  id: string;
-  messageId: string;
-  index: number;
-}
-
 /** What a sent file is, from the type its message names. */
 const sentKind = (mimeType: string): AttachmentKind => {
   if (mimeType === PDF_TYPE) return AttachmentKind.Pdf;
@@ -37,60 +31,50 @@ const sentKind = (mimeType: string): AttachmentKind => {
     : AttachmentKind.Text;
 };
 
-// A sent image as its message keeps it, scaled for the model, which is the one copy kept of it.
-const sentImage = (input: CarriedInput) =>
-  orpc.agent.attachmentImage.queryOptions({
-    input,
-    // What a message carried never changes.
-    staleTime: Number.POSITIVE_INFINITY,
-  });
-
-function SentImage({ input }: { input: CarriedInput }) {
-  const { data } = useQuery(sentImage(input));
-
-  return <FileMedia kind={AttachmentKind.Image} blob={data} />;
+/**
+ * A sent image as its message keeps it, scaled for the model, which is the one copy kept of it;
+ * none where the message holds it only by reference.
+ */
+function useImageBlob(image: StoredImage | undefined) {
+  return useMemo(
+    () =>
+      image && "data" in image
+        ? new Blob(
+            [Uint8Array.from(atob(image.data), (char) => char.charCodeAt(0))],
+            { type: image.mimeType }
+          )
+        : undefined,
+    [image]
+  );
 }
 
-function SentImagePreview({
-  input,
-  name,
-}: {
-  input: CarriedInput;
-  name: string;
-}) {
-  return (
-    <PreviewQuery query={useQuery(sentImage(input))}>
-      {(blob) => <ImagePreview blob={blob} name={name} />}
-    </PreviewQuery>
-  );
+function FileGone() {
+  const { t } = useTranslation();
+
+  return <p className="text-sm text-muted">{t("agent.attachments.gone")}</p>;
 }
 
 // Read only once the preview opens, since a long file's text is kept apart from its message.
 function SentTextPreview({
-  input,
+  sessionId,
+  path,
   pdf,
 }: {
-  input: CarriedInput;
+  sessionId: string;
+  path: string;
   pdf: boolean;
 }) {
-  const { t } = useTranslation();
-
   const query = useQuery(
     orpc.agent.attachmentText.queryOptions({
-      input,
+      input: { id: sessionId, path },
+      // What a message carried never changes.
       staleTime: Number.POSITIVE_INFINITY,
     })
   );
 
   return (
     <PreviewQuery query={query}>
-      {(text) =>
-        text ? (
-          <TextPreview {...text} pdf={pdf} />
-        ) : (
-          <p className="text-sm text-muted">{t("agent.attachments.gone")}</p>
-        )
-      }
+      {(text) => (text ? <TextPreview {...text} pdf={pdf} /> : <FileGone />)}
     </PreviewQuery>
   );
 }
@@ -100,18 +84,38 @@ function SentTextPreview({
  * pressing it opens it.
  */
 function SentFile({
-  input,
+  sessionId,
   attachment,
+  image,
 }: {
-  input: CarriedInput;
+  sessionId: string;
   attachment: AttachmentView;
+  /** The message's image this file became, where it is an image. */
+  image: StoredImage | undefined;
 }) {
   const { t } = useTranslation();
   const describe = useFileDescription();
   const [previewing, setPreviewing] = useState(false);
+  const blob = useImageBlob(image);
 
   const kind = sentKind(attachment.mimeType);
   const description = describe(attachment.mimeType, attachment.size);
+
+  let preview;
+
+  if (kind === AttachmentKind.Image) {
+    preview = <ImagePreview blob={blob} name={attachment.name} />;
+  } else if (attachment.path === undefined) {
+    preview = <FileGone />;
+  } else {
+    preview = (
+      <SentTextPreview
+        sessionId={sessionId}
+        path={attachment.path}
+        pdf={kind === AttachmentKind.Pdf}
+      />
+    );
+  }
 
   return (
     <li>
@@ -122,11 +126,7 @@ function SentFile({
           })}
           className="flex size-12 cursor-pointer items-center justify-center overflow-hidden sheet text-muted outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent"
           onPress={() => setPreviewing(true)}>
-          {kind === AttachmentKind.Image ? (
-            <SentImage input={input} />
-          ) : (
-            <FileMedia kind={kind} />
-          )}
+          <FileMedia kind={kind} blob={blob} />
         </Button>
         <Tooltip.Content className="flex max-w-64 flex-col">
           <span className="truncate font-medium">{attachment.name}</span>
@@ -138,27 +138,27 @@ function SentFile({
         description={description}
         isOpen={previewing}
         onClose={() => setPreviewing(false)}>
-        {kind === AttachmentKind.Image ? (
-          <SentImagePreview input={input} name={attachment.name} />
-        ) : (
-          <SentTextPreview input={input} pdf={kind === AttachmentKind.Pdf} />
-        )}
+        {preview}
       </AttachmentPreview>
     </li>
   );
 }
 
-/** The files a sent message carried, as their pictures above its text. */
+/**
+ * The files a sent message carried, as their pictures above its text. Its images are its image
+ * files, in their order.
+ */
 export function SentAttachments({
   sessionId,
-  messageId,
   attachments,
+  images,
 }: {
   sessionId: string;
-  messageId: string;
   attachments: readonly AttachmentView[];
+  images: readonly StoredImage[];
 }) {
   const { t } = useTranslation();
+  let imageAt = 0;
 
   return (
     <ul
@@ -168,8 +168,13 @@ export function SentAttachments({
         <SentFile
           // A message's files never change, so where each stands among them names it.
           key={index}
-          input={{ id: sessionId, messageId, index }}
+          sessionId={sessionId}
           attachment={attachment}
+          image={
+            sentKind(attachment.mimeType) === AttachmentKind.Image
+              ? images[imageAt++]
+              : undefined
+          }
         />
       ))}
     </ul>

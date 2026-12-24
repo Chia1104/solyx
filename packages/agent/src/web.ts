@@ -141,7 +141,7 @@ export function createWebTools(options: WebToolsOptions) {
     extension: (guard: ToolGuard): Extension =>
       defineExtension({
         name: "solyx-web",
-        tools: [webSearch, guard(readPage, found)],
+        tools: [webSearch, guard(readPage, { auto: found })],
         sections: [section("web", () => WEB_TEXT, { tag: false })],
       }),
   };

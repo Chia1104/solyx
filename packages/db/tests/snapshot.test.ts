@@ -4,11 +4,11 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 
+import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
 
 import { Market } from "@solyx/core/market";
 
-import { openAgentStore } from "../src/agent.ts";
 import {
   snapshotDatabase,
   verifyAgentSnapshot,
@@ -140,7 +140,7 @@ test("the conversations' snapshot passes until pi-durable's schema is ahead of t
   const file = join(directory, "copy.sqlite");
 
   // Left open, as the app has it while a backup is made.
-  await openAgentStore(path);
+  await openNodeSqliteStorage(path);
   await snapshotDatabase(path, file);
 
   expect(() => verifyAgentSnapshot(file)).not.toThrow();

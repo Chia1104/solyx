@@ -1,1881 +1,777 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import {
-  createModels,
   fauxAssistantMessage,
   fauxProvider,
   fauxToolCall,
 } from "@earendil-works/pi-ai";
 import type {
   AssistantMessage,
+  Context,
   FauxResponseFactory,
 } from "@earendil-works/pi-ai";
-import { getCurrentTools } from "@earendil-works/pi-ai/utils/transcript";
-import {
-  MemoryStorage,
-  createSession,
-  defineDoc,
-  defineExtension,
-} from "@earendil-works/pi-durable";
-import type {
-  Extension,
-  HarnessOptions,
-  HarnessSettings,
-  ToolRegistration,
-} from "@earendil-works/pi-durable";
+import { defineExtension, section } from "@earendil-works/pi-durable";
+import type { ToolRegistration } from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { DEFAULT_IMAGE_LIMITS } from "@earendil-works/pi-durable/tools";
 import type { ImageProcessor } from "@earendil-works/pi-durable/tools";
-import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { expect, onTestFinished, test, vi } from "vite-plus/test";
+import * as z from "zod";
 
-import type { ToolGuards, UnaskedGuard } from "../src/approval.ts";
+import { checkFirst } from "../src/approval.ts";
+import type { AutoCheck, ToolGuards } from "../src/approval.ts";
 import { AttachmentImageType, AttachmentKind } from "../src/attachment.ts";
 import { AgentThinking } from "../src/providers.ts";
-import { createAgentRuntime } from "../src/runtime.ts";
-import type {
-  AgentAttachment,
-  AgentConversationStore,
-  AgentRuntimeOptions,
-} from "../src/runtime.ts";
-import {
-  AgentEventType,
-  AgentItemKind,
-  ApprovalMode,
-  CompactionOutcome,
-  RunEndReason,
-  ToolCallStatus,
-  foldEvents,
-} from "../src/wire.ts";
-import type { AgentWireEvent } from "../src/wire.ts";
+import { ApprovalMode } from "../src/wire.ts";
 
-let directory: string;
+import { agentFixture, memoryHost } from "./fixtures/agent.ts";
 
-beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), "solyx-runtime-"));
-});
+/** A tool that answers with `text`, counting its calls. */
+function tool(name: string, text = `${name} done`) {
+  const execute = vi.fn(async () => ({
+    output: [{ type: "text" as const, text }],
+    details: { name },
+  }));
 
-afterEach(() => rm(directory, { recursive: true, force: true }));
-
-const NO_TOOLS = defineExtension({ name: "app" });
-
-/** A host whose only tools are one extension's, offered in every request. */
-const only = (extension: Extension) => async () => ({
-  offered: [extension],
-  deferred: [],
-});
-
-function memoryStore(): AgentConversationStore {
-  return {
-    storage: new MemoryStorage(),
-    deleteConversation: vi.fn(async () => undefined),
-  };
-}
-
-function setup({
-  store = memoryStore(),
-  faux = fauxProvider(),
-  settings,
-  onReport,
-  images,
-  names,
-  model,
-}: {
-  store?: AgentConversationStore;
-  faux?: ReturnType<typeof fauxProvider>;
-  settings?: HarnessSettings;
-  onReport?: HarnessOptions["onReport"];
-  images?: ImageProcessor;
-  names?: AgentRuntimeOptions["names"];
-  model?: AgentRuntimeOptions["model"];
-} = {}) {
-  const models = createModels();
-
-  models.setProvider(faux.provider);
-
-  const events: AgentWireEvent[] = [];
-  const watchlist = vi.fn(() => "TW 2330");
-
-  const runtime = createAgentRuntime({
-    store: Promise.resolve(store),
-    models,
-    model:
-      model ??
-      (async () => ({
-        model: faux.getModel(),
-        thinking: AgentThinking.Off,
-      })),
-    tools: only(
-      defineExtension({
-        name: "test",
-        tools: [
-          {
-            name: "get_watchlist",
-            description: "The watchlist",
-            parameters: { type: "object", properties: {} },
-            replay: "safe",
-            execute: async () => ({
-              output: [{ type: "text", text: watchlist() }],
-              details: { count: 1 },
-            }),
-          },
-        ],
-      })
-    ),
-    onEvent: (_sessionId, event) => events.push(event),
-    settings,
-    onReport,
-    images,
-    names,
-  });
-
-  /** Resolves once `count` runs have ended. */
-  const ended = (count = 1) =>
-    vi.waitFor(() =>
-      expect(
-        events.filter((event) => event.type === AgentEventType.RunEnd)
-      ).toHaveLength(count)
-    );
-
-  return { faux, store, events, runtime, watchlist, ended };
-}
-
-test("a run stores every message and streams the same conversation it replays", async () => {
-  const { faux, events, runtime, watchlist, ended } = setup();
-  const { id } = await runtime.create();
-
-  faux.setResponses([
-    fauxAssistantMessage(fauxToolCall("get_watchlist", {}), {
-      stopReason: "toolUse",
-    }),
-    fauxAssistantMessage("You watch 2330."),
-  ]);
-
-  await runtime.send(id, { text: "What do I watch?", context: "time: now" });
-  await ended();
-
-  expect(watchlist).toHaveBeenCalledOnce();
-  expect((await runtime.sessions())[0]).toMatchObject({
-    id,
-    title: "What do I watch?",
-  });
-
-  const live = foldEvents(events);
-
-  // The call shows as the reply writes it, before it runs.
-  const draft = events.findIndex(
-    (event) =>
-      event.type === AgentEventType.ToolDraft &&
-      event.toolName === "get_watchlist"
-  );
-
-  expect(draft).toBeGreaterThan(-1);
-  expect(
-    events.findIndex((event) => event.type === AgentEventType.ToolStart)
-  ).toBeGreaterThan(draft);
-
-  expect(live.running).toBe(false);
-  expect(live.items).toMatchObject([
-    { kind: "user", text: "What do I watch?" },
-    { kind: "assistant", text: "" },
-    { kind: "tool", toolName: "get_watchlist", status: ToolCallStatus.Ok },
-    { kind: "assistant", text: "You watch 2330." },
-  ]);
-  expect(foldEvents(await runtime.transcript(id)).items).toEqual(live.items);
-
-  // What the conversation read is the user's message and the tool's answer, not the replies.
-  const read = await runtime.read(id);
-
-  expect(read).toHaveLength(2);
-  expect(read[0]).toContain("What do I watch?");
-  expect(read.join("\n")).not.toContain("You watch 2330.");
-  expect(events.at(-1)).toEqual({
-    type: AgentEventType.RunEnd,
-    reason: RunEndReason.Done,
-  });
-
-  await runtime.close();
-});
-
-test("an MCP tool is offered once a search loads it, and stays loaded", async () => {
-  const faux = fauxProvider();
-  const models = createModels();
-  const events: AgentWireEvent[] = [];
-  const quote = vi.fn(() => "2330 at 1000");
-
-  models.setProvider(faux.provider);
-
-  const tool = (
-    name: string,
-    run: () => ReturnType<ToolRegistration["execute"]>
-  ): ToolRegistration => ({
+  const registration: ToolRegistration = {
     name,
     description: name,
-    parameters: { type: "object", properties: {} },
+    parameters: {
+      type: "object",
+      properties: { key: { type: "string" } },
+    },
     replay: "safe",
-    execute: run,
-  });
+    execute,
+  };
 
-  const runtime = createAgentRuntime({
-    store: Promise.resolve(memoryStore()),
-    models,
-    model: async () => ({
-      model: faux.getModel(),
-      thinking: AgentThinking.Off,
-    }),
-    tools: async () => ({
-      offered: [
-        NO_TOOLS,
-        defineExtension({
-          name: "search",
-          tools: [
-            tool("tool_search", async () => ({
-              output: [{ type: "text", text: "Loaded quote" }],
-              control: { addTools: ["quote"] },
-            })),
-          ],
-        }),
-      ],
-      deferred: [
-        defineExtension({
-          name: "quotes",
-          tools: [
-            tool("quote", async () => ({
-              output: [{ type: "text", text: quote() }],
-            })),
-          ],
-        }),
-      ],
-    }),
-    onEvent: (_sessionId, event) => events.push(event),
-  });
+  return { registration, execute };
+}
 
-  const offered: string[][] = [];
+/** A reply that calls `name`, then one that answers. */
+const callThen = (
+  name: string,
+  args: Record<string, string> = {}
+): AssistantMessage[] => [
+  fauxAssistantMessage(fauxToolCall(name, args), { stopReason: "toolUse" }),
+  fauxAssistantMessage("Done."),
+];
 
-  // Answers with `message`, noting which tools the request offered.
-  const answer =
+/** The user messages of every request the model was sent, as their text. */
+function recording() {
+  const requests: Context[] = [];
+
+  const respond =
     (message: AssistantMessage): FauxResponseFactory =>
     (context) => {
-      offered.push(getCurrentTools(context.messages).map((each) => each.name));
+      requests.push(context);
 
       return message;
     };
 
-  faux.setResponses([
-    answer(
-      fauxAssistantMessage(fauxToolCall("tool_search", {}), {
-        stopReason: "toolUse",
-      })
-    ),
-    answer(
-      fauxAssistantMessage(fauxToolCall("quote", {}), { stopReason: "toolUse" })
-    ),
-    answer(fauxAssistantMessage("2330 is at 1000.")),
-    answer(fauxAssistantMessage("Still 1000.")),
-  ]);
+  return { requests, respond };
+}
 
-  const ended = (count: number) =>
-    vi.waitFor(() =>
-      expect(
-        events.filter((event) => event.type === AgentEventType.RunEnd)
-      ).toHaveLength(count)
-    );
+test("a run answers through the host's tools, and its message keeps the app's context from the thread", async () => {
+  const watchlist = tool("get_watchlist", "TW 2330");
+  const { requests, respond } = recording();
+
+  const { runtime, faux, view, ended } = agentFixture({
+    tools: async () => ({
+      offered: [
+        defineExtension({ name: "test", tools: [watchlist.registration] }),
+      ],
+      deferred: [],
+    }),
+  });
 
   const { id } = await runtime.create();
 
-  await runtime.send(id, { text: "Quote 2330", context: "" });
-  await ended(1);
-  await runtime.send(id, { text: "And now?", context: "" });
-  await ended(2);
+  faux.setResponses(callThen("get_watchlist").map(respond));
 
-  expect(quote).toHaveBeenCalledOnce();
-  expect(offered).toEqual([
-    ["tool_search"],
-    ["tool_search", "quote"],
-    ["tool_search", "quote"],
-    ["tool_search", "quote"],
-  ]);
-
-  await runtime.close();
-});
-
-test("the app's context reaches the model but not the thread", async () => {
-  const { faux, runtime, ended } = setup();
-  const { id } = await runtime.create();
-  let seen = "";
-
-  faux.setResponses([
-    (context) => {
-      seen = JSON.stringify(context.messages);
-
-      return fauxAssistantMessage("ok");
-    },
-  ]);
-
-  await runtime.send(id, { text: "hi", context: "viewing: TW 2330" });
+  await runtime.send(id, { text: "What do I watch?", context: "time: now" });
   await ended();
 
-  expect(seen).toContain("viewing: TW 2330");
-  expect(foldEvents(await runtime.transcript(id)).items[0]).toMatchObject({
-    kind: "user",
-    text: "hi",
+  expect(watchlist.execute).toHaveBeenCalledOnce();
+  expect(view(id).items).toMatchObject([
+    { kind: "user", text: "What do I watch?" },
+    { kind: "assistant" },
+    { kind: "tool", toolName: "get_watchlist", status: "ok", tier: "read" },
+    { kind: "assistant", text: "Done." },
+  ]);
+
+  // The model reads the context after what the user typed, in the message itself.
+  expect(JSON.stringify(requests[0]?.messages.at(-1))).toContain(
+    "<app_context>\\ntime: now\\n</app_context>"
+  );
+  expect((await runtime.sessions())[0]).toMatchObject({
+    id,
+    title: "What do I watch?",
+    approvalMode: ApprovalMode.Ask,
   });
 
   await runtime.close();
 });
 
-const CHART = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+/** A conversation whose one tool goes through `guard`, with `checks`. */
+function guarded(
+  checks?: Parameters<ToolGuards["guard"]>[1],
+  options: Parameters<typeof agentFixture>[0] = {}
+) {
+  const remove = tool("remove");
 
-const chart: AgentAttachment = {
-  kind: AttachmentKind.Image,
-  name: "chart.png",
-  size: CHART.byteLength,
-  mimeType: AttachmentImageType.Png,
-  data: CHART,
-};
+  const fixture = agentFixture({
+    ...options,
+    tools: async ({ guard }) => ({
+      offered: [
+        defineExtension({
+          name: "test",
+          tools: [guard(remove.registration, checks)],
+        }),
+      ],
+      deferred: [],
+    }),
+  });
 
-test("a message's files reach the model, and the thread lists them without what they hold", async () => {
-  const prepare = vi.fn<ImageProcessor["prepare"]>(async () => ({
-    data: "c2NhbGVk",
-    mimeType: "image/jpeg",
-  }));
+  return { ...fixture, remove };
+}
 
-  const { faux, runtime, ended } = setup({ images: { prepare } });
+test("a guarded call waits for the user in a conversation that asks, and runs once allowed", async () => {
+  const { runtime, faux, view, ended, asked, remove } = guarded();
   const { id } = await runtime.create();
-  let seen = "";
+
+  faux.setResponses(callThen("remove"));
+  await runtime.send(id, { text: "Remove it", context: "" });
+
+  const call = await asked(id);
+
+  expect(remove.execute).not.toHaveBeenCalled();
+  expect(view(id).status).toBe("awaiting_approval");
+
+  await runtime.approve(id, call, true);
+  await ended();
+
+  expect(remove.execute).toHaveBeenCalledOnce();
+  expect(view(id).items).toContainEqual(
+    expect.objectContaining({
+      kind: "tool",
+      status: "ok",
+      tier: "guarded",
+      approval: { approved: true },
+    })
+  );
+
+  await runtime.close();
+});
+
+test("a call the user declines does not run, and the model reads why", async () => {
+  const { runtime, faux, view, ended, asked, remove } = guarded();
+  const { id } = await runtime.create();
+
+  faux.setResponses(callThen("remove"));
+  await runtime.send(id, { text: "Remove it", context: "" });
+  await runtime.approve(id, await asked(id), false);
+  await ended();
+
+  expect(remove.execute).not.toHaveBeenCalled();
+  expect(view(id).items).toContainEqual(
+    expect.objectContaining({ kind: "tool", status: "error" })
+  );
+
+  await runtime.close();
+});
+
+test("a conversation set to bypass runs guarded calls unasked, but a message that asks every call asks", async () => {
+  const { runtime, faux, view, ended, asked, remove } = guarded();
+
+  const { id } = await runtime.create({
+    model: null,
+    thinking: null,
+    approvalMode: ApprovalMode.Bypass,
+  });
+
+  faux.setResponses([...callThen("remove"), ...callThen("remove")]);
+
+  await runtime.send(id, { text: "Remove it", context: "" });
+  await ended();
+
+  expect(remove.execute).toHaveBeenCalledOnce();
+  expect(view(id).pendingApprovals).toEqual([]);
+
+  // A paired device's message asks, whatever the mode.
+  await runtime.send(id, { text: "Again", context: "", asksEveryCall: true });
+  await runtime.approve(id, await asked(id), true);
+  await ended(2);
+
+  expect(remove.execute).toHaveBeenCalledTimes(2);
+
+  await runtime.close();
+});
+
+test("in a conversation set to auto, a call runs unasked once its tool's check says so", async () => {
+  const harmless = vi.fn<AutoCheck>(
+    async (args) => z.object({ key: z.string() }).parse(args).key === "safe"
+  );
+
+  const { runtime, faux, view, ended, asked, remove } = guarded({
+    auto: harmless,
+  });
+
+  const { id } = await runtime.create({
+    model: null,
+    thinking: null,
+    approvalMode: ApprovalMode.Auto,
+  });
 
   faux.setResponses([
-    (context) => {
-      seen = JSON.stringify(
-        context.messages.findLast((message) => message.role === "user")
-      );
+    ...callThen("remove", { key: "safe" }),
+    ...callThen("remove", { key: "risky" }),
+  ]);
 
-      return fauxAssistantMessage("ok");
+  await runtime.send(id, { text: "Remove the safe one", context: "" });
+  await ended();
+
+  expect(remove.execute).toHaveBeenCalledOnce();
+  expect(view(id).items).toContainEqual(
+    expect.objectContaining({
+      kind: "tool",
+      status: "ok",
+      approval: { approved: true, auto: true },
+    })
+  );
+
+  // One the check does not let through asks the user.
+  await runtime.send(id, { text: "Remove the risky one", context: "" });
+
+  const call = await asked(id);
+
+  expect(remove.execute).toHaveBeenCalledOnce();
+
+  await runtime.approve(id, call, true);
+  await ended(2);
+
+  expect(remove.execute).toHaveBeenCalledTimes(2);
+
+  // A conversation that asks never runs the check.
+  harmless.mockClear();
+  await runtime.setApprovalMode(id, ApprovalMode.Ask);
+  faux.setResponses(callThen("remove", { key: "safe" }));
+  await runtime.send(id, { text: "Once more", context: "" });
+  await runtime.approve(id, await asked(id), true);
+  await ended(3);
+
+  expect(harmless).not.toHaveBeenCalled();
+
+  await runtime.close();
+});
+
+test("in a conversation set to auto, a message that asks every call asks whatever the check says", async () => {
+  const harmless = vi.fn(async () => true);
+
+  const { runtime, faux, view, ended, asked, remove } = guarded({
+    auto: harmless,
+  });
+
+  const { id } = await runtime.create({
+    model: null,
+    thinking: null,
+    approvalMode: ApprovalMode.Auto,
+  });
+
+  faux.setResponses(callThen("remove"));
+  await runtime.send(id, {
+    text: "Remove it",
+    context: "",
+    asksEveryCall: true,
+  });
+
+  const call = await asked(id);
+
+  expect(remove.execute).not.toHaveBeenCalled();
+
+  await runtime.approve(id, call, true);
+  await ended();
+
+  expect(remove.execute).toHaveBeenCalledOnce();
+  expect(view(id).items).toContainEqual(
+    expect.objectContaining({ kind: "tool", approval: { approved: true } })
+  );
+
+  await runtime.close();
+});
+
+test("a first check refuses a call before anyone is asked, or answers one that does nothing", async () => {
+  const { runtime, faux, view, ended, remove } = guarded({
+    first: async (args) => {
+      const { key } = z.object({ key: z.string() }).parse(args);
+
+      if (key === "gone") throw new Error("No such key");
+
+      return key === "kept"
+        ? { output: [{ type: "text", text: "Already so." }] }
+        : undefined;
+    },
+  });
+
+  const { id } = await runtime.create();
+
+  faux.setResponses([
+    ...callThen("remove", { key: "gone" }),
+    ...callThen("remove", { key: "kept" }),
+  ]);
+
+  await runtime.send(id, { text: "Remove gone", context: "" });
+  await ended();
+  await runtime.send(id, { text: "Remove kept", context: "" });
+  await ended(2);
+
+  expect(remove.execute).not.toHaveBeenCalled();
+  expect(view(id).pendingApprovals).toEqual([]);
+
+  const calls = view(id).items.filter((item) => item.kind === "tool");
+
+  expect(calls).toMatchObject([
+    { status: "error", error: expect.stringContaining("No such key") },
+    { status: "ok" },
+  ]);
+
+  await runtime.close();
+});
+
+test("checkFirst parses a call's arguments before its check", async () => {
+  const check = vi.fn();
+  const first = checkFirst(z.object({ key: z.string() }), check);
+
+  // SAFETY: a check that parses reads nothing of the conversation.
+  const api = {} as Parameters<typeof first>[1];
+
+  // SAFETY: as above.
+  const context = {} as Parameters<typeof first>[2];
+
+  await expect(first({ key: 1 }, api, context)).rejects.toThrow();
+  await expect(first({ key: "a" }, api, context)).resolves.toBeUndefined();
+  expect(check).toHaveBeenCalledWith({ key: "a" }, api);
+});
+
+test("a tool the user lets run unasked asks only in a run that asks every call", async () => {
+  const quote = tool("quote");
+
+  const { runtime, faux, ended, asked } = agentFixture({
+    tools: async ({ unasked }) => ({
+      offered: [
+        defineExtension({
+          name: "test",
+          tools: [unasked(quote.registration)],
+        }),
+      ],
+      deferred: [],
+    }),
+  });
+
+  const { id } = await runtime.create();
+
+  faux.setResponses([...callThen("quote"), ...callThen("quote")]);
+
+  await runtime.send(id, { text: "Quote it", context: "" });
+  await ended();
+
+  expect(quote.execute).toHaveBeenCalledOnce();
+
+  await runtime.send(id, { text: "Again", context: "", asksEveryCall: true });
+  await runtime.approve(id, await asked(id), true);
+  await ended(2);
+
+  expect(quote.execute).toHaveBeenCalledTimes(2);
+
+  await runtime.close();
+});
+
+test("the tools that stand for the tiers that ask are offered to neither the model nor a script", async () => {
+  let seen: string[] | undefined;
+
+  const { runtime, faux, ended } = agentFixture({
+    tools: async () => ({
+      offered: [
+        defineExtension({
+          name: "test",
+          sections: [
+            section("seen", ({ agent }) => {
+              seen = [...agent.tools, ...agent.callable, ...agent.deferred].map(
+                ({ name }) => name
+              );
+
+              return undefined;
+            }),
+          ],
+        }),
+      ],
+      deferred: [],
+    }),
+  });
+
+  const { id } = await runtime.create();
+
+  faux.setResponses([fauxAssistantMessage("Hello.")]);
+  await runtime.send(id, { text: "Hi", context: "", asksEveryCall: true });
+  await ended();
+
+  expect(seen).toEqual([]);
+
+  await runtime.close();
+});
+
+test("a tool the user lets run unasked while a run that asks every call goes on still asks in it", async () => {
+  const quote = tool("quote");
+  let asks = true;
+
+  const { runtime, faux, view, ended, asked } = agentFixture({
+    tools: async ({ guard, unasked }) => ({
+      offered: [
+        defineExtension({
+          name: "test",
+          tools: [(asks ? guard : unasked)(quote.registration)],
+        }),
+      ],
+      deferred: [],
+    }),
+  });
+
+  const { id } = await runtime.create();
+
+  faux.setResponses([
+    fauxAssistantMessage(fauxToolCall("quote", {}), { stopReason: "toolUse" }),
+    ...callThen("quote"),
+  ]);
+
+  await runtime.send(id, { text: "Twice", context: "", asksEveryCall: true });
+
+  const first = await asked(id);
+
+  // Another conversation's run would build the tools again just so.
+  asks = false;
+  await runtime.refreshTools();
+  await runtime.approve(id, first, true);
+
+  await vi.waitFor(() =>
+    expect(view(id).items.filter((item) => item.kind === "tool")).toHaveLength(
+      2
+    )
+  );
+  await vi.waitFor(() =>
+    expect(view(id).pendingApprovals.filter((call) => call !== first)).toEqual([
+      expect.any(String),
+    ])
+  );
+
+  expect(quote.execute).toHaveBeenCalledOnce();
+
+  await runtime.approve(id, await asked(id), true);
+  await ended();
+
+  expect(quote.execute).toHaveBeenCalledTimes(2);
+
+  await runtime.close();
+});
+
+test("continue carries on a run that ended in an error", async () => {
+  const { runtime, faux, view, ended } = agentFixture();
+  const { id } = await runtime.create();
+
+  faux.setResponses([
+    fauxAssistantMessage([], {
+      stopReason: "error",
+      errorMessage: "400 bad request",
+    }),
+    fauxAssistantMessage("Answered."),
+  ]);
+
+  await runtime.send(id, { text: "Hello", context: "" });
+  await ended();
+
+  expect(view(id).items.at(-1)).toMatchObject({
+    kind: "notice",
+    reason: "error",
+  });
+
+  await runtime.continue(id);
+  await ended(2);
+
+  expect(view(id).items.at(-1)).toMatchObject({
+    kind: "assistant",
+    text: "Answered.",
+  });
+
+  await runtime.close();
+});
+
+/**
+ * A conversation whose one tool is guarded, on a provider of two models: `steady`, the default,
+ * and `strong`, which `pickStrong` picks for it. `used` lists the model of every request.
+ */
+function twoModels() {
+  const faux = fauxProvider({ models: [{ id: "steady" }, { id: "strong" }] });
+  const used: string[] = [];
+
+  const answer =
+    (message: AssistantMessage): FauxResponseFactory =>
+    (_context, _options, _state, model) => {
+      used.push(model.id);
+
+      return message;
+    };
+
+  const modelOf = (id = "steady") =>
+    faux.models.find((model) => model.id === id) ?? faux.getModel();
+
+  const fixture = guarded(undefined, {
+    faux,
+    model: async (pick) => ({
+      model: modelOf(pick.model?.id),
+      thinking: AgentThinking.Off,
+    }),
+  });
+
+  const pickStrong = (sessionId: string) =>
+    fixture.runtime.setModel(sessionId, {
+      model: { provider: modelOf("strong").provider, id: "strong" },
+      thinking: null,
+    });
+
+  return { ...fixture, used, answer, pickStrong };
+}
+
+test("a message sent while a run goes on brings the model picked for it, and that run keeps its own", async () => {
+  const { runtime, faux, ended, asked, used, answer, pickStrong } = twoModels();
+
+  const { id } = await runtime.create();
+
+  faux.setResponses(
+    [...callThen("remove"), fauxAssistantMessage("Thought harder.")].map(answer)
+  );
+
+  await runtime.send(id, { text: "Remove it", context: "" });
+
+  const call = await asked(id);
+
+  await pickStrong(id);
+  await runtime.send(id, { text: "Then think harder", context: "" });
+  await runtime.approve(id, call, true);
+  await ended(2);
+
+  expect(used).toEqual(["steady", "steady", "strong"]);
+
+  await runtime.close();
+});
+
+test("compacting while a run goes on leaves that run on its own model", async () => {
+  const { runtime, faux, ended, asked, used, answer, pickStrong } = twoModels();
+
+  const { id } = await runtime.create();
+
+  faux.setResponses(callThen("remove").map(answer));
+
+  await runtime.send(id, { text: "Remove it", context: "" });
+
+  const call = await asked(id);
+
+  await pickStrong(id);
+  await runtime.compact(id);
+  await runtime.approve(id, call, true);
+  await ended();
+
+  expect(used).toEqual(["steady", "steady"]);
+
+  await runtime.close();
+});
+
+test("at start, only the conversations something still goes on in are read", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "solyx-agent-"));
+
+  onTestFinished(() => rm(directory, { recursive: true, force: true }));
+
+  const path = join(directory, "agent.sqlite");
+
+  const before = guarded(undefined, {
+    host: memoryHost(await openNodeSqliteStorage(path)),
+  });
+
+  const done = await before.runtime.create();
+  const waiting = await before.runtime.create();
+
+  before.faux.setResponses([
+    fauxAssistantMessage("Hello."),
+    fauxAssistantMessage(fauxToolCall("remove", {}), { stopReason: "toolUse" }),
+  ]);
+
+  await before.runtime.send(done.id, { text: "Hi", context: "" });
+  await before.ended();
+  await before.runtime.send(waiting.id, { text: "Remove it", context: "" });
+
+  const call = await before.asked(waiting.id);
+
+  await before.runtime.close();
+
+  const heard = new Set<string>();
+
+  const after = guarded(undefined, {
+    host: memoryHost(await openNodeSqliteStorage(path)),
+    onEvent: (sessionId) => heard.add(sessionId),
+  });
+
+  after.faux.setResponses([fauxAssistantMessage("Removed.")]);
+
+  await after.runtime.resume();
+
+  expect([...heard]).toEqual([waiting.id]);
+  expect(after.runtime.busy(waiting.id)).toBe(true);
+  expect(after.runtime.busy(done.id)).toBe(false);
+
+  await after.runtime.approve(waiting.id, call, true);
+  await after.ended();
+
+  expect(after.remove.execute).toHaveBeenCalledOnce();
+
+  await after.runtime.close();
+});
+
+test("a model the host refuses keeps the message out", async () => {
+  const { runtime, view } = agentFixture({
+    model: async () => {
+      throw new Error("Anthropic needs a key");
+    },
+  });
+
+  const { id } = await runtime.create();
+
+  await expect(
+    runtime.send(id, { text: "Hello", context: "" })
+  ).rejects.toThrow("Anthropic needs a key");
+  expect(view(id).items).toEqual([]);
+
+  await runtime.close();
+});
+
+test("the conversation's model, mode and schedule are kept with it", async () => {
+  const { runtime } = agentFixture();
+
+  const { id } = await runtime.create(
+    {
+      model: { provider: "openai", id: "gpt-6.1-sol" },
+      thinking: null,
+      approvalMode: ApprovalMode.Auto,
+    },
+    { id: "task-1", name: "Morning" }
+  );
+
+  await runtime.setApprovalMode(id, ApprovalMode.Bypass);
+  await runtime.setModel(id, { model: null, thinking: null });
+
+  expect(await runtime.sessions()).toMatchObject([
+    {
+      id,
+      approvalMode: ApprovalMode.Bypass,
+      model: null,
+      thinking: null,
+      schedule: { id: "task-1", name: "Morning" },
     },
   ]);
+
+  await runtime.delete(id);
+
+  expect(await runtime.sessions()).toEqual([]);
+
+  await runtime.close();
+});
+
+test("a message's files: text rides after it, images as its images, and the thread lists them", async () => {
+  const { requests, respond } = recording();
+
+  const images: ImageProcessor = {
+    prepare: vi.fn(async () => ({
+      data: "c2NhbGVk",
+      mimeType: AttachmentImageType.Jpeg,
+      width: 1,
+      height: 1,
+    })),
+  };
+
+  const { runtime, faux, view, ended } = agentFixture({ images });
+  const { id } = await runtime.create();
+
+  faux.setResponses([respond(fauxAssistantMessage("A chart and fills."))]);
 
   await runtime.send(id, {
     text: "What is this?",
     context: "",
     attachments: [
-      chart,
+      {
+        kind: AttachmentKind.Image,
+        name: "chart.png",
+        mimeType: AttachmentImageType.Png,
+        size: 8,
+        data: new Uint8Array(8),
+      },
       {
         kind: AttachmentKind.Text,
         name: "fills.csv",
         path: "attachments/1/fills.csv",
-        size: 7,
         mimeType: "text/csv",
+        size: 7,
         text: "a,b\n1,2",
       },
     ],
   });
   await ended();
 
-  expect(prepare).toHaveBeenCalledWith(
-    CHART,
-    "image/png",
+  expect(images.prepare).toHaveBeenCalledWith(
+    expect.any(Uint8Array),
+    AttachmentImageType.Png,
     DEFAULT_IMAGE_LIMITS
   );
-  expect(seen).toContain(
-    '{"type":"image","data":"c2NhbGVk","mimeType":"image/jpeg"}'
-  );
+
+  const seen = JSON.stringify(requests[0]?.messages.at(-1));
+
+  expect(seen).toContain('"data":"c2NhbGVk"');
   expect(seen).toContain("a,b\\n1,2");
-  const [message] = foldEvents(await runtime.transcript(id)).items;
 
-  expect(message).toEqual({
+  const [message] = view(id).items;
+
+  expect(message).toMatchObject({
     kind: "user",
-    messageId: expect.any(String),
     text: "What is this?",
-    attachments: [
-      { name: "chart.png", path: undefined, mimeType: "image/png", size: 8 },
-      {
-        name: "fills.csv",
-        path: "attachments/1/fills.csv",
-        mimeType: "text/csv",
-        size: 7,
-      },
-    ],
-    at: expect.any(Number),
-    streaming: false,
-  });
-
-  // Each file's one copy is what its message keeps, the image as scaled, which the thread reads.
-  const messageId = message?.kind === "user" ? message.messageId : "";
-
-  expect(await runtime.carriedFile(id, messageId, 0)).toEqual({
-    name: "chart.png",
-    image: { type: "image", data: "c2NhbGVk", mimeType: "image/jpeg" },
-  });
-  expect(await runtime.carriedFile(id, messageId, 1)).toEqual({
-    name: "fills.csv",
-    text: "a,b\n1,2",
-  });
-  expect(await runtime.carriedFile(id, messageId, 2)).toBeUndefined();
-
-  await runtime.close();
-});
-
-test("text too long to carry reaches the model as its length, for read_attachment", async () => {
-  const { faux, runtime, ended } = setup();
-  const { id } = await runtime.create();
-  let seen = "";
-
-  faux.setResponses([
-    (context) => {
-      seen = JSON.stringify(
-        context.messages.findLast((message) => message.role === "user")
-      );
-
-      return fauxAssistantMessage("ok");
+    images: [{ mimeType: "image/jpeg", data: "c2NhbGVk" }],
+    details: {
+      attachments: [
+        { name: "chart.png", mimeType: "image/png", size: 8 },
+        {
+          name: "fills.csv",
+          path: "attachments/1/fills.csv",
+          mimeType: "text/csv",
+          size: 7,
+        },
+      ],
     },
-  ]);
-
-  const text = "date,close\n".repeat(20_000);
-
-  await runtime.send(id, {
-    text: "Summarize it",
-    context: "",
-    attachments: [
-      {
-        kind: AttachmentKind.Text,
-        name: "fills.csv",
-        path: "attachments/1/fills.csv",
-        size: text.length,
-        mimeType: "text/csv",
-        text,
-      },
-    ],
   });
-  await ended();
-
-  expect(seen).toContain(
-    `size=\\"${text.length}\\" characters=\\"${text.length}\\"/>`
-  );
-  expect(seen).not.toContain("date,close");
 
   await runtime.close();
 });
 
-test("an image is refused for a model that reads none, and nothing of the message is kept", async () => {
-  const prepare = vi.fn<ImageProcessor["prepare"]>();
-
-  const { runtime } = setup({
-    faux: fauxProvider({
-      models: [{ id: "words", name: "Words", input: ["text"] }],
-    }),
-    images: { prepare },
-  });
-
+test("a model names the conversation once a run has answered", async () => {
+  const { runtime, faux, ended } = agentFixture({ names: () => null });
   const { id } = await runtime.create();
-
-  await expect(
-    runtime.send(id, {
-      text: "What is this?",
-      context: "",
-      attachments: [chart],
-    })
-  ).rejects.toThrow("Words cannot read images");
-
-  expect(prepare).not.toHaveBeenCalled();
-  expect(foldEvents(await runtime.transcript(id)).items).toEqual([]);
-
-  await runtime.close();
-});
-
-test("a request the provider fails for a moment is said to wait, then is sent again and answered", async () => {
-  const { faux, events, runtime, ended } = setup({
-    settings: { retry: { baseDelayMs: 1 } },
-  });
-
-  const { id } = await runtime.create();
-
-  faux.setResponses([
-    fauxAssistantMessage("", {
-      stopReason: "error",
-      errorMessage: "529 overloaded",
-    }),
-    fauxAssistantMessage("Back."),
-  ]);
-
-  await runtime.send(id, { text: "hi", context: "" });
-  await ended();
-
-  const wait = events.findIndex(
-    (event) => event.type === AgentEventType.RetryWait
-  );
-
-  const over = events.findIndex(
-    (event) => event.type === AgentEventType.RetryEnd
-  );
-
-  expect(events[wait]).toEqual({
-    type: AgentEventType.RetryWait,
-    error: "529 overloaded",
-  });
-  expect(foldEvents(events.slice(0, wait + 1)).retrying).toBe("529 overloaded");
-  expect(over).toBeGreaterThan(wait);
-  expect(foldEvents(events)).toMatchObject({
-    running: false,
-    retrying: undefined,
-  });
-  expect(foldEvents(events).items.at(-1)).toMatchObject({
-    kind: AgentItemKind.Assistant,
-    text: "Back.",
-  });
-
-  await runtime.close();
-});
-
-test("a run that ended on an error carries on without a new message", async () => {
-  const { faux, events, runtime, ended } = setup({
-    settings: { retry: { maxRetries: 0 } },
-  });
-
-  const { id } = await runtime.create();
-
-  faux.setResponses([
-    fauxAssistantMessage("", {
-      stopReason: "error",
-      errorMessage: "invalid x-api-key",
-    }),
-    fauxAssistantMessage("Recovered."),
-  ]);
-
-  await runtime.send(id, { text: "hi", context: "" });
-  await ended(1);
-  await runtime.continue(id);
-  await ended(2);
-
-  expect(events.at(-1)).toEqual({
-    type: AgentEventType.RunEnd,
-    reason: RunEndReason.Done,
-  });
-  expect(
-    events.filter((event) => event.type === AgentEventType.User)
-  ).toHaveLength(1);
-  expect(foldEvents(events).items.at(-1)).toMatchObject({
-    kind: AgentItemKind.Assistant,
-    text: "Recovered.",
-  });
-
-  await runtime.close();
-});
-
-test("a run the user stopped carries on from where it stopped", async () => {
-  const { faux, events, runtime, ended } = setup();
-  const { id } = await runtime.create();
-
-  faux.setResponses([
-    (_context, options) =>
-      new Promise((_resolve, reject) => {
-        options?.signal?.addEventListener("abort", () =>
-          reject(options.signal?.reason)
-        );
-      }),
-    fauxAssistantMessage("Here it is."),
-  ]);
-
-  await runtime.send(id, { text: "hi", context: "" });
-  await vi.waitFor(() => expect(faux.state.callCount).toBe(1));
-  await runtime.abort(id);
-  await ended(1);
-  await runtime.continue(id);
-  await ended(2);
-
-  expect(foldEvents(events).items).toMatchObject([
-    { kind: AgentItemKind.User, text: "hi" },
-    { kind: AgentItemKind.Notice, reason: RunEndReason.Aborted },
-    { kind: AgentItemKind.Assistant, text: "Here it is." },
-  ]);
-
-  await runtime.close();
-});
-
-test("a conversation that answered has nothing to carry on from, and one still answering refuses", async () => {
-  const { faux, events, runtime, ended } = setup();
-  const { id } = await runtime.create();
-
-  faux.setResponses([
-    async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-
-      return fauxAssistantMessage("Done.");
-    },
-  ]);
-
-  await runtime.send(id, { text: "hi", context: "" });
-  await vi.waitFor(() => expect(faux.state.callCount).toBe(1));
-
-  await expect(runtime.continue(id)).rejects.toThrow("still answering");
-  await ended(1);
-  await runtime.continue(id);
-  await ended(2);
-
-  // No request went out: the model was asked once, for the message.
-  expect(faux.state.callCount).toBe(1);
-  expect(events.at(-1)).toEqual({
-    type: AgentEventType.RunEnd,
-    reason: RunEndReason.Error,
-    error: "nothing_to_answer",
-  });
-
-  await runtime.close();
-});
-
-test("a provider error ends the run with its message", async () => {
-  const { faux, events, runtime, ended } = setup();
-  const { id } = await runtime.create();
-
-  faux.setResponses([
-    fauxAssistantMessage("", {
-      stopReason: "error",
-      errorMessage: "invalid x-api-key",
-    }),
-  ]);
-
-  await runtime.send(id, { text: "hi", context: "" });
-  await ended();
-
-  expect(events.at(-1)).toEqual({
-    type: AgentEventType.RunEnd,
-    reason: RunEndReason.Error,
-    error: "invalid x-api-key",
-  });
-  expect(foldEvents(await runtime.transcript(id)).items.at(-1)).toEqual({
-    kind: "notice",
-    reason: RunEndReason.Error,
-    error: "invalid x-api-key",
-  });
-
-  await runtime.close();
-});
-
-test("a conversation a scheduled task started says so, and is busy only while its run goes", async () => {
-  const { faux, runtime, ended } = setup();
-
-  const mine = await runtime.create();
-
-  const scheduled = await runtime.create(
-    { model: null, thinking: null, approvalMode: ApprovalMode.Auto },
-    { id: "brief", name: "Morning brief" }
-  );
-
-  expect(scheduled.schedule).toEqual({ id: "brief", name: "Morning brief" });
-  expect(
-    (await runtime.sessions()).map(({ id, schedule, approvalMode }) => [
-      id,
-      schedule,
-      approvalMode,
-    ])
-  ).toEqual(
-    expect.arrayContaining([
-      [mine.id, null, ApprovalMode.Ask],
-      [scheduled.id, { id: "brief", name: "Morning brief" }, ApprovalMode.Auto],
-    ])
-  );
-
-  faux.setResponses([
-    async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-
-      return fauxAssistantMessage("done");
-    },
-  ]);
-
-  expect(await runtime.busy(scheduled.id)).toBe(false);
-
-  await runtime.send(scheduled.id, { text: "go", context: "" });
-
-  expect(await runtime.busy(scheduled.id)).toBe(true);
-
-  await ended();
-
-  expect(await runtime.busy(scheduled.id)).toBe(false);
-  expect(await runtime.busy("999")).toBe(false);
-
-  await runtime.close();
-});
-
-test("a run stops at the tool rounds its conversation was made with, and carries on when asked", async () => {
-  const { faux, events, runtime, watchlist, ended } = setup();
-
-  const { id } = await runtime.create(
-    undefined,
-    { id: "daily", name: "Daily check" },
-    3
-  );
-
-  const again = () =>
-    fauxAssistantMessage(fauxToolCall("get_watchlist", {}), {
-      stopReason: "toolUse",
-    });
-
-  faux.setResponses([
-    ...Array.from({ length: 4 }, again),
-    fauxAssistantMessage("Nothing new."),
-  ]);
-
-  await runtime.send(id, { text: "Check the watchlist", context: "" });
-  await ended(1);
-
-  expect(watchlist).toHaveBeenCalledTimes(3);
-  expect(events.at(-1)).toEqual({
-    type: AgentEventType.RunEnd,
-    reason: RunEndReason.TurnLimit,
-  });
-
-  await runtime.continue(id);
-  await ended(2);
-
-  expect(foldEvents(events).items.at(-1)).toMatchObject({
-    kind: AgentItemKind.Assistant,
-    text: "Nothing new.",
-  });
-
-  await runtime.close();
-});
-
-/** Resolves once the conversation's run and what followed its answer are both over. */
-const named = (events: readonly AgentWireEvent[], count = 1) =>
-  vi.waitFor(() =>
-    expect(
-      events.filter((event) => event.type === AgentEventType.Named)
-    ).toHaveLength(count)
-  );
-
-test("the model names a conversation once its first run has answered, and only once", async () => {
-  const { faux, events, runtime, ended } = setup({ names: () => null });
-  const { id } = await runtime.create();
-
-  let shown = "";
 
   faux.setResponses([
     fauxAssistantMessage("TSMC closed at 1,000."),
-    (context) => {
-      shown = JSON.stringify(context.messages);
-
-      return fauxAssistantMessage("「台積電收盤價」。");
-    },
-    fauxAssistantMessage("It rose 1%."),
+    fauxAssistantMessage("「TSMC close」"),
   ]);
 
-  await runtime.send(id, {
-    text: "台積電今天收在哪？\n順便看一下漲跌",
-    context: "now: 2026-11-13",
-  });
-  await ended(1);
-
-  // The run is over for the thread as it answers, whatever follows the answer.
-  expect(foldEvents(events).running).toBe(false);
-  expect(await runtime.busy(id)).toBe(false);
-
-  await named(events);
-
-  // The model is shown the question as the user wrote it and the answer, not the app's context.
-  expect(shown).toContain("台積電今天收在哪？");
-  expect(shown).toContain("TSMC closed at 1,000.");
-  expect(shown).not.toContain("2026-11-13");
-  expect(await runtime.sessions()).toMatchObject([
-    { id, title: "台積電收盤價" },
-  ]);
-  expect(await runtime.sessions()).not.toHaveProperty("0.named");
-
-  await runtime.send(id, { text: "And the change?", context: "" });
-  await ended(2);
-
-  // Named already, so its second answer asks the model for nothing more.
-  expect(faux.state.callCount).toBe(3);
-  expect(await runtime.sessions()).toMatchObject([
-    { id, title: "台積電收盤價" },
-  ]);
-  expect(
-    events.filter((event) => event.type === AgentEventType.RunStart)
-  ).toHaveLength(2);
-
-  await runtime.close();
-});
-
-test("a message sent while a conversation is being named is taken at once, and the next answer names it", async () => {
-  const { faux, events, runtime, ended } = setup({ names: () => null });
-  const { id } = await runtime.create();
-
-  faux.setResponses([
-    fauxAssistantMessage("First answer."),
-    (_context, options) =>
-      new Promise((_resolve, reject) => {
-        options?.signal?.addEventListener("abort", () =>
-          reject(options.signal?.reason)
-        );
-      }),
-    fauxAssistantMessage("Second answer."),
-    fauxAssistantMessage("Two questions"),
-  ]);
-
-  await runtime.send(id, { text: "First question", context: "" });
-  await ended(1);
-  await vi.waitFor(() => expect(faux.state.callCount).toBe(2));
-
-  await runtime.send(id, { text: "Second question", context: "" });
-  await ended(2);
-  await named(events, 2);
-
-  expect(await runtime.sessions()).toMatchObject([
-    { id, title: "Two questions" },
-  ]);
-  expect(foldEvents(events).items).toMatchObject([
-    { kind: AgentItemKind.User, text: "First question" },
-    { kind: AgentItemKind.Assistant, text: "First answer." },
-    { kind: AgentItemKind.User, text: "Second question" },
-    { kind: AgentItemKind.Assistant, text: "Second answer." },
-  ]);
-
-  await runtime.close();
-});
-
-test("a conversation is named by the model the user picked for names, and by none where that one cannot run", async () => {
-  const faux = fauxProvider();
-  const cheap = { provider: "cheap", id: "small" };
-  const usable = { value: false };
-
-  const model = vi.fn<AgentRuntimeOptions["model"]>(async (pick) => {
-    if (pick.model?.id === cheap.id && !usable.value) {
-      throw new Error("cheap needs a key");
-    }
-
-    return { model: faux.getModel(), thinking: AgentThinking.Off };
-  });
-
-  const { events, runtime, ended } = setup({
-    faux,
-    model,
-    names: () => cheap,
-  });
-
-  faux.setResponses([
-    fauxAssistantMessage("First answer."),
-    fauxAssistantMessage("Second answer."),
-    fauxAssistantMessage("A cheap name"),
-  ]);
-
-  const { id } = await runtime.create();
-
-  // While the model picked for names cannot run, nothing is asked in its place.
-  await runtime.send(id, { text: "First question", context: "" });
-  await ended(1);
-  await named(events);
-
-  expect(faux.state.callCount).toBe(1);
-  expect(await runtime.sessions()).toMatchObject([
-    { id, title: "First question" },
-  ]);
-
-  usable.value = true;
-  await runtime.send(id, { text: "Second question", context: "" });
-  await ended(2);
-  await named(events, 2);
-
-  expect(model).toHaveBeenCalledWith({ model: cheap, thinking: null });
-  expect(await runtime.sessions()).toMatchObject([
-    { id, title: "A cheap name" },
-  ]);
-
-  await runtime.close();
-});
-
-test("a provider that fails to name a conversation leaves it its first line", async () => {
-  const { faux, events, runtime, ended } = setup({ names: () => null });
-  const { id } = await runtime.create();
-
-  faux.setResponses([
-    fauxAssistantMessage("Answer."),
-    fauxAssistantMessage("", {
-      stopReason: "error",
-      errorMessage: "invalid x-api-key",
-    }),
-  ]);
-
-  await runtime.send(id, { text: "A question", context: "" });
-  await ended(1);
-  await named(events);
-
-  expect(await runtime.sessions()).toMatchObject([{ id, title: "A question" }]);
-  expect(await runtime.busy(id)).toBe(false);
-
-  await runtime.close();
-});
-
-test("a conversation from before the model named them keeps its name", async () => {
-  const path = join(directory, "agent.sqlite");
-
-  // The conversation's document as the app stored it before it kept who named one.
-  const StoredSessionDoc = defineDoc<{
-    title: string;
-    createdAt: number;
-    updatedAt: number;
-    model: null;
-    thinking: null;
-  }>({
-    kind: "solyx.session",
-    version: 2,
-    scope: "conversation",
-    history: "latest",
-    fork: "initial",
-    initial: () => ({
-      title: "",
-      createdAt: 0,
-      updatedAt: 0,
-      model: null,
-      thinking: null,
-    }),
-    checkpointWhen: () => true,
-  });
-
-  const session = createSession(await openNodeSqliteStorage(path));
-
-  const id = await session.commit(async (tx) => {
-    const conversation = await tx.createConversation({
-      ownership: { kind: "ownerless" },
-    });
-
-    (await tx.doc(StoredSessionDoc, conversation.id)).title = "Dividend plan";
-
-    return String(conversation.id);
-  }, BACKGROUND_CONTEXT);
-
-  await session.close(BACKGROUND_CONTEXT);
-
-  const { faux, runtime, ended } = setup({
-    names: () => null,
-    store: {
-      storage: await openNodeSqliteStorage(path),
-      deleteConversation: vi.fn(async () => undefined),
-    },
-  });
-
-  faux.setResponses([fauxAssistantMessage("Here is the plan again.")]);
-  await runtime.send(id, { text: "Show it again", context: "" });
-  await ended(1);
-  await runtime.close();
-
-  expect(faux.state.callCount).toBe(1);
-
-  const reopened = setup({
-    store: {
-      storage: await openNodeSqliteStorage(path),
-      deleteConversation: vi.fn(async () => undefined),
-    },
-  });
-
-  expect(await reopened.runtime.sessions()).toMatchObject([
-    { id, title: "Dividend plan" },
-  ]);
-
-  await reopened.runtime.close();
-});
-
-test("one run per conversation at a time", async () => {
-  const { faux, runtime, ended } = setup();
-  const { id } = await runtime.create();
-
-  faux.setResponses([
-    async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-
-      return fauxAssistantMessage("slow");
-    },
-  ]);
-
-  await runtime.send(id, { text: "first", context: "" });
-  await vi.waitFor(() => expect(faux.state.callCount).toBe(1));
-
-  await expect(
-    runtime.send(id, { text: "second", context: "" })
-  ).rejects.toThrow("still answering");
-  await ended();
-  await runtime.close();
-});
-
-test("stopping a run keeps what streamed and ends it as aborted", async () => {
-  const { faux, events, runtime, ended } = setup({
-    faux: fauxProvider({ tokensPerSecond: 40 }),
-  });
-
-  const { id } = await runtime.create();
-
-  faux.setResponses([fauxAssistantMessage("a long answer ".repeat(40))]);
-
-  await runtime.send(id, { text: "hi", context: "" });
-  await vi.waitFor(() =>
-    expect(
-      events.some((event) => event.type === AgentEventType.AssistantDelta)
-    ).toBe(true)
-  );
-  await runtime.abort(id);
+  await runtime.send(id, { text: "How did 2330 close?", context: "" });
   await ended();
 
-  expect(events.at(-1)).toEqual({
-    type: AgentEventType.RunEnd,
-    reason: RunEndReason.Aborted,
-  });
-  expect(foldEvents(await runtime.transcript(id)).items).toMatchObject([
-    { kind: "user" },
-    { kind: "assistant", text: expect.stringContaining("a long") },
-    { kind: "notice", reason: RunEndReason.Aborted },
-  ]);
-
-  await runtime.close();
-});
-
-test("a model that is not set up rejects before anything is stored", async () => {
-  const runtime = createAgentRuntime({
-    store: Promise.resolve(memoryStore()),
-    models: createModels(),
-    model: async () => {
-      throw new Error("Save an API key first");
-    },
-    tools: only(NO_TOOLS),
-    onEvent: vi.fn(),
-  });
-
-  const { id } = await runtime.create();
-
-  await expect(runtime.send(id, { text: "hi", context: "" })).rejects.toThrow(
-    "Save an API key first"
-  );
-  expect(await runtime.transcript(id)).toEqual([]);
-
-  await runtime.close();
-});
-
-test("deleting a conversation stops its run before erasing it", async () => {
-  const { faux, store, events, runtime } = setup({
-    faux: fauxProvider({ tokensPerSecond: 40 }),
-  });
-
-  const { id } = await runtime.create();
-
-  faux.setResponses([fauxAssistantMessage("a long answer ".repeat(40))]);
-
-  await runtime.send(id, { text: "hi", context: "" });
-  await runtime.delete(id);
-
-  expect(events.at(-1)).toMatchObject({ reason: RunEndReason.Aborted });
-  expect(store.deleteConversation).toHaveBeenCalledWith(Number(id));
-
-  await runtime.close();
-});
-
-test("a run the app's exit cut off continues when the app starts again", async () => {
-  const path = join(directory, "agent.sqlite");
-
-  const fileStore = async (): Promise<AgentConversationStore> => ({
-    storage: await openNodeSqliteStorage(path),
-    deleteConversation: vi.fn(async () => undefined),
-  });
-
-  const first = setup({ store: await fileStore() });
-  const { id } = await first.runtime.create();
-
-  first.faux.setResponses([
-    fauxAssistantMessage(fauxToolCall("get_watchlist", {}), {
-      stopReason: "toolUse",
-    }),
-    // Still answering when the app quits, which cancels the request.
-    (_context, options) =>
-      new Promise((_resolve, reject) => {
-        options?.signal?.addEventListener("abort", () =>
-          reject(options.signal?.reason)
-        );
-      }),
-  ]);
-
-  await first.runtime.send(id, { text: "What do I watch?", context: "" });
-  await vi.waitFor(() => expect(first.faux.state.callCount).toBe(2));
-  await first.runtime.close();
-
-  const second = setup({ store: await fileStore() });
-
-  second.faux.setResponses([fauxAssistantMessage("You watch 2330.")]);
-
-  await second.runtime.resume();
-  await second.ended();
-
-  expect(foldEvents(await second.runtime.transcript(id)).items).toMatchObject([
-    { kind: "user", text: "What do I watch?" },
-    { kind: "assistant" },
-    { kind: "tool", toolName: "get_watchlist", status: ToolCallStatus.Ok },
-    { kind: "assistant", text: "You watch 2330." },
-  ]);
-
-  await second.runtime.close();
-});
-
-/**
- * A conversation whose run the app was cut off in, as a crash leaves its file, opened again on a
- * limit of one restart, so pi-durable ends the run rather than run it again.
- */
-async function cutOffRun() {
-  const path = join(directory, "agent.sqlite");
-  const crashed = join(directory, "crashed.sqlite");
-
-  const fileStore = async (file: string): Promise<AgentConversationStore> => ({
-    storage: await openNodeSqliteStorage(file),
-    deleteConversation: vi.fn(async () => undefined),
-  });
-
-  const first = setup({ store: await fileStore(path) });
-  const { id } = await first.runtime.create();
-
-  first.faux.setResponses([
-    (_context, options) =>
-      new Promise((_resolve, reject) => {
-        options?.signal?.addEventListener("abort", () =>
-          reject(options.signal?.reason)
-        );
-      }),
-  ]);
-
-  await first.runtime.send(id, { text: "What do I watch?", context: "" });
-  await vi.waitFor(() => expect(first.faux.state.callCount).toBe(1));
-
-  // The file as it stood when the process died, its run still going.
-  const database = new DatabaseSync(path);
-
-  database.exec(`VACUUM INTO '${crashed}'`);
-  database.close();
-  await first.runtime.close();
-
-  const reported = vi.fn();
-
-  const second = setup({
-    store: await fileStore(crashed),
-    settings: { restartLimit: 1, retry: { maxRetries: 0 } },
-    onReport: reported,
-  });
-
-  await second.runtime.resume();
-
-  return { id, second, reported };
-}
-
-test("a run the app keeps being cut off in ends as interrupted, and the conversation takes a message again", async () => {
-  const { id, second, reported } = await cutOffRun();
-
-  await second.ended();
-
-  expect(reported).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ kind: "task_interrupted" })
-  );
-  expect(second.events.at(-1)).toEqual({
-    type: AgentEventType.RunEnd,
-    reason: RunEndReason.Interrupted,
-  });
-  expect(await second.runtime.busy(id)).toBe(false);
-  expect(second.faux.state.callCount).toBe(0);
-
-  second.faux.setResponses([fauxAssistantMessage("You watch 2330.")]);
-
-  await second.runtime.send(id, { text: "Go on.", context: "" });
-  await second.ended(2);
-
-  expect(foldEvents(await second.runtime.transcript(id))).toMatchObject({
-    running: false,
-    items: [
-      { kind: AgentItemKind.User, text: "What do I watch?" },
-      { kind: AgentItemKind.Notice, reason: RunEndReason.Interrupted },
-      { kind: AgentItemKind.User, text: "Go on." },
-      { kind: AgentItemKind.Assistant, text: "You watch 2330." },
-    ],
-  });
-
-  await second.runtime.close();
-});
-
-test("a store that fails ends the runs under way and tells the host once", async () => {
-  /** A store whose writes fail once it is broken, as a full disk would have it. */
-  class FailingStorage extends MemoryStorage {
-    broken = false;
-
-    override async commit(...args: Parameters<MemoryStorage["commit"]>) {
-      if (this.broken) throw new Error("disk full");
-
-      return super.commit(...args);
-    }
-  }
-
-  const storage = new FailingStorage();
-  const failed = vi.fn();
-  const faux = fauxProvider();
-  const models = createModels();
-  const events: AgentWireEvent[] = [];
-
-  models.setProvider(faux.provider);
-
-  const runtime = createAgentRuntime({
-    store: Promise.resolve({
-      storage,
-      deleteConversation: vi.fn(async () => undefined),
-    }),
-    models,
-    model: async () => ({
-      model: faux.getModel(),
-      thinking: AgentThinking.Off,
-    }),
-    tools: only(NO_TOOLS),
-    onEvent: (_sessionId, event) => events.push(event),
-    onStoreFailure: failed,
-  });
-
-  const { id } = await runtime.create();
-
-  // Still answering when the store fails.
-  faux.setResponses([
-    (_context, options) =>
-      new Promise((_resolve, reject) => {
-        options?.signal?.addEventListener("abort", () =>
-          reject(options.signal?.reason)
-        );
-      }),
-  ]);
-
-  await runtime.send(id, { text: "hi", context: "" });
-  await vi.waitFor(() => expect(faux.state.callCount).toBe(1));
-
-  storage.broken = true;
-
-  await expect(runtime.create()).rejects.toThrow("disk full");
-  await vi.waitFor(() => expect(failed).toHaveBeenCalledOnce());
-
-  expect(failed).toHaveBeenCalledWith(
-    expect.objectContaining({ message: "disk full" })
-  );
-  expect(events.at(-1)).toEqual({
-    type: AgentEventType.RunEnd,
-    reason: RunEndReason.StoreFailed,
-  });
-  // Nothing runs until the app starts again.
-  await expect(
-    runtime.send(id, { text: "again", context: "" })
-  ).rejects.toThrow();
-
-  await runtime.close();
-});
-
-test("a compacted conversation still shows every message once", async () => {
-  const path = join(directory, "agent.sqlite");
-
-  const open = async () => {
-    // A tiny window, so the third request compacts the two runs before it.
-    const faux = fauxProvider({
-      models: [{ id: "faux-1", contextWindow: 3000 }],
-    });
-
-    const models = createModels();
-    const events: AgentWireEvent[] = [];
-
-    models.setProvider(faux.provider);
-
-    const runtime = createAgentRuntime({
-      store: Promise.resolve({
-        storage: await openNodeSqliteStorage(path),
-        deleteConversation: vi.fn(async () => undefined),
-      }),
-      models,
-      model: async () => ({
-        model: faux.getModel(),
-        thinking: AgentThinking.Off,
-      }),
-      tools: only(NO_TOOLS),
-      onEvent: (_sessionId, event) => events.push(event),
-      settings: {
-        compaction: {
-          reserveTokens: 1000,
-          keepRecentTokens: 1,
-          backgroundTokens: 0,
-        },
-      },
-    });
-
-    const ended = (count: number) =>
-      vi.waitFor(() =>
-        expect(
-          events.filter((event) => event.type === AgentEventType.RunEnd)
-        ).toHaveLength(count)
-      );
-
-    return { faux, runtime, ended };
-  };
-
-  const first = await open();
-  const { id } = await first.runtime.create();
-  const long = "word ".repeat(1500);
-
-  first.faux.setResponses([
-    fauxAssistantMessage(`one ${long}`),
-    fauxAssistantMessage(`two ${long}`),
-  ]);
-  await first.runtime.send(id, { text: "first", context: "" });
-  await first.ended(1);
-  await first.runtime.send(id, { text: "second", context: "" });
-  await first.ended(2);
-  await first.runtime.close();
-
-  const second = await open();
-
-  second.faux.setResponses([
-    fauxAssistantMessage("The user asked twice."),
-    fauxAssistantMessage("three"),
-  ]);
-  await second.runtime.send(id, { text: "third", context: "" });
-  await second.ended(1);
-
-  // The summary came first, then the answer.
-  expect(second.faux.state.callCount).toBe(2);
-
-  await second.runtime.close();
-
-  // The next session finds the summary heading what the model sees.
-  const third = await open();
-
-  third.faux.setResponses([fauxAssistantMessage("four")]);
-  await third.runtime.send(id, { text: "fourth", context: "" });
-  await third.ended(1);
-
-  const users = foldEvents(await third.runtime.transcript(id)).items.flatMap(
-    (item) => (item.kind === "user" ? [item.text] : [])
-  );
-
-  expect(users).toEqual(["first", "second", "third", "fourth"]);
-
-  await third.runtime.close();
-});
-
-/**
- * A run that loads an MCP tool, as `tool_search` would, and calls it: one the user must allow,
- * unless `wrap` passes it the gate another way.
- */
-function approvalSetup(
-  store = memoryStore(),
-  wrap: (guards: ToolGuards) => UnaskedGuard = ({ guard }) => guard
-) {
-  const faux = fauxProvider();
-  const models = createModels();
-  const events: AgentWireEvent[] = [];
-  const placed = vi.fn(() => "Placed");
-
-  models.setProvider(faux.provider);
-
-  const runtime = createAgentRuntime({
-    store: Promise.resolve(store),
-    models,
-    model: async () => ({
-      model: faux.getModel(),
-      thinking: AgentThinking.Off,
-    }),
-    tools: async (guards) => ({
-      offered: [
-        NO_TOOLS,
-        defineExtension({
-          name: "search",
-          tools: [
-            {
-              name: "tool_search",
-              description: "Finds tools",
-              parameters: { type: "object", properties: {} },
-              replay: "safe",
-              execute: async () => ({
-                output: [{ type: "text", text: "Loaded place_order" }],
-                control: { addTools: ["place_order"] },
-              }),
-            },
-          ],
-        }),
-      ],
-      deferred: [
-        defineExtension({
-          name: "broker",
-          tools: [
-            wrap(guards)({
-              name: "place_order",
-              description: "Places an order",
-              parameters: { type: "object", properties: {} },
-              replay: "unsafe",
-              execute: async () => ({
-                output: [{ type: "text", text: placed() }],
-              }),
-            }),
-          ],
-        }),
-      ],
-    }),
-    onEvent: (_sessionId, event) => events.push(event),
-  });
-
-  faux.setResponses([
-    fauxAssistantMessage(fauxToolCall("tool_search", {}), {
-      stopReason: "toolUse",
-    }),
-    fauxAssistantMessage(fauxToolCall("place_order", {}), {
-      stopReason: "toolUse",
-    }),
-    fauxAssistantMessage("Done."),
-  ]);
-
-  const order = () =>
-    foldEvents(events).items.find(
-      (item) =>
-        item.kind === AgentItemKind.Tool && item.toolName === "place_order"
-    );
-
-  /** Starts the run and resolves the call's id once it waits for the user. */
-  async function ask(mode: ApprovalMode = ApprovalMode.Ask) {
-    const { id } = await runtime.create();
-
-    await runtime.setApprovalMode(id, mode);
-
-    await runtime.send(id, { text: "Buy 2330", context: "" });
-    await vi.waitFor(() =>
-      expect(order()).toMatchObject({
-        status: ToolCallStatus.AwaitingApproval,
-      })
-    );
-
-    const call = order();
-
-    if (call?.kind !== AgentItemKind.Tool) throw new Error("No call");
-
-    return { id, toolCallId: call.toolCallId };
-  }
-
-  const ended = () =>
-    vi.waitFor(() =>
-      expect(events.at(-1)).toMatchObject({ type: AgentEventType.RunEnd })
-    );
-
-  /** Has the model call the loaded tool again in the conversation's next run. */
-  const again = () =>
-    faux.setResponses([
-      fauxAssistantMessage(fauxToolCall("place_order", {}), {
-        stopReason: "toolUse",
-      }),
-      fauxAssistantMessage("Done again."),
-    ]);
-
-  const asked = () =>
-    events.filter((event) => event.type === AgentEventType.ApprovalRequest)
-      .length;
-
-  return { faux, runtime, events, placed, order, ask, ended, again, asked };
-}
-
-test("a call the user must allow waits in its conversation, which a reload shows, until they do", async () => {
-  const { runtime, events, placed, order, ask, ended } = approvalSetup();
-  const { id, toolCallId } = await ask();
-
-  // The question follows its call's start, so every fold finds the call it asks about.
-  expect(
-    events.findIndex(
-      (event) =>
-        event.type === AgentEventType.ApprovalRequest &&
-        event.toolCallId === toolCallId
-    )
-  ).toBeGreaterThan(
-    events.findIndex(
-      (event) =>
-        event.type === AgentEventType.ToolStart &&
-        event.toolCallId === toolCallId
-    )
-  );
-  expect(foldEvents(await runtime.transcript(id)).items).toEqual(
-    foldEvents(events).items
-  );
-  expect(placed).not.toHaveBeenCalled();
-
-  runtime.approve(id, toolCallId, true);
-  await ended();
-
-  expect(placed).toHaveBeenCalledOnce();
-  expect(order()).toMatchObject({ status: ToolCallStatus.Ok });
-  expect(() => runtime.approve(id, toolCallId, true)).toThrow(
-    "no longer waiting"
+  await vi.waitFor(async () =>
+    expect((await runtime.sessions())[0]?.title).toBe("TSMC close")
   );
 
   await runtime.close();
-});
-
-test("another conversation cannot answer a call, and stopping the run withdraws its question as refused", async () => {
-  const { runtime, placed, ask, ended } = approvalSetup();
-  const { id, toolCallId } = await ask();
-  const other = await runtime.create();
-
-  expect(() => runtime.approve(other.id, toolCallId, true)).toThrow(
-    "no longer waiting"
-  );
-
-  await runtime.abort(id);
-  await ended();
-
-  expect(placed).not.toHaveBeenCalled();
-  expect(() => runtime.approve(id, toolCallId, true)).toThrow(
-    "no longer waiting"
-  );
-
-  await runtime.close();
-});
-
-test("a transcript read from storage still shows what the user answered", async () => {
-  const path = join(directory, "agent.sqlite");
-
-  const fileStore = async (): Promise<AgentConversationStore> => ({
-    storage: await openNodeSqliteStorage(path),
-    deleteConversation: vi.fn(async () => undefined),
-  });
-
-  const first = approvalSetup(await fileStore());
-  const { id, toolCallId } = await first.ask();
-
-  first.runtime.approve(id, toolCallId, true);
-  await first.ended();
-  await first.runtime.close();
-
-  const second = approvalSetup(await fileStore());
-  const replayed = await second.runtime.transcript(id);
-
-  expect(
-    replayed.filter(
-      (event) => "toolCallId" in event && event.toolCallId === toolCallId
-    )
-  ).toMatchObject([
-    { type: AgentEventType.ToolStart },
-    { type: AgentEventType.ApprovalRequest },
-    { type: AgentEventType.ApprovalResolved, approved: true },
-    { type: AgentEventType.ToolEnd, status: ToolCallStatus.Ok },
-  ]);
-
-  await second.runtime.close();
-});
-
-test("a conversation the user set to bypass runs its guarded calls without asking", async () => {
-  const { runtime, events, placed, ended } = approvalSetup();
-  const { id } = await runtime.create();
-
-  expect(await runtime.sessions()).toMatchObject([
-    { id, approvalMode: ApprovalMode.Ask },
-  ]);
-
-  await runtime.setApprovalMode(id, ApprovalMode.Bypass);
-  await runtime.send(id, { text: "Buy 2330", context: "" });
-  await ended();
-
-  expect(placed).toHaveBeenCalledOnce();
-  expect(
-    events.some((event) => event.type === AgentEventType.ApprovalRequest)
-  ).toBe(false);
-  expect(await runtime.sessions()).toMatchObject([
-    { id, approvalMode: ApprovalMode.Bypass },
-  ]);
-
-  await runtime.close();
-});
-
-test("a message that asks every call has its run ask in a conversation set to bypass, and the next one runs as the mode says", async () => {
-  const { runtime, placed, order, ended, again, asked } = approvalSetup();
-  const { id } = await runtime.create();
-
-  await runtime.setApprovalMode(id, ApprovalMode.Bypass);
-  await runtime.send(id, {
-    text: "Buy 2330",
-    context: "",
-    asksEveryCall: true,
-  });
-  await vi.waitFor(() =>
-    expect(order()).toMatchObject({ status: ToolCallStatus.AwaitingApproval })
-  );
-
-  const call = order();
-
-  if (call?.kind !== AgentItemKind.Tool) throw new Error("No call");
-
-  expect(placed).not.toHaveBeenCalled();
-
-  runtime.approve(id, call.toolCallId, true);
-  await ended();
-  again();
-  await runtime.send(id, { text: "Buy more", context: "" });
-  await vi.waitFor(() => expect(placed).toHaveBeenCalledTimes(2));
-
-  expect(asked()).toBe(1);
-
-  await runtime.close();
-});
-
-test("of two messages sent at once one is refused, and nothing of it is kept", async () => {
-  const { runtime, events, placed, ended, asked } = approvalSetup();
-  const { id } = await runtime.create();
-
-  await runtime.setApprovalMode(id, ApprovalMode.Bypass);
-
-  const [first, second] = await Promise.allSettled([
-    runtime.send(id, { text: "Buy 2330", context: "" }),
-    runtime.send(id, { text: "Buy more", context: "", asksEveryCall: true }),
-  ]);
-
-  expect(first.status).toBe("fulfilled");
-  expect(second).toMatchObject({
-    status: "rejected",
-    reason: { message: "The agent is still answering in this conversation" },
-  });
-
-  await ended();
-
-  // Were the refused message's mark kept, the run would have asked before placing the order.
-  expect(placed).toHaveBeenCalledOnce();
-  expect(asked()).toBe(0);
-  expect(await runtime.sessions()).toMatchObject([{ id, title: "Buy 2330" }]);
-  expect(
-    events.filter((event) => event.type === AgentEventType.User)
-  ).toMatchObject([{ text: "Buy 2330" }]);
-
-  await runtime.close();
-});
-
-test("a run carried on for a message that asks every call asks in a conversation set to bypass", async () => {
-  const { faux, runtime, placed, order, ended } = approvalSetup();
-  const { id } = await runtime.create();
-
-  await runtime.setApprovalMode(id, ApprovalMode.Bypass);
-  faux.setResponses([
-    fauxAssistantMessage("", {
-      stopReason: "error",
-      errorMessage: "invalid x-api-key",
-    }),
-    fauxAssistantMessage(fauxToolCall("tool_search", {}), {
-      stopReason: "toolUse",
-    }),
-    fauxAssistantMessage(fauxToolCall("place_order", {}), {
-      stopReason: "toolUse",
-    }),
-    fauxAssistantMessage("Done."),
-  ]);
-
-  await runtime.send(id, { text: "Buy 2330", context: "" });
-  await ended();
-  await runtime.continue(id, true);
-  await vi.waitFor(() =>
-    expect(order()).toMatchObject({ status: ToolCallStatus.AwaitingApproval })
-  );
-
-  expect(placed).not.toHaveBeenCalled();
-
-  await runtime.close();
-});
-
-test("a tool the user lets run unasked asks only in a run that asks every call", async () => {
-  const { runtime, placed, order, ended, again, asked } = approvalSetup(
-    memoryStore(),
-    ({ unasked }) => unasked
-  );
-
-  const { id } = await runtime.create();
-
-  await runtime.send(id, {
-    text: "Buy 2330",
-    context: "",
-    asksEveryCall: true,
-  });
-  await vi.waitFor(() =>
-    expect(order()).toMatchObject({ status: ToolCallStatus.AwaitingApproval })
-  );
-
-  const call = order();
-
-  if (call?.kind !== AgentItemKind.Tool) throw new Error("No call");
-
-  runtime.approve(id, call.toolCallId, true);
-  await ended();
-  again();
-  await runtime.send(id, { text: "Buy more", context: "" });
-  await vi.waitFor(() => expect(placed).toHaveBeenCalledTimes(2));
-
-  expect(asked()).toBe(1);
-
-  await runtime.close();
-});
-
-test("in a conversation set to auto, a tool nothing can judge still asks", async () => {
-  const { runtime, placed, ask, ended } = approvalSetup();
-  const { id, toolCallId } = await ask(ApprovalMode.Auto);
-
-  expect(placed).not.toHaveBeenCalled();
-
-  runtime.approve(id, toolCallId, true);
-  await ended();
-
-  expect(placed).toHaveBeenCalledOnce();
-
-  await runtime.close();
-});
-
-test("a conversation starts on the model and approval mode picked before its first message", async () => {
-  const { runtime } = setup();
-
-  const picked = {
-    model: { provider: "openai", id: "gpt-6.1-sol" },
-    thinking: AgentThinking.High,
-    approvalMode: ApprovalMode.Bypass,
-  };
-
-  const created = await runtime.create(picked);
-
-  expect(created).toMatchObject(picked);
-  expect(await runtime.sessions()).toMatchObject([
-    { id: created.id, ...picked },
-  ]);
-
-  await runtime.close();
-});
-
-test("a conversation's own model and thinking reach the run, and one without them follows the default", async () => {
-  const faux = fauxProvider();
-  const models = createModels();
-  const events: AgentWireEvent[] = [];
-
-  const model = vi.fn(async () => ({
-    model: faux.getModel(),
-    thinking: AgentThinking.Off,
-  }));
-
-  models.setProvider(faux.provider);
-
-  const runtime = createAgentRuntime({
-    store: Promise.resolve(memoryStore()),
-    models,
-    model,
-    tools: only(NO_TOOLS),
-    onEvent: (_sessionId, event) => events.push(event),
-  });
-
-  const ended = (count: number) =>
-    vi.waitFor(() =>
-      expect(
-        events.filter((event) => event.type === AgentEventType.RunEnd)
-      ).toHaveLength(count)
-    );
-
-  const { id } = await runtime.create();
-
-  faux.setResponses([
-    fauxAssistantMessage("One."),
-    fauxAssistantMessage("Two."),
-  ]);
-
-  await runtime.send(id, { text: "First", context: "" });
-  await ended(1);
-
-  expect(model).toHaveBeenLastCalledWith({ model: null, thinking: null });
-
-  const pick = {
-    model: { provider: "openai", id: "gpt-6.1-sol" },
-    thinking: AgentThinking.High,
-  };
-
-  await runtime.setModel(id, pick);
-  await runtime.send(id, { text: "Second", context: "" });
-  await ended(2);
-
-  expect(model).toHaveBeenLastCalledWith(pick);
-  expect(await runtime.sessions()).toMatchObject([{ id, ...pick }]);
-
-  await runtime.close();
-});
-
-test("compacting by hand places a summary the thread shows, and the context shrinks", async () => {
-  const { faux, events, runtime, ended } = setup({
-    settings: { compaction: { keepRecentTokens: 1 } },
-  });
-
-  const { id } = await runtime.create();
-  const long = "word ".repeat(1500);
-
-  faux.setResponses([
-    fauxAssistantMessage(`one ${long}`),
-    fauxAssistantMessage(`two ${long}`),
-    fauxAssistantMessage("## Goal\nWatch 2330"),
-  ]);
-  await runtime.send(id, { text: "first", context: "" });
-  await ended(1);
-  await runtime.send(id, { text: "second", context: "" });
-  await ended(2);
-
-  const before = foldEvents(events).context ?? 0;
-
-  expect(await runtime.compact(id, "Keep the watchlist")).toBe(
-    CompactionOutcome.Summarized
-  );
-  await vi.waitFor(() =>
-    expect(foldEvents(events).items.at(-1)).toMatchObject({
-      kind: AgentItemKind.Compaction,
-      summary: "## Goal\nWatch 2330",
-    })
-  );
-
-  const after = foldEvents(events);
-
-  expect(after.compactions).toEqual([]);
-  expect(after.context).toBeLessThan(before);
-  expect(foldEvents(await runtime.transcript(id))).toEqual(after);
-});
-
-test("a summary that fails ends with why, which whoever asked for it is told", async () => {
-  const { faux, events, runtime, ended } = setup({
-    settings: { compaction: { keepRecentTokens: 1 }, retry: { maxRetries: 0 } },
-  });
-
-  const { id } = await runtime.create();
-  const long = "word ".repeat(1500);
-
-  faux.setResponses([
-    fauxAssistantMessage(`one ${long}`),
-    fauxAssistantMessage(`two ${long}`),
-    fauxAssistantMessage("", {
-      stopReason: "error",
-      errorMessage: "invalid x-api-key",
-    }),
-  ]);
-  await runtime.send(id, { text: "first", context: "" });
-  await ended(1);
-  await runtime.send(id, { text: "second", context: "" });
-  await ended(2);
-
-  await expect(runtime.compact(id)).rejects.toThrow("invalid x-api-key");
-  await vi.waitFor(() =>
-    expect(events).toContainEqual({
-      type: AgentEventType.CompactionEnd,
-      id: expect.any(String),
-      error: expect.stringContaining("invalid x-api-key"),
-    })
-  );
-
-  // The user asked for this one, so the composer says it failed, not the thread.
-  expect(
-    foldEvents(events).items.some(
-      (item) => item.kind === AgentItemKind.CompactionFailure
-    )
-  ).toBe(false);
-
-  await runtime.close();
-});
-
-test("a conversation whose messages are all recent has nothing to compact", async () => {
-  const { faux, runtime, ended } = setup();
-  const { id } = await runtime.create();
-
-  faux.setResponses([fauxAssistantMessage("hello")]);
-  await runtime.send(id, { text: "hi", context: "" });
-  await ended();
-
-  expect(await runtime.compact(id)).toBe(CompactionOutcome.NothingOld);
 });

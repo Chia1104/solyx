@@ -4,10 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
 
 import { Market } from "@solyx/core/market";
-import { openAgentStore } from "@solyx/db/agent";
 import { openMemory } from "@solyx/db/memory";
 import { openNews } from "@solyx/db/news";
 import { openResearch } from "@solyx/db/research";
@@ -91,7 +92,9 @@ async function computer(name: string) {
     join(folders.dataDir, "research.sqlite"),
     join(MIGRATIONS, "research")
   ).close();
-  await openAgentStore(join(folders.dataDir, "agent.sqlite"));
+  await (
+    await openNodeSqliteStorage(join(folders.dataDir, "conversations.sqlite"))
+  ).close(BACKGROUND_CONTEXT);
 
   return { folders, opened, user };
 }

@@ -1,9 +1,5 @@
 import { defineExtension } from "@earendil-works/pi-durable";
-import type {
-  ConversationId,
-  Extension,
-  ToolExecutionApi,
-} from "@earendil-works/pi-durable";
+import type { Extension, ToolExecutionApi } from "@earendil-works/pi-durable";
 import { median, takeRight } from "es-toolkit";
 import * as z from "zod";
 
@@ -106,7 +102,7 @@ export interface ResearchOptions {
    * Everything a conversation's tools returned and its user wrote, which a new quote must be the
    * words of; without it no quote is checked.
    */
-  read?: (conversationId: ConversationId) => Promise<string[]>;
+  read?: (api: ToolExecutionApi) => Promise<string[]>;
   /** @default () => new Date() */
   now?: () => Date;
 }
@@ -816,7 +812,7 @@ export function createResearch(options: ResearchOptions): Extension {
 
     if (fresh.length === 0) return [];
 
-    const unfound = quoteChecker(await options.read(api.conversationId));
+    const unfound = quoteChecker(await options.read(api));
 
     return fresh.flatMap((each) => {
       const line = unfound(each.quote);
