@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ReactNode } from "react";
 
 import type {
@@ -73,6 +74,7 @@ import {
 import { ActivityMark } from "./agent-activity.tsx";
 import { callCards } from "./agent-turns.ts";
 import { MagiPanel } from "./magi-panel.tsx";
+import { MagiVoting } from "./magi-voting.tsx";
 
 /** Shorter than the overview's, since the pane is narrower and the reply follows. */
 const SECTOR_MAP_HEIGHT = 240;
@@ -147,12 +149,15 @@ export function Subject({ tool }: { tool: Pick<ToolItem, "args"> }) {
  */
 export function toolLabel(
   t: TFunction,
-  tool: Pick<ToolItem, "toolName" | "status">
+  tool: Pick<ToolItem, "toolName" | "status" | "children">
 ) {
   const live =
     tool.status === "drafting" ||
     tool.status === "running" ||
     tool.status === "awaiting_reply";
+
+  // Only what goes to the MAGI is handed to sub-agents.
+  if (live && tool.children?.length) return t("magi.held");
 
   if (!isEnumValue(AgentToolName, tool.toolName)) {
     return live
@@ -652,7 +657,7 @@ function CallRow({
   tool,
   auto,
 }: {
-  tool: Pick<ToolItem, "toolName" | "status" | "args">;
+  tool: Pick<ToolItem, "toolName" | "status" | "args" | "children">;
   auto: boolean;
 }) {
   const { t } = useTranslation();
@@ -706,7 +711,11 @@ export function AgentToolCall({
   sessionId: string;
   tool: ToolItem;
 }) {
-  const { proposal, forecast, sectors } = callCards(tool);
+  const { vote, proposal, forecast, sectors } = callCards(tool);
+  const [watched, setWatched] = useState(vote);
+
+  // The vote as it was last watched, which stays the board's until the forecast that keeps it is read.
+  if (vote && !watched) setWatched(vote);
 
   return (
     <div data-activity className="flex flex-col gap-1.5">
@@ -725,10 +734,15 @@ export function AgentToolCall({
           question={question}
         />
       ))}
+      {vote ? <MagiVoting vote={vote} /> : null}
       {proposal?.proposalId ? <ProposalCard id={proposal.proposalId} /> : null}
       {proposal?.council ? <MagiPanel council={proposal.council} /> : null}
       {forecast?.forecastId ? (
-        <ForecastCard symbol={forecast.symbol} id={forecast.forecastId} />
+        <ForecastCard
+          symbol={forecast.symbol}
+          id={forecast.forecastId}
+          fallback={watched ? <MagiVoting vote={watched} /> : null}
+        />
       ) : null}
       {sectors ? (
         <SectorMap

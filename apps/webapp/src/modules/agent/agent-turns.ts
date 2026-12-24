@@ -1,4 +1,5 @@
 import type {
+  ChildSession,
   CompactionItem,
   MessageItem,
   RunNoticeItem,
@@ -14,9 +15,42 @@ import {
   runAnalysisDetailsSchema,
   submitForecastDetailsSchema,
 } from "@solyx/agent/wire";
+import { forecastDraftSchema } from "@solyx/core/forecast";
+
+/** A vote the MAGI are holding on what a call would propose or keep. */
+export interface HeldVote {
+  /** The sessions the units answer in, each keyed by its unit. */
+  units: readonly ChildSession[];
+  /** What a forecast's scenarios are called, each a motion of its own; none for an order, which is one. */
+  scenarios?: string[];
+}
+
+const scenariosSchema = forecastDraftSchema.pick({ scenarios: true });
+
+/** The vote a running call waits on, once its units are asked; its result holds the vote after that. */
+function heldVote(tool: ToolItem): HeldVote | undefined {
+  if (tool.status !== "running" || !tool.children?.length) return undefined;
+
+  if (tool.toolName === AgentToolName.ProposeOrder) {
+    return { units: tool.children };
+  }
+
+  const asked =
+    tool.toolName === AgentToolName.SubmitForecast
+      ? scenariosSchema.safeParse(tool.args).data
+      : undefined;
+
+  return (
+    asked && {
+      units: tool.children,
+      scenarios: asked.scenarios.map(({ label }) => label),
+    }
+  );
+}
 
 /** What a call holds for the user to act on or read: its proposal, vote, forecast, map or backtests. */
 export function callCards(tool: ToolItem) {
+  const vote = heldVote(tool);
   const ok = tool.status === "ok";
 
   const proposal =
@@ -42,7 +76,7 @@ export function callCards(tool: ToolItem) {
       ? runAnalysisDetailsSchema.safeParse(tool.details).data?.backtests
       : undefined;
 
-  return { proposal, forecast, sectors, backtests };
+  return { vote, proposal, forecast, sectors, backtests };
 }
 
 /** Whether the call, or a call its script made, waits for the user to allow it. */
@@ -56,9 +90,10 @@ export const waitsOnUser = (tool: ToolItem) =>
 function holdsCard(tool: ToolItem) {
   if (waitsOnUser(tool)) return true;
 
-  const { proposal, forecast, sectors, backtests } = callCards(tool);
+  const { vote, proposal, forecast, sectors, backtests } = callCards(tool);
 
   return Boolean(
+    vote ||
     proposal?.proposalId ||
     proposal?.council ||
     forecast?.forecastId ||

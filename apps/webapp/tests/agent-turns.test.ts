@@ -8,6 +8,7 @@ import { expect, test } from "vite-plus/test";
 import {
   StepKind,
   WorkKind,
+  callCards,
   currentStep,
   stepCount,
   threadTurns,
@@ -92,6 +93,37 @@ test("a call that waits on the user or made a proposal stays in view", () => {
 
   expect(turn?.cards.map((tool) => tool.toolCallId)).toEqual(["c1", "c2"]);
   expect(turn?.work).toHaveLength(1);
+});
+
+test("a vote stays in view from when its units are asked, and a call that ended without one is work", () => {
+  const children = [{ key: "melchior", sessionId: "7", agent: "magi" }];
+
+  const scenario = (label: string) => ({
+    label,
+    probability: 50,
+    low: null,
+    high: null,
+    path: [{ session: 1, price: 1000 }],
+  });
+
+  const [turn] = threadTurns([
+    user("u1"),
+    call("c0", { toolName: "propose_order", status: "running" }),
+    call("c1", { toolName: "propose_order", status: "running", children }),
+    call("c2", {
+      toolName: "submit_forecast",
+      status: "running",
+      args: { scenarios: [scenario("Down"), scenario("Up")] },
+      children,
+    }),
+    call("c3", { toolName: "propose_order", status: "aborted", children }),
+  ]);
+
+  expect(turn?.cards.map((tool) => callCards(tool).vote)).toEqual([
+    { units: children },
+    { units: children, scenarios: ["Down", "Up"] },
+  ]);
+  expect(turn?.work).toHaveLength(2);
 });
 
 test("the step a turn is on: a waiting call first, else what the reply streams", () => {

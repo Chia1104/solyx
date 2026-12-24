@@ -7,16 +7,18 @@ import type {
   Schema,
 } from "@chia1104/motoko-core";
 import { mapValues } from "es-toolkit";
-import * as z from "zod";
+import type * as z from "zod";
 
 import type { BrokerMode } from "@solyx/core/broker";
 import {
   CouncilOutcome,
   MagiUnit,
   MagiVote,
+  ballotSchema,
   councilOutcome,
   resolveCouncil,
   resolveCouncils,
+  scenarioBallotSchema,
 } from "@solyx/core/council";
 import type { Council, UnitVote } from "@solyx/core/council";
 import type { Forecast, ForecastDraft } from "@solyx/core/forecast";
@@ -87,29 +89,6 @@ const SCENARIO_JUDGING: Record<MagiUnit, string> = {
   [MagiUnit.Casper]:
     "Approve the scenario the mood and the story are carrying the price towards, or the one a turning mood points to before others see it. Reject one that fights what the market plainly wants, or that is wanted only because the price has already run.",
 };
-
-const reasonSchema = (length: number) =>
-  z
-    .string()
-    .trim()
-    .min(1)
-    // Cut rather than refused, since a reason run long says nothing against the vote.
-    .transform((reason) => reason.slice(0, length));
-
-const ballotSchema = z.object({
-  vote: z.enum(MagiVote),
-  reason: reasonSchema(600),
-});
-
-const scenarioBallotSchema = z.object({
-  votes: z.array(
-    z.object({
-      motion: z.number().int().describe("The motion's number"),
-      vote: z.enum(MagiVote),
-      reason: reasonSchema(300),
-    })
-  ),
-});
 
 /** The units as sub-agents for one kind of motion, each answering with a ballot of `output`. */
 const unitAgents = (

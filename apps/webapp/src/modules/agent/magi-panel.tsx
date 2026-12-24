@@ -3,14 +3,12 @@ import type { ReactNode } from "react";
 import { cn } from "@heroui/react";
 import { useTranslation } from "react-i18next";
 
-import {
-  CouncilOutcome,
-  MagiUnit,
-  MagiVote,
-  councilOutcome,
-} from "@solyx/core/council";
-import type { Council, UnitVote } from "@solyx/core/council";
+import { CouncilOutcome, MagiUnit, MagiVote } from "@solyx/core/council";
+import type { Council } from "@solyx/core/council";
 import type { ForecastScenario } from "@solyx/core/forecast";
+
+import { votedMotion } from "./magi-vote.ts";
+import type { CastVote, Motion } from "./magi-vote.ts";
 
 // The units keep their own names in every language.
 const UNIT_NAME: Record<MagiUnit, string> = {
@@ -31,10 +29,15 @@ const OUTCOME_FILL: Record<CouncilOutcome, string> = {
   [CouncilOutcome.Undecided]: "border border-dashed border-border text-muted",
 };
 
-/** What was put to the units, and how they voted on it. */
-interface Motion {
-  subject: string;
-  council: Council;
+/** Says that a unit, or the vote, is still out, with the light that passes over what goes on. */
+function Deliberating({ className }: { className?: string }) {
+  const { t } = useTranslation();
+
+  return (
+    <span className={cn("shimmer whitespace-nowrap", className)}>
+      {t("magi.deliberating")}
+    </span>
+  );
 }
 
 function UnitName({ unit }: { unit: MagiUnit }) {
@@ -59,12 +62,12 @@ function VoteMark({ vote }: { vote: MagiVote | null }) {
   );
 }
 
-/** A motion's votes for and against. */
-function Count({ council }: { council: Council }) {
+/** A motion's votes for and against, of those that are in. */
+function Count({ motion }: { motion: Motion }) {
   const { t } = useTranslation();
 
   const count = (cast: MagiVote) =>
-    council.votes.filter(({ vote }) => vote === cast).length;
+    motion.votes.filter(({ vote }) => vote === cast).length;
 
   return (
     <span className="text-xs text-muted tabular-nums">
@@ -76,16 +79,16 @@ function Count({ council }: { council: Council }) {
   );
 }
 
-/** How a motion came out, with its votes for and against. */
-function Tally({ council }: { council: Council }) {
+/** How a motion came out, or that it has yet to, with its votes for and against. */
+function Tally({ motion }: { motion: Motion }) {
   const { t } = useTranslation();
 
   return (
     <>
       <span className="font-medium">
-        {t(`magi.${councilOutcome(council)}`)}
+        {t(`magi.${motion.outcome ?? "deliberating"}`)}
       </span>
-      <Count council={council} />
+      <Count motion={motion} />
     </>
   );
 }
@@ -117,7 +120,7 @@ const UNIT_PLACE: Record<
   },
 };
 
-/** A unit's cell, filled by its vote on each motion in the motions' order. */
+/** A unit's cell, filled by its vote on each motion in the motions' order once its ballot is in. */
 function Cell({
   unit,
   motions,
@@ -128,6 +131,11 @@ function Cell({
   const { t } = useTranslation();
   const place = UNIT_PLACE[unit];
   const numbered = motions.length > 1;
+
+  // A unit votes on every motion in one ballot.
+  const voted = motions.every(({ votes }) =>
+    votes.some((cast) => cast.unit === unit)
+  );
 
   return (
     <div
@@ -143,15 +151,19 @@ function Cell({
           "@container m-0.5 flex min-h-0 flex-1 flex-col gap-0.5 self-stretch overflow-clip [corner-shape:bevel]",
           place.votes
         )}>
-        {motions.map(({ subject, council }, index) => {
-          const vote =
-            council.votes.find((cast) => cast.unit === unit)?.vote ?? null;
+        {voted ? null : (
+          <span className="flex min-h-0 flex-1 items-center justify-center px-1.5 font-mincho text-[clamp(0.6875rem,14cqw,1rem)] font-bold">
+            <Deliberating />
+          </span>
+        )}
+        {(voted ? motions : []).map(({ subject, votes }, index) => {
+          const vote = votes.find((cast) => cast.unit === unit)?.vote ?? null;
 
           return (
             <span
               key={subject}
               className={cn(
-                "flex min-h-0 flex-1 items-center gap-1 px-1.5 font-mincho font-bold whitespace-nowrap",
+                "flex min-h-0 flex-1 animate-[fade-in_240ms_var(--ease-out-quint)] items-center gap-1 px-1.5 font-mincho font-bold whitespace-nowrap",
                 numbered
                   ? "text-xs"
                   : "justify-center text-[clamp(0.8125rem,17cqw,1.125rem)]",
@@ -174,14 +186,22 @@ function Cell({
 
 /** How a motion came out, stamped as its votes are. */
 function Stamp({
-  council,
+  outcome,
   className,
 }: {
-  council: Council;
+  outcome: CouncilOutcome | undefined;
   className: string;
 }) {
   const { t } = useTranslation();
-  const outcome = councilOutcome(council);
+
+  if (!outcome) {
+    // Nothing is stamped yet, so it takes none of a stamp's padding.
+    return (
+      <Deliberating
+        className={cn("font-mincho font-bold", className, "px-0")}
+      />
+    );
+  }
 
   return (
     <span
@@ -252,21 +272,23 @@ function Board({ motions }: { motions: readonly Motion[] }) {
         title={t("magi.resolution")}
         className="right-0 items-end text-right">
         <ol className="flex flex-col items-end gap-px text-[0.6875rem]/3.5">
-          {motions.map(({ subject, council }, index) =>
+          {motions.map((motion, index) =>
             numbered ? (
-              <li key={subject} className="flex items-center gap-0.5">
+              <li key={motion.subject} className="flex items-center gap-0.5">
                 <span className="font-mono text-[0.625rem]/3.5">
                   {index + 1}
                 </span>
-                <Stamp council={council} className="px-0.5" />
+                <Stamp outcome={motion.outcome} className="px-0.5" />
               </li>
             ) : (
-              <li key={subject} className="flex flex-col items-end gap-1">
+              <li
+                key={motion.subject}
+                className="flex flex-col items-end gap-1">
                 <Stamp
-                  council={council}
+                  outcome={motion.outcome}
                   className="px-1.5 text-[clamp(0.6875rem,17cqw,1rem)]/6"
                 />
-                <Count council={council} />
+                <Count motion={motion} />
               </li>
             )
           )}
@@ -286,78 +308,74 @@ function Board({ motions }: { motions: readonly Motion[] }) {
   );
 }
 
-function Unit({ vote }: { vote: UnitVote }) {
+function Unit({ unit, vote }: { unit: MagiUnit; vote: CastVote | undefined }) {
   const { t } = useTranslation();
 
   return (
     <li className="flex flex-col gap-0.5">
       <div className="flex items-center gap-2">
-        <UnitName unit={vote.unit} />
-        <span className="text-xs text-muted">
-          {t(`magi.personas.${vote.unit}`)}
-        </span>
+        <UnitName unit={unit} />
+        <span className="text-xs text-muted">{t(`magi.personas.${unit}`)}</span>
         <span className="ml-auto flex">
-          <VoteMark vote={vote.vote} />
+          {vote ? (
+            <VoteMark vote={vote.vote} />
+          ) : (
+            <Deliberating className="py-0.5 text-xs text-muted" />
+          )}
         </span>
       </div>
-      <p className="text-xs text-muted">{vote.reason}</p>
+      {vote?.reason ? (
+        <p className="text-xs text-muted">{vote.reason}</p>
+      ) : null}
     </li>
   );
 }
 
-/** A motion's three votes on the board, over each unit's reason. */
-export function MagiPanel({ council }: { council: Council }) {
+/** One motion's three votes on the board, over each unit's reason. */
+export function OrderVote({ motion }: { motion: Motion }) {
   const { t } = useTranslation();
 
   return (
     <section
       aria-label={t("magi.title")}
       className="flex max-w-md flex-col gap-2.5 text-sm">
-      <Board motions={[{ subject: t("magi.order"), council }]} />
-      <p className="sr-only">
-        <Tally council={council} />
+      <Board motions={[motion]} />
+      <p aria-live="polite" className="sr-only">
+        <Tally motion={motion} />
       </p>
       <ul className="flex flex-col gap-2">
-        {council.votes.map((vote) => (
-          <Unit key={vote.unit} vote={vote} />
+        {Object.values(MagiUnit).map((unit) => (
+          <Unit
+            key={unit}
+            unit={unit}
+            vote={motion.votes.find((vote) => vote.unit === unit)}
+          />
         ))}
       </ul>
     </section>
   );
 }
 
-/** The vote on each of a forecast's scenarios, each a motion of its own, with every unit's reason. */
-export function MagiScenarios({
-  scenarios,
-  motions,
-}: {
-  scenarios: readonly ForecastScenario[];
-  /** In the scenarios' order. */
-  motions: readonly Council[];
-}) {
+/** The vote on each of a forecast's scenarios, each a motion of its own, with the reason of every unit that voted. */
+export function ScenarioVotes({ motions }: { motions: readonly Motion[] }) {
   const { t } = useTranslation();
-
-  const docket = motions.map((council, index) => ({
-    subject: scenarios[index]?.label ?? String(index + 1),
-    council,
-  }));
 
   return (
     <section
       aria-label={t("magi.title")}
       className="@container flex flex-col gap-2.5 text-sm">
       <p className="text-xs text-muted">{t("magi.question")}</p>
-      <Board motions={docket} />
+      <Board motions={motions} />
       <ol className="flex flex-col gap-2.5">
-        {docket.map(({ subject, council }, index) => (
-          <li key={subject} className="flex flex-col gap-1">
-            <div className="flex items-baseline gap-2">
+        {motions.map((motion, index) => (
+          <li key={motion.subject} className="flex flex-col gap-1">
+            <div aria-live="polite" className="flex items-baseline gap-2">
               <span className="font-mono text-[0.6875rem]">{index + 1}</span>
-              <span className="min-w-0 truncate">{subject}</span>
-              <Tally council={council} />
+              <span className="min-w-0 truncate">{motion.subject}</span>
+              <Tally motion={motion} />
             </div>
             <ul className="flex flex-col gap-1 border-l border-separator pl-2.5">
-              {council.votes.map((vote) => (
+              {motion.votes.map((vote) => (
                 <li
                   key={vote.unit}
                   className="flex flex-col gap-x-2 gap-y-0.5 @sm:grid @sm:grid-cols-[7.5rem_auto_minmax(0,1fr)] @sm:items-baseline">
@@ -374,5 +392,30 @@ export function MagiScenarios({
         ))}
       </ol>
     </section>
+  );
+}
+
+/** How the units voted on an order. */
+export function MagiPanel({ council }: { council: Council }) {
+  const { t } = useTranslation();
+
+  return <OrderVote motion={votedMotion(t("magi.order"), council)} />;
+}
+
+/** How the units voted on a kept forecast's scenarios. */
+export function MagiScenarios({
+  scenarios,
+  motions,
+}: {
+  scenarios: readonly ForecastScenario[];
+  /** In the scenarios' order. */
+  motions: readonly Council[];
+}) {
+  return (
+    <ScenarioVotes
+      motions={motions.map((council, index) =>
+        votedMotion(scenarios[index]?.label ?? String(index + 1), council)
+      )}
+    />
   );
 }
