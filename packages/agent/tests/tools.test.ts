@@ -1,5 +1,4 @@
 import type { ToolItem } from "@chia1104/motoko-wire";
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import {
   contentText,
   fauxAssistantMessage,
@@ -7,10 +6,7 @@ import {
 } from "@earendil-works/pi-ai";
 import type { FauxResponseFactory, ToolCall } from "@earendil-works/pi-ai";
 import { section } from "@earendil-works/pi-durable";
-import type {
-  ToolExecutionApi,
-  ToolRegistration,
-} from "@earendil-works/pi-durable";
+import { omit } from "es-toolkit";
 import { expect, test, vi } from "vite-plus/test";
 
 import { BrokerMode, BrokerOrderStatus } from "@solyx/core/broker";
@@ -53,7 +49,7 @@ import { HOUR_MS } from "@solyx/utils/date";
 import { SkillSource } from "../src/skill-source.ts";
 import {
   createProposeOrder,
-  createTradingExtension,
+  createTrading,
   describeProposal,
 } from "../src/tools.ts";
 import type { TradingToolPorts } from "../src/tools.ts";
@@ -62,9 +58,10 @@ import { AgentToolName } from "../src/wire.ts";
 import { agentFixture } from "./fixtures/agent.ts";
 import { runDelegate } from "./fixtures/delegate.ts";
 import { LINKS } from "./fixtures/links.ts";
+import { callTool } from "./fixtures/tool.ts";
+import type { ToolArguments } from "./fixtures/tool.ts";
 
 /** What pi hands a tool after checking it against the JSON Schema. */
-type ToolArguments = Parameters<ToolRegistration["execute"]>[0];
 
 // 2026-09-30 10:00 in Taipei, during the regular session.
 const NOW = new Date("2026-09-30T02:00:00Z");
@@ -202,19 +199,10 @@ function setup(candles: Candle[] = dailyBars(80)) {
     now: () => NOW,
   };
 
-  const tools = createTradingExtension(ports).tools ?? [];
+  const { tools } = createTrading(ports);
 
-  const run = async (name: AgentToolName, params: ToolArguments) => {
-    const tool = tools.find((candidate) => candidate.name === name);
-
-    if (!tool) throw new Error(`No tool ${name}`);
-
-    // SAFETY: only propose_order and get_news use their call's api, and both run through a Harness below.
-    const api = {} as ToolExecutionApi;
-    const result = await tool.execute(params, api, BACKGROUND_CONTEXT);
-
-    return { text: contentText(result.output ?? []), details: result.details };
-  };
+  const run = (name: AgentToolName, params: ToolArguments) =>
+    callTool(tools, name, params);
 
   return {
     run,
@@ -288,10 +276,12 @@ function sentiment(relevance: number, positive: number): SentimentScore {
 
 /** The agent on the trading tools, answering as `faux` scripts it. */
 function agentOn(ports: TradingToolPorts) {
+  const trading = createTrading(ports);
+
   const fixture = agentFixture({
-    delegates: [createProposeOrder({ desk: ports.desk })],
-    tools: async () => ({
-      offered: [createTradingExtension(ports)],
+    tools: [...trading.tools, createProposeOrder({ desk: ports.desk })],
+    extensions: async () => ({
+      offered: [trading.extension],
       deferred: [],
     }),
   });
@@ -447,7 +437,7 @@ test("a limit order needs its price", async () => {
 
   await expect(
     run(AgentToolName.CheckOrder, {
-      order: { ...order, limitPrice: undefined },
+      order: omit(order, ["limitPrice"]),
     })
   ).rejects.toThrow("limitPrice");
   expect(desk.check).not.toHaveBeenCalled();
@@ -998,14 +988,15 @@ test("a proposal refused for its arguments does not take the reply's one, and an
 
 test("a script reaches no tool that proposes", async () => {
   const { ports } = setup();
+  const trading = createTrading(ports);
   let callable: string[] = [];
   let offered: string[] = [];
 
   const { faux, runtime, ended } = agentFixture({
-    delegates: [createProposeOrder({ desk: ports.desk })],
-    tools: async () => ({
+    tools: [...trading.tools, createProposeOrder({ desk: ports.desk })],
+    extensions: async () => ({
       offered: [
-        createTradingExtension(ports),
+        trading.extension,
         {
           name: "seen",
           sections: [
