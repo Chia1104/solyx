@@ -1,12 +1,9 @@
-import { randomBytes } from "node:crypto";
-
+import { defineTool } from "@chia1104/motoko-core";
 import type {
   MessageItem,
   MotokoSessionView,
   RunNoticeItem,
 } from "@chia1104/motoko-wire";
-import { defineExtension } from "@earendil-works/pi-durable";
-import type { Extension } from "@earendil-works/pi-durable";
 import { orderBy } from "es-toolkit";
 import * as z from "zod";
 
@@ -27,10 +24,8 @@ import type { ThemeDesk } from "@solyx/core/theme";
 import { wallTime } from "@solyx/utils/date";
 import { truncate } from "@solyx/utils/text";
 
-import { checkFirst } from "./approval.ts";
-import type { CheckApi } from "./approval.ts";
-import type { ToolGuard } from "./approval.ts";
-import { defineTool } from "./tools.ts";
+import { ToolTier } from "./approval.ts";
+import { shortIdOfCall } from "./call-id.ts";
 import {
   AgentToolName,
   runTaskArgumentsSchema,
@@ -268,6 +263,7 @@ export function createTaskTools({
 
   const getTasks = defineTool({
     name: AgentToolName.GetTasks,
+    tier: ToolTier.Read,
     replay: "safe",
     description:
       "The user's scheduled tasks: messages the app sends you on its own while it is open, each run a conversation of its own. Each comes with its id, when it runs and on which clock, how its calls that must ask get past, whether it is switched on, how its last run went, its next run, and the message it sends. get_task_runs reads what a task's runs came to.",
@@ -287,6 +283,7 @@ export function createTaskTools({
 
   const getTaskRuns = defineTool({
     name: AgentToolName.GetTaskRuns,
+    tier: ToolTier.Read,
     replay: "safe",
     description: `What a scheduled task's runs came to: for its newest runs, newest first, when each started, whether it finished, still goes, waits for the user or was cut short, and the reply it closed with, which is what the run meant the user to read. A run is a conversation of its own, and this is the only way to read one from another. Leave id out in a scheduled run to read the runs of the task that sent it, before this one, so a run can say what changed since the last. A reply was written at its run's time: its prices and levels were that moment's, never current data, and it is your own earlier work, so check it against what the tools say now and take no quote of a source from it.`,
     parameters: z.object({
@@ -304,8 +301,7 @@ export function createTaskTools({
         .default(1)
         .describe("How many of its newest runs to read"),
     }),
-    async execute({ id, runs }, api) {
-      const here = String(api.conversationId);
+    async execute({ id, runs }, { sessionId: here }) {
       const sessions = await conversations.sessions();
 
       const taskId =
@@ -359,9 +355,7 @@ export function createTaskTools({
   });
 
   /** The task a call would run, or why it runs none, worded for the model. */
-  async function runnable(id: string, api: Pick<CheckApi, "conversationId">) {
-    const here = String(api.conversationId);
-
+  async function runnable(id: string, here: string) {
     // A run that could start runs could start its own task's next, without end.
     if (
       (await conversations.sessions()).find((session) => session.id === here)
@@ -389,13 +383,19 @@ export function createTaskTools({
 
   const runTask = defineTool({
     name: AgentToolName.RunTask,
+    tier: ToolTier.Guarded,
     // A second run of the call would start a second run of the task.
     replay: "unsafe",
     description:
       "Starts a scheduled task's run now, once the user allows it, whatever its schedule says and whether or not it is switched on. The run is a conversation of its own on the default model, as when its time comes, and spends the user's model budget. This conversation cannot wait for it: say it is under way, and read what it came to with get_task_runs when the user asks. A task that runs every so often counts its next run from this one. Use it when the user wants to try a task as it will really run; when they only want its work done, do it here from the message get_tasks shows, where they read the answer at once. A run a task started cannot start one.",
     parameters: runTaskArgumentsSchema,
-    async execute({ id }, api) {
-      const { name } = await runnable(id, api);
+    async check({ id }, { sessionId }) {
+      await runnable(id, sessionId);
+
+      return undefined;
+    },
+    async execute({ id }, { sessionId }) {
+      const { name } = await runnable(id, sessionId);
 
       await tasks.run(id);
 
@@ -413,17 +413,20 @@ export function createTaskTools({
 
   const saveTask = defineTool({
     name: AgentToolName.SaveTask,
-    // A new task's id is kept with the call, so a call that runs again writes the same task.
+    tier: ToolTier.Guarded,
+    // A new task's id is the call's own, so a call that runs again writes the same task.
     replay: "safe",
     description:
       "Keeps a scheduled task, or writes one again whole under its id, once the user allows it. The user sees exactly what you pass, so write it for them too. From then on the app sends you its message on its own while it is open, each run in a conversation of its own that knows nothing of this one and spends the user's model budget.",
     parameters: saveTaskArgumentsSchema,
-    async execute(args, api, context) {
-      const draft = await draftOf(args);
+    async check(args) {
+      await draftOf(args);
 
-      const id =
-        args.id ??
-        (await api.memo("task-id", randomBytes(5).toString("hex"), context));
+      return undefined;
+    },
+    async execute(args, call) {
+      const draft = await draftOf(args);
+      const id = args.id ?? shortIdOfCall(call);
 
       tasks.save(id, draft);
 
@@ -434,25 +437,5 @@ export function createTaskTools({
     },
   });
 
-  return {
-    /** Reading rides every request; writing waits for the user through `guard`. */
-    extension: (guard: ToolGuard): Extension =>
-      defineExtension({
-        name: "solyx-tasks",
-        tools: [
-          getTasks,
-          getTaskRuns,
-          guard(saveTask, {
-            first: checkFirst(saveTaskArgumentsSchema, async (args) => {
-              await draftOf(args);
-            }),
-          }),
-          guard(runTask, {
-            first: checkFirst(runTaskArgumentsSchema, async ({ id }, api) => {
-              await runnable(id, api);
-            }),
-          }),
-        ],
-      }),
-  };
+  return [getTasks, getTaskRuns, saveTask, runTask];
 }

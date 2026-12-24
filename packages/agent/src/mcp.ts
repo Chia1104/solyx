@@ -1,6 +1,6 @@
+import type { AppExtension } from "@chia1104/motoko-pi";
 import { defineExtension, section } from "@earendil-works/pi-durable";
 import type {
-  Extension,
   ToolNamespace,
   ToolRegistration,
 } from "@earendil-works/pi-durable";
@@ -40,7 +40,7 @@ import { errorMessage } from "@solyx/utils/error";
 import { parseJson } from "@solyx/utils/json";
 import { firstLine } from "@solyx/utils/text";
 
-import type { ToolGuard, UnaskedGuard } from "./approval.ts";
+import { ToolTier } from "./approval.ts";
 import {
   McpServerState,
   McpToolPolicy,
@@ -98,10 +98,6 @@ export interface McpSignInOptions {
 export interface McpToolOptions {
   /** Saved policies by `mcpToolKey`; a tool without one is asked about. */
   policies: Readonly<Record<string, McpToolPolicy>>;
-  /** Makes each call of a tool whose policy asks wait for the user to allow it. */
-  guard: ToolGuard;
-  /** Lets each call of a tool whose policy lets it run do so, unless its run asks every call. */
-  unasked: UnaskedGuard;
 }
 
 interface Connection {
@@ -120,12 +116,12 @@ const mcpArgumentsSchema = z.record(z.string(), z.json());
 /** The servers' tools as the agent's extensions. */
 export interface McpExtensions {
   /** `tool_search` and the list of servers, offered in every request. */
-  search: Extension;
+  search: AppExtension;
   /**
    * Every server's tools, offered once `tool_search` loads them; a script calls them unloaded,
    * each server's as the namespace it finds them in.
    */
-  tools: Extension;
+  tools: AppExtension;
 }
 
 /** A connected server as the prompt lists it. */
@@ -608,9 +604,9 @@ export function createMcpHub(options: McpHubOptions) {
      * off by the app exiting runs again only for a tool that may run without asking, which its
      * server marks read-only.
      */
-    extensions({ policies, guard, unasked }: McpToolOptions): McpExtensions {
+    extensions({ policies }: McpToolOptions): McpExtensions {
       const tools: ToolRegistration[] = [];
-      const names = new Set<string>();
+      const tiers = new Map<string, ToolTier>();
       const servers: ListedServer[] = [];
 
       for (const [server, connection] of connections) {
@@ -640,14 +636,14 @@ export function createMcpHub(options: McpHubOptions) {
 
           const name = toolName(server, tool.name);
 
-          if (policy === McpToolPolicy.Off || names.has(name)) continue;
-
-          names.add(name);
+          if (policy === McpToolPolicy.Off || tiers.has(name)) continue;
 
           const { outputSchema } = tool;
           const asks = policy === McpToolPolicy.Ask;
 
-          const registration: ToolRegistration = {
+          tiers.set(name, asks ? ToolTier.Guarded : ToolTier.Unasked);
+
+          tools.push({
             name,
             namespace,
             description: `${tool.description ?? tool.title ?? tool.name}\n(A tool from the ${server} MCP server.)`,
@@ -660,6 +656,8 @@ export function createMcpHub(options: McpHubOptions) {
             // What a script's call resolves to, where the server declares it.
             ...(outputSchema && { structuredOutputSchema: outputSchema }),
             replay: asks ? "unsafe" : "safe",
+            // Kept from the model until `tool_search` loads it.
+            deferred: true,
             // MCP tools are the only ones a script may call.
             callers: ["model", "tools"],
             async execute(params, _api, context) {
@@ -690,10 +688,7 @@ export function createMcpHub(options: McpHubOptions) {
                 isError: result.isError === true,
               };
             },
-          };
-
-          // Guarding the tool itself asks before each call, the agent's and a script's alike.
-          tools.push(asks ? guard(registration) : unasked(registration));
+          });
         }
 
         if (tools.length > before) {
@@ -707,18 +702,24 @@ export function createMcpHub(options: McpHubOptions) {
 
       return {
         // Nothing to search for leaves the agent without the tool and the list.
-        search: defineExtension({
-          name: "mcp-search",
-          tools: tools.length > 0 ? [createToolSearchTool()] : [],
-          sections: [
-            section(
-              "mcp-servers",
-              () => (servers.length > 0 ? serversText(servers) : undefined),
-              { tag: false }
-            ),
-          ],
-        }),
-        tools: defineExtension({ name: "mcp", tools }),
+        search: {
+          tier: () => ToolTier.Read,
+          extension: defineExtension({
+            name: "mcp-search",
+            tools: tools.length > 0 ? [createToolSearchTool()] : [],
+            sections: [
+              section(
+                "mcp-servers",
+                () => (servers.length > 0 ? serversText(servers) : undefined),
+                { tag: false }
+              ),
+            ],
+          }),
+        },
+        tools: {
+          extension: defineExtension({ name: "mcp", tools }),
+          tier: (name) => tiers.get(name),
+        },
       };
     },
 

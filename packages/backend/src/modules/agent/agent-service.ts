@@ -370,7 +370,10 @@ export function createAgentService(options: AgentServiceOptions) {
   });
 
   const web = createWebTools({ vendor: options.web });
+
   const webOn = async () => (await options.web()) !== undefined;
+
+  const memoryOn = () => options.config.read().agent.memory;
 
   const memory = createMemory({
     store: options.memory,
@@ -431,75 +434,88 @@ export function createAgentService(options: AgentServiceOptions) {
     tradingDays: options.tradingDays,
   });
 
-  const setup = createAgentSetup({
-    ...options.setup,
-    config: options.config,
-    secrets: options.secrets,
-    models,
-    mcp: options.mcp,
-    skills,
-    instructions,
-    memory: options.memory,
-    shellOn,
-    files: {
-      config: options.config.file,
-      skills: options.skillFolders.solyx,
-      instructions: options.instructionsFile,
-    },
-  });
+  const setupTools = createSetupTools(
+    createAgentSetup({
+      ...options.setup,
+      config: options.config,
+      secrets: options.secrets,
+      models,
+      mcp: options.mcp,
+      skills,
+      instructions,
+      memory: options.memory,
+      shellOn,
+      files: {
+        config: options.config.file,
+        skills: options.skillFolders.solyx,
+        instructions: options.instructionsFile,
+      },
+    })
+  );
+
+  const tools = [
+    ...trading.tools,
+    analysis,
+    ...quotes,
+    ...research.tools,
+    ...flows,
+    ...macro,
+    ...sectors,
+    history,
+    ...headlines,
+    ...themes,
+    ...web.tools,
+    ...memory.tools,
+    ...strategyTools.tools,
+    ...tasks,
+    ...watched,
+    ...setupTools,
+    ...attachmentTools,
+    createProposeOrder({ desk: options.desk, magi }),
+    createSubmitForecast({ desk: options.research, magi }),
+  ];
 
   const runtime = createAgentRuntime({
     host: options.conversations.host,
     models: models.models,
     model: (pick) => models.choice(pick),
-    async extensions(guards) {
-      const { guard, unasked } = guards;
-      const mcp = await options.mcp.extensions({ guard, unasked });
+    // Built again before each run, so it goes on the servers, policies and switches of the moment.
+    async extensions() {
+      const mcp = await options.mcp.extensions();
 
-      const strategiesOn =
-        (await options.strategies.catalog()).strategies.length > 0;
-
-      // MCP tools wait until the agent finds them, so only the servers' names ride every request.
-      return {
-        offered: [
+      return [
+        ...[
           trading.extension,
           research.extension,
-          themes.extension(guard),
-          tasks.extension(guard),
-          watched.extension(guard),
-          createSetupTools({ setup, guard }),
-          strategyTools.extension(guards, strategiesOn),
-          ...(shellOn() ? [shell.extension(guard)] : []),
-          ...((await webOn()) ? [web.extension(guard)] : []),
-          ...(options.config.read().agent.memory
-            ? [memory.extension(guard)]
-            : []),
-          mcp.search,
-          mcpScriptExtension(mcp, scripts),
+          strategyTools.extension,
+          ...((await webOn()) ? [web.extension] : []),
+          ...(memoryOn() ? [memory.extension] : []),
           traces.extension,
-        ],
-        deferred: [mcp.tools],
-        delegated: [traces.delegated],
-      };
+        ].map((extension) => ({ extension })),
+        ...(shellOn() ? [shell.extension] : []),
+        // MCP tools wait until the agent finds them, so only the servers' names ride every request.
+        mcp.search,
+        mcp.tools,
+        mcpScriptExtension(mcp, scripts),
+        traces.delegated(tools),
+      ];
     },
-    tools: [
-      ...trading.tools,
-      analysis,
-      ...quotes,
-      ...research.tools,
-      ...flows,
-      ...macro,
-      ...sectors,
-      history,
-      ...headlines,
-      ...themes.tools,
-      ...web.tools,
-      ...attachmentTools,
-      createProposeOrder({ desk: options.desk, magi }),
-      createSubmitForecast({ desk: options.research, magi }),
-    ],
+    tools,
+    // What needs something the user has not set up, or switched off, is no part of the next run.
     withheld: async () =>
-      (await webOn()) ? [] : web.tools.map(({ name }) => name),
+      [
+        ...((await webOn()) ? [] : web.tools),
+        ...(memoryOn() ? [] : memory.tools),
+        ...((await options.strategies.catalog()).strategies.length > 0
+          ? []
+          : strategyTools.ofWritten),
+      ].map(({ name }) => name),
+    autoChecks: {
+      ...web.autoChecks,
+      ...memory.autoChecks,
+      ...strategyTools.autoChecks,
+      ...shell.autoChecks,
+    },
     env: shell.env,
     images: createImageThreads(IMAGE_FILES),
     names: () => options.config.read().agent.titleModel,

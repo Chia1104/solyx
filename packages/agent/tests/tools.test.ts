@@ -280,10 +280,7 @@ function agentOn(ports: TradingToolPorts) {
 
   const fixture = agentFixture({
     tools: [...trading.tools, createProposeOrder({ desk: ports.desk })],
-    extensions: async () => ({
-      offered: [trading.extension],
-      deferred: [],
-    }),
+    extensions: async () => [{ extension: trading.extension }],
   });
 
   /** The conversation's tool calls, as its events fold. */
@@ -999,10 +996,10 @@ test("a script reaches no tool that proposes", async () => {
 
   const { faux, runtime, ended } = agentFixture({
     tools: [...trading.tools, createProposeOrder({ desk: ports.desk })],
-    extensions: async () => ({
-      offered: [
-        trading.extension,
-        {
+    extensions: async () => [
+      { extension: trading.extension },
+      {
+        extension: {
           name: "seen",
           sections: [
             section("seen", ({ agent }) => {
@@ -1013,9 +1010,8 @@ test("a script reaches no tool that proposes", async () => {
             }),
           ],
         },
-      ],
-      deferred: [],
-    }),
+      },
+    ],
   });
 
   const { id } = await runtime.create();

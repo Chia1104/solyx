@@ -16,6 +16,7 @@ import {
 import { expect, onTestFinished, test, vi } from "vite-plus/test";
 import * as z from "zod";
 
+import { ToolTier } from "../src/approval.ts";
 import { createRunTraces } from "../src/traces.ts";
 
 import { agentFixture, memoryHost } from "./fixtures/agent.ts";
@@ -36,9 +37,10 @@ function setup({
     ...(tools && { tools }),
     ...(host && { host }),
     settings: { retry: { maxRetries: 1, baseDelayMs: 1 } },
-    extensions: async () => ({
-      offered: [
-        defineExtension({
+    extensions: async () => [
+      {
+        tier: () => ToolTier.Read,
+        extension: defineExtension({
           name: "test",
           tools: [
             {
@@ -52,11 +54,10 @@ function setup({
             },
           ],
         }),
-        traces.extension,
-      ],
-      deferred: [],
-      delegated: [traces.delegated],
-    }),
+      },
+      { extension: traces.extension },
+      traces.delegated(tools ?? []),
+    ],
     onEvent: traces.event,
   });
 
