@@ -196,7 +196,7 @@ describe("a connected server", () => {
     hub.sync(fakeServer());
     await hub.settled(10_000);
 
-    const { search, tools, namespaces } = hub.extensions({
+    const { search, tools } = hub.extensions({
       policies: {},
       guard: guardWith(async () => true),
       unasked,
@@ -210,10 +210,11 @@ describe("a connected server", () => {
       ["model", "tools"],
       ["model", "tools"],
     ]);
-    expect(search.tools?.map((tool) => tool.name)).toEqual(["tool_search"]);
-    expect(namespaces).toEqual([
-      { name: "fake", description: "fake", prefix: "mcp_fake_" },
+    expect(tools.tools?.map((tool) => tool.namespace)).toEqual([
+      { name: "fake", description: "fake" },
+      { name: "fake", description: "fake" },
     ]);
+    expect(search.tools?.map((tool) => tool.name)).toEqual(["tool_search"]);
 
     const [servers] = search.sections ?? [];
 
@@ -257,7 +258,7 @@ describe("a connected server", () => {
     );
     await hub.settled(10_000);
 
-    const { search, namespaces } = hub.extensions({
+    const { search, tools } = hub.extensions({
       policies: {},
       guard: guardWith(async () => true),
       unasked,
@@ -271,9 +272,10 @@ describe("a connected server", () => {
     expect(await servers?.render(input, BACKGROUND_CONTEXT)).toContain(
       '<server name="fake" tools="2">Taiwan broker quotes</server>'
     );
-    expect(namespaces).toMatchObject([
-      { name: "fake", description: "Taiwan broker quotes\nand more lines" },
-    ]);
+    expect(tools.tools?.[0]?.namespace).toEqual({
+      name: "fake",
+      description: "Taiwan broker quotes\nand more lines",
+    });
   });
 
   test("a refused call never reaches the server", async () => {
