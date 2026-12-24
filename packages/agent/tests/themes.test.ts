@@ -1,8 +1,3 @@
-import type { Context } from "@earendil-works/chord/context";
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type { JsonValue } from "@earendil-works/chord/json";
-import { contentText } from "@earendil-works/pi-ai";
-import type { ToolExecutionApi } from "@earendil-works/pi-durable";
 import { expect, test, vi } from "vite-plus/test";
 
 import { Market } from "@solyx/core/market";
@@ -60,22 +55,6 @@ function memoryStore(): ThemeStore {
   };
 }
 
-/** A call's api as pi-durable hands it to a tool, keeping the call's memo between runs. */
-function callApi(): ToolExecutionApi {
-  const memos = new Map<string, JsonValue>();
-
-  // SAFETY: the theme tools read only the call's memo while what they show has no address to note.
-  return {
-    conversationId: 7,
-    callId: "call-1",
-    async memo(name: string, ...rest: [Context] | [JsonValue, Context]) {
-      if (rest.length === 2 && !memos.has(name)) memos.set(name, rest[0]);
-
-      return memos.get(name);
-    },
-  } as ToolExecutionApi;
-}
-
 function setup() {
   const store = memoryStore();
   const clock = { now: AT };
@@ -89,7 +68,6 @@ function setup() {
   });
 
   const asked = vi.fn();
-  const api = callApi();
 
   // The host's search, as its themes module makes it: what it finds goes to the desk.
   const search = vi.fn(async (id: string) => {
@@ -109,34 +87,10 @@ function setup() {
     ]);
   });
 
-  const themes = createThemeTools({ desk, search, now: () => clock.now });
+  const tools = createThemeTools({ desk, search, now: () => clock.now });
 
-  const { tools = [] } = themes.extension((tool, checks) => ({
-    ...tool,
-    async execute(params, toolApi, context) {
-      const answer = await checks?.first?.(params, toolApi, context);
-
-      if (answer) return answer;
-
-      asked(params);
-
-      return tool.execute(params, toolApi, context);
-    },
-  }));
-
-  async function run(name: AgentToolName, params: ToolArguments) {
-    if (name !== AgentToolName.SaveTheme) {
-      return callTool(themes.tools, name, params);
-    }
-
-    const tool = tools.find((candidate) => candidate.name === name);
-
-    if (!tool) throw new Error(`No tool ${name}`);
-
-    const result = await tool.execute(params, api, BACKGROUND_CONTEXT);
-
-    return { text: contentText(result.output ?? []), details: result.details };
-  }
+  const run = (name: AgentToolName, params: ToolArguments) =>
+    callTool(tools, name, params, { asked });
 
   return { run, desk, asked, search, clock };
 }

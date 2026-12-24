@@ -1,19 +1,9 @@
 import { foldEvents } from "@chia1104/motoko-wire";
 import type { ToolItem } from "@chia1104/motoko-wire";
-import type { Context } from "@earendil-works/chord/context";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type { JsonValue } from "@earendil-works/chord/json";
-import {
-  contentText,
-  fauxAssistantMessage,
-  fauxToolCall,
-} from "@earendil-works/pi-ai";
+import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import type { ToolCall } from "@earendil-works/pi-ai";
-import type {
-  PromptInput,
-  ToolExecutionApi,
-  ToolRegistration,
-} from "@earendil-works/pi-durable";
+import type { PromptInput } from "@earendil-works/pi-durable";
 import { expect, test, vi } from "vite-plus/test";
 
 import type { Embedder } from "@solyx/core/embedding";
@@ -21,13 +11,12 @@ import { Market } from "@solyx/core/market";
 import { MemoryKind } from "@solyx/core/memory";
 import type { Memory, MemoryDraft, MemoryStore } from "@solyx/core/memory";
 
-import type { ToolGuard } from "../src/approval.ts";
 import { createMemory } from "../src/memory.ts";
 import { AgentToolName, ApprovalMode } from "../src/wire.ts";
 
 import { agentFixture } from "./fixtures/agent.ts";
-
-type ToolArguments = Parameters<ToolRegistration["execute"]>[0];
+import { callContext, callTool } from "./fixtures/tool.ts";
+import type { ToolArguments } from "./fixtures/tool.ts";
 
 // 2026-09-30 10:00 in Taipei.
 const NOW = new Date("2026-09-30T02:00:00Z");
@@ -105,10 +94,9 @@ function setup() {
   const requests: string[] = [];
 
   const { runtime, faux, events, ended } = agentFixture({
-    extensions: async ({ guard }) => ({
-      offered: [memory.extension(guard)],
-      deferred: [],
-    }),
+    tools: memory.tools,
+    autoChecks: memory.autoChecks,
+    extensions: async () => [{ extension: memory.extension }],
   });
 
   const calls = () =>
@@ -148,55 +136,21 @@ function setup() {
   return { store, memory, runtime, events, requests, calls, ended, start };
 }
 
-/** A call's api as pi-durable hands it to a tool, keeping the call's memo between runs. */
-function callApi(callId: string): ToolExecutionApi {
-  const memos = new Map<string, JsonValue>();
-
-  // SAFETY: the memory tools read only the call's ids and its memo.
-  return {
-    conversationId: 7,
-    callId,
-    async memo(name: string, candidate: JsonValue, _context: Context) {
-      if (!memos.has(name)) memos.set(name, candidate);
-
-      return memos.get(name);
-    },
-  } as ToolExecutionApi;
-}
-
-/** Lets every call run unasked, after its first check as the gate runs it. */
-const checkedOnly: ToolGuard = (tool, checks) => ({
-  ...tool,
-  async execute(args, api, context) {
-    const answer = await checks?.first?.(args, api, context);
-
-    return answer ?? tool.execute(args, api, context);
-  },
-});
-
-/** The extension's tools with nothing to ask, called as pi-durable would call them. */
+/** The memory tools with nobody to ask, called as a runtime would call them. */
 function direct(store: MemoryStore, embedder?: Embedder) {
-  const extension = createMemory({
+  const { tools, extension } = createMemory({
     store,
     embedder: () => embedder,
     now: () => NOW,
-  }).extension(checkedOnly);
+  });
 
-  async function run(
+  const run = async (
     name: AgentToolName,
     params: ToolArguments,
-    api = callApi("call-1")
-  ) {
-    const tool = extension.tools?.find(
-      (candidate: ToolRegistration) => candidate.name === name
-    );
-
-    if (!tool) throw new Error(`No tool ${name}`);
-
-    const result = await tool.execute(params, api, BACKGROUND_CONTEXT);
-
-    return contentText(result.output ?? []);
-  }
+    requestId = "call-1"
+  ) =>
+    (await callTool(tools, name, params, { call: callContext(requestId) }))
+      .text;
 
   async function index() {
     const [section] = extension.sections ?? [];
@@ -417,15 +371,13 @@ test("a remember call that runs again rewrites the memory it saved", async () =>
 
   const args = { kind: MemoryKind.Profile, description: "Risk 0.5% a trade" };
 
-  // The same call, as pi-durable runs it again after a restart, keeps its memo.
-  const call = callApi("call-1");
-
-  await run(AgentToolName.Remember, args, call);
-  await run(AgentToolName.Remember, args, call);
+  // The same call, as Motoko runs it again after a restart.
+  await run(AgentToolName.Remember, args);
+  await run(AgentToolName.Remember, args);
 
   expect(store.list()).toHaveLength(1);
 
-  await run(AgentToolName.Remember, args, callApi("call-2"));
+  await run(AgentToolName.Remember, args, "call-2");
 
   expect(store.list()).toHaveLength(2);
 });
@@ -491,16 +443,8 @@ test("a new memory read as one of its kind already kept fails before the user is
 
   // A note is not a profile, distinct says it holds more, and a rewrite names its memory.
   await run(AgentToolName.Remember, { ...again, kind: MemoryKind.Note });
-  await run(
-    AgentToolName.Remember,
-    { ...again, distinct: true },
-    callApi("call-2")
-  );
-  await run(
-    AgentToolName.Remember,
-    { ...again, id: "kept" },
-    callApi("call-3")
-  );
+  await run(AgentToolName.Remember, { ...again, distinct: true }, "call-2");
+  await run(AgentToolName.Remember, { ...again, id: "kept" }, "call-3");
 
   expect(store.list()).toHaveLength(4);
   expect(store.read(["kept"])[0].description).toBe(again.description);

@@ -2,6 +2,8 @@ import { toolState, validated } from "@chia1104/motoko-core";
 import type { ToolContext, ToolDefinition } from "@chia1104/motoko-core";
 import type { ToolHookCall } from "@earendil-works/pi-durable";
 
+import { ToolTier } from "../../src/approval.ts";
+
 /** A call's arguments, as a model writes them. */
 export type ToolArguments = ToolHookCall["arguments"];
 
@@ -18,12 +20,18 @@ export const callContext = (requestId = "call-1"): ToolContext => ({
   update: async () => undefined,
 });
 
-/** Runs a call of the tool `name` as a runtime does once it passed its gate. */
+/**
+ * Runs a call of the tool `name` as a runtime does: its `check`, then the question a guarded tool
+ * waits on, which `asked` hears and which is allowed, then the tool.
+ */
 export async function callTool(
   tools: readonly ToolDefinition[],
   name: string,
   params: ToolArguments,
-  context = callContext()
+  {
+    call = callContext(),
+    asked,
+  }: { call?: ToolContext; asked?: (params: ToolArguments) => void } = {}
 ) {
   const tool = tools.find((candidate) => candidate.name === name);
 
@@ -33,5 +41,11 @@ export async function callTool(
 
   if (!args.success) throw new Error(args.error);
 
-  return tool.execute(args.data, context);
+  const answer = await tool.check?.(args.data, call);
+
+  if (answer) return answer;
+
+  if (tool.tier === ToolTier.Guarded) asked?.(params);
+
+  return tool.execute(args.data, call);
 }

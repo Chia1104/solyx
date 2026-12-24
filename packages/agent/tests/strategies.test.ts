@@ -2,8 +2,10 @@ import { foldEvents } from "@chia1104/motoko-wire";
 import type { ToolItem } from "@chia1104/motoko-wire";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import type { FauxResponseFactory } from "@earendil-works/pi-ai";
-import { getCurrentSystemPrompt } from "@earendil-works/pi-ai/utils/transcript";
-import type { ToolRegistration } from "@earendil-works/pi-durable";
+import {
+  getCurrentSystemPrompt,
+  getCurrentTools,
+} from "@earendil-works/pi-ai/utils/transcript";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { StrategyApprover } from "@solyx/core/strategy";
@@ -61,6 +63,7 @@ function setup({
   listed?: boolean;
 } = {}) {
   const prompts: string[] = [];
+  const offered: string[][] = [];
   const results: string[] = [];
 
   // Each strategy's version as its files are now, which a save moves on.
@@ -143,16 +146,18 @@ function setup({
   const tools = createStrategyTools(port);
 
   const { runtime, faux, events, ended } = agentFixture({
-    extensions: async (guards) => ({
-      offered: [tools.extension(guards, listed)],
-      deferred: [],
-    }),
+    tools: tools.tools,
+    withheld: async () =>
+      listed ? [] : tools.ofWritten.map(({ name }) => name),
+    autoChecks: tools.autoChecks,
+    extensions: async () => [{ extension: tools.extension }],
   });
 
   closers.push(() => runtime.close());
 
   const done: FauxResponseFactory = (context) => {
     prompts.push(getCurrentSystemPrompt(context.messages));
+    offered.push(getCurrentTools(context.messages).map(({ name }) => name));
     results.splice(
       0,
       results.length,
@@ -243,8 +248,8 @@ function setup({
     draft,
     save,
     prompts,
+    offered,
     results,
-    tools,
   };
 }
 
@@ -559,19 +564,15 @@ test("a change to files that left the version read is refused before the user is
 });
 
 test("with no strategy written, the agent is offered saving one and reading the interpreters, which it is told of", async () => {
-  const { call, ended, run, results, tools } = setup({ listed: false });
-
-  const guards = {
-    guard: (tool: ToolRegistration) => tool,
-    unasked: (tool: ToolRegistration) => tool,
-  };
-
-  expect(
-    tools.extension(guards, false).tools?.map((tool) => tool.name)
-  ).toEqual([AgentToolName.SaveStrategy, AgentToolName.GetRuntimes]);
+  const { call, ended, run, offered, results } = setup({ listed: false });
 
   await run(ApprovalMode.Ask, AgentToolName.GetRuntimes, {});
   await ended();
+
+  expect(offered[0]).toEqual([
+    AgentToolName.SaveStrategy,
+    AgentToolName.GetRuntimes,
+  ]);
 
   expect(call()).toMatchObject({ status: "ok" });
   expect(results[0]).toContain(

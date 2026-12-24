@@ -1,8 +1,4 @@
-import { randomBytes } from "node:crypto";
-
-import { defineTool as defineMotokoTool } from "@chia1104/motoko-core";
-import { defineExtension } from "@earendil-works/pi-durable";
-import type { Extension } from "@earendil-works/pi-durable";
+import { defineTool } from "@chia1104/motoko-core";
 import { compact } from "es-toolkit";
 import * as z from "zod";
 
@@ -10,10 +6,9 @@ import { Market, exchangeDate, symbolLabel } from "@solyx/core/market";
 import type { ThemeDesk, ThemeItem, ThemeWatch } from "@solyx/core/theme";
 import { MINUTE_MS, HOUR_MS } from "@solyx/utils/date";
 
-import { ToolTier, checkFirst } from "./approval.ts";
-import type { ToolGuard } from "./approval.ts";
+import { ToolTier } from "./approval.ts";
+import { shortIdOfCall } from "./call-id.ts";
 import { rememberAddresses } from "./found-addresses.ts";
-import { defineTool } from "./tools.ts";
 import { AgentToolName, saveThemeArgumentsSchema } from "./wire.ts";
 
 export interface ThemeToolsOptions {
@@ -109,7 +104,7 @@ export function createThemeTools({
     return watch;
   }
 
-  const getThemes = defineMotokoTool({
+  const getThemes = defineTool({
     name: AgentToolName.GetThemes,
     tier: ToolTier.Read,
     replay: "safe",
@@ -131,7 +126,7 @@ export function createThemeTools({
     },
   });
 
-  const searchTheme = defineMotokoTool({
+  const searchTheme = defineTool({
     name: AgentToolName.SearchTheme,
     tier: ToolTier.Read,
     replay: "safe",
@@ -176,19 +171,21 @@ export function createThemeTools({
 
   const saveTheme = defineTool({
     name: AgentToolName.SaveTheme,
-    // A new theme's id is kept with the call, so a call that runs again writes the same theme.
+    tier: ToolTier.Guarded,
+    // A new theme's id is the call's own, so a call that runs again writes the same theme.
     replay: "safe",
     description:
       "Keeps a theme for the app to watch, or writes one again whole under its id, once the user allows it. The user sees exactly what you pass, so write it for them too. From then on the app searches its queries for news once a day and reads what it finds against its signposts.",
     parameters: saveThemeArgumentsSchema,
-    async execute({ id, ...draft }, api, context) {
+    async check({ id }) {
       checkKept(id);
 
-      const theme = desk.save(
-        draft,
-        id ??
-          (await api.memo("theme-id", randomBytes(5).toString("hex"), context))
-      );
+      return undefined;
+    },
+    async execute({ id, ...draft }, call) {
+      checkKept(id);
+
+      const theme = desk.save(draft, id ?? shortIdOfCall(call));
 
       return {
         text: `${id ? "Wrote" : "Kept"} theme ${theme.id}, "${theme.title}".`,
@@ -197,20 +194,5 @@ export function createThemeTools({
     },
   });
 
-  return {
-    tools: [getThemes, searchTheme],
-
-    /** Writing a theme waits for the user through `guard`. */
-    extension: (guard: ToolGuard): Extension =>
-      defineExtension({
-        name: "solyx-themes",
-        tools: [
-          guard(saveTheme, {
-            first: checkFirst(saveThemeArgumentsSchema, ({ id }) =>
-              checkKept(id)
-            ),
-          }),
-        ],
-      }),
-  };
+  return [getThemes, searchTheme, saveTheme];
 }

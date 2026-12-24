@@ -1,3 +1,5 @@
+import type { ToolDefinition } from "@chia1104/motoko-core";
+import type { AppExtension } from "@chia1104/motoko-pi";
 import type { MotokoEvent, RunEndReason } from "@chia1104/motoko-wire";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import {
@@ -342,8 +344,13 @@ export function createRunTraces(tracer: Tracer) {
     /** The hooks that time each request and tool call; the host offers it with every run's tools. */
     extension,
 
-    /** The hooks that time the requests of a sub-agent a call hands work to. */
-    delegated,
+    /** The hooks that time the requests of the sub-agents `tools` hand work to. */
+    delegated: (tools: readonly ToolDefinition[]): AppExtension => ({
+      extension: delegated,
+      agents: tools.flatMap((tool) =>
+        tool.kind === "delegate" ? tool.agents.map(({ kind }) => kind) : []
+      ),
+    }),
 
     /** Follows a conversation's runs through the events the runtime sends for it. */
     event(sessionId: string, event: MotokoEvent) {

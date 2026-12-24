@@ -22,6 +22,7 @@ import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite
 import { TOOL_SEARCH_TOOL_NAME } from "@earendil-works/pi-durable/tool-search";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 
+import { ToolTier } from "../src/approval.ts";
 import { McpToolPolicy, parseMcpFile } from "../src/mcp-config.ts";
 import { mcpScriptExtension } from "../src/mcp-script.ts";
 import { createMcpHub } from "../src/mcp.ts";
@@ -80,12 +81,13 @@ async function setup(
 
   const { runtime, faux, events } = agentFixture({
     host: memoryHost(storage),
-    async extensions(guards) {
-      const mcp = hub.extensions({ policies, ...guards });
+    async extensions() {
+      const mcp = hub.extensions({ policies });
 
-      return {
-        offered: [
-          defineExtension({
+      return [
+        {
+          tier: () => ToolTier.Read,
+          extension: defineExtension({
             name: "own",
             tools: [
               {
@@ -99,11 +101,11 @@ async function setup(
               },
             ],
           }),
-          mcp.search,
-          mcpScriptExtension(mcp, scripts),
-        ],
-        deferred: [mcp.tools],
-      };
+        },
+        mcp.search,
+        mcp.tools,
+        mcpScriptExtension(mcp, scripts),
+      ];
     },
   });
 

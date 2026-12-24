@@ -22,8 +22,8 @@ import type { ImageProcessor } from "@earendil-works/pi-durable/tools";
 import { expect, onTestFinished, test, vi } from "vite-plus/test";
 import * as z from "zod";
 
-import { ToolTier, checkFirst } from "../src/approval.ts";
-import type { AutoCheck, ToolGuards } from "../src/approval.ts";
+import { ToolTier } from "../src/approval.ts";
+import type { AutoCheck } from "../src/approval.ts";
 import { AttachmentImageType, AttachmentKind } from "../src/attachment.ts";
 import { AgentThinking } from "../src/providers.ts";
 import { ApprovalMode } from "../src/wire.ts";
@@ -50,6 +50,15 @@ function tool(name: string, text = `${name} done`) {
 
   return { registration, execute };
 }
+
+/** An extension with that one tool, whose calls pass the gate as `tier` says. */
+const extensionOf = (
+  { registration }: ReturnType<typeof tool>,
+  tier: ToolTier
+) => ({
+  extension: defineExtension({ name: "test", tools: [registration] }),
+  tier: () => tier,
+});
 
 /** A reply that calls `name`, then one that answers. */
 const callThen = (
@@ -80,12 +89,7 @@ test("a run answers through the host's tools, and its message keeps the app's co
   const { requests, respond } = recording();
 
   const { runtime, faux, view, ended } = agentFixture({
-    extensions: async () => ({
-      offered: [
-        defineExtension({ name: "test", tools: [watchlist.registration] }),
-      ],
-      deferred: [],
-    }),
+    extensions: async () => [extensionOf(watchlist, ToolTier.Read)],
   });
 
   const { id } = await runtime.create();
@@ -161,24 +165,17 @@ test("a run goes without the tools withheld as it starts, and one that starts la
   await runtime.close();
 });
 
-/** A conversation whose one tool goes through `guard`, with `checks`. */
-function guarded(
-  checks?: Parameters<ToolGuards["guard"]>[1],
-  options: Parameters<typeof agentFixture>[0] = {}
-) {
+/** A conversation whose one tool must ask, unless `auto` lets its call run in one set to auto. */
+function guarded({
+  auto,
+  ...options
+}: Parameters<typeof agentFixture>[0] & { auto?: AutoCheck } = {}) {
   const remove = tool("remove");
 
   const fixture = agentFixture({
     ...options,
-    extensions: async ({ guard }) => ({
-      offered: [
-        defineExtension({
-          name: "test",
-          tools: [guard(remove.registration, checks)],
-        }),
-      ],
-      deferred: [],
-    }),
+    ...(auto && { autoChecks: { remove: auto } }),
+    extensions: async () => [extensionOf(remove, ToolTier.Guarded)],
   });
 
   return { ...fixture, remove };
@@ -350,72 +347,11 @@ test("in a conversation set to auto, a message that asks every call asks whateve
   await runtime.close();
 });
 
-test("a first check refuses a call before anyone is asked, or answers one that does nothing", async () => {
-  const { runtime, faux, view, ended, remove } = guarded({
-    first: async (args) => {
-      const { key } = z.object({ key: z.string() }).parse(args);
-
-      if (key === "gone") throw new Error("No such key");
-
-      return key === "kept"
-        ? { output: [{ type: "text", text: "Already so." }] }
-        : undefined;
-    },
-  });
-
-  const { id } = await runtime.create();
-
-  faux.setResponses([
-    ...callThen("remove", { key: "gone" }),
-    ...callThen("remove", { key: "kept" }),
-  ]);
-
-  await runtime.send(id, { text: "Remove gone", context: "" });
-  await ended();
-  await runtime.send(id, { text: "Remove kept", context: "" });
-  await ended(2);
-
-  expect(remove.execute).not.toHaveBeenCalled();
-  expect(view(id).pendingApprovals).toEqual([]);
-
-  const calls = view(id).items.filter((item) => item.kind === "tool");
-
-  expect(calls).toMatchObject([
-    { status: "error", error: expect.stringContaining("No such key") },
-    { status: "ok" },
-  ]);
-
-  await runtime.close();
-});
-
-test("checkFirst parses a call's arguments before its check", async () => {
-  const check = vi.fn();
-  const first = checkFirst(z.object({ key: z.string() }), check);
-
-  // SAFETY: a check that parses reads nothing of the conversation.
-  const api = {} as Parameters<typeof first>[1];
-
-  // SAFETY: as above.
-  const context = {} as Parameters<typeof first>[2];
-
-  await expect(first({ key: 1 }, api, context)).rejects.toThrow();
-  await expect(first({ key: "a" }, api, context)).resolves.toBeUndefined();
-  expect(check).toHaveBeenCalledWith({ key: "a" }, api);
-});
-
 test("a tool the user lets run unasked asks only in a run that asks every call", async () => {
   const quote = tool("quote");
 
   const { runtime, faux, ended, asked } = agentFixture({
-    extensions: async ({ unasked }) => ({
-      offered: [
-        defineExtension({
-          name: "test",
-          tools: [unasked(quote.registration)],
-        }),
-      ],
-      deferred: [],
-    }),
+    extensions: async () => [extensionOf(quote, ToolTier.Unasked)],
   });
 
   const { id } = await runtime.create();
@@ -441,15 +377,9 @@ test("a tool the user lets run unasked while a run that asks every call goes on 
   let asks = true;
 
   const { runtime, faux, view, ended, asked } = agentFixture({
-    extensions: async ({ guard, unasked }) => ({
-      offered: [
-        defineExtension({
-          name: "test",
-          tools: [(asks ? guard : unasked)(quote.registration)],
-        }),
-      ],
-      deferred: [],
-    }),
+    extensions: async () => [
+      extensionOf(quote, asks ? ToolTier.Guarded : ToolTier.Unasked),
+    ],
   });
 
   const { id } = await runtime.create();
@@ -539,7 +469,7 @@ function twoModels() {
   const modelOf = (id = "steady") =>
     faux.models.find((model) => model.id === id) ?? faux.getModel();
 
-  const fixture = guarded(undefined, {
+  const fixture = guarded({
     faux,
     model: async (pick) => ({
       model: modelOf(pick.model?.id),
@@ -607,7 +537,7 @@ test("at start, a call left waiting still waits, and what goes on from there is 
 
   const path = join(directory, "agent.sqlite");
 
-  const before = guarded(undefined, {
+  const before = guarded({
     host: memoryHost(await openNodeSqliteStorage(path)),
   });
 
@@ -627,7 +557,7 @@ test("at start, a call left waiting still waits, and what goes on from there is 
 
   await before.runtime.close();
 
-  const after = guarded(undefined, {
+  const after = guarded({
     host: memoryHost(await openNodeSqliteStorage(path)),
   });
 

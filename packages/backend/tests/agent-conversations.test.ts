@@ -55,7 +55,7 @@ function setup() {
         model: faux.getModel(),
         thinking: AgentThinking.Off,
       }),
-      extensions: async () => ({ offered: [WATCHLIST], deferred: [] }),
+      extensions: async () => [{ extension: WATCHLIST, tier: () => "read" }],
       onEvent(sessionId, event) {
         if (event.type === "run:end") ends.push(sessionId);
       },

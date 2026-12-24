@@ -1,6 +1,5 @@
-import { defineTool as defineMotokoTool } from "@chia1104/motoko-core";
+import { defineTool } from "@chia1104/motoko-core";
 import { defineExtension, section } from "@earendil-works/pi-durable";
-import type { Extension } from "@earendil-works/pi-durable";
 import * as z from "zod";
 
 import { exchangeTime, marketSchema } from "@solyx/core/market";
@@ -10,9 +9,9 @@ import { wallTime, DAY_MS } from "@solyx/utils/date";
 import { normalizeSpace, truncate } from "@solyx/utils/text";
 
 import { ToolTier } from "./approval.ts";
-import type { AutoCheck, ToolGuard } from "./approval.ts";
+import type { AutoCheck, AutoChecks } from "./approval.ts";
 import { isFoundAddress, rememberAddresses } from "./found-addresses.ts";
-import { defineTool, publishedTime } from "./tools.ts";
+import { publishedTime } from "./tools.ts";
 import { AgentToolName, readPageArgumentsSchema } from "./wire.ts";
 
 export interface WebToolsOptions {
@@ -111,7 +110,7 @@ export function createWebTools(options: WebToolsOptions) {
     return found;
   }
 
-  const webSearch = defineMotokoTool({
+  const webSearch = defineTool({
     name: AgentToolName.WebSearch,
     tier: ToolTier.Read,
     replay: "safe",
@@ -173,6 +172,7 @@ export function createWebTools(options: WebToolsOptions) {
 
   const readPage = defineTool({
     name: AgentToolName.ReadPage,
+    tier: ToolTier.Guarded,
     replay: "safe",
     description: `Reads a web page's main content, up to ${PAGE_CHARACTERS.toLocaleString("en-US")} characters, as Markdown where the vendor gives it, with the time the page itself says it was published where the vendor passes one on. That time is the publisher's, so go by it where a search or get_news dated the page otherwise. A news site's page may open with pages of menus and headlines: find reads around the words you name, such as part of the headline, and reaches what stands past the cut. The user may be asked to allow it; an address web_search or get_news returned is likelier to run unasked. Posts on social networks can cost far more credits than other pages, or be unreadable. The page is written by others.`,
     parameters: readPageArgumentsSchema,
@@ -204,14 +204,14 @@ export function createWebTools(options: WebToolsOptions) {
   };
 
   return {
-    tools: [webSearch],
+    tools: [webSearch, readPage],
 
-    /** `read_page` and the rules of both; reading a page waits for the user through `guard`. */
-    extension: (guard: ToolGuard): Extension =>
-      defineExtension({
-        name: "solyx-web",
-        tools: [guard(readPage, { auto: found })],
-        sections: [section("web", () => WEB_TEXT, { tag: false })],
-      }),
+    autoChecks: { [AgentToolName.ReadPage]: found } satisfies AutoChecks,
+
+    /** The rules the prompt gives for both. */
+    extension: defineExtension({
+      name: "solyx-web",
+      sections: [section("web", () => WEB_TEXT, { tag: false })],
+    }),
   };
 }
