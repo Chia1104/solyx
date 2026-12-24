@@ -14,7 +14,7 @@ Under **Settings → Observability**, set **OTLP endpoint** as `OTEL_EXPORTER_OT
   alt="Settings → Observability with an OTLP endpoint and its headers saved"
 />
 
-Each agent run is a trace: `invoke_agent Solyx`, with a `chat` span for each model call and an `execute_tool` span for each tool, under the service name `solyx`. Spans carry the provider and model, the tool's name, token counts, cache use and the reply's cost, following OpenTelemetry's GenAI conventions, never what a conversation says or what a tool was given or returned.
+Each agent run is a trace: `invoke_agent Solyx`, with a `chat` span for each model call and an `execute_tool` span for each tool, under the service name `solyx`. A vote of the MAGI shows under the tool that put it, an `invoke_agent` span for each unit with its own `chat` spans. Spans carry the provider and model, the tool's name, token counts, cache use and the reply's cost, following OpenTelemetry's GenAI conventions, never what a conversation says or what a tool was given or returned.
 
 <Tabs items={["Grafana Cloud", "Your own collector"]}>
   <Tab value="Grafana Cloud">

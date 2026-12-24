@@ -229,6 +229,10 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     policy: { requiresApproval: GUARDED_TIERS },
   });
 
+  const subAgents = (options.delegates ?? []).flatMap(({ agents }) =>
+    agents.map(({ kind }) => kind)
+  );
+
   // Each conversation's metadata, read once at start and kept as this runtime changes it, since
   // the gate's hook reads a conversation's mode at every call.
   const metadata = new Map<string, SessionMetadata>();
@@ -289,7 +293,12 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     ...(options.env && { envFor: () => options.env! }),
     async extensionsFor() {
       const toolset = gate.toolset();
-      const { offered, deferred } = await options.tools(toolset.guards);
+
+      const {
+        offered,
+        deferred,
+        delegated = [],
+      } = await options.tools(toolset.guards);
 
       toolset.use();
 
@@ -307,6 +316,7 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
           extension: installable(extension, true),
           tier,
         })),
+        ...delegated.map((extension) => ({ extension, agents: subAgents })),
       ];
     },
   });
