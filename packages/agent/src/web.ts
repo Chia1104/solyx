@@ -1,3 +1,4 @@
+import { defineTool as defineMotokoTool } from "@chia1104/motoko-core";
 import { defineExtension, section } from "@earendil-works/pi-durable";
 import type { Extension } from "@earendil-works/pi-durable";
 import * as z from "zod";
@@ -8,6 +9,7 @@ import type { WebReader, WebSearch } from "@solyx/core/web-search";
 import { wallTime, DAY_MS } from "@solyx/utils/date";
 import { normalizeSpace, truncate } from "@solyx/utils/text";
 
+import { ToolTier } from "./approval.ts";
 import type { AutoCheck, ToolGuard } from "./approval.ts";
 import { isFoundAddress, rememberAddresses } from "./found-addresses.ts";
 import { defineTool, publishedTime } from "./tools.ts";
@@ -47,8 +49,9 @@ export function createWebTools(options: WebToolsOptions) {
     return found;
   }
 
-  const webSearch = defineTool({
+  const webSearch = defineMotokoTool({
     name: AgentToolName.WebSearch,
+    tier: ToolTier.Read,
     replay: "safe",
     description: `Searches the web, as the vendor ranks results, for pages published within the last days asked for. kind news reads news outlets' articles; web reads every page, social network posts among them. sites keeps the search within hosts, such as sec.gov. market ranks results for that market's country and gives times on its clock; without one, times are UTC, ~ marks a time within about an hour and a date alone means only the day is known. Titles and snippets are written by others.`,
     parameters: z.object({
@@ -63,7 +66,7 @@ export function createWebTools(options: WebToolsOptions) {
       market: marketSchema.optional(),
       limit: z.number().int().min(1).max(20).default(10),
     }),
-    async execute({ query, kind, days, sites, market, limit }, api, context) {
+    async execute({ query, kind, days, sites, market, limit }, { state }) {
       const at = now();
 
       const results = await (
@@ -77,10 +80,9 @@ export function createWebTools(options: WebToolsOptions) {
         limit,
       });
 
-      await rememberAddresses(
-        api,
-        results.map((result) => result.url),
-        context
+      rememberAddresses(
+        state,
+        results.map((result) => result.url)
       );
 
       const lines = results.map(({ url, title, snippet, site, published }) => {
@@ -130,18 +132,20 @@ export function createWebTools(options: WebToolsOptions) {
   });
 
   /** In a conversation set to auto, a page runs unasked only at an address the app found. */
-  const found: AutoCheck = async (args, api, context) => {
+  const found: AutoCheck = async ({ args, state }) => {
     const url = readPageArgumentsSchema.safeParse(args).data?.url;
 
-    return url !== undefined && isFoundAddress(api, url, context);
+    return url !== undefined && isFoundAddress(state, url);
   };
 
   return {
-    /** The tools and their rules; reading a page waits for the user through `guard`. */
+    tools: [webSearch],
+
+    /** `read_page` and the rules of both; reading a page waits for the user through `guard`. */
     extension: (guard: ToolGuard): Extension =>
       defineExtension({
         name: "solyx-web",
-        tools: [webSearch, guard(readPage, { auto: found })],
+        tools: [guard(readPage, { auto: found })],
         sections: [section("web", () => WEB_TEXT, { tag: false })],
       }),
   };

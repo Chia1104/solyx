@@ -354,7 +354,7 @@ export function createStrategyTools(strategies: StrategiesPort) {
    * whose files are as this conversation last wrote them, and only once every risk in the code it
    * would make is unlikely: a change to any other writes over the user's own work.
    */
-  const ownWork: AutoCheck = async (args, api, context) => {
+  const ownWork: AutoCheck = async ({ args, signal }, api, context) => {
     const parsed = saveStrategyArgumentsSchema.safeParse(args);
 
     if (!parsed.success) return false;
@@ -374,9 +374,7 @@ export function createStrategyTools(strategies: StrategiesPort) {
       return false;
     }
 
-    const risks = Object.values(
-      (await strategies.judge(draft, context.abortSignal)) ?? {}
-    );
+    const risks = Object.values((await strategies.judge(draft, signal)) ?? {});
 
     return risks.length > 0 && risks.every((risk) => risk < AUTO_THRESHOLD);
   };
@@ -412,7 +410,7 @@ export function createStrategyTools(strategies: StrategiesPort) {
   };
 
   /** In a conversation set to auto, a version is allowed unasked only when every risk is unlikely. */
-  const harmless: AutoCheck = async (args, _api, context) => {
+  const harmless: AutoCheck = async ({ args, signal }) => {
     const parsed = allowStrategyArgumentsSchema.safeParse(args);
 
     if (!parsed.success) return false;
@@ -425,7 +423,7 @@ export function createStrategyTools(strategies: StrategiesPort) {
     if (strategy.version !== parsed.data.version) return false;
 
     const risks = Object.values(
-      (await strategies.judge(strategy, context.abortSignal)) ?? {}
+      (await strategies.judge(strategy, signal)) ?? {}
     );
 
     return risks.length > 0 && risks.every((risk) => risk < AUTO_THRESHOLD);

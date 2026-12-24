@@ -327,12 +327,12 @@ async function runRequest(request: StrategyRequest) {
     host: openAgentStore(join(directory, "conversations.sqlite")).host,
     models: catalog.models,
     model: async () => ({ model, thinking }),
-    tools: [...trading.tools, createProposeOrder({ desk })],
+    tools: [...trading.tools, analysis, createProposeOrder({ desk })],
     async extensions(guards) {
       const listed = (await port.catalog()).strategies.length > 0;
 
       return {
-        offered: [trading.extension, analysis, tools.extension(guards, listed)],
+        offered: [trading.extension, tools.extension(guards, listed)],
         deferred: [],
       };
     },

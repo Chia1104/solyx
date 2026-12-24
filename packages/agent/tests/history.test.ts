@@ -179,10 +179,7 @@ async function search(options: HistoryOptions, args: ToolCall["arguments"]) {
   };
 
   const { runtime, faux, ended } = agentFixture({
-    extensions: async () => ({
-      offered: [createHistory(options)],
-      deferred: [],
-    }),
+    tools: [createHistory(options)],
   });
 
   faux.setResponses([
