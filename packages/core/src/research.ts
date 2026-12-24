@@ -166,30 +166,32 @@ export interface ResearchDeskOptions {
   /** Called after a listing's research changes, so whoever shows it can refresh. */
   onChange?: (symbol: SymbolRef) => void;
   now?: () => number;
-  createId?: () => string;
 }
 
-/** A forecast that passed every check, as its scenarios are put to a vote before it is kept. */
-export interface ForecastMotion {
-  draft: ForecastDraft;
+/** What a forecast is kept with, read before any vote on it. It is JSON, so a caller can keep it while the vote is held. */
+export interface PreparedForecast {
   anchor: ForecastAnchor;
-  report: Report;
-  /** The base rate of each scenario's band, which its motion is voted against. */
-  baseRates: number[];
+  /** The base rate of each scenario's band, which its motion is voted against; `null` where the bars hold too few moves. */
+  baseRates: number[] | null;
+  /** The last day of the newest quarter public; `null` when none is. */
+  newestQuarter: string | null;
+  /** How each claim stood up to its quote, in the draft's order; `null` for one no model read. */
+  support: (ClaimSupport | null)[];
   /** How a decisions model read the facts it rests on; `null` where none did. */
   evidence: EvidenceReading | null;
 }
 
-/**
- * Puts each scenario of a forecast to a vote, as the motion that the close is more likely to land
- * in its band than its base rate says, and answers with each count in the scenarios' order. The
- * desk keeps the forecast however the vote goes, with the counts beside it.
- */
-export type ScenarioVote = (motion: ForecastMotion) => Promise<Council[]>;
-
 export type ForecastResult =
   | { ok: true; forecast: Forecast }
   | { ok: false; violations: ForecastViolation[] };
+
+/** A forecast that passed every check, with the report it would be kept under, or the one its id already made. */
+export type ForecastPreparation =
+  | ForecastResult
+  | { ok: true; prepared: PreparedForecast; report: Report };
+
+/** A forecast to keep, under the id its caller keeps so that running again makes no second one. */
+export type NewForecast = ForecastDraft & { id: string };
 
 /** What a listing's own daily bars say of a horizon, before any view of it. */
 export interface HorizonHistory {
@@ -258,6 +260,20 @@ function watchGaps(
   ];
 }
 
+/** Looks a claim's support up among `readings`, which are in the claims' order, by what it says and quotes. */
+function supportOf(
+  claims: readonly Claim[],
+  readings: readonly (ClaimSupport | null)[]
+): (claim: Claim) => ClaimSupport | null {
+  const seen = ({ text, quote }: Claim) => JSON.stringify([text, quote]);
+
+  const read = new Map(
+    claims.map((claim, index) => [seen(claim), readings[index]])
+  );
+
+  return (claim) => read.get(seen(claim)) ?? null;
+}
+
 /** The quarter that makes a report stale: one newer than the newest it was revised with. */
 function newerFinancials(report: Report, newest: string | null) {
   return newest !== null && report.financialsThrough !== newest ? newest : null;
@@ -310,13 +326,15 @@ export class ResearchDesk {
       store.report(draft.symbol)?.financialsThrough
     );
 
-    const support = await this.#audit([
+    const claims = [
       ...(draft.drivers ?? []),
       ...(draft.risks ?? []),
       ...(draft.events ?? []).map((event) =>
         eventClaim(event, draft.symbol.market)
       ),
-    ]);
+    ];
+
+    const support = supportOf(claims, await this.#audit(claims));
 
     const at = now();
 
@@ -336,93 +354,91 @@ export class ResearchDesk {
   }
 
   /**
-   * A caller that may run again after a crash passes the same `id` each time, and gets back the
-   * forecast already made under it instead of a second one.
+   * Checks a forecast and reads what it is kept with, keeping nothing yet, so its scenarios may be
+   * put to a vote before `keepForecast`.
    */
-  async forecast(
-    { id, ...draft }: ForecastDraft & { id?: string },
-    /** Asked only of a forecast that passed every check, so no vote is spent on one that would be refused. */
-    vote?: ScenarioVote
-  ): Promise<ForecastResult> {
-    const {
-      store,
-      marketData,
-      now = Date.now,
-      createId = () => crypto.randomUUID(),
-    } = this.#options;
-
-    const made = id === undefined ? undefined : store.forecast(id);
+  async prepareForecast({
+    id,
+    ...draft
+  }: NewForecast): Promise<ForecastPreparation> {
+    const made = this.#options.store.forecast(id);
 
     if (made) return { ok: true, forecast: made };
 
-    const { instrument } = draft;
-    const daily = await marketData.candles(instrument, Interval.OneDay);
-
-    if (daily.length === 0) {
-      throw new Error(`${symbolKey(instrument)} has no daily bars`);
-    }
-
+    const daily = await this.#daily(draft.instrument);
     const newest = daily[daily.length - 1];
 
     const anchor = {
-      date: candleDate(instrument.market, newest.time),
+      date: candleDate(draft.instrument.market, newest.time),
       price: newest.close,
     };
 
-    const newestQuarter = await this.#newestQuarter(instrument);
-    const support = await this.#audit(draft.claims);
-
-    const rates = baseRates(
-      horizonMoves(daily, draft.horizon),
-      anchor.price,
-      draft.scenarios
-    );
-
-    // Reads the store afresh each time, since it is checked again once the models have answered.
-    const check = () => {
-      const report = store.report(instrument);
-
-      const violations = checkForecast(draft, {
-        anchor,
-        stance: report?.stance ?? null,
-        newerFinancials: report ? newerFinancials(report, newestQuarter) : null,
-        taken: store
-          .forecasts(instrument)
-          .some((forecast) => forecast.anchor.date === anchor.date),
-        baseRates: rates,
-        support,
-      });
-
-      return { report, violations };
+    const checked = {
+      anchor,
+      baseRates: baseRates(
+        horizonMoves(daily, draft.horizon),
+        anchor.price,
+        draft.scenarios
+      ),
+      newestQuarter: await this.#newestQuarter(draft.instrument),
+      support: await this.#audit(draft.claims),
     };
 
-    let { report, violations } = check();
+    const { report, violations } = this.#checkForecast(draft, checked);
 
     if (!report || violations.length > 0) return { ok: false, violations };
 
-    // Read only once every check has passed, so no request is spent on a forecast that is refused.
-    const evidence = await this.#read(draft.claims);
+    return {
+      ok: true,
+      report,
+      prepared: {
+        ...checked,
+        // Read only once every check has passed, so no request is spent on a forecast that is refused.
+        evidence: await this.#read(draft.claims),
+      },
+    };
+  }
 
-    // A scenario is voted against its base rate, so a listing without them has no motion to put.
-    const motions =
-      vote && rates
-        ? await vote({ draft, anchor, report, baseRates: rates, evidence })
-        : null;
+  /**
+   * Keeps a prepared forecast with how the vote on each of its scenarios came out, in their order,
+   * or `null` where none was held. It is checked again, since the report may have been revised or
+   * another forecast kept for the session while a model answered; one already kept under the id is
+   * returned as it is.
+   */
+  async keepForecast(
+    { id, ...draft }: NewForecast,
+    prepared: PreparedForecast,
+    motions: Council[] | null
+  ): Promise<ForecastResult> {
+    const { store, now = Date.now } = this.#options;
+    const { instrument } = draft;
+    const { anchor, support, evidence } = prepared;
+    const made = store.forecast(id);
 
-    // The reading and the vote each wait on a model, and the report may have been revised or
-    // another forecast kept for the session meanwhile.
-    ({ report, violations } = check());
+    if (made) return { ok: true, forecast: made };
+
+    const daily = await this.#daily(instrument);
+    const newest = candleDate(instrument.market, daily[daily.length - 1].time);
+
+    // A vote may wait out a night the app was closed for, and a session gone by is one the forecast would already know.
+    if (newest !== anchor.date) {
+      throw new Error(
+        `${symbolKey(instrument)} has a daily bar for ${newest} since this forecast was made from ${anchor.date}, so make it again from there`
+      );
+    }
+
+    const { report, violations } = this.#checkForecast(draft, prepared);
 
     if (!report || violations.length > 0) return { ok: false, violations };
 
     const forecast: Forecast = {
       ...draft,
-      claims: draft.claims.map((claim) => ({
+      claims: draft.claims.map((claim, index) => ({
         ...claim,
-        support: support(claim),
+        support: support[index],
       })),
-      baseRates: rates,
-      id: id ?? createId(),
+      baseRates: prepared.baseRates,
+      id,
       createdAt: now(),
       anchor,
       reportRevision: report.revision,
@@ -437,15 +453,35 @@ export class ResearchDesk {
     return { ok: true, forecast };
   }
 
-  /**
-   * How the listing's close has moved over `horizon` sessions, and how often those moves land in
-   * each band `edges`, ascending prices, cut: what a forecast is measured against once kept.
-   */
-  async horizonHistory(
-    symbol: SymbolRef,
-    horizon: number,
-    edges: readonly number[]
-  ): Promise<HorizonHistory> {
+  /** What refuses a forecast under the listing's report in force, both read from the store as it stands. */
+  #checkForecast(
+    draft: ForecastDraft,
+    {
+      anchor,
+      baseRates: rates,
+      newestQuarter,
+      support,
+    }: Omit<PreparedForecast, "evidence">
+  ) {
+    const { store } = this.#options;
+    const report = store.report(draft.instrument);
+
+    const violations = checkForecast(draft, {
+      anchor,
+      stance: report?.stance ?? null,
+      newerFinancials: report ? newerFinancials(report, newestQuarter) : null,
+      taken: store
+        .forecasts(draft.instrument)
+        .some((forecast) => forecast.anchor.date === anchor.date),
+      baseRates: rates,
+      support: supportOf(draft.claims, support),
+    });
+
+    return { report, violations };
+  }
+
+  /** A listing's daily bars, of which there must be one to count from. */
+  async #daily(symbol: SymbolRef) {
     const daily = await this.#options.marketData.candles(
       symbol,
       Interval.OneDay
@@ -455,8 +491,20 @@ export class ResearchDesk {
       throw new Error(`${symbolKey(symbol)} has no daily bars`);
     }
 
-    const newest = daily[daily.length - 1];
+    return daily;
+  }
 
+  /**
+   * How the listing's close has moved over `horizon` sessions, and how often those moves land in
+   * each band `edges`, ascending prices, cut: what a forecast is measured against once kept.
+   */
+  async horizonHistory(
+    symbol: SymbolRef,
+    horizon: number,
+    edges: readonly number[]
+  ): Promise<HorizonHistory> {
+    const daily = await this.#daily(symbol);
+    const newest = daily[daily.length - 1];
     const moves = horizonMoves(daily, horizon);
 
     return {
@@ -795,24 +843,15 @@ export class ResearchDesk {
    * Has each claim read against its quote, and answers with the reading a claim was given: by what
    * the auditor saw of it, so a claim built again from the same event reads the same.
    */
-  async #audit(
-    claims: readonly Claim[]
-  ): Promise<(claim: Claim) => ClaimSupport | null> {
+  async #audit(claims: readonly Claim[]): Promise<(ClaimSupport | null)[]> {
     const auditor = await this.#options.auditor?.();
-    const seen = ({ text, quote }: Claim) => JSON.stringify([text, quote]);
 
-    const readings = await Promise.all(
+    return Promise.all(
       claims.map(async (claim) =>
         // A claim is kept unread rather than lost when the model cannot be reached.
         auditor ? auditor.audit(claim).catch(() => null) : null
       )
     );
-
-    const read = new Map<string, ClaimSupport | null>(
-      claims.map((claim, index) => [seen(claim), readings[index]])
-    );
-
-    return (claim) => read.get(seen(claim)) ?? null;
   }
 
   /** How a decisions model reads the facts a forecast rests on, each alone; `null` where none could be read. */

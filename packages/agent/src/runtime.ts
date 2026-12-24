@@ -1,5 +1,6 @@
 import { SessionBusyError, defineAgent } from "@chia1104/motoko-core";
 import type {
+  DelegateDefinition,
   HistoryEntry,
   Image,
   JsonObject,
@@ -80,6 +81,11 @@ export interface AgentRuntimeOptions {
    * lets run unasked through `unasked`.
    */
   tools(guards: ToolGuards): Promise<Toolset>;
+  /**
+   * The agent's own tools that hand work to sub-agents, offered in every conversation. Each runs its
+   * sub-agents in sessions of their own under the conversation, which stop and go with it.
+   */
+  delegates?: readonly DelegateDefinition[];
   /** Where a conversation's shell commands run; without it no tool has an environment. */
   env?: HarnessOptions["env"];
   /**
@@ -165,14 +171,6 @@ type SessionMetadata = z.infer<typeof sessionMetadataSchema>;
 const metadataOf = (info: Pick<SessionInfo, "metadata">): SessionMetadata =>
   sessionMetadataSchema.parse(info.metadata ?? {});
 
-/** The one agent; its tools are the host's, handed in as the app's extensions. */
-const solyx = defineAgent({
-  kind: "solyx",
-  instructions: "",
-  tools: [],
-  policy: { requiresApproval: GUARDED_TIERS },
-});
-
 /** The app's one instance of the agent, whose sessions are the conversations. */
 const INSTANCE = "desktop";
 
@@ -223,6 +221,14 @@ const ruleOf = (mode: ApprovalMode) =>
  * whether the model named it are kept in its session's metadata.
  */
 export function createAgentRuntime(options: AgentRuntimeOptions) {
+  // The one agent. Its other tools are the host's too, handed in as the app's extensions.
+  const solyx = defineAgent({
+    kind: "solyx",
+    instructions: "",
+    tools: options.delegates ?? [],
+    policy: { requiresApproval: GUARDED_TIERS },
+  });
+
   // Each conversation's metadata, read once at start and kept as this runtime changes it, since
   // the gate's hook reads a conversation's mode at every call.
   const metadata = new Map<string, SessionMetadata>();

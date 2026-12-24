@@ -32,7 +32,7 @@ import { SANDBOX_SUPPORTED, createSandbox } from "@solyx/agent/sandbox";
 import { createScriptRunner } from "@solyx/agent/script-runner";
 import { loadSkillCatalog } from "@solyx/agent/skills";
 import { createStrategyTools } from "@solyx/agent/strategies";
-import { createTradingExtension } from "@solyx/agent/tools";
+import { createProposeOrder, createTradingExtension } from "@solyx/agent/tools";
 import {
   AgentToolName,
   ApprovalMode,
@@ -327,6 +327,7 @@ async function runRequest(request: StrategyRequest) {
     host: openAgentStore(join(directory, "conversations.sqlite")).host,
     models: catalog.models,
     model: async () => ({ model, thinking }),
+    delegates: [createProposeOrder({ desk })],
     async tools(guards) {
       const listed = (await port.catalog()).strategies.length > 0;
 
