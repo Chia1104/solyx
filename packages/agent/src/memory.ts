@@ -319,7 +319,7 @@ export function createMemory(options: MemoryOptions) {
    * In a conversation set to auto, only a new note is saved unasked: a rewrite cannot be undone,
    * and a profile or feedback memory reads as the user's own rule in every later prompt.
    */
-  const newNote: AutoCheck = async (args) => {
+  const newNote: AutoCheck = async ({ args }) => {
     const parsed = rememberArgumentsSchema.safeParse(args).data;
 
     return parsed?.id === undefined && parsed?.kind === MemoryKind.Note;

@@ -468,10 +468,10 @@ async function runRequest(request: BacktestRequest): Promise<Run> {
     models: catalog.models,
     model: async () => ({ model, thinking }),
     extensions: async () => ({
-      offered: [trading.extension, analysis],
+      offered: [trading.extension],
       deferred: [],
     }),
-    tools: [...trading.tools, createProposeOrder({ desk })],
+    tools: [...trading.tools, analysis, createProposeOrder({ desk })],
     onEvent(_sessionId, event) {
       events.push(event);
 

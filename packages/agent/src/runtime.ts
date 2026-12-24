@@ -64,8 +64,10 @@ export interface AgentRuntimeOptions {
    * Rejects with a message the user can act on while that model or its key is not set up.
    */
   model(pick: AgentModelPick): Promise<AgentModelChoice>;
-  /** The agent's own tools, offered in every conversation. */
+  /** The agent's own tools. */
   tools?: readonly ToolDefinition[];
+  /** Names those of `tools` a run that starts now goes without, as what they need is not set up. */
+  withheld?: () => Promise<readonly string[]>;
   /**
    * The host's pi-durable extensions, built again as the agent opens and on `refreshTools`, so runs
    * see the tools, servers and policies of the moment. A tool of theirs that must ask goes through
@@ -431,8 +433,8 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
   }
 
   /**
-   * What the conversation's next run goes on: the host's tools of the moment, and its own model
-   * pick or the default, as the host resolves it now, with the change that puts that model on it.
+   * What the conversation's next run goes on: the tools of the moment, and its own model pick or
+   * the default, as the host resolves it now, with the change that puts both on it.
    */
   async function nextRun(sessionId: string) {
     // The host's tools of the moment, as a run that starts now goes on: servers, policies, switches.
@@ -440,10 +442,12 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
 
     const pick = metadataOf(await instance.session(sessionId).settings());
     const { model, thinking } = await options.model(pick);
+    const withheld = (await options.withheld?.()) ?? [];
 
     return {
       model,
       change: {
+        tools: withheld.length > 0 ? { remove: withheld } : null,
         model: { provider: model.provider, modelId: model.id },
         thinkingLevel: clampThinkingLevel(model, thinking),
       },

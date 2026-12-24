@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 
+import { defineTool as defineMotokoTool } from "@chia1104/motoko-core";
 import { defineExtension } from "@earendil-works/pi-durable";
 import type { Extension } from "@earendil-works/pi-durable";
 import { compact } from "es-toolkit";
@@ -9,7 +10,7 @@ import { Market, exchangeDate, symbolLabel } from "@solyx/core/market";
 import type { ThemeDesk, ThemeItem, ThemeWatch } from "@solyx/core/theme";
 import { MINUTE_MS, HOUR_MS } from "@solyx/utils/date";
 
-import { checkFirst } from "./approval.ts";
+import { ToolTier, checkFirst } from "./approval.ts";
 import type { ToolGuard } from "./approval.ts";
 import { rememberAddresses } from "./found-addresses.ts";
 import { defineTool } from "./tools.ts";
@@ -108,16 +109,17 @@ export function createThemeTools({
     return watch;
   }
 
-  const getThemes = defineTool({
+  const getThemes = defineMotokoTool({
     name: AgentToolName.GetThemes,
+    tier: ToolTier.Read,
     replay: "safe",
     description:
       "The themes the user has the app watch: standing topics in the world that move no price now but could reach what they hold over quarters. Each comes with why it matters, the listings it could reach, its signposts, and what the app's daily news search found: items a decisions model read as stating a signpost, which are leads to read rather than facts, and the items found last. Dates are on Taipei's calendar.",
     parameters: z.object({}),
-    async execute(_params, api, context) {
+    async execute(_params, { state }) {
       const themes = desk.list();
 
-      await rememberAddresses(api, themes.flatMap(shownAddresses), context);
+      rememberAddresses(state, themes.flatMap(shownAddresses));
 
       return {
         text:
@@ -129,15 +131,16 @@ export function createThemeTools({
     },
   });
 
-  const searchTheme = defineTool({
+  const searchTheme = defineMotokoTool({
     name: AgentToolName.SearchTheme,
+    tier: ToolTier.Read,
     replay: "safe",
     description:
       "Searches one theme's queries for news now, where the app would wait for its own search, and reads what it finds against the theme's signposts; it answers with the theme as get_themes gives it. Use it after keeping a theme, so its first search does not wait, or when the user asks what is new on one. It costs the user's web search a search for each of the theme's queries, and their decisions model a read of each new item, so a theme is searched at most once an hour: asked sooner, it answers with what the last search found.",
     parameters: z.object({
       id: z.string().describe("A theme's id from get_themes"),
     }),
-    async execute({ id }, api, context) {
+    async execute({ id }, { state }) {
       const { collectedAt } = watched(id);
       const sinceLast = collectedAt === null ? null : now() - collectedAt;
       let said: string;
@@ -156,7 +159,7 @@ export function createThemeTools({
 
       const watch = watched(id);
 
-      await rememberAddresses(api, shownAddresses(watch), context);
+      rememberAddresses(state, shownAddresses(watch));
 
       return { text: [said, watchText(watch)].join("\n"), details: { id } };
     },
@@ -195,13 +198,13 @@ export function createThemeTools({
   });
 
   return {
-    /** Reading rides every request; writing waits for the user through `guard`. */
+    tools: [getThemes, searchTheme],
+
+    /** Writing a theme waits for the user through `guard`. */
     extension: (guard: ToolGuard): Extension =>
       defineExtension({
         name: "solyx-themes",
         tools: [
-          getThemes,
-          searchTheme,
           guard(saveTheme, {
             first: checkFirst(saveThemeArgumentsSchema, ({ id }) =>
               checkKept(id)

@@ -1,3 +1,4 @@
+import type { ApprovalCall } from "@chia1104/motoko-core";
 import { approvedBy } from "@chia1104/motoko-pi";
 import type { AppExtension, CallApi, PiAutoApprove } from "@chia1104/motoko-pi";
 import type { Context } from "@earendil-works/chord/context";
@@ -46,7 +47,7 @@ type ToolArguments = Parameters<ToolRegistration["execute"]>[0];
  * asks there.
  */
 export type AutoCheck = (
-  args: ToolArguments,
+  call: ApprovalCall,
   api: CheckApi,
   context: Context
 ) => Promise<boolean>;
@@ -143,18 +144,14 @@ export interface GuardedToolset {
 export function createToolGate() {
   let tools = new Map<string, GuardedTool>();
 
-  const autoApprove: PiAutoApprove = async (
-    { toolName, args, metadata },
-    api,
-    context
-  ) => {
-    const auto = tools.get(toolName)?.auto;
-    const mode = metadataSchema.safeParse(metadata).data?.approvalMode;
+  const autoApprove: PiAutoApprove = async (call, api, context) => {
+    const auto = tools.get(call.toolName)?.auto;
+    const mode = metadataSchema.safeParse(call.metadata).data?.approvalMode;
 
     if (!auto || mode !== ApprovalMode.Auto) return false;
 
     try {
-      return await auto(args, api, context);
+      return await auto(call, api, context);
     } catch {
       // A judgement that fails is no judgement, so the user is asked.
       return false;

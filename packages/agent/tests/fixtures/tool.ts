@@ -1,11 +1,11 @@
-import { validated } from "@chia1104/motoko-core";
+import { toolState, validated } from "@chia1104/motoko-core";
 import type { ToolContext, ToolDefinition } from "@chia1104/motoko-core";
 import type { ToolHookCall } from "@earendil-works/pi-durable";
 
 /** A call's arguments, as a model writes them. */
 export type ToolArguments = ToolHookCall["arguments"];
 
-/** What a tool's `execute` gets of the call `requestId`, whose conversation keeps no state. */
+/** What a tool's `execute` gets of the call `requestId`, in a conversation that keeps no state yet. */
 export const callContext = (requestId = "call-1"): ToolContext => ({
   ports: {},
   signal: new AbortController().signal,
@@ -13,12 +13,7 @@ export const callContext = (requestId = "call-1"): ToolContext => ({
   sessionId: "7",
   toolCallId: requestId,
   requestId,
-  state: {
-    get: () => Promise.reject(new Error("No state here")),
-    update() {
-      throw new Error("No state here");
-    },
-  },
+  state: toolState(() => undefined).state,
   output: () => undefined,
   update: async () => undefined,
 });
