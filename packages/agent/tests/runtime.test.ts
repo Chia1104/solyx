@@ -12,7 +12,7 @@ import type {
   Context,
   FauxResponseFactory,
 } from "@earendil-works/pi-ai";
-import { defineExtension, section } from "@earendil-works/pi-durable";
+import { defineExtension } from "@earendil-works/pi-durable";
 import type { ToolRegistration } from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { DEFAULT_IMAGE_LIMITS } from "@earendil-works/pi-durable/tools";
@@ -288,6 +288,8 @@ test("in a conversation set to auto, a message that asks every call asks whateve
 
   const call = await asked(id);
 
+  // The user is asked whatever it would say, so it is not run.
+  expect(harmless).not.toHaveBeenCalled();
   expect(remove.execute).not.toHaveBeenCalled();
 
   await runtime.approve(id, call, true);
@@ -383,40 +385,6 @@ test("a tool the user lets run unasked asks only in a run that asks every call",
   await ended(2);
 
   expect(quote.execute).toHaveBeenCalledTimes(2);
-
-  await runtime.close();
-});
-
-test("the tools that stand for the tiers that ask are offered to neither the model nor a script", async () => {
-  let seen: string[] | undefined;
-
-  const { runtime, faux, ended } = agentFixture({
-    tools: async () => ({
-      offered: [
-        defineExtension({
-          name: "test",
-          sections: [
-            section("seen", ({ agent }) => {
-              seen = [...agent.tools, ...agent.callable, ...agent.deferred].map(
-                ({ name }) => name
-              );
-
-              return undefined;
-            }),
-          ],
-        }),
-      ],
-      deferred: [],
-    }),
-  });
-
-  const { id } = await runtime.create();
-
-  faux.setResponses([fauxAssistantMessage("Hello.")]);
-  await runtime.send(id, { text: "Hi", context: "", asksEveryCall: true });
-  await ended();
-
-  expect(seen).toEqual([]);
 
   await runtime.close();
 });

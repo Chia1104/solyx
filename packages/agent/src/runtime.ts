@@ -31,12 +31,7 @@ import type {
 } from "@earendil-works/pi-durable/tools";
 import * as z from "zod";
 
-import {
-  ASKING_TIERS,
-  GUARDED_TIERS,
-  ToolTier,
-  createToolGate,
-} from "./approval.ts";
+import { ASKING_TIERS, GUARDED_TIERS, createToolGate } from "./approval.ts";
 import type { ToolGuards } from "./approval.ts";
 import { AttachmentKind, MAX_TEXT_ATTACHMENT_BYTES } from "./attachment.ts";
 import type { MessageDetails, ReadAttachment } from "./attachment.ts";
@@ -227,20 +222,19 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     instructions: "",
     tools: options.delegates ?? [],
     policy: { requiresApproval: GUARDED_TIERS },
+    // Which tools ask is the user's to change, so a run may add a tier no tool has at the moment.
+    tiers: ASKING_TIERS,
   });
 
   const subAgents = (options.delegates ?? []).flatMap(({ agents }) =>
     agents.map(({ kind }) => kind)
   );
 
-  // Each conversation's metadata, read once at start and kept as this runtime changes it, since
-  // the gate's hook reads a conversation's mode at every call. A session it does not hold is one a
-  // sub-agent works in.
+  // Each conversation's metadata, read once at start and kept as this runtime changes it. A session
+  // it does not hold is one a sub-agent works in.
   const metadata = new Map<string, SessionMetadata>();
 
-  const gate = createToolGate(
-    (sessionId) => metadata.get(sessionId)?.approvalMode ?? ApprovalMode.Ask
-  );
+  const gate = createToolGate();
 
   // A message's context and files, from `send` to the contexts that store them with it, by the
   // turn its metadata names. Each is taken once, before the message is admitted.
@@ -306,20 +300,15 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
 
       toolset.use();
 
-      const tier = (name: string) => toolset.tierOf(name);
-
       return [
-        gate.checks,
         ...contexts,
-        ...(title ? [{ extension: title, tier: () => ToolTier.Read }] : []),
-        ...offered.map((extension) => ({
-          extension: installable(extension, false),
-          tier,
-        })),
-        ...deferred.map((extension) => ({
-          extension: installable(extension, true),
-          tier,
-        })),
+        ...(title ? [{ extension: title }] : []),
+        ...offered.map((extension) =>
+          toolset.gated(installable(extension, false))
+        ),
+        ...deferred.map((extension) =>
+          toolset.gated(installable(extension, true))
+        ),
         ...delegated.map((extension) => ({ extension, agents: subAgents })),
       ];
     },

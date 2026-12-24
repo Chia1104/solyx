@@ -220,6 +220,18 @@ test("a theme is written again under its id, and an id no theme has is refused b
   expect(asked).not.toHaveBeenCalled();
 });
 
+test("a theme removed while its rewrite waits for the user is not kept again", async () => {
+  const { run, desk, asked } = setup();
+
+  desk.save(OUTBREAK, "outbreak");
+  asked.mockImplementation(() => desk.remove("outbreak"));
+
+  await expect(
+    run(AgentToolName.SaveTheme, { ...OUTBREAK, id: "outbreak" })
+  ).rejects.toThrow("No theme has the id outbreak");
+  expect(desk.list()).toEqual([]);
+});
+
 test("a theme is searched now, and asked again within the hour answers with what that search found", async () => {
   const { run, desk, search, clock } = setup();
 
