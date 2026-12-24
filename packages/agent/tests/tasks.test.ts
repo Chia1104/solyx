@@ -1,7 +1,4 @@
 import { emptySessionView } from "@chia1104/motoko-wire";
-import type { Context } from "@earendil-works/chord/context";
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type { JsonValue } from "@earendil-works/chord/json";
 import {
   contentText,
   fauxAssistantMessage,
@@ -9,10 +6,8 @@ import {
 } from "@earendil-works/pi-ai";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import { defineExtension } from "@earendil-works/pi-durable";
-import type {
-  ToolExecutionApi,
-  ToolRegistration,
-} from "@earendil-works/pi-durable";
+import type { ToolRegistration } from "@earendil-works/pi-durable";
+import { omit } from "es-toolkit";
 import { expect, test, vi } from "vite-plus/test";
 
 import { ChangeKind } from "@solyx/core/changes";
@@ -21,14 +16,15 @@ import { ScheduleApproval, ScheduleKind } from "@solyx/core/schedule";
 import type { ScheduledTaskDraft } from "@solyx/core/schedule";
 import type { ThemeWatch } from "@solyx/core/theme";
 
+import { ToolTier } from "../src/approval.ts";
 import { createTaskTools } from "../src/tasks.ts";
 import type { ListedTask } from "../src/tasks.ts";
 import { AgentToolName, ApprovalMode } from "../src/wire.ts";
 import type { AgentSession } from "../src/wire.ts";
 
 import { agentFixture } from "./fixtures/agent.ts";
-
-type ToolArguments = Parameters<ToolRegistration["execute"]>[0];
+import { callTool } from "./fixtures/tool.ts";
+import type { ToolArguments } from "./fixtures/tool.ts";
 
 const taipei = (time: string) => Date.parse(`${time}+08:00`);
 
@@ -62,21 +58,6 @@ const BRIEF = {
   tradingDaysOf: Market.TW,
 };
 
-function callApi(): ToolExecutionApi {
-  const memos = new Map<string, JsonValue>();
-
-  // SAFETY: the task tools read only the call's memo.
-  return {
-    conversationId: 7,
-    callId: "call-1",
-    async memo(name: string, candidate: JsonValue, _context: Context) {
-      if (!memos.has(name)) memos.set(name, candidate);
-
-      return memos.get(name);
-    },
-  } as ToolExecutionApi;
-}
-
 /** A conversation a task's run was started in, or one the user started when `task` is left out. */
 function conversation(id: string, at: string, task?: string): AgentSession {
   return {
@@ -108,7 +89,6 @@ function setup(sessions: AgentSession[] = []) {
   });
 
   const asked = vi.fn();
-  const api = callApi();
 
   // The host's own run, which keeps a run it could not start as the task's last.
   const start = vi.fn(async (id: string) => {
@@ -123,7 +103,7 @@ function setup(sessions: AgentSession[] = []) {
     }
   });
 
-  const { tools = [] } = createTaskTools({
+  const tools = createTaskTools({
     tasks: {
       list: async () => [...kept.values()],
       save,
@@ -135,28 +115,10 @@ function setup(sessions: AgentSession[] = []) {
       view: async () => emptySessionView(),
     },
     themes: { list: () => [OUTBREAK] },
-  }).extension((tool, checks) => ({
-    ...tool,
-    async execute(params, toolApi, context) {
-      const answer = await checks?.first?.(params, toolApi, context);
+  });
 
-      if (answer) return answer;
-
-      asked(params);
-
-      return tool.execute(params, toolApi, context);
-    },
-  }));
-
-  async function run(name: AgentToolName, params: ToolArguments) {
-    const tool = tools.find((candidate) => candidate.name === name);
-
-    if (!tool) throw new Error(`No tool ${name}`);
-
-    const result = await tool.execute(params, api, BACKGROUND_CONTEXT);
-
-    return { text: contentText(result.output ?? []), details: result.details };
-  }
+  const run = (name: AgentToolName, params: ToolArguments) =>
+    callTool(tools, name, params, { asked });
 
   return { run, kept, save, asked, start };
 }
@@ -296,7 +258,7 @@ test("a task that cannot be kept is refused before the user is asked", async () 
     run(AgentToolName.SaveTask, { ...BRIEF, id: "gone" })
   ).rejects.toThrow("No task has the id gone");
   await expect(
-    run(AgentToolName.SaveTask, { ...BRIEF, time: undefined })
+    run(AgentToolName.SaveTask, omit(BRIEF, ["time"]))
   ).rejects.toThrow("A fixed-time task needs time");
   await expect(
     run(AgentToolName.SaveTask, { ...BRIEF, when: ScheduleKind.Interval })
@@ -406,28 +368,25 @@ async function withRuns() {
   };
 
   const fixture = agentFixture({
-    async extensions({ guard }) {
-      const { tools = [] } = createTaskTools({
-        tasks: {
-          list: async () => [task],
-          save: vi.fn(),
-          run: vi.fn(),
-          clock: () => ({ timeZone: "Asia/Taipei", locale: "zh-TW" }),
-        },
-        conversations: {
-          sessions: () => fixture.runtime.sessions(),
-          view: (sessionId) => fixture.runtime.view(sessionId),
-        },
-        themes: { list: () => [] },
-      }).extension(guard);
-
-      return {
-        offered: [
-          defineExtension({ name: "test", tools: [...tools, guard(remove)] }),
-        ],
-        deferred: [],
-      };
-    },
+    tools: createTaskTools({
+      tasks: {
+        list: async () => [task],
+        save: vi.fn(),
+        run: vi.fn(),
+        clock: () => ({ timeZone: "Asia/Taipei", locale: "zh-TW" }),
+      },
+      conversations: {
+        sessions: () => fixture.runtime.sessions(),
+        view: (sessionId) => fixture.runtime.view(sessionId),
+      },
+      themes: { list: () => [] },
+    }),
+    extensions: async () => [
+      {
+        extension: defineExtension({ name: "test", tools: [remove] }),
+        tier: () => ToolTier.Guarded,
+      },
+    ],
   });
 
   /** A run of the task, which answers as `replies` say. */

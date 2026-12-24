@@ -27,8 +27,8 @@ import { imageLimits } from "@earendil-works/pi-durable/tools";
 import type { ImageProcessor } from "@earendil-works/pi-durable/tools";
 import * as z from "zod";
 
-import { ASKING_TIERS, GUARDED_TIERS, createToolGate } from "./approval.ts";
-import type { ToolGuards } from "./approval.ts";
+import { ASKING_TIERS, GUARDED_TIERS, autoApproveBy } from "./approval.ts";
+import type { AutoChecks } from "./approval.ts";
 import { AttachmentKind, MAX_TEXT_ATTACHMENT_BYTES } from "./attachment.ts";
 import type { MessageDetails, ReadAttachment } from "./attachment.ts";
 import { agentModelRefSchema, agentThinkingSchema } from "./providers.ts";
@@ -38,8 +38,6 @@ import type {
   AgentThinking,
 } from "./providers.ts";
 import { createTitles } from "./title.ts";
-import { installable } from "./toolset.ts";
-import type { Toolset } from "./toolset.ts";
 import { attachmentsText } from "./transcript.ts";
 import type { MessageAttachment } from "./transcript.ts";
 import { ApprovalMode } from "./wire.ts";
@@ -68,12 +66,13 @@ export interface AgentRuntimeOptions {
   tools?: readonly ToolDefinition[];
   /** Names those of `tools` a run that starts now goes without, as what they need is not set up. */
   withheld?: () => Promise<readonly string[]>;
+  /** Which guarded calls run unasked in a conversation set to auto, by their tools' names. */
+  autoChecks?: AutoChecks;
   /**
    * The host's pi-durable extensions, built again as the agent opens and on `refreshTools`, so runs
-   * see the tools, servers and policies of the moment. A tool of theirs that must ask goes through
-   * `guard`, and one the user lets run unasked through `unasked`.
+   * see the servers, policies and switches of the moment. Each says the `ToolTier` of its tools.
    */
-  extensions(guards: ToolGuards): Promise<Toolset>;
+  extensions(): Promise<readonly AppExtension[]>;
   /** Where a conversation's shell commands run; without it no tool has an environment. */
   env?: HarnessOptions["env"];
   /**
@@ -185,6 +184,23 @@ const carriedText = (text: string) =>
     ? { text }
     : { characters: text.length };
 
+/**
+ * An extension whose tools are the model's alone unless they name their callers, so a script
+ * reaches only the tools that name scripts.
+ */
+const modelOnly = (entry: AppExtension): AppExtension => ({
+  ...entry,
+  extension: {
+    ...entry.extension,
+    ...(entry.extension.tools && {
+      tools: entry.extension.tools.map((tool) => ({
+        ...tool,
+        callers: tool.callers ?? ["model"],
+      })),
+    }),
+  },
+});
+
 /** A conversation on the user's default model that asks before every call that must ask. */
 const DEFAULT_SETUP: AgentSessionSetup = {
   model: null,
@@ -211,15 +227,9 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     tiers: ASKING_TIERS,
   });
 
-  const subAgents = solyx.tools.flatMap((tool) =>
-    tool.kind === "delegate" ? tool.agents.map(({ kind }) => kind) : []
-  );
-
   // Each conversation's metadata, read once at start and kept as this runtime changes it. A session
   // it does not hold is one a sub-agent works in.
   const metadata = new Map<string, SessionMetadata>();
-
-  const gate = createToolGate();
 
   // A message's context and files, from `send` to the contexts that store them with it, by the
   // turn its metadata names. Each is taken once, before the message is admitted.
@@ -285,30 +295,12 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
       }
     },
     nestedApprovalTimeoutMs: NESTED_APPROVAL_MS,
-    autoApprove: gate.autoApprove,
+    autoApprove: autoApproveBy(options.autoChecks ?? {}),
     ...(options.env && { envFor: () => options.env! }),
-    async extensionsFor() {
-      const toolset = gate.toolset();
-
-      const {
-        offered,
-        deferred,
-        delegated = [],
-      } = await options.extensions(toolset.guards);
-
-      toolset.use();
-
-      return [
-        ...contexts,
-        ...offered.map((extension) =>
-          toolset.gated(installable(extension, false))
-        ),
-        ...deferred.map((extension) =>
-          toolset.gated(installable(extension, true))
-        ),
-        ...delegated.map((extension) => ({ extension, agents: subAgents })),
-      ];
-    },
+    extensionsFor: async () => [
+      ...contexts,
+      ...(await options.extensions()).map(modelOnly),
+    ],
   });
 
   const instance: PiInstance = runtime.get(solyx, INSTANCE);

@@ -1,9 +1,3 @@
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { contentText } from "@earendil-works/pi-ai";
-import type {
-  ToolExecutionApi,
-  ToolRegistration,
-} from "@earendil-works/pi-durable";
 import { expect, test, vi } from "vite-plus/test";
 
 import { Market, symbolKey } from "@solyx/core/market";
@@ -12,7 +6,8 @@ import type { SymbolRef } from "@solyx/core/market";
 import { createWatchlistTools } from "../src/watchlist.ts";
 import { AgentToolName } from "../src/wire.ts";
 
-type ToolArguments = Parameters<ToolRegistration["execute"]>[0];
+import { callTool } from "./fixtures/tool.ts";
+import type { ToolArguments } from "./fixtures/tool.ts";
 
 const TSMC = { market: Market.TW, symbol: "2330" };
 
@@ -30,7 +25,7 @@ function setup(watched: SymbolRef[] = [TSMC]) {
   const list = [...watched];
   const asked = vi.fn();
 
-  const { tools = [] } = createWatchlistTools({
+  const tools = createWatchlistTools({
     watchlist: {
       list: () => [...list],
       add: (symbol) => void list.push(symbol),
@@ -47,35 +42,10 @@ function setup(watched: SymbolRef[] = [TSMC]) {
         return name ? { name, englishName: null } : null;
       },
     },
-  }).extension((tool, checks) => ({
-    ...tool,
-    async execute(params, api, context) {
-      const answer = await checks?.first?.(params, api, context);
+  });
 
-      if (answer) return answer;
-
-      asked(params);
-
-      return tool.execute(params, api, context);
-    },
-  }));
-
-  async function run(params: ToolArguments) {
-    const tool = tools.find(
-      (candidate) => candidate.name === AgentToolName.ChangeWatchlist
-    );
-
-    if (!tool) throw new Error("No change_watchlist tool");
-
-    const result = await tool.execute(
-      params,
-      // SAFETY: the watchlist tool reads nothing of the call's api.
-      {} as ToolExecutionApi,
-      BACKGROUND_CONTEXT
-    );
-
-    return { text: contentText(result.output ?? []), details: result.details };
-  }
+  const run = (params: ToolArguments) =>
+    callTool(tools, AgentToolName.ChangeWatchlist, params, { asked });
 
   return { run, list, asked };
 }
