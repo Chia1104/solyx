@@ -1,7 +1,8 @@
+import type { AppExtension } from "@chia1104/motoko-pi";
 import { defineExtension } from "@earendil-works/pi-durable";
-import type { Extension } from "@earendil-works/pi-durable";
 import { createCodemodeExtension } from "@earendil-works/pi-durable/codemode";
 
+import { ToolTier } from "./approval.ts";
 import type { McpExtensions } from "./mcp.ts";
 import type { ScriptRunner } from "./script-runner.ts";
 
@@ -16,8 +17,10 @@ const NAME = "mcp-script";
 export function mcpScriptExtension(
   { tools }: Pick<McpExtensions, "tools">,
   scripts: Pick<ScriptRunner, "sandbox">
-): Extension {
-  if (!tools.tools?.length) return defineExtension({ name: NAME });
+): AppExtension {
+  if (!tools.extension.tools?.length) {
+    return { extension: defineExtension({ name: NAME }) };
+  }
 
   const codemode = createCodemodeExtension({
     sandbox: scripts.sandbox(),
@@ -25,12 +28,15 @@ export function mcpScriptExtension(
   });
 
   return {
-    ...codemode,
-    name: NAME,
-    tools: codemode.tools?.map((tool) => ({
-      ...tool,
-      execute: (args, api, context) =>
-        tool.execute(args, { ...api, env: undefined }, context),
-    })),
+    tier: () => ToolTier.Read,
+    extension: {
+      ...codemode,
+      name: NAME,
+      tools: codemode.tools?.map((tool) => ({
+        ...tool,
+        execute: (args, api, context) =>
+          tool.execute(args, { ...api, env: undefined }, context),
+      })),
+    },
   };
 }

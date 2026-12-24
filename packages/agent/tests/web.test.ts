@@ -132,10 +132,11 @@ function setup(vendor = fakeVendor()) {
 
   const { runtime, faux, events, ended } = agentFixture({
     tools: [...trading.tools, ...web.tools],
-    extensions: async ({ guard }) => ({
-      offered: [trading.extension, web.extension(guard)],
-      deferred: [],
-    }),
+    autoChecks: web.autoChecks,
+    extensions: async () => [
+      { extension: trading.extension },
+      { extension: web.extension },
+    ],
   });
 
   const calls = () =>

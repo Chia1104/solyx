@@ -3,14 +3,14 @@ import { join } from "node:path";
 
 import { defineExtension, section } from "@earendil-works/pi-durable";
 import type {
-  Extension,
   HarnessOptions,
   ToolRegistration,
 } from "@earendil-works/pi-durable";
 import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
 import { createBashTool } from "@earendil-works/pi-durable/tools";
 
-import type { AutoCheck, ToolGuard } from "./approval.ts";
+import { ToolTier } from "./approval.ts";
+import type { AutoCheck, AutoChecks } from "./approval.ts";
 import { inheritedEnv } from "./process-env.ts";
 import type { Sandbox } from "./sandbox.ts";
 import { bashArgumentsSchema } from "./wire.ts";
@@ -137,17 +137,21 @@ export function createShell(options: ShellOptions) {
     });
 
   return {
-    /** The shell's tool and its rules, every command waiting for the user through `guard`. */
-    extension: (guard: ToolGuard): Extension =>
-      defineExtension({
+    /** The shell's tool and its rules, every command waiting for the user. */
+    extension: {
+      extension: defineExtension({
         name: "solyx-shell",
-        tools: [guard(bash, { auto: harmless })],
+        tools: [bash],
         sections: [
           section("shell", (input) => shellText(input.env?.cwd, sandboxed()), {
             tag: false,
           }),
         ],
       }),
+      tier: () => ToolTier.Guarded,
+    },
+
+    autoChecks: { [bash.name]: harmless } satisfies AutoChecks,
 
     /** Where each conversation's commands run, for the runtime's `env`. */
     env,

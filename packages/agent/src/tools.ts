@@ -1,20 +1,11 @@
-import {
-  defineDelegate,
-  defineTool as defineMotokoTool,
-} from "@chia1104/motoko-core";
+import { defineDelegate, defineTool } from "@chia1104/motoko-core";
 import type {
   DelegateDefinition,
   ToolDefinition,
   ToolResult,
 } from "@chia1104/motoko-core";
-import type { Context } from "@earendil-works/chord/context";
-import type { JsonValue } from "@earendil-works/chord/json";
 import { defineExtension } from "@earendil-works/pi-durable";
-import type {
-  ToolExecutionApi,
-  ToolRegistration,
-} from "@earendil-works/pi-durable";
-import { maxBy, omit, sumBy, takeRight, uniq, uniqBy } from "es-toolkit";
+import { maxBy, sumBy, takeRight, uniq, uniqBy } from "es-toolkit";
 import * as z from "zod";
 
 import type { BrokerOrder } from "@solyx/core/broker";
@@ -169,57 +160,6 @@ export interface ProposalPorts {
   desk: ProposingDesk;
   /** Puts each order proposal to a vote while the user has decisions go to the MAGI. */
   magi?: MagiPort;
-}
-
-export interface ToolOutput {
-  /** What the model reads. */
-  text: string;
-  /** What the renderer shows. */
-  details?: JsonValue;
-}
-
-export interface ToolSpec<Parameters extends z.ZodObject> {
-  name: AgentToolName;
-  description: string;
-  parameters: Parameters;
-  /**
-   * `safe` lets a call the app's exit cut off run again when the app reopens: only for calls that
-   * change nothing, or whose change running twice cannot repeat. Otherwise the model is told the
-   * call was interrupted.
-   */
-  replay: ToolRegistration["replay"];
-  execute(
-    params: z.infer<Parameters>,
-    api: ToolExecutionApi,
-    context: Context
-  ): Promise<ToolOutput>;
-}
-
-/**
- * pi validates the model's arguments against the JSON Schema before `execute`; parsing them
- * again with zod types them and applies what JSON Schema cannot express.
- */
-export function defineTool<Parameters extends z.ZodObject>(
-  spec: ToolSpec<Parameters>
-): ToolRegistration {
-  return {
-    name: spec.name,
-    description: spec.description,
-    // Providers read the schema inline; the dialect URI is noise to them.
-    parameters: omit(z.toJSONSchema(spec.parameters, { io: "input" }), [
-      "$schema",
-    ]),
-    replay: spec.replay,
-    async execute(params, api, context) {
-      const parsed = spec.parameters.safeParse(params);
-
-      if (!parsed.success) throw new Error(z.prettifyError(parsed.error));
-
-      const { text, details } = await spec.execute(parsed.data, api, context);
-
-      return { output: [{ type: "text", text }], details };
-    },
-  };
 }
 
 const MAX_BARS = 200;
@@ -752,7 +692,7 @@ function createTradingTools(
     `${symbolLabel(symbol)}, ${interval} bars, as_of ${barTime(symbol.market, interval, last.time)} (session ${await sessionOf(symbol.market)}; the latest bar is still forming while its session is open)`;
 
   return [
-    defineMotokoTool({
+    defineTool({
       name: AgentToolName.GetMarketStatus,
       tier: ToolTier.Read,
       replay: "safe",
@@ -773,7 +713,7 @@ function createTradingTools(
       },
     }),
 
-    defineMotokoTool({
+    defineTool({
       name: AgentToolName.GetCandles,
       tier: ToolTier.Read,
       replay: "safe",
@@ -810,7 +750,7 @@ function createTradingTools(
       },
     }),
 
-    defineMotokoTool({
+    defineTool({
       name: AgentToolName.GetIndicators,
       tier: ToolTier.Read,
       replay: "safe",
@@ -868,7 +808,7 @@ function createTradingTools(
       },
     }),
 
-    defineMotokoTool({
+    defineTool({
       name: AgentToolName.GetWatchlist,
       tier: ToolTier.Read,
       replay: "safe",
@@ -886,7 +826,7 @@ function createTradingTools(
       },
     }),
 
-    defineMotokoTool({
+    defineTool({
       name: AgentToolName.SearchListings,
       tier: ToolTier.Read,
       replay: "safe",
@@ -943,7 +883,7 @@ function createTradingTools(
       },
     }),
 
-    defineMotokoTool({
+    defineTool({
       name: AgentToolName.GetCalendar,
       tier: ToolTier.Read,
       replay: "safe",
@@ -1043,7 +983,7 @@ function createTradingTools(
       },
     }),
 
-    defineMotokoTool({
+    defineTool({
       name: AgentToolName.GetAccount,
       tier: ToolTier.Read,
       replay: "safe",
@@ -1109,7 +1049,7 @@ function createTradingTools(
       },
     }),
 
-    defineMotokoTool({
+    defineTool({
       name: AgentToolName.ListProposals,
       tier: ToolTier.Read,
       replay: "safe",
@@ -1130,7 +1070,7 @@ function createTradingTools(
       },
     }),
 
-    defineMotokoTool({
+    defineTool({
       name: AgentToolName.CheckOrder,
       tier: ToolTier.Read,
       replay: "safe",
@@ -1149,7 +1089,7 @@ function createTradingTools(
       },
     }),
 
-    defineMotokoTool({
+    defineTool({
       name: AgentToolName.ProposeExit,
       tier: ToolTier.Read,
       replay: "safe",
@@ -1190,7 +1130,7 @@ function createTradingTools(
       },
     }),
 
-    defineMotokoTool({
+    defineTool({
       name: AgentToolName.ReadSkill,
       tier: ToolTier.Read,
       replay: "safe",
@@ -1219,7 +1159,7 @@ function createTradingTools(
 function createNewsTool(ports: TradingToolPorts) {
   const now = ports.now ?? (() => new Date());
 
-  return defineMotokoTool({
+  return defineTool({
     name: AgentToolName.GetNews,
     tier: ToolTier.Read,
     replay: "safe",

@@ -2,7 +2,6 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
 import { createMcpHub } from "@solyx/agent/mcp";
-import type { McpToolOptions } from "@solyx/agent/mcp";
 import { mcpToolPolicySchema, parseMcpFile } from "@solyx/agent/mcp-config";
 import type { McpToolPolicy } from "@solyx/agent/mcp-config";
 import { SignInOutcome } from "@solyx/agent/sign-in-callback";
@@ -115,11 +114,11 @@ export function createMcpServers({
      * The tools of every connected server as the agent's extensions, each passing the approval gate
      * as its policy says. Servers get a moment to connect first.
      */
-    async extensions(guards: Omit<McpToolOptions, "policies">) {
+    async extensions() {
       await start();
       await hub.settled(CONNECT_WAIT_MS);
 
-      return hub.extensions({ policies: policies(), ...guards });
+      return hub.extensions({ policies: policies() });
     },
 
     reconnect: (name: string) => hub.reconnect(name),
