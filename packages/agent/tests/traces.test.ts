@@ -35,7 +35,7 @@ function setup({
 
   const traces = createRunTraces(provider.getTracer("test"));
 
-  const { runtime, faux, ended } = agentFixture({
+  const { runtime, faux, events, ended } = agentFixture({
     ...(delegates && { delegates }),
     ...(host && { host }),
     settings: { retry: { maxRetries: 1, baseDelayMs: 1 } },
@@ -60,10 +60,10 @@ function setup({
       deferred: [],
       delegated: [traces.delegated],
     }),
-    onEvent: (sessionId, item) => traces.event(sessionId, item.event),
+    onEvent: traces.event,
   });
 
-  return { exporter, faux, runtime, ended };
+  return { exporter, faux, runtime, events, ended };
 }
 
 test("a run is one trace of its model requests and tool calls, which carry counts and never what was said", async () => {
@@ -219,7 +219,10 @@ const answering = (
 };
 
 test("each sub-agent is an agent under the call that asked it, over every request it made", async () => {
-  const { exporter, faux, runtime, ended } = setup({ delegates: [council] });
+  const { exporter, faux, runtime, events, ended } = setup({
+    delegates: [council],
+  });
+
   const { id } = await runtime.create();
   const model = `chat ${faux.getModel().id}`;
 
@@ -255,6 +258,9 @@ test("each sub-agent is an agent under the call that asked it, over every reques
   const agents = under(call?.id);
 
   expect(under(undefined)).toHaveLength(1);
+
+  // The runs of the sub-agents are no conversation's, so the host is not told of them.
+  expect(events.filter(({ type }) => type === "run:start")).toHaveLength(1);
   expect(agents.map(({ name, error }) => [name, error])).toEqual([
     ["invoke_agent steady", undefined],
     ["invoke_agent shaky", undefined],

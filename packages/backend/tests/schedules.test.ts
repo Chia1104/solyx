@@ -67,6 +67,7 @@ function setup() {
       return {
         id,
         title: "",
+        status: "running",
         createdAt: clock.now,
         updatedAt: clock.now,
         approvalMode: ApprovalMode.Auto,
@@ -88,7 +89,7 @@ function setup() {
 
   const schedules = createSchedules({
     store,
-    agent: { runScheduled, busy: (id) => going.has(id) },
+    agent: { runScheduled, busy: async (id) => going.has(id) },
     days: async () => weekdays,
     changes,
     diagnostics,

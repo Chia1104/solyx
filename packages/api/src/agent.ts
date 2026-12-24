@@ -1,4 +1,4 @@
-import type { MotokoEvent } from "@chia1104/motoko-wire";
+import type { MotokoEventType } from "@chia1104/motoko-wire";
 import * as z from "zod";
 
 import { intervalSchema } from "@solyx/core/candles";
@@ -51,10 +51,24 @@ export const agentScreenSchema = z.discriminatedUnion("kind", [
 
 export type AgentScreen = z.infer<typeof agentScreenSchema>;
 
-/** One event of a conversation something goes on in, as every window hears it. */
+/** The events of a conversation that change what a window shows elsewhere, by Motoko's names for them. */
+export const AgentUpdateType = {
+  RunStart: "run:start",
+  RunEnd: "run:end",
+  WrapUpEnd: "wrapup:end",
+  Message: "user",
+  Reply: "assistant:end",
+  CallEnd: "tool:end",
+  Compacted: "session:compacted",
+} as const satisfies Record<string, MotokoEventType>;
+
+export type AgentUpdateType =
+  (typeof AgentUpdateType)[keyof typeof AgentUpdateType];
+
+/** That such an event happened in a conversation, as every window hears it; what it holds, only a thread that follows the conversation reads. */
 export interface AgentUpdate {
   sessionId: string;
-  event: MotokoEvent;
+  type: AgentUpdateType;
 }
 
 /** The most of a file's text a preview shows, since a file may hold far more than a page draws at once. */

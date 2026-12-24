@@ -123,7 +123,7 @@ export const agentContract = {
   storeFailed: oc.meta(forDevices(true)).output(type<boolean>()),
   /** Quits the app and starts it again, which a failed store needs. */
   restart: oc.output(type<void>()),
-  /** Yields every event of every conversation something goes on in, whichever window or task started it. */
+  /** Yields what happens in every conversation that changes what a window shows elsewhere, whichever window or task started it. */
   events: oc
     .meta(forDevices(true))
     .output(asyncIteratorObject(type<AgentUpdate>())),
