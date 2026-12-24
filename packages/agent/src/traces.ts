@@ -53,12 +53,27 @@ interface Run {
   requests: Map<string, Span>;
   /** By tool call. */
   tools: Map<string, Span>;
+  /** By tool call, those that ended among them, which what a call handed out goes under. */
+  calls: Map<string, Span>;
+  /** The sub-agents its calls handed work to, by session. */
+  delegated: Map<string, { agent: string; toolCallId: string }>;
+}
+
+/** A request a sub-agent made, and what came back once it did. */
+interface DelegatedRequest {
+  taskId: string;
+  /** Epoch milliseconds. */
+  start: number;
+  reply?: { message: AssistantMessage; at: number };
 }
 
 function fail(span: Span, type: string) {
   span.setAttribute(ATTR_ERROR_TYPE, type);
   span.setStatus({ code: SpanStatusCode.ERROR });
 }
+
+const failed = ({ stopReason }: AssistantMessage) =>
+  stopReason === "error" || stopReason === "aborted";
 
 function replyAttributes({
   provider,
@@ -82,13 +97,28 @@ function replyAttributes({
   };
 }
 
+/** Names the reply's model on its request's span and marks one that failed. */
+function endRequest(span: Span, message: AssistantMessage, at?: number) {
+  span.updateName(`chat ${message.model}`);
+  span.setAttributes(replyAttributes(message));
+
+  if (failed(message)) fail(span, message.stopReason);
+
+  span.end(at);
+}
+
 /**
  * Traces each run as OpenTelemetry's GenAI conventions name its parts: a span for the run, and
- * under it one for each model request and each tool call. Spans carry identifiers, models and
+ * under it one for each model request and each tool call, and under a call that handed work to
+ * sub-agents one for each of them over its own requests. Spans carry identifiers, models and
  * counts, never what the conversation says or a tool was given.
  */
 export function createRunTraces(tracer: Tracer) {
   const runs = new Map<string, Run>();
+
+  // What each sub-agent asked, by session, until the run that handed it the work ends. Its hooks do
+  // not know that run, which only the run's own events tell.
+  const delegatedRequests = new Map<string, DelegatedRequest[]>();
 
   /** The conversation's run, started here when a request or call reaches the hooks before the run's start is heard. */
   function runOf(conversationId: string): Run {
@@ -106,6 +136,8 @@ export function createRunTraces(tracer: Tracer) {
       }),
       requests: new Map(),
       tools: new Map(),
+      calls: new Map(),
+      delegated: new Map(),
     };
 
     runs.set(conversationId, run);
@@ -113,12 +145,70 @@ export function createRunTraces(tracer: Tracer) {
     return run;
   }
 
-  function startUnder(run: Run, name: string, attributes: Attributes) {
+  function startUnder(
+    parent: Span,
+    name: string,
+    attributes: Attributes,
+    startTime?: number
+  ) {
     return tracer.startSpan(
       name,
-      { attributes },
-      trace.setSpan(ROOT_CONTEXT, run.span)
+      { attributes, ...(startTime !== undefined && { startTime }) },
+      trace.setSpan(ROOT_CONTEXT, parent)
     );
+  }
+
+  /** Traces what a sub-agent did under the call that handed it its work, once the run is over. */
+  function traceDelegated(
+    parent: Span,
+    sessionId: string,
+    agent: string,
+    reason: RunEndReason
+  ) {
+    const requests = delegatedRequests.get(sessionId);
+
+    delegatedRequests.delete(sessionId);
+
+    const last = requests?.at(-1);
+
+    if (!requests || !last) return;
+
+    const span = startUnder(
+      parent,
+      `invoke_agent ${agent}`,
+      {
+        [ATTR_GEN_AI_OPERATION_NAME]: "invoke_agent",
+        [ATTR_GEN_AI_AGENT_NAME]: agent,
+        [ATTR_GEN_AI_CONVERSATION_ID]: sessionId,
+      },
+      requests[0].start
+    );
+
+    for (const { start, reply } of requests) {
+      const request = startUnder(
+        span,
+        "chat",
+        {
+          [ATTR_GEN_AI_OPERATION_NAME]: "chat",
+          [ATTR_GEN_AI_CONVERSATION_ID]: sessionId,
+        },
+        start
+      );
+
+      if (reply) {
+        endRequest(request, reply.message, reply.at);
+      } else {
+        fail(request, reason);
+        request.end();
+      }
+    }
+
+    if (!last.reply) fail(span, reason);
+    else if (failed(last.reply.message)) {
+      fail(span, last.reply.message.stopReason);
+    }
+
+    span.end(last.reply?.at);
   }
 
   /** Ends the run with what is still open under it, which a stop or a failure left unanswered. */
@@ -128,6 +218,15 @@ export function createRunTraces(tracer: Tracer) {
     if (!run) return;
 
     runs.delete(conversationId);
+
+    for (const [sessionId, { agent, toolCallId }] of run.delegated) {
+      traceDelegated(
+        run.calls.get(toolCallId) ?? run.span,
+        sessionId,
+        agent,
+        reason
+      );
+    }
 
     for (const span of [...run.requests.values(), ...run.tools.values()]) {
       fail(span, reason);
@@ -156,7 +255,7 @@ export function createRunTraces(tracer: Tracer) {
           run.requests.get(taskId)?.end();
           run.requests.set(
             taskId,
-            startUnder(run, "chat", {
+            startUnder(run.span, "chat", {
               [ATTR_GEN_AI_OPERATION_NAME]: "chat",
               [ATTR_GEN_AI_CONVERSATION_ID]: conversationId,
             })
@@ -173,16 +272,7 @@ export function createRunTraces(tracer: Tracer) {
           if (!run || !span) return;
 
           run.requests.delete(taskId);
-          span.updateName(`chat ${message.model}`);
-          span.setAttributes(replyAttributes(message));
-
-          if (
-            message.stopReason === "error" ||
-            message.stopReason === "aborted"
-          )
-            fail(span, message.stopReason);
-
-          span.end();
+          endRequest(span, message);
         },
       }),
       hook(ToolTask, {
@@ -190,15 +280,15 @@ export function createRunTraces(tracer: Tracer) {
           const { conversationId } = ids(api);
           const run = runOf(conversationId);
 
-          run.tools.set(
-            call.id,
-            startUnder(run, `execute_tool ${call.name}`, {
-              [ATTR_GEN_AI_OPERATION_NAME]: "execute_tool",
-              [ATTR_GEN_AI_TOOL_NAME]: call.name,
-              [ATTR_GEN_AI_TOOL_CALL_ID]: call.id,
-              [ATTR_GEN_AI_CONVERSATION_ID]: conversationId,
-            })
-          );
+          const span = startUnder(run.span, `execute_tool ${call.name}`, {
+            [ATTR_GEN_AI_OPERATION_NAME]: "execute_tool",
+            [ATTR_GEN_AI_TOOL_NAME]: call.name,
+            [ATTR_GEN_AI_TOOL_CALL_ID]: call.id,
+            [ATTR_GEN_AI_CONVERSATION_ID]: conversationId,
+          });
+
+          run.tools.set(call.id, span);
+          run.calls.set(call.id, span);
 
           return undefined;
         },
@@ -221,14 +311,52 @@ export function createRunTraces(tracer: Tracer) {
     ],
   });
 
+  const delegated: Extension = defineExtension({
+    name: "traces-delegated",
+    hooks: [
+      hook(GenerationTask, {
+        beforeRequest(_request, api) {
+          const { conversationId, taskId } = ids(api);
+          const requests = delegatedRequests.get(conversationId) ?? [];
+
+          requests.push({ taskId, start: Date.now() });
+          delegatedRequests.set(conversationId, requests);
+
+          return undefined;
+        },
+
+        afterResponse(message, api) {
+          const { conversationId, taskId } = ids(api);
+
+          const request = delegatedRequests
+            .get(conversationId)
+            ?.findLast((each) => each.taskId === taskId);
+
+          if (request) request.reply = { message, at: Date.now() };
+        },
+      }),
+    ],
+  });
+
   return {
     /** The hooks that time each request and tool call; the host offers it with every run's tools. */
     extension,
+
+    /** The hooks that time the requests of a sub-agent a call hands work to. */
+    delegated,
 
     /** Follows a conversation's runs through the events the runtime sends for it. */
     event(sessionId: string, event: MotokoEvent) {
       if (event.type === "run:start") runOf(sessionId);
       else if (event.type === "run:end") endRun(sessionId, event.reason);
+      else if (event.type === "tool:update") {
+        for (const child of event.children ?? []) {
+          runs.get(sessionId)?.delegated.set(child.sessionId, {
+            agent: child.agent,
+            toolCallId: event.toolCallId,
+          });
+        }
+      }
     },
   };
 }

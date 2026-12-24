@@ -6,6 +6,11 @@ export interface Toolset {
   offered: readonly Extension[];
   /** Extensions whose tools wait until the agent loads them into its conversation. */
   deferred: readonly Extension[];
+  /**
+   * Extensions the sub-agents of the agent's delegates run with, which take none of the others. They
+   * hold hooks alone, since a sub-agent has only its own tools.
+   */
+  delegated?: readonly Extension[];
 }
 
 /**

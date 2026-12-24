@@ -476,6 +476,7 @@ export function createAgentService(options: AgentServiceOptions) {
           traces.extension,
         ],
         deferred: [mcp.tools],
+        delegated: [traces.delegated],
       };
     },
     delegates: [
