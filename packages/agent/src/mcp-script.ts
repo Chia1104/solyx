@@ -14,14 +14,13 @@ const NAME = "mcp-script";
  * no server's tools to call, the agent goes without it.
  */
 export function mcpScriptExtension(
-  { namespaces }: Pick<McpExtensions, "namespaces">,
+  { tools }: Pick<McpExtensions, "tools">,
   scripts: Pick<ScriptRunner, "sandbox">
 ): Extension {
-  if (namespaces.length === 0) return defineExtension({ name: NAME });
+  if (!tools.tools?.length) return defineExtension({ name: NAME });
 
   const codemode = createCodemodeExtension({
     sandbox: scripts.sandbox(),
-    namespaces,
     models: false,
   });
 
