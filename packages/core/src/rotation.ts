@@ -471,23 +471,6 @@ export function rotationPaths(
   });
 }
 
-/** When a rotation is read: the moment, which tells the week under way, and the session it is taken back to where it is. */
-export interface RotationClock {
-  at: Date;
-  /** The last session read, as the graph stood at its close; the newest where left out. */
-  through?: string;
-}
-
-/** Every reading of `daily` against `benchmark` as of the clock, each interval's periods in `ROTATION_PERIODS` order. */
-export const readEveryRotation = (
-  daily: DatedBars,
-  benchmark: DatedBars,
-  { at, through }: RotationClock
-): RotationReading[] =>
-  rotationPaths(daily, benchmark, weekUnderWay(daily.market, at)).map((path) =>
-    readingThrough(path, through)
-  );
-
 /** Readings as of one session, with the sessions they may be taken back to. */
 export interface RotationSet<Entry> {
   /** What every entry was read against; `null` where each names its own. */

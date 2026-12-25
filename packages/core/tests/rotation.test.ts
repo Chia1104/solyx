@@ -12,7 +12,6 @@ import {
   lastTransition,
   playbackPath,
   quadrantOf,
-  readEveryRotation,
   readingThrough,
   rollingZ,
   rotation,
@@ -21,6 +20,7 @@ import {
   rotationSeries,
   weekUnderWay,
 } from "../src/rotation.ts";
+import type { DatedBars } from "../src/rotation.ts";
 import { weekdays } from "../src/session.ts";
 
 const taipei = (date: string) => Date.parse(`${date}T00:00:00+08:00`) / 1000;
@@ -247,7 +247,7 @@ describe("readingThrough", () => {
   });
 });
 
-describe("readEveryRotation as of a session", () => {
+describe("rotation paths cut at a session", () => {
   // Two hundred sessions from 2026-01-05 to 2026-10-09, which hold a quarter of weeks' reading and its trail.
   const closes = Array.from({ length: 200 }, (_, i) => 100 + i * (i % 3));
   const listing = bars(closes);
@@ -260,21 +260,33 @@ describe("readEveryRotation as of a session", () => {
       candles.filter((bar) => bar.time <= taipei(through))
     );
 
+  // Every reading at `at`, taken back to `through` or of the newest session where that is left out.
+  const readings = (
+    own: DatedBars,
+    against: DatedBars,
+    at: Date,
+    through?: string
+  ) =>
+    rotationPaths(own, against, weekUnderWay(Market.TW, at)).map((path) =>
+      readingThrough(path, through)
+    );
+
   // A Friday, read once its week has closed, and the Wednesday after, while its week was under way.
   test.each([
     ["2026-09-18", "2026-09-21"],
     ["2026-09-23", "2026-09-23"],
   ])("reads as the bars up to %s alone would on %s", (through, then) => {
-    const back = readEveryRotation(
+    const back = readings(
       dateBars(Market.TW, listing),
       dateBars(Market.TW, benchmark),
-      { at: AT, through }
+      AT,
+      through
     );
 
-    const alone = readEveryRotation(
+    const alone = readings(
       upTo(listing, through),
       upTo(benchmark, through),
-      { at: new Date(`${then}T10:00:00+08:00`) }
+      new Date(`${then}T10:00:00+08:00`)
     );
 
     expect(back.find(({ period }) => period === 20)?.trail.at(-1)?.date).toBe(
@@ -284,10 +296,11 @@ describe("readEveryRotation as of a session", () => {
   });
 
   test("leaves out the week a session falls inside", () => {
-    const [weekly] = readEveryRotation(
+    const [weekly] = readings(
       dateBars(Market.TW, listing),
       dateBars(Market.TW, benchmark),
-      { at: AT, through: "2026-09-23" }
+      AT,
+      "2026-09-23"
     ).filter(({ interval }) => interval === RotationInterval.Weekly);
 
     expect(weekly.trail.at(-1)?.date).toBe("2026-09-18");

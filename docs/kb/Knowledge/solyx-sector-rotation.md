@@ -38,7 +38,7 @@ approved_by: auto-approve
 
 **Stack #316 → #317 → #319, 2026-10-25 (all merged):**
 
-- #317 `weekUnderWay(market, at, trades = weekdays)` in core: a week stays under way while a regular session of it has yet to close. `rotationPaths` takes `openWeek: string | null`, and `RotationClock` holds `at`.
+- #317 `weekUnderWay(market, at, trades = weekdays)` in core: a week stays under way while a regular session of it has yet to close. `rotationPaths` takes `openWeek: string | null`.
 - #319 builds two reader sets with `spanReaders`:
   - `bars` covers listings, the TAIEX and a sector index read alone; it reads its own intraday bars.
   - `sectorBars` covers the sector set: closed sessions through yesterday, plus the quote from `marketData.sectors()`, appended only when newer.
