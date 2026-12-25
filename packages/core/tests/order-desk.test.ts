@@ -1230,6 +1230,12 @@ test("an order sent under the mandate that went unanswered locks orders", async 
     mandate: () => covering(),
   });
 
+  // One the broker refused holds nothing.
+  placeOrder.mockRejectedValueOnce(new OrderRefusedError("no quota"));
+  await proposeFromAgent(desk);
+
+  expect(lockOrders).not.toHaveBeenCalled();
+
   placeOrder.mockRejectedValueOnce(new Error("timeout"));
 
   expect(await proposeFromAgent(desk)).toMatchObject({
@@ -1238,7 +1244,7 @@ test("an order sent under the mandate that went unanswered locks orders", async 
   });
   expect(lockOrders).toHaveBeenCalledTimes(1);
 
-  // One the user confirmed is theirs to look into, and one the broker refused holds nothing.
+  // One the user confirmed is theirs to look into.
   const { id } = await desk.propose({
     order,
     source: ProposalSource.User,
@@ -1247,10 +1253,48 @@ test("an order sent under the mandate that went unanswered locks orders", async 
 
   placeOrder.mockRejectedValueOnce(new Error("timeout"));
   await desk.confirm(id);
-  placeOrder.mockRejectedValueOnce(new OrderRefusedError("no quota"));
-  await proposeFromAgent(desk);
 
   expect(lockOrders).toHaveBeenCalledTimes(1);
+});
+
+test("the mandate sends nothing more until an order of its own that went unanswered is settled, whether or not orders were locked", async () => {
+  const mandate = () => covering();
+  const { desk, placeOrder, store } = setup(undefined, { mandate });
+
+  placeOrder.mockRejectedValueOnce(new Error("timeout"));
+
+  // The second is on its way before the first fails.
+  const [unanswered, waiting] = await Promise.all([
+    proposeFromAgent(desk),
+    proposeFromAgent(desk),
+  ]);
+
+  expect(unanswered.status).toBe(ProposalStatus.Failed);
+  expect(waiting).toMatchObject({
+    status: ProposalStatus.AwaitingConfirmation,
+    mandate: { violations: [] },
+  });
+  expect(placeOrder).toHaveBeenCalledTimes(1);
+
+  // The user may still send it, and opening the desk again changes nothing.
+  await desk.confirm(waiting.id);
+
+  expect(placeOrder).toHaveBeenCalledTimes(2);
+
+  const reopened = setup(store, { mandate });
+
+  expect((await proposeFromAgent(reopened.desk)).status).toBe(
+    ProposalStatus.AwaitingConfirmation
+  );
+  expect(reopened.placeOrder).not.toHaveBeenCalled();
+
+  // Its session ends without the broker listing it, so it was never placed.
+  reopened.clock.now = Date.parse("2026-09-30T10:00:00+08:00");
+  await reopened.desk.reconcile();
+
+  expect((await proposeFromAgent(reopened.desk)).status).toBe(
+    ProposalStatus.Submitted
+  );
 });
 
 test("an order the mandate was sending when the app exited locks orders as the desk opens again", async () => {

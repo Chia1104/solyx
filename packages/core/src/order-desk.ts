@@ -190,7 +190,9 @@ export interface OrderDeskOptions {
   mandate?: () => Mandate | null;
   /**
    * Locks orders as the user's lock does, which the desk asks for once an order it sent under the
-   * mandate went unanswered, since whether the account holds it is not known.
+   * mandate went unanswered, since whether the account holds it is not known. The host reports a
+   * lock it cannot save rather than throwing: the desk sends nothing more under the mandate anyway
+   * until it knows.
    */
   lockOrders?: () => void;
   /**
@@ -854,6 +856,8 @@ export class OrderDesk {
       violations,
     };
 
+    if (byMandate && this.#mandateUnsettled()) return this.#save(pending);
+
     this.#save(sending);
 
     try {
@@ -946,6 +950,20 @@ export class OrderDesk {
 
       return failed;
     }
+  }
+
+  /** Whether an order the mandate sent went unanswered and has not been found or ruled out at the broker yet. */
+  #mandateUnsettled(): boolean {
+    const { broker, store } = this.#options;
+
+    return store
+      .list()
+      .some(
+        (proposal) =>
+          proposal.broker === broker.id &&
+          sentByMandate(proposal) &&
+          mayBeHeld(proposal)
+      );
   }
 
   /** `violations`, led by `OrdersLocked` where the user locked orders while the checks waited on the broker and the quote. */
