@@ -366,19 +366,17 @@ function BackupRestore({
       title={t("settings.backup.restore.title")}
       description={t("settings.backup.restore.description")}>
       <div className="flex flex-col gap-3">
-        <div>
-          <Button
-            size="sm"
-            variant="secondary"
-            isDisabled={!ready}
-            isPending={backups.isFetching}
-            onPress={() => {
-              if (shown) void backups.refetch();
-              else setShown(true);
-            }}>
-            {t("settings.backup.restore.show")}
-          </Button>
-        </div>
+        <Button
+          size="sm"
+          variant="secondary"
+          isDisabled={!ready}
+          isPending={backups.isFetching}
+          onPress={() => {
+            if (shown) void backups.refetch();
+            else setShown(true);
+          }}>
+          {t("settings.backup.restore.show")}
+        </Button>
         {backups.error ? (
           <LoadError
             error={backups.error}

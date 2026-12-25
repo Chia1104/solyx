@@ -514,10 +514,7 @@ function TaskList({
             ))}
           </SettingsList>
         )}
-        <Button
-          variant="secondary"
-          className="self-start"
-          onPress={() => setAdding(true)}>
+        <Button variant="secondary" onPress={() => setAdding(true)}>
           {t("settings.schedules.add")}
         </Button>
         <EditorModal

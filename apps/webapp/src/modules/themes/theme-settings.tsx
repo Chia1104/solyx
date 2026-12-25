@@ -369,10 +369,7 @@ export function ThemeSettings() {
             ))}
           </SettingsList>
         )}
-        <Button
-          variant="secondary"
-          className="self-start"
-          onPress={() => setAdding(true)}>
+        <Button variant="secondary" onPress={() => setAdding(true)}>
           {t("settings.theme-watch.add")}
         </Button>
         <EditorModal

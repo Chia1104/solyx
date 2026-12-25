@@ -77,9 +77,7 @@ export function StrategyDetail({ name }: { name: string }) {
       <Section
         title={t("strategies.page.live-title")}
         description={t("strategies.page.live-description")}>
-        <div>
-          <UseLive name={name} />
-        </div>
+        <UseLive name={name} />
       </Section>
     </>
   );

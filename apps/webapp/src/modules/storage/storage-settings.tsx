@@ -229,9 +229,7 @@ function StorageSection({
       description={t(`settings.storage.${data}.description`)}>
       <div className="flex flex-col gap-3">
         <SettingsList>{children}</SettingsList>
-        <div>
-          <ClearButton data={data} isDisabled={isEmpty} />
-        </div>
+        <ClearButton data={data} isDisabled={isEmpty} />
       </div>
     </Section>
   );

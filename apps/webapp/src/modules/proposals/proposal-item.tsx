@@ -263,16 +263,14 @@ function ExitState({ proposal }: { proposal: TradeProposal }) {
             ? t("proposals.exit.paper-watching")
             : t("proposals.exit.watching")}
         </p>
-        <div>
-          <Button
-            size="sm"
-            variant="secondary"
-            isPending={cancel.isPending}
-            isDisabled={!canTrade}
-            onPress={() => cancel.mutate(proposal.id)}>
-            {t("proposals.exit.cancel")}
-          </Button>
-        </div>
+        <Button
+          size="sm"
+          variant="secondary"
+          isPending={cancel.isPending}
+          isDisabled={!canTrade}
+          onPress={() => cancel.mutate(proposal.id)}>
+          {t("proposals.exit.cancel")}
+        </Button>
         {cancel.error ? (
           <ErrorAlert
             title={t("proposals.exit.cancel-failed")}

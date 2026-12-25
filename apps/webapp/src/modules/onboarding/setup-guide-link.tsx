@@ -16,14 +16,12 @@ export function SetupGuideLink() {
       <p className="text-xs text-muted">
         {t("onboarding.restart.description")}
       </p>
-      <div>
-        <Link
-          to="/onboarding"
-          search={{ step: OnboardingStep.Welcome }}
-          className={buttonVariants({ size: "sm", variant: "secondary" })}>
-          {t("onboarding.restart.action")}
-        </Link>
-      </div>
+      <Link
+        to="/onboarding"
+        search={{ step: OnboardingStep.Welcome }}
+        className={buttonVariants({ size: "sm", variant: "secondary" })}>
+        {t("onboarding.restart.action")}
+      </Link>
     </div>
   );
 }

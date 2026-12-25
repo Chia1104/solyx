@@ -448,13 +448,7 @@ export function PaletteEditor({
           description={save.error.message}
         />
       ) : null}
-      <div>
-        <DeletePalette
-          id={id}
-          name={name}
-          base={paletteName(palette.extends)}
-        />
-      </div>
+      <DeletePalette id={id} name={name} base={paletteName(palette.extends)} />
     </section>
   );
 }

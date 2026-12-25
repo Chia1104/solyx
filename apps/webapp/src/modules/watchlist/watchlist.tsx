@@ -210,11 +210,7 @@ export function Watchlist({ market }: { market: Market | null }) {
   );
 
   if (error) {
-    return (
-      <div>
-        <LoadError error={error} onRetry={() => void refetch()} />
-      </div>
-    );
+    return <LoadError error={error} onRetry={() => void refetch()} />;
   }
 
   if (!data) return <LoadingState />;
