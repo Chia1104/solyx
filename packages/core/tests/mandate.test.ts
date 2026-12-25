@@ -33,7 +33,6 @@ const ask = (
 ) =>
   mandateViolations(mandate, {
     order,
-    fromAgent: true,
     broker: "fubon",
     currency: "TWD",
     now: NOW,
@@ -45,13 +44,10 @@ test("covers an agent's limit order on a listing and side it names, within its v
   expect(ask(sale)).toEqual([]);
 });
 
-test("covers nothing once it expired, on another broker, or that the user proposed", () => {
-  expect(
-    ask(sale, { now: NOW + 1000, broker: "paper", fromAgent: false })
-  ).toEqual([
+test("covers nothing once it expired or on another broker", () => {
+  expect(ask(sale, { now: NOW + 1000, broker: "paper" })).toEqual([
     { code: MandateViolationCode.Expired },
     { code: MandateViolationCode.OtherBroker },
-    { code: MandateViolationCode.NotAgent },
   ]);
 });
 

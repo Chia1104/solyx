@@ -1630,7 +1630,6 @@
     "violations": {
       "expired": "the mandate expired",
       "other-broker": "the mandate is another account's",
-      "not-agent": "your own proposal",
       "listing": "not a listing it covers",
       "side": "not a side it covers",
       "market-order": "a market order",

@@ -725,7 +725,6 @@ export class OrderDesk {
       shadow: mandate.shadow,
       violations: mandateViolations(mandate, {
         order,
-        fromAgent: true,
         broker: this.#options.broker.id,
         currency: currencyOf(order.instrument.market),
         now: at,
