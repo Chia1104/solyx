@@ -490,8 +490,7 @@
       "missing": "What it would have found since may be missing. Automatic collection retries a source that keeps failing every few hours; asking the agent tries it right away."
     },
     "votes": "Pushes {{votes}}",
-    "alike_one": "+{{count}} alike",
-    "alike_other": "+{{count}} alike",
+    "alike": "+{{count}} alike",
     "undated": "Undated",
     "approximate": "~{{time}}",
     "empty": "Nothing collected in the last 7 days. News is collected at the interval set in Settings, or when you ask the agent.",
@@ -1431,8 +1430,7 @@
       "window_one": "{{total}} · holding {{holding}} · drawdown {{drawdown}} · {{count}} trade",
       "window_other": "{{total}} · holding {{holding}} · drawdown {{drawdown}} · {{count}} trades",
       "warnings": {
-        "thin_one": "{{count}} of {{total}} windows closed under {{enough}} trades, so each of their returns rests on a few trades.",
-        "thin_other": "{{count}} of {{total}} windows closed under {{enough}} trades, so each of their returns rests on a few trades.",
+        "thin": "{{count}} of {{total}} windows closed under {{enough}} trades, so each of their returns rests on a few trades.",
         "few-apart_one": "The windows overlap, so they stand for about {{count}} period apart and their shares rest on little.",
         "few-apart_other": "The windows overlap, so they stand for about {{count}} periods apart and their shares rest on little.",
         "behind-holding": "Most starts trailed holding: the median window made {{excess}} against it."
@@ -1456,8 +1454,7 @@
       "clear": "Clear all",
       "clear-confirm": "Clear every run?",
       "every-listing": "Every listing",
-      "pick-hint_one": "Tick up to {{count}} single backtest to compare.",
-      "pick-hint_other": "Tick up to {{count}} single backtests to compare.",
+      "pick-hint": "Tick up to {{count}} single backtests to compare.",
       "empty": "Backtests you run here are kept in this list."
     },
     "compare": {
@@ -1689,8 +1686,7 @@
     "palette": "Palette",
     "palette-description": "Pick one for light and one for dark; the theme decides which one shows.",
     "palette-swatch": "{{palette}}, {{scheme}}",
-    "palette-count_one": "{{count}} palette",
-    "palette-count_other": "{{count}} palettes",
+    "palette-count": "{{count}} palettes",
     "palettes": {
       "blueprint": "Blueprint",
       "graphite": "Graphite",
@@ -2507,17 +2503,14 @@
       "name": "What is watched",
       "thesis": "Why it may matter",
       "queries": "News searches",
-      "queries-description_one": "One a line, a few words each, in the languages its news is written in. Up to {{count}}.",
-      "queries-description_other": "One a line, a few words each, in the languages its news is written in. Up to {{count}}.",
+      "queries-description": "One a line, a few words each, in the languages its news is written in. Up to {{count}}.",
       "signposts": "Signposts",
-      "signposts-description_one": "One a line: something that happens and that a headline could state. Up to {{count}}.",
-      "signposts-description_other": "One a line: something that happens and that a headline could state. Up to {{count}}.",
+      "signposts-description": "One a line: something that happens and that a headline could state. Up to {{count}}.",
       "listings": "Listings it could reach",
       "listings-description": "One a line, as market, code, a colon and how: TW 2603: port closures cut its sailings.",
       "required": "Fill this in",
       "too-long": "Keep it within {{count}} characters",
-      "too-many_one": "At most {{count}} line",
-      "too-many_other": "At most {{count}} lines",
+      "too-many": "At most {{count}} lines",
       "line-too-long": "Keep each line within {{count}} characters",
       "listing-format": "Write each line as market, code, a colon and how, such as TW 2603: fewer sailings",
       "secret": "This looks like a key, token or ID number, which a theme never holds",
@@ -2614,8 +2607,7 @@
     "task-next": "{{name}} · {{time}}",
     "update-ready": "Restart to update to {{version}}",
     "update-available": "Solyx {{version}} is available",
-    "hint_one": "{{count}} waiting for you",
-    "hint_other": "{{count}} waiting for you"
+    "hint": "{{count}} waiting for you"
   },
   "crash-reports": {
     "title": "Help improve Solyx",

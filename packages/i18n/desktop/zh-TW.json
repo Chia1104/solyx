@@ -490,8 +490,7 @@
       "missing": "這段期間它該找到的內容可能缺漏。自動收集會每隔幾小時重試持續失敗的來源；請 agent 查詢則會立刻重試。"
     },
     "votes": "推文 {{votes}}",
-    "alike_one": "另 {{count}} 則相同",
-    "alike_other": "另 {{count}} 則相同",
+    "alike": "另 {{count}} 則相同",
     "undated": "無日期",
     "approximate": "約 {{time}}",
     "empty": "近 7 天還沒有收集到內容。新聞會依設定頁的頻率自動收集，也可以請 agent 查詢。",
@@ -1431,8 +1430,7 @@
       "window_one": "{{total}} · 持有 {{holding}} · 回撤 {{drawdown}} · {{count}} 筆",
       "window_other": "{{total}} · 持有 {{holding}} · 回撤 {{drawdown}} · {{count}} 筆",
       "warnings": {
-        "thin_one": "{{total}} 段中有 {{count}} 段交易不到 {{enough}} 筆，這些段的報酬只取決於少數幾筆交易。",
-        "thin_other": "{{total}} 段中有 {{count}} 段交易不到 {{enough}} 筆，這些段的報酬只取決於少數幾筆交易。",
+        "thin": "{{total}} 段中有 {{count}} 段交易不到 {{enough}} 筆，這些段的報酬只取決於少數幾筆交易。",
         "few-apart_one": "各段彼此重疊，只相當於約 {{count}} 段不重疊的區間，比例的依據很少。",
         "few-apart_other": "各段彼此重疊，只相當於約 {{count}} 段不重疊的區間，比例的依據很少。",
         "behind-holding": "多數起點輸給買進持有：中位數那段的超額報酬是 {{excess}}。"
@@ -1456,8 +1454,7 @@
       "clear": "全部清除",
       "clear-confirm": "確定清除全部？",
       "every-listing": "所有個股",
-      "pick-hint_one": "勾選最多 {{count}} 筆單次回測來比較。",
-      "pick-hint_other": "勾選最多 {{count}} 筆單次回測來比較。",
+      "pick-hint": "勾選最多 {{count}} 筆單次回測來比較。",
       "empty": "在這裡跑過的回測會留在這個清單。"
     },
     "compare": {
@@ -1689,8 +1686,7 @@
     "palette": "配色",
     "palette-description": "淺色與深色各選一套，主題決定顯示哪一套。",
     "palette-swatch": "{{palette}}，{{scheme}}",
-    "palette-count_one": "共 {{count}} 套",
-    "palette-count_other": "共 {{count}} 套",
+    "palette-count": "共 {{count}} 套",
     "palettes": {
       "blueprint": "藍圖",
       "graphite": "石墨",
@@ -2507,17 +2503,14 @@
       "name": "觀察什麼",
       "thesis": "為什麼可能有影響",
       "queries": "新聞搜尋關鍵字",
-      "queries-description_one": "一行一組，每組幾個字，用這類新聞會使用的語言。最多 {{count}} 組。",
-      "queries-description_other": "一行一組，每組幾個字，用這類新聞會使用的語言。最多 {{count}} 組。",
+      "queries-description": "一行一組，每組幾個字，用這類新聞會使用的語言。最多 {{count}} 組。",
       "signposts": "觀察訊號",
-      "signposts-description_one": "一行一個：一件會發生、而且新聞標題說得出來的事。最多 {{count}} 個。",
-      "signposts-description_other": "一行一個：一件會發生、而且新聞標題說得出來的事。最多 {{count}} 個。",
+      "signposts-description": "一行一個：一件會發生、而且新聞標題說得出來的事。最多 {{count}} 個。",
       "listings": "可能波及的標的",
       "listings-description": "一行一檔，依序寫市場、代號、冒號與影響方式，例如 TW 2603：港口關閉會減少航班。",
       "required": "請填寫",
       "too-long": "請控制在 {{count}} 個字元內",
-      "too-many_one": "最多 {{count}} 行",
-      "too-many_other": "最多 {{count}} 行",
+      "too-many": "最多 {{count}} 行",
       "line-too-long": "每行請控制在 {{count}} 個字元內",
       "listing-format": "每行請依序寫市場、代號、冒號與影響方式，例如 TW 2603：航班減少",
       "secret": "這看起來像金鑰、權杖或身分證號，主題不會保存這類內容",
@@ -2614,8 +2607,7 @@
     "task-next": "{{name}} · {{time}}",
     "update-ready": "重新啟動以更新到 {{version}}",
     "update-available": "Solyx {{version}} 可供下載",
-    "hint_one": "{{count}} 件事等你處理",
-    "hint_other": "{{count}} 件事等你處理"
+    "hint": "{{count}} 件事等你處理"
   },
   "crash-reports": {
     "title": "協助改善 Solyx",
