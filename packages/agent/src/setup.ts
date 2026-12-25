@@ -69,7 +69,7 @@ export const createSetupTools = (setup: SetupPort) => [
 
       return {
         text: [
-          "Solyx setup by settings tab. Link a tab in your reply as a markdown link to its link, named as the app names it in the reply's language.",
+          "Solyx setup by settings tab. Link a tab in your reply as a markdown link to its link, named as the app names it in the reply's language. In a setting's description, \"you\" is the user.",
           ...areas.flatMap(areaText),
         ].join("\n"),
       };

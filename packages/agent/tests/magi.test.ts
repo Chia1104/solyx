@@ -678,8 +678,8 @@ test("an order's motion sets it beside what the account holds", () => {
       },
       "Breakout held.",
       {
-        cash: { TWD: 5_000_000 },
-        positions: [{ instrument: TSMC, quantity: 2000, avgPrice: 2400 }],
+        cash: { TWD: 5_000_000.1 + 0.2 },
+        positions: [{ instrument: TSMC, quantity: 3000, avgPrice: 7200.5 / 3 }],
       },
       BrokerMode.Paper
     )
@@ -687,7 +687,7 @@ test("an order's motion sets it beside what the account holds", () => {
     [
       "Motion: put before the user an order to buy 1000 shares of TW:2330 at 2585. The user still confirms or dismisses it; nothing is placed by this vote.",
       "Rationale: Breakout held.",
-      "The paper account holds cash TWD 5000000, and 2000 shares of it at an average of 2400.",
+      "The paper account holds cash TWD 5000000.3, and 3000 shares of it at an average of 2400.1667.",
     ].join("\n")
   );
 });
