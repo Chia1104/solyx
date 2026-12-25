@@ -1,4 +1,4 @@
-import { chunk, maxBy } from "es-toolkit";
+import { mapAsync, maxBy } from "es-toolkit";
 
 const THRESHOLDS = [0.02, 0.05, 0.1, 0.2, 0.3, 0.5];
 
@@ -44,30 +44,27 @@ export async function evaluateJudge<
           (each) => each.likelihood
         ) ?? { aspect: aspects[0], likelihood: 1 });
 
-  const results: (Sample & {
-    judgement: Judgement<Aspect> | undefined;
-    failure?: string;
-  })[] = [];
-
   const started = performance.now();
 
-  for (const batch of chunk(options.samples, CONCURRENCY)) {
-    results.push(
-      ...(await Promise.all(
-        batch.map(async (sample) => {
-          try {
-            return { ...sample, judgement: await options.judge(sample) };
-          } catch (error) {
-            return {
-              ...sample,
-              judgement: undefined,
-              failure: error instanceof Error ? error.message : String(error),
-            };
-          }
-        })
-      ))
-    );
-  }
+  const results = await mapAsync(
+    options.samples,
+    async (
+      sample
+    ): Promise<
+      Sample & { judgement: Judgement<Aspect> | undefined; failure?: string }
+    > => {
+      try {
+        return { ...sample, judgement: await options.judge(sample) };
+      } catch (error) {
+        return {
+          ...sample,
+          judgement: undefined,
+          failure: error instanceof Error ? error.message : String(error),
+        };
+      }
+    },
+    { concurrency: CONCURRENCY }
+  );
 
   const seconds = (performance.now() - started) / 1000;
   const percent = (value: number) => value.toFixed(2);

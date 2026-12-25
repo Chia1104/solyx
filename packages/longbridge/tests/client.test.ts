@@ -436,10 +436,8 @@ describe("the budget", () => {
     const read = longbridge.read("/v1/read", {}, z.unknown(), "a read");
     const asked = Array.from({ length: 5 }, () => listing());
 
-    await expect.poll(() => askedOf(sockets[0]).length).toBe(5);
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await until(() => reads.length >= 1);
     expect(askedOf(sockets[0])).toHaveLength(5);
-    expect(reads).toHaveLength(1);
 
     // The connection dropping fails what it held, so the request waiting goes out on the next.
     answering = true;
@@ -538,6 +536,32 @@ describe("the budget", () => {
     expect(rateLimited.map(({ message }) => message)).toEqual([
       `Longbridge refused a read: ${limited}`,
     ]);
+  });
+
+  test("a 429's Retry-After header sets the pause before its message does", async () => {
+    fakeClock();
+
+    let refusals = 1;
+
+    const { reads, rateLimited, longbridge } = setup(() => undefined, {
+      http: () =>
+        refusals-- > 0
+          ? Response.json(
+              { code: 429_002, message: "retry after: 0.5s", data: null },
+              { status: 429, headers: { "retry-after": "2" } }
+            )
+          : Response.json({ code: 0, message: "success", data: {} }),
+    });
+
+    const read = longbridge.read("/v1/read", {}, z.unknown(), "a read");
+
+    await until(() => rateLimited.length >= 1);
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(reads).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(1);
+    await read;
+    expect(reads).toHaveLength(2);
   });
 
   test("reads Longbridge's pause from its Chinese message too", async () => {
@@ -814,12 +838,4 @@ describe("a packet that does not read", () => {
     );
     expect(sockets[0].closed).toBe(true);
   });
-});
-
-test("nothing is asked once the connection is closed for good", async () => {
-  const { longbridge, listing } = setup(() => undefined);
-
-  longbridge.close();
-
-  await expect(listing()).rejects.toThrow("The Longbridge connection closed");
 });

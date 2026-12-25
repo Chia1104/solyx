@@ -4,13 +4,11 @@ import { useTranslation } from "react-i18next";
 import { Secret } from "@solyx/api/settings";
 
 import { orpc } from "../../app/rpc.ts";
-import { ErrorAlert } from "../../components/error-alert.tsx";
-import { LoadError } from "../../components/load-error.tsx";
+import { LoadError, loadFailure } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
-import { OptionSelect } from "../../components/option-select.tsx";
 
 import { AppSecretRow, SecretsUnavailable } from "./secret-row.tsx";
-import { SettingsList, SettingsRow } from "./settings-list.tsx";
+import { SaveError, SelectRow, SettingsList } from "./settings-list.tsx";
 import { fundamentalsSettingsQuery, secretsQuery } from "./settings-query.ts";
 
 /** The FinMind token and the plan it belongs to, which sets how hard Solyx may use it. */
@@ -21,26 +19,15 @@ export function FinMindSettings() {
 
   const save = useMutation(orpc.settings.setFinMindPlan.mutationOptions());
 
-  const failed = secrets.error ?? settings.error;
+  const failure = loadFailure(secrets, settings);
 
-  if (failed) {
-    return (
-      <LoadError
-        error={failed}
-        onRetry={() => {
-          void secrets.refetch();
-          void settings.refetch();
-        }}
-      />
-    );
-  }
+  if (failure) return <LoadError {...failure} />;
 
   if (!secrets.data || !settings.data) return <LoadingState />;
 
   const { available, states } = secrets.data;
   const { plan, plans } = settings.data.finMind;
   const selected = plans.find((option) => option.id === plan);
-  const planLabel = t("settings.finmind.plan");
 
   return (
     <div className="flex flex-col gap-3">
@@ -52,8 +39,8 @@ export function FinMindSettings() {
           available={available}
           optional
         />
-        <SettingsRow
-          label={planLabel}
+        <SelectRow
+          label={t("settings.finmind.plan")}
           description={
             selected
               ? t("settings.finmind.limit", {
@@ -61,27 +48,17 @@ export function FinMindSettings() {
                 })
               : null
           }
-          actions={
-            <OptionSelect
-              aria-label={planLabel}
-              className="w-44"
-              value={plan}
-              isDisabled={save.isPending}
-              options={plans.map((option) => ({
-                id: option.id,
-                label: t(`settings.finmind.plans.${option.id}`),
-              }))}
-              onChange={(next) => save.mutate(next)}
-            />
-          }
+          className="w-44"
+          value={plan}
+          isDisabled={save.isPending}
+          options={plans.map((option) => ({
+            id: option.id,
+            label: t(`settings.finmind.plans.${option.id}`),
+          }))}
+          onChange={(next) => save.mutate(next)}
         />
       </SettingsList>
-      {save.error ? (
-        <ErrorAlert
-          title={t("settings.save-failed")}
-          description={save.error.message}
-        />
-      ) : null}
+      <SaveError error={save.error} />
     </div>
   );
 }

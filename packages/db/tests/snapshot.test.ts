@@ -119,7 +119,9 @@ test("a file that is not a database, or another database, is refused", async () 
 
   await writeFile(file, "not a database");
 
-  expect(() => verifySnapshot(file, MIGRATIONS)).toThrow();
+  expect(() => verifySnapshot(file, MIGRATIONS)).toThrow(
+    "garbage.sqlite is damaged"
+  );
 
   const other = join(directory, "other.sqlite");
   const database = new DatabaseSync(other);
@@ -127,7 +129,9 @@ test("a file that is not a database, or another database, is refused", async () 
   database.exec("CREATE TABLE notes (text TEXT)");
   database.close();
 
-  expect(() => verifySnapshot(other, MIGRATIONS)).toThrow();
+  expect(() => verifySnapshot(other, MIGRATIONS)).toThrow(
+    "other.sqlite is not one of Solyx's databases"
+  );
   expect(() => verifyAgentSnapshot(other)).toThrow();
 });
 

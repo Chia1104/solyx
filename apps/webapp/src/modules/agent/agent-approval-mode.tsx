@@ -56,7 +56,7 @@ export function ApprovalModeMenu({
         size="sm"
         variant="ghost"
         isDisabled={isDisabled}
-        aria-label={t("agent.approval-mode.label")}
+        aria-label={`${t("agent.approval-mode.label")} ${t(`agent.approval-mode.modes.${mode}`)}`}
         className={cn(
           "h-7 gap-1.5 px-2 text-xs text-muted",
           mode === ApprovalMode.Bypass && "text-warning"

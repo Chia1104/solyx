@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { UpdateStatus } from "@solyx/api/updates";
 
-import { client } from "../../app/rpc.ts";
+import { orpc } from "../../app/rpc.ts";
 
 import { updateStateQuery } from "./updates-query.ts";
 
@@ -14,9 +14,7 @@ export function UpdateAction() {
   const { t } = useTranslation();
   const { data } = useQuery(updateStateQuery());
 
-  const install = useMutation({
-    mutationFn: () => client.updates.install(),
-  });
+  const install = useMutation(orpc.updates.install.mutationOptions());
 
   if (data?.status === UpdateStatus.Ready) {
     return (
@@ -24,7 +22,7 @@ export function UpdateAction() {
         size="sm"
         variant="secondary"
         isPending={install.isPending}
-        onPress={() => install.mutate()}>
+        onPress={() => install.mutate(undefined)}>
         {t("updates.restart")}
       </Button>
     );

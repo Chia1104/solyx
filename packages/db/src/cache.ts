@@ -197,25 +197,7 @@ function answerStores(db: NodeSQLiteDatabase): AnswerStores {
         })
         .run();
     },
-
-    forget() {
-      db.delete(keptAnswers).where(eq(keptAnswers.scope, scope)).run();
-    },
   });
-}
-
-/** What one provider's bars take up in the cache. */
-export interface SourceUsage {
-  /** The provider's `id`. */
-  source: string;
-  series: number;
-  bars: number;
-}
-
-export interface CacheUsage {
-  /** The file on disk, with its write-ahead log. */
-  bytes: number;
-  sources: SourceUsage[];
 }
 
 /**
@@ -244,7 +226,7 @@ export function openCache(path: string, migrationsFolder: string) {
 
     answers: answerStores(db),
 
-    usage(): CacheUsage {
+    usage() {
       const sources = db
         .select({
           source: candleSeries.source,

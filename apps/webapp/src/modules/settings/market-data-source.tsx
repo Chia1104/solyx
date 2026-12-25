@@ -6,7 +6,8 @@ import { taiwanMarketDataSourceSchema } from "@solyx/api/settings";
 import type { TaiwanMarketDataSource } from "@solyx/api/settings";
 
 import { orpc } from "../../app/rpc.ts";
-import { ErrorAlert } from "../../components/error-alert.tsx";
+
+import { SaveError } from "./settings-list.tsx";
 
 /** Where Taiwan charts come from; charts switch as soon as another source is picked. */
 export function MarketDataSourceSelect({
@@ -46,12 +47,7 @@ export function MarketDataSourceSelect({
           </Radio>
         ))}
       </RadioGroup>
-      {save.error ? (
-        <ErrorAlert
-          title={t("settings.save-failed")}
-          description={save.error.message}
-        />
-      ) : null}
+      <SaveError error={save.error} />
     </div>
   );
 }

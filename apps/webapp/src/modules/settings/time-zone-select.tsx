@@ -18,8 +18,8 @@ import {
 } from "@solyx/api/settings";
 
 import { orpc } from "../../app/rpc.ts";
-import { ErrorAlert } from "../../components/error-alert.tsx";
 
+import { SaveError } from "./settings-list.tsx";
 import { appearanceQuery } from "./settings-query.ts";
 
 interface TimeZoneOption {
@@ -80,12 +80,7 @@ export function TimeZoneSelect() {
         <ComboBox.Trigger />
       </ComboBox.InputGroup>
       <Description>{t("settings.time-zone-description")}</Description>
-      {save.error ? (
-        <ErrorAlert
-          title={t("settings.save-failed")}
-          description={save.error.message}
-        />
-      ) : null}
+      <SaveError error={save.error} />
       {/* The popover takes the input's width: the virtualizer sizes its rows to the list box, so a list box sized to its rows would grow without end. */}
       <ComboBox.Popover className="w-(--trigger-width)">
         {/* Some four hundred zones: only the rows in view are rendered, and the list box scrolls rather than the popover. */}

@@ -10,7 +10,6 @@ import { DestinationKind } from "@solyx/api/workspace";
 import { Interval } from "@solyx/core/candles";
 import { symbolKey } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
-import { OrderType } from "@solyx/core/order";
 import type { TradeProposal } from "@solyx/core/order-desk";
 import type { ReportBacklog } from "@solyx/core/research";
 
@@ -19,6 +18,7 @@ import { LoadingState } from "../../components/loading-state.tsx";
 import { Section } from "../../components/section.tsx";
 import { ListingName } from "../market/listing-name.tsx";
 import { LowerView } from "../market/lower-view.ts";
+import { orderSummary } from "../proposals/order-summary.ts";
 import { showDestination } from "../workspace/destination.ts";
 
 import { inboxQuery } from "./inbox-query.ts";
@@ -60,7 +60,7 @@ function Listing({ symbol }: { symbol: SymbolRef }) {
 }
 
 function ProposalRow({ proposal: { order } }: { proposal: TradeProposal }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
 
   return (
@@ -72,14 +72,7 @@ function ProposalRow({ proposal: { order } }: { proposal: TradeProposal }) {
       }>
       <span className="tabular-nums">
         {t("inbox.proposal", {
-          summary: t("proposals.summary", {
-            side: t(`side.${order.side}`),
-            quantity: order.quantity,
-            price:
-              order.type === OrderType.Limit
-                ? order.limitPrice
-                : t("proposals.market-price"),
-          }),
+          summary: orderSummary(t, order, i18n.language),
         })}
       </span>
     </InboxRow>

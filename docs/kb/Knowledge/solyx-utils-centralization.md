@@ -31,5 +31,3 @@ Opened as a stack, all three merged since (see [[solyx-stacked-pr-merges]]):
 - Left in place as idioms or single copies: the short hex ids (`randomBytes(5)`), the React copied-flag hook, `readOrNone`, the `lastAt`/`nextAt` max/min, union-find, `cosine` and `quantile`.
 
 **How to apply:** new generic helpers go into these utils modules rather than local copies. Agent tool text uses `./figures`.
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-utils-centralization.md`, type `project`).

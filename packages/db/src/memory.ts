@@ -61,33 +61,15 @@ function memoryStore(db: NodeSQLiteDatabase): MemoryStore {
 
       if (match === null) return [];
 
-      const ranked = db.all<{ id: number }>(
-        sql`SELECT memories.id AS id FROM memory_terms
-          JOIN memories ON memories.id = memory_terms.rowid
-          WHERE memory_terms MATCH ${match}
-          ORDER BY bm25(memory_terms), memories.updated_at DESC
-          LIMIT ${limit}`
-      );
-
-      const found = keyBy(
-        db
-          .select()
-          .from(memories)
-          .where(
-            inArray(
-              memories.id,
-              ranked.map((row) => row.id)
-            )
-          )
-          .all(),
-        (row) => row.id
-      );
-
-      return ranked.flatMap(({ id }) => {
-        const row = found[id];
-
-        return row ? [toMemory(row)] : [];
-      });
+      return db
+        .select({ memory: memories })
+        .from(memories)
+        .innerJoin(sql`memory_terms`, sql`memory_terms.rowid = ${memories.id}`)
+        .where(sql`memory_terms MATCH ${match}`)
+        .orderBy(sql`bm25(memory_terms)`, desc(memories.updatedAt))
+        .limit(limit)
+        .all()
+        .map(({ memory }) => toMemory(memory));
     },
 
     save(draft, at) {
@@ -136,12 +118,6 @@ function memoryStore(db: NodeSQLiteDatabase): MemoryStore {
   };
 }
 
-export interface MemoryUsage {
-  /** The file on disk, with its write-ahead log. */
-  bytes: number;
-  memories: number;
-}
-
 /**
  * What the agent keeps across conversations, which the user reads and edits. Like the
  * user's database it is never deleted, so a file its migrations cannot open is an error.
@@ -153,7 +129,7 @@ export function openMemory(path: string, migrationsFolder: string) {
   return {
     store: memoryStore(db),
 
-    usage(): MemoryUsage {
+    usage() {
       return {
         bytes: databaseBytes(path),
         memories:

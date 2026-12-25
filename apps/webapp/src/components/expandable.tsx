@@ -15,13 +15,11 @@ export function Expandable({
   maxHeight,
   children,
   className,
-  toggleClassName,
 }: {
   /** In pixels. */
   maxHeight: number;
   children: ReactNode;
   className?: string;
-  toggleClassName?: string;
 }) {
   const { t } = useTranslation();
   const content = useRef<HTMLDivElement>(null);
@@ -58,7 +56,7 @@ export function Expandable({
         <div ref={content}>{children}</div>
       </div>
       {overflows ? (
-        <div className={cn("flex", toggleClassName)}>
+        <div className="-mb-1 flex justify-end pt-1">
           <Button
             size="sm"
             variant="ghost"

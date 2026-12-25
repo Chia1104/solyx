@@ -74,7 +74,7 @@ export function createCalendar({
     id: ({ market, provider }) => `${provider.id}:${market}`,
     ask: ({ market, provider }) => provider.getClosures(market),
     fresh: freshFor(CLOSURES_FRESH_MS),
-    now: () => now().getTime(),
+    now,
   });
 
   /** Whether a day falls from `back` days before a market's today through `days` after it. */

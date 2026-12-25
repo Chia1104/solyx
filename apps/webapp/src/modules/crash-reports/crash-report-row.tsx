@@ -1,11 +1,14 @@
-import { Switch } from "@heroui/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { orpc } from "../../app/rpc.ts";
-import { ErrorAlert } from "../../components/error-alert.tsx";
 import { Section } from "../../components/section.tsx";
-import { SettingsList, SettingsRow } from "../settings/settings-list.tsx";
+import {
+  RowSwitch,
+  SaveError,
+  SettingsList,
+  SettingsRow,
+} from "../settings/settings-list.tsx";
 import { crashReportSettingsQuery } from "../settings/settings-query.ts";
 
 /** Whether the user sends crash reports, and what a report holds. */
@@ -23,24 +26,14 @@ export function CrashReportRow() {
       description={t("crash-reports.send-description")}
       value={settings.available ? null : t("crash-reports.unavailable")}
       actions={
-        <Switch
+        <RowSwitch
+          label={t("crash-reports.send")}
           isSelected={settings.send}
           isDisabled={toggle.isPending}
-          onChange={(send) => toggle.mutate(send)}>
-          <Switch.Content>
-            <Switch.Control>
-              <Switch.Thumb />
-            </Switch.Control>
-            <span className="sr-only">{t("crash-reports.send")}</span>
-          </Switch.Content>
-        </Switch>
-      }>
-      {toggle.error ? (
-        <ErrorAlert
-          title={t("settings.save-failed")}
-          description={toggle.error.message}
+          onChange={(send) => toggle.mutate(send)}
         />
-      ) : null}
+      }>
+      <SaveError error={toggle.error} />
     </SettingsRow>
   );
 }

@@ -57,7 +57,7 @@ export function createOpenAICompatibleEmbedder(
     fetch: options.fetch,
   });
 
-  async function embedBatch(texts: string[], signal?: AbortSignal) {
+  async function embedBatch(texts: string[]) {
     const request: EmbeddingsRequest = {
       model,
       input: texts,
@@ -67,7 +67,7 @@ export function createOpenAICompatibleEmbedder(
     if (dimensions !== null) request.dimensions = dimensions;
 
     const { data } = responseSchema.parse(
-      await http.post("embeddings", { json: request, signal }).json()
+      await http.post("embeddings", { json: request }).json()
     );
 
     const vectors = data
@@ -86,11 +86,11 @@ export function createOpenAICompatibleEmbedder(
   return {
     space: dimensions === null ? model : `${model}/${dimensions}`,
 
-    async embed(texts, embedOptions) {
+    async embed(texts) {
       const vectors: Float32Array[] = [];
 
       for (const batch of chunk([...texts], BATCH)) {
-        vectors.push(...(await embedBatch(batch, embedOptions?.signal)));
+        vectors.push(...(await embedBatch(batch)));
       }
 
       return vectors;

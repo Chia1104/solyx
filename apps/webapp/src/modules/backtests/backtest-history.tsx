@@ -6,12 +6,13 @@ import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { BacktestMode, MAX_COMPARED } from "@solyx/api/backtests";
-import type { BacktestRecord } from "@solyx/api/backtests";
+import type { BacktestRecord, BacktestRequest } from "@solyx/api/backtests";
 import { symbolKey, symbolLabel } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
 
 import { useClock } from "../../app/clock.ts";
 import { orpc } from "../../app/rpc.ts";
+import { ArmedButton } from "../../components/armed-button.tsx";
 import { LoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { LowerView } from "../market/lower-view.ts";
@@ -125,12 +126,12 @@ export function useRecordWords() {
   };
 }
 
-/** Opens a kept run in its mode on its listing's panel, going to that listing's page where it is another's. */
-export function useOpenRecord(onListing?: SymbolRef) {
+/** Runs a backtest in its mode on its listing's panel, going to that listing's page unless it is `onListing`'s. */
+export function useOpenBacktest(onListing?: SymbolRef) {
   const navigate = useNavigate();
   const ask = useBacktestStore((state) => state.ask);
 
-  return ({ request }: BacktestRecord) => {
+  return (request: BacktestRequest) => {
     const listing = request.setup.symbol;
 
     ask(request);
@@ -164,7 +165,7 @@ function HistoryRow({
   const { t } = useTranslation();
   const clock = useClock();
   const recordWords = useRecordWords();
-  const open = useOpenRecord(symbol);
+  const open = useOpenBacktest(symbol);
   const remove = useMutation(orpc.backtests.remove.mutationOptions());
   const listing = record.request.setup.symbol;
 
@@ -199,7 +200,10 @@ function HistoryRow({
         </span>
       </div>
       <div className="flex shrink-0 gap-1">
-        <Button size="sm" variant="tertiary" onPress={() => open(record)}>
+        <Button
+          size="sm"
+          variant="tertiary"
+          onPress={() => open(record.request)}>
           {t("backtests.history.open")}
         </Button>
         <Button
@@ -211,29 +215,6 @@ function HistoryRow({
         </Button>
       </div>
     </li>
-  );
-}
-
-/** Asks once more before clearing every run kept, since it cannot be undone. */
-function ClearHistory() {
-  const { t } = useTranslation();
-  const [armed, setArmed] = useState(false);
-  const clear = useMutation(orpc.backtests.clear.mutationOptions());
-
-  return (
-    <Button
-      size="sm"
-      variant={armed ? "danger-soft" : "tertiary"}
-      isPending={clear.isPending}
-      onPress={() => {
-        if (armed)
-          clear.mutate(undefined, { onSettled: () => setArmed(false) });
-        else setArmed(true);
-      }}>
-      {armed
-        ? t("backtests.history.clear-confirm")
-        : t("backtests.history.clear")}
-    </Button>
   );
 }
 
@@ -253,6 +234,7 @@ export function BacktestHistory({
   const { t } = useTranslation();
   const [everyListing, setEveryListing] = useState(false);
   const { data, error, refetch } = useQuery(historyQuery());
+  const clear = useMutation(orpc.backtests.clear.mutationOptions());
 
   if (error) return <LoadError error={error} onRetry={() => void refetch()} />;
 
@@ -277,7 +259,14 @@ export function BacktestHistory({
             </span>
           </Switch.Content>
         </Switch>
-        {data.length > 0 ? <ClearHistory /> : null}
+        {data.length > 0 ? (
+          <ArmedButton
+            label={t("backtests.history.clear")}
+            confirm={t("backtests.history.clear-confirm")}
+            isPending={clear.isPending}
+            onConfirm={() => clear.mutate(undefined)}
+          />
+        ) : null}
       </div>
       <p className="text-xs text-muted">
         {t("backtests.history.pick-hint", { count: MAX_COMPARED })}

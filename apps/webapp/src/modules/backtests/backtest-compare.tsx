@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import type { BacktestRecord } from "@solyx/api/backtests";
@@ -23,8 +23,10 @@ export function BacktestCompare({ records }: { records: BacktestRecord[] }) {
   const { t } = useTranslation();
   const colors = usePaletteColors();
   const words = useRecordWords();
-  const ids = records.map(({ id }) => id);
-  const { data, error, refetch } = useQuery(compareQuery(ids));
+
+  const { data, error, refetch } = useQuery(
+    compareQuery(records.length > 0 ? records.map(({ id }) => id) : skipToken)
+  );
 
   const palette = [
     colors.accent,
@@ -41,20 +43,13 @@ export function BacktestCompare({ records }: { records: BacktestRecord[] }) {
 
   if (!data) return <LoadingState />;
 
-  const runs = data.flatMap(({ id, result }, index) => {
-    const record = records.find((each) => each.id === id);
-
-    return record
-      ? [
-          {
-            id,
-            label: `${index + 1}. ${symbolLabel(record.request.setup.symbol)} ${words.title(record)}`,
-            color: palette[index % palette.length],
-            result,
-          },
-        ]
-      : [];
-  });
+  // The backend answers every record asked for, in the order asked.
+  const runs = records.map((record, index) => ({
+    id: record.id,
+    label: `${index + 1}. ${symbolLabel(record.request.setup.symbol)} ${words.title(record)}`,
+    color: palette[index % palette.length],
+    result: data[index].result,
+  }));
 
   return (
     <div className="flex min-w-0 flex-col gap-4">

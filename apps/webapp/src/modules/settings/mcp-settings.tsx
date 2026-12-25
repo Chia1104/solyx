@@ -120,11 +120,9 @@ export function McpSettings({ server }: { server?: string }) {
             <PolicyLegend />
           </>
         )}
-        <div>
-          <Button size="sm" variant="secondary" onPress={() => open.mutate()}>
-            {t("settings.mcp.open-file")}
-          </Button>
-        </div>
+        <Button size="sm" variant="secondary" onPress={() => open.mutate()}>
+          {t("settings.mcp.open-file")}
+        </Button>
       </div>
       <EditorModal
         title={opened?.name}

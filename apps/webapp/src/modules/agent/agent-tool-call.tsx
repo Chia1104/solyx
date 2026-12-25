@@ -345,147 +345,113 @@ function useApprovalRequest(tool: ToolCallView): ApprovalRequest {
     enabled: tool.toolName === AgentToolName.Forget,
   });
 
-  const run =
-    tool.toolName === AgentToolName.RunTask
-      ? runTaskArgumentsSchema.safeParse(tool.args).data
-      : undefined;
-
   // The call names a task by its id, which the card shows as the user wrote it.
-  const tasks = useQuery({ ...schedulesQuery(), enabled: run !== undefined });
+  const tasks = useQuery({
+    ...schedulesQuery(),
+    enabled: tool.toolName === AgentToolName.RunTask,
+  });
 
   const shellDescription = useShellDescription(
     tool.toolName === AgentToolName.Bash
   );
 
+  const asSent: ApprovalRequest = {
+    description: t("agent.approval.description", { tool: tool.toolName }),
+    body: JSON.stringify(tool.args, null, 2),
+  };
+
+  /** What `request` makes of the arguments, or them as sent where they do not parse or it makes nothing of them. */
+  function asked<Args>(
+    schema: z.ZodType<Args>,
+    request: (args: Args) => ApprovalRequest | undefined
+  ): ApprovalRequest {
+    const parsed = schema.safeParse(tool.args);
+
+    return (parsed.success ? request(parsed.data) : undefined) ?? asSent;
+  }
+
   switch (tool.toolName) {
-    case AgentToolName.Bash: {
-      const command = bashArgumentsSchema.safeParse(tool.args).data?.command;
+    case AgentToolName.Bash:
+      return asked(bashArgumentsSchema, ({ command }) => ({
+        description: shellDescription,
+        body: command,
+      }));
 
-      if (command !== undefined) {
+    case AgentToolName.ReadPage:
+      return asked(readPageArgumentsSchema, ({ url }) => ({
+        description: t("agent.approval.read-page-description"),
+        body: url,
+      }));
+
+    case AgentToolName.ChangeSetting:
+      return asked(changeSettingArgumentsSchema, ({ setting, value }) => ({
+        description: t("agent.approval.change-setting-description"),
+        body: `${setting} → ${value}`,
+      }));
+
+    case AgentToolName.SaveTheme:
+      return asked(saveThemeArgumentsSchema, (theme) => ({
+        description: t("agent.approval.save-theme-description"),
+        body: themeText(theme),
+      }));
+
+    case AgentToolName.SaveTask:
+      return asked(saveTaskArgumentsSchema, (task) => {
+        // A part the kind needs may be missing, which the call is refused for before it asks.
+        const schedule = scheduleSchema.safeParse(taskSchedule(task)).data;
+
+        return (
+          schedule && {
+            description: t("agent.approval.save-task-description"),
+            body: taskText(
+              t,
+              scopeText,
+              { ...task, schedule, timeZone },
+              task.enabled ? [] : [t("agent.approval.save-task-off")]
+            ),
+          }
+        );
+      });
+
+    case AgentToolName.RunTask:
+      return asked(runTaskArgumentsSchema, ({ id }) => {
+        const due = tasks.data?.find((each) => each.id === id);
+
         return {
-          description: shellDescription,
-          body: command,
+          description: t("agent.approval.run-task-description"),
+          body: due ? taskText(t, scopeText, due, []) : id,
         };
-      }
+      });
 
-      break;
-    }
-
-    case AgentToolName.ReadPage: {
-      const address = readPageArgumentsSchema.safeParse(tool.args).data?.url;
-
-      if (address !== undefined) {
-        return {
-          description: t("agent.approval.read-page-description"),
-          body: address,
-        };
-      }
-
-      break;
-    }
-
-    case AgentToolName.ChangeSetting: {
-      const change = changeSettingArgumentsSchema.safeParse(tool.args).data;
-
-      if (change) {
-        return {
-          description: t("agent.approval.change-setting-description"),
-          body: `${change.setting} → ${change.value}`,
-        };
-      }
-
-      break;
-    }
-
-    case AgentToolName.SaveTheme: {
-      const theme = saveThemeArgumentsSchema.safeParse(tool.args).data;
-
-      if (theme) {
-        return {
-          description: t("agent.approval.save-theme-description"),
-          body: themeText(theme),
-        };
-      }
-
-      break;
-    }
-
-    case AgentToolName.SaveTask: {
-      const task = saveTaskArgumentsSchema.safeParse(tool.args).data;
-      // A part the kind needs may be missing, which the call is refused for before it asks.
-      const timed = task && scheduleSchema.safeParse(taskSchedule(task)).data;
-
-      if (task && timed) {
-        return {
-          description: t("agent.approval.save-task-description"),
-          body: taskText(
-            t,
-            scopeText,
-            { ...task, schedule: timed, timeZone },
-            task.enabled ? [] : [t("agent.approval.save-task-off")]
-          ),
-        };
-      }
-
-      break;
-    }
-
-    case AgentToolName.RunTask: {
-      if (!run) break;
-
-      const due = tasks.data?.find((each) => each.id === run.id);
-
-      return {
-        description: t("agent.approval.run-task-description"),
-        body: due ? taskText(t, scopeText, due, []) : run.id,
-      };
-    }
-
-    case AgentToolName.ChangeWatchlist: {
-      const listings = changeWatchlistArgumentsSchema.safeParse(tool.args).data;
-
-      if (listings) {
-        return {
-          description: t("agent.approval.change-watchlist-description"),
-          body: <WatchlistChange add={listings.add} remove={listings.remove} />,
-        };
-      }
-
-      break;
-    }
+    case AgentToolName.ChangeWatchlist:
+      return asked(changeWatchlistArgumentsSchema, ({ add, remove }) => ({
+        description: t("agent.approval.change-watchlist-description"),
+        body: <WatchlistChange add={add} remove={remove} />,
+      }));
 
     case AgentToolName.AllowStrategy:
-    case AgentToolName.SaveStrategy: {
-      const request = strategyRequest(t, tool);
-
-      if (request) return request;
-
-      break;
-    }
+    case AgentToolName.SaveStrategy:
+      return strategyRequest(t, tool) ?? asSent;
 
     case AgentToolName.Remember:
     case AgentToolName.Forget: {
       const memory = memoryChange(tool, memories.data ?? []);
 
-      if (memory !== undefined) {
-        return {
-          description: t(
-            tool.toolName === AgentToolName.Forget
-              ? "agent.approval.forget-description"
-              : "agent.approval.remember-description"
-          ),
-          body: memory,
-        };
-      }
+      if (memory === undefined) return asSent;
 
-      break;
+      return {
+        description: t(
+          tool.toolName === AgentToolName.Forget
+            ? "agent.approval.forget-description"
+            : "agent.approval.remember-description"
+        ),
+        body: memory,
+      };
     }
-  }
 
-  return {
-    description: t("agent.approval.description", { tool: tool.toolName }),
-    body: JSON.stringify(tool.args, null, 2),
-  };
+    default:
+      return asSent;
+  }
 }
 
 /**

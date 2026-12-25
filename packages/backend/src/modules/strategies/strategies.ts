@@ -120,10 +120,13 @@ export function createStrategies(options: StrategiesOptions) {
 
     if (strategy) return strategy;
 
-    const own = join(options.folder, name, "STRATEGY.md");
-    const problem = problems.find((each) => each.startsWith(`${own}:`));
+    const problem = problems.find((each) => each.folder === name);
 
-    throw new Error(problem ?? `No strategy is named ${name}`);
+    throw new Error(
+      problem
+        ? `${name}/STRATEGY.md: ${problem.message}`
+        : `No strategy is named ${name}`
+    );
   }
 
   /**
@@ -239,7 +242,6 @@ export function createStrategies(options: StrategiesOptions) {
             : null;
 
       return {
-        name,
         current: { version: drafted.version, files: strategyTexts(drafted) },
         previous,
       };
@@ -320,7 +322,6 @@ export function createStrategies(options: StrategiesOptions) {
       );
 
       return {
-        name,
         current: { version: strategy.version, files: strategyTexts(strategy) },
         previous: before
           ? await options.snapshots.read(name, before.version)

@@ -564,7 +564,7 @@ type Config = z.infer<typeof configSchema>;
 const DEFAULTS: Config = configSchema.parse({});
 
 /** The values the app edits; the file may hold others a person added. */
-type ConfigPath =
+export type ConfigPath =
   | ["appearance", "theme" | "priceColors" | "language" | "timeZone"]
   | ["appearance", "palette", ColorScheme]
   | ["appearance", "palettes", string]

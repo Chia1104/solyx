@@ -50,7 +50,7 @@ export function AccountSummary({ market }: { market: Market | null }) {
                 <dd className="text-xl font-semibold tabular-nums">
                   {amount === null
                     ? t("account.cash-unknown")
-                    : format.price.format(amount ?? 0)}
+                    : format.price.format(amount)}
                 </dd>
               </div>
             ))}

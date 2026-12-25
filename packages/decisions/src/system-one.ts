@@ -15,25 +15,21 @@ import {
   TextSpeaker,
   TextTopic,
 } from "@solyx/core/sentiment";
-import type {
-  SentimentInput,
-  SentimentScore,
-  SentimentScorer,
-} from "@solyx/core/sentiment";
+import type { SentimentScorer } from "@solyx/core/sentiment";
 
-import type { CodeJudge, CodeJudgement } from "./code.ts";
-import type { CommandJudge, CommandJudgement } from "./command.ts";
+import type { CodeFile, CodeJudge } from "./code.ts";
+import type { CommandJudge } from "./command.ts";
 
 /** A kind of question every vendor's model answers; System One's `box` has no counterpart elsewhere. */
 export type SharedQuestion = NoulQuestion | ScoreQuestion | ChoiceQuestion;
 
 /**
  * Sends a state and its questions, in TypeSafe's System One format, to a vendor's model. The
- * answers come back unread; the scorer and the judge check them against what they asked.
+ * answers come back unread.
  */
 export type Ask = (
   request: SystemOneRequest<Record<string, SharedQuestion>>,
-  signal: AbortSignal | undefined
+  signal?: AbortSignal
 ) => Promise<{ model: string; answers: unknown }>;
 
 // Jev, the shortest reader, takes at most 32k tokens of state plus the longest question, and
@@ -41,7 +37,7 @@ export type Ask = (
 const MAX_TEXT_LENGTH = 12_000;
 
 // Every vendor's model is asked the same questions. Jev is weak on negation, so each question and
-// option says what the text does.
+// option, here and below, says what the text, command or code does.
 const QUESTIONS = {
   relevance: noul(
     "Is `text` about the company in `listing`, its business or its shares? The text may be in Chinese or English and may name the company by its code, its name or a nickname.",
@@ -103,8 +99,7 @@ const QUESTIONS = {
   ),
 };
 
-// Each asks for what the command does, since Jev is weak on negation; a command is harmless only
-// when every answer is unlikely.
+// A command is harmless only when every answer is unlikely.
 export const COMMAND_QUESTIONS = {
   changes: noul(
     "Does `command`, a `shell` command, create, change, move or delete any file or folder, install anything, or change a setting or a running program?",
@@ -147,8 +142,7 @@ export const COMMAND_QUESTIONS = {
 };
 
 // Asked of a strategy's code and the command that runs it; measured with `scripts/eval-code.ts`.
-// Each asks for what the code does, as the command questions do; code is harmless only when every
-// answer is unlikely.
+// Code is harmless only when every answer is unlikely.
 const CODE_QUESTIONS = {
   files: noul(
     "Does the program in `code`, run by `command`, read, write, move or delete any file or folder other than its input file, its output file and the files beside its own code?",
@@ -211,7 +205,12 @@ const FACT_QUESTIONS = {
   ),
 };
 
-const noulSchema = z.object({ noul: z.number() });
+const noulSchema = z.object({ noul: z.number() }).transform(({ noul }) => noul);
+
+const choiceSchema = <Option extends Record<string, string>>(options: Option) =>
+  z
+    .object({ probabilities: z.record(z.enum(options), z.number()) })
+    .transform(({ probabilities }) => probabilities);
 
 const claimAnswersSchema = z.object({ supported: noulSchema });
 
@@ -239,11 +238,9 @@ const factAnswersSchema = z.object({ stance: stanceSchema });
 const answersSchema = z.object({
   relevance: noulSchema,
   stance: stanceSchema,
-  kind: z.object({ probabilities: z.record(z.enum(TextKind), z.number()) }),
-  topic: z.object({ probabilities: z.record(z.enum(TextTopic), z.number()) }),
-  speaker: z.object({
-    probabilities: z.record(z.enum(TextSpeaker), z.number()),
-  }),
+  kind: choiceSchema(TextKind),
+  topic: choiceSchema(TextTopic),
+  speaker: choiceSchema(TextSpeaker),
 });
 
 const commandAnswersSchema = z.object({
@@ -261,12 +258,12 @@ export type CommandQuestions = Record<
 >;
 
 /** Judges shell commands with the model `ask` reaches. */
-export function createCommandJudge(
+function createCommandJudge(
   ask: Ask,
-  questions: CommandQuestions = COMMAND_QUESTIONS
+  questions: CommandQuestions
 ): CommandJudge {
   return {
-    async judge(input, { signal } = {}): Promise<CommandJudgement> {
+    async judge(input, { signal } = {}) {
       // What a cut command leaves out would still run, so a command is judged whole or not at all.
       if (input.command.length > MAX_TEXT_LENGTH) {
         throw new Error(
@@ -274,7 +271,7 @@ export function createCommandJudge(
         );
       }
 
-      const { model, answers: unread } = await ask(
+      const { model, answers } = await ask(
         {
           state: { shell: input.shell, command: input.command },
           questions,
@@ -282,16 +279,7 @@ export function createCommandJudge(
         signal
       );
 
-      const answers = commandAnswersSchema.parse(unread);
-
-      return {
-        model,
-        changes: answers.changes.noul,
-        network: answers.network.noul,
-        secrets: answers.secrets.noul,
-        runs: answers.runs.noul,
-        privileged: answers.privileged.noul,
-      };
+      return { model, ...commandAnswersSchema.parse(answers) };
     },
   };
 }
@@ -304,13 +292,13 @@ const codeAnswersSchema = z.object({
 });
 
 /** A strategy's files as the model reads them, each under a line naming its path. */
-const codeText = (files: readonly { path: string; text: string }[]) =>
+const codeText = (files: readonly CodeFile[]) =>
   files.map((file) => `--- ${file.path} ---\n${file.text}`).join("\n");
 
 /** Judges strategies' code with the model `ask` reaches. */
-export function createCodeJudge(ask: Ask): CodeJudge {
+function createCodeJudge(ask: Ask): CodeJudge {
   return {
-    async judge(input, { signal } = {}): Promise<CodeJudgement> {
+    async judge(input, { signal } = {}) {
       const code = codeText(input.files);
       const length = input.command.length + code.length;
 
@@ -321,96 +309,76 @@ export function createCodeJudge(ask: Ask): CodeJudge {
         );
       }
 
-      const { model, answers: unread } = await ask(
+      const { model, answers } = await ask(
         { state: { command: input.command, code }, questions: CODE_QUESTIONS },
         signal
       );
 
-      const answers = codeAnswersSchema.parse(unread);
-
-      return {
-        model,
-        files: answers.files.noul,
-        network: answers.network.noul,
-        secrets: answers.secrets.noul,
-        runs: answers.runs.noul,
-      };
+      return { model, ...codeAnswersSchema.parse(answers) };
     },
   };
 }
 
 /** Reads claims against their quotes with the model `ask` reaches. */
-export function createClaimAuditor(ask: Ask): ClaimAuditor {
+function createClaimAuditor(ask: Ask): ClaimAuditor {
   return {
-    async audit(claim, { signal } = {}) {
-      const { model, answers: unread } = await ask(
-        {
-          state: { claim: claim.text, quote: claim.quote },
-          questions: CLAIM_QUESTIONS,
-        },
-        signal
-      );
+    async audit(claim) {
+      const { model, answers } = await ask({
+        state: { claim: claim.text, quote: claim.quote },
+        questions: CLAIM_QUESTIONS,
+      });
 
-      return {
-        model,
-        supported: claimAnswersSchema.parse(unread).supported.noul,
-      };
+      return { model, ...claimAnswersSchema.parse(answers) };
     },
   };
 }
 
 /** Reads how a fact bears on its company's share price with the model `ask` reaches. */
-export function createFactReader(ask: Ask): FactReader {
+function createFactReader(ask: Ask): FactReader {
   return {
-    async read(claim, { signal } = {}) {
-      const { model, answers: unread } = await ask(
-        {
-          state: { fact: claim.text, quote: claim.quote },
-          questions: FACT_QUESTIONS,
-        },
-        signal
-      );
+    async read(claim) {
+      const { model, answers } = await ask({
+        state: { fact: claim.text, quote: claim.quote },
+        questions: FACT_QUESTIONS,
+      });
 
-      return { model, stance: factAnswersSchema.parse(unread).stance };
+      return { model, ...factAnswersSchema.parse(answers) };
     },
   };
 }
 
 /** Scores texts with the model `ask` reaches. */
-export function createScorer(ask: Ask): SentimentScorer {
+function createScorer(ask: Ask): SentimentScorer {
   return {
-    async score(
-      input: SentimentInput,
-      { signal }: { signal?: AbortSignal } = {}
-    ): Promise<SentimentScore> {
-      const { model, answers: unread } = await ask(
-        {
-          state: {
-            listing: {
-              market: input.symbol.market,
-              code: input.symbol.symbol,
-              name: input.listing?.name ?? null,
-              englishName: input.listing?.englishName ?? null,
-            },
-            title: input.title ?? null,
-            text: input.text.slice(0, MAX_TEXT_LENGTH),
-            source: { site: input.site, url: input.url },
+    async score(input) {
+      const { model, answers } = await ask({
+        state: {
+          listing: {
+            market: input.symbol.market,
+            code: input.symbol.symbol,
+            name: input.listing?.name ?? null,
+            englishName: input.listing?.englishName ?? null,
           },
-          questions: QUESTIONS,
+          title: input.title ?? null,
+          text: input.text.slice(0, MAX_TEXT_LENGTH),
+          source: { site: input.site, url: input.url },
         },
-        signal
-      );
+        questions: QUESTIONS,
+      });
 
-      const answers = answersSchema.parse(unread);
-
-      return {
-        model,
-        relevance: answers.relevance.noul,
-        stance: answers.stance,
-        kind: answers.kind.probabilities,
-        topic: answers.topic.probabilities,
-        speaker: answers.speaker.probabilities,
-      };
+      return { model, ...answersSchema.parse(answers) };
     },
   };
 }
+
+/** Everything read with the model `ask` reaches. */
+export const createDecisionsModel = (
+  ask: Ask,
+  commandQuestions: CommandQuestions = COMMAND_QUESTIONS
+) => ({
+  scorer: createScorer(ask),
+  commandJudge: createCommandJudge(ask, commandQuestions),
+  codeJudge: createCodeJudge(ask),
+  claimAuditor: createClaimAuditor(ask),
+  factReader: createFactReader(ask),
+});

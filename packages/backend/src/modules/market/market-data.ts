@@ -1,4 +1,3 @@
-import type { Locale } from "@solyx/api/settings";
 import {
   Interval,
   isCalendarInterval,
@@ -98,22 +97,16 @@ export function createMarketData({
         }))
       ),
     fresh: freshFor(SECTORS_FRESH_MS),
-    now: () => now().getTime(),
+    now,
   });
 
   // Longbridge adds and drops listings as they list and delist, which a day's list keeps up with.
   const usListings = keepFresh<"longbridge", ListingEntry[]>({
     store: answers("market:us-listings"),
     id: (source) => source,
-    async ask() {
-      const listed = await sources.usListings();
-
-      if (!listed) throw new Error("Sign in to Longbridge for US listings");
-
-      return listed;
-    },
+    ask: () => sources.usListings(),
     fresh: freshFor(DAY_MS),
-    now: () => now().getTime(),
+    now,
   });
 
   async function providerOf(market: Market) {
@@ -253,12 +246,6 @@ export function createMarketData({
     status: () => sources.status(),
 
     signInFubon: () => sources.signInFubon(),
-
-    signInLongbridge: (locale: Locale) => sources.signInLongbridge(locale),
-
-    cancelLongbridgeSignIn: () => sources.cancelLongbridgeSignIn(),
-
-    signOutLongbridge: () => sources.signOutLongbridge(),
   };
 }
 

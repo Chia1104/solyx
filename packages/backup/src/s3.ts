@@ -5,10 +5,11 @@ import { pipeline } from "node:stream/promises";
 
 import { trimEnd } from "es-toolkit";
 import { XMLParser } from "fast-xml-parser";
-import ky, { isHTTPError } from "ky";
+import ky from "ky";
 import * as z from "zod";
 
 import { HOUR_MS } from "@solyx/utils/date";
+import { failuresOf } from "@solyx/utils/http";
 
 import { awsEncode, sha256Hex, signRequest } from "./sigv4.ts";
 
@@ -86,8 +87,6 @@ export interface BucketOptions {
   secretAccessKey: string;
   /** @default globalThis.fetch */
   fetch?: typeof globalThis.fetch;
-  /** @default the computer's clock, which the server refuses a request far from */
-  now?: () => Date;
 }
 
 export interface BucketObject {
@@ -101,36 +100,13 @@ export interface BucketObject {
  * caller's key, so nothing is read from the environment.
  */
 export function createBucket(options: BucketOptions) {
-  const { bucket, now = () => new Date() } = options;
+  const { bucket } = options;
   const endpoint = new URL(options.endpoint);
   const root = `${endpoint.origin}${trimEnd(endpoint.pathname, "/")}/${awsEncode(bucket)}`;
 
-  const signingKey = {
-    accessKeyId: options.accessKeyId,
-    secretAccessKey: options.secretAccessKey,
-    region: options.region,
-    service: "s3",
-  };
-
   const http = ky.create({
     fetch: options.fetch,
-    hooks: {
-      beforeError: [
-        ({ error }) => {
-          if (!isHTTPError(error)) {
-            error.message = `${endpoint.host}: ${error.message}`;
-
-            return error;
-          }
-
-          const reason = failureSchema.safeParse(error.data).data;
-
-          error.message = `${endpoint.host} answered ${error.response.status}${reason ? ` ${reason}` : ""}`;
-
-          return error;
-        },
-      ],
-    },
+    hooks: failuresOf(endpoint.host, failureSchema),
   });
 
   function objectUrl(key: string) {
@@ -145,7 +121,7 @@ export function createBucket(options: BucketOptions) {
   }
 
   const signed = (method: string, url: URL, payloadHash: string) =>
-    signRequest({ method, url, payloadHash }, signingKey, now());
+    signRequest({ method, url, payloadHash }, options, new Date());
 
   return {
     /** Uploads a file as the object at `key`, over whatever is there. */

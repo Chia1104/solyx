@@ -93,5 +93,3 @@ Stack commissioned by the user on 2026-10-26 ("ok 這可以"):
 **Why:** if the user returns to this, start from these proposals and ask for the open decisions instead of re-deriving the design.
 
 **How to apply:** the runtime is the user's own (decided); the stacks #327 → #333, #335 → #338 and #340 → #342 are built and merged, so start from what is unseen or unmeasured above. Windows still has no sandbox (Linear CHI-30), so option B governs it. Related: [[solyx-backtest-panel]], [[solyx-rust-napi-evaluation]], [[solyx-rolling-backtests]].
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-python-strategies.md`, type `project`).

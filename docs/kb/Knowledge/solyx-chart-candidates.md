@@ -56,5 +56,3 @@ Progress:
 - The smoke kit's fake Fugle prices were moved to about 2,420. TWSE's real band (2,180–2,660) refuses proposals at 1,05x.
 
 Related: [[solyx-trading-ui-plan]], [[solyx-reply-rendering]], [[solyx-investor-flows]]
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-chart-candidates.md`, type `project`).

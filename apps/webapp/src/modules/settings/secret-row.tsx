@@ -17,7 +17,7 @@ import { useTranslation } from "react-i18next";
 import * as z from "zod";
 
 import { SecretState } from "@solyx/api/settings";
-import type { EnteredSecret } from "@solyx/api/settings";
+import type { Secret } from "@solyx/api/settings";
 
 import { client } from "../../app/rpc.ts";
 import { ErrorAlert } from "../../components/error-alert.tsx";
@@ -52,7 +52,6 @@ export function SecretRow({
   available = true,
   onSave,
   onRemove,
-  onSettled,
 }: {
   label: ReactNode;
   /** The field's accessible name, since `label` sits outside it. */
@@ -63,8 +62,6 @@ export function SecretRow({
   available?: boolean;
   onSave: (value: string) => Promise<void>;
   onRemove: () => Promise<void>;
-  /** Refreshes what the change reaches that the settings push does not. */
-  onSettled?: () => Promise<void>;
 }) {
   const { t } = useTranslation();
   const schema = useSecretSchema();
@@ -82,10 +79,9 @@ export function SecretRow({
       form.reset();
       setEditing(false);
     },
-    onSettled,
   });
 
-  const remove = useMutation({ mutationFn: onRemove, onSettled });
+  const remove = useMutation({ mutationFn: onRemove });
 
   const submit = form.handleSubmit(({ value }) => save.mutate(value));
 
@@ -198,7 +194,7 @@ export function AppSecretRow({
   available,
   optional = false,
 }: {
-  secret: EnteredSecret;
+  secret: Secret;
   state: SecretState;
   available: boolean;
   optional?: boolean;

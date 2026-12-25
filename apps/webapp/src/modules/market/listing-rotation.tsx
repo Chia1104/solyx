@@ -7,22 +7,16 @@ import { useTranslation } from "react-i18next";
 import type { SymbolRef } from "@solyx/core/market";
 import { ROTATION_PERIODS, RotationInterval } from "@solyx/core/rotation";
 import type { RotationReading } from "@solyx/core/rotation";
-import { isEnumValue } from "@solyx/utils/is";
 
+import { EnumToggle } from "../../components/enum-toggle.tsx";
 import { LoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 
 import { LINE_COLORS } from "./chart-palette.ts";
 import { numberFormats } from "./number-formats.ts";
 import { listingRotationQuery } from "./quote-query.ts";
-import { RotationPlot } from "./rotation-graph.tsx";
+import { DEFAULT_PERIOD, RotationPlot } from "./rotation-graph.tsx";
 import type { PlacedEntry } from "./rotation-graph.tsx";
-
-/** The period picked first in each interval: a quarter of sessions, or half a year of weeks. */
-const DEFAULT_PERIOD: Record<RotationInterval, number> = {
-  [RotationInterval.Daily]: 60,
-  [RotationInterval.Weekly]: 26,
-};
 
 /** The line against the market's index, and the one against the listing's own sector's. */
 const Against = {
@@ -165,26 +159,16 @@ export function ListingRotation({ symbol }: { symbol: SymbolRef }) {
       <h3 className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium">
         {t("heat-map.rotation.listing-title")}
         <span className="flex flex-wrap gap-2">
-          <ToggleButtonGroup
+          <EnumToggle
             aria-label={t("heat-map.rotation.bars")}
-            selectionMode="single"
-            disallowEmptySelection
-            size="sm"
-            selectedKeys={[interval]}
-            onSelectionChange={(keys) => {
-              const [next] = keys;
-
-              if (isEnumValue(RotationInterval, next)) {
-                setInterval(next);
-                setPeriod(DEFAULT_PERIOD[next]);
-              }
-            }}>
-            {Object.values(RotationInterval).map((each) => (
-              <ToggleButton key={each} id={each}>
-                {t(`heat-map.rotation.intervals.${each}`)}
-              </ToggleButton>
-            ))}
-          </ToggleButtonGroup>
+            options={Object.values(RotationInterval)}
+            value={interval}
+            labelOf={(each) => t(`heat-map.rotation.intervals.${each}`)}
+            onChange={(next) => {
+              setInterval(next);
+              setPeriod(DEFAULT_PERIOD[next]);
+            }}
+          />
           <ToggleButtonGroup
             aria-label={t("heat-map.rotation.period")}
             selectionMode="single"
