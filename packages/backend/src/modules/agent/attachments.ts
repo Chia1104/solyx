@@ -116,10 +116,10 @@ export async function keepAttachments(
     }
 
     // A PDF keeps the text read of it, which the shell then reads as text.
-    const pdfText = original.kind === AttachmentKind.Pdf;
+    const isPdf = original.kind === AttachmentKind.Pdf;
 
     const name = unique(
-      pdfText ? `${attachment.name}.txt` : attachment.name,
+      isPdf ? `${attachment.name}.txt` : attachment.name,
       taken
     );
 
@@ -128,7 +128,7 @@ export async function keepAttachments(
     // The model reads the path from where its commands start, which is the same on every system.
     return {
       attachment: { ...attachment, path: `${ATTACHMENTS}/${at}/${name}` },
-      file: { name, data: pdfText ? attachment.text : bytes },
+      file: { name, data: isPdf ? attachment.text : bytes },
     };
   });
 

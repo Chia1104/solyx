@@ -170,7 +170,7 @@ test("a window's proposal reaches the desk as the user's", async () => {
   close();
 });
 
-test("a window is told the main process's own message for a failure", async () => {
+test("a window is told the backend's own message for a failure", async () => {
   const { client, close } = connect({ desk: paperDesk() });
 
   await expect(client.proposals.confirm("p1")).rejects.toMatchObject({
