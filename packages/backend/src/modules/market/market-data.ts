@@ -105,13 +105,7 @@ export function createMarketData({
   const usListings = keepFresh<"longbridge", ListingEntry[]>({
     store: answers("market:us-listings"),
     id: (source) => source,
-    async ask() {
-      const listed = await sources.usListings();
-
-      if (!listed) throw new Error("Sign in to Longbridge for US listings");
-
-      return listed;
-    },
+    ask: () => sources.usListings(),
     fresh: freshFor(DAY_MS),
     now: () => now().getTime(),
   });

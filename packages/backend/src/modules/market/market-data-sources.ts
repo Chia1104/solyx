@@ -45,7 +45,6 @@ import {
   createLongbridgeMarketData,
   readLongbridgeSecurities,
 } from "@solyx/market-data/longbridge";
-import type { LongbridgeSecurity } from "@solyx/market-data/longbridge";
 import { createLongbridgeStream } from "@solyx/market-data/longbridge-stream";
 import { errorMessage } from "@solyx/utils/error";
 
@@ -503,12 +502,8 @@ export function createMarketDataSources({
       return (await longbridgeData())?.data;
     },
 
-    /** Every US listing Longbridge lists, with its names; `undefined` while signed out. */
-    async usListings(): Promise<LongbridgeSecurity[] | undefined> {
-      if (!(await longbridge.signedIn())) return undefined;
-
-      return readLongbridgeSecurities(longbridgeClient);
-    },
+    /** Every US listing Longbridge lists, with its names. */
+    usListings: () => readLongbridgeSecurities(longbridgeClient),
 
     signInLongbridge: (locale: Locale) => longbridge.signIn(locale),
 
