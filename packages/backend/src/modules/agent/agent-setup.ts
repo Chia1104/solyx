@@ -498,7 +498,7 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
         missing: isWebSearchReady(webSearch)
           ? []
           : [
-              `${webSearch.provider} has no key saved, so you have no web_search or read_page, and news searches only its sources that need no key.`,
+              `${webSearch.provider} has no key saved, so the agent has no web_search or read_page, and news searches only its sources that need no key.`,
             ],
         settings: [
           entry(["webSearch", "provider"], webSearch.provider),
@@ -802,9 +802,8 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
   }
 
   /**
-   * The settings the agent may change, through the writers the settings page uses. A key, a
-   * sign-in, a provider switched on, an endpoint, the shell and its sandbox, MCP tools, shared
-   * skills, memory and the tray stay the user's alone, since each would widen what the agent reaches.
+   * The settings the agent may change, through the writers the settings page uses; one that would
+   * widen what the agent reaches, or touch orders, is left out.
    */
   async function changeables(): Promise<Map<string, Changeable>> {
     const models = await options.models.settings();
@@ -908,7 +907,7 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
         choice(
           usable,
           (provider) => options.models.setDefaultProvider(provider),
-          `${oneOf(usable)}, the providers with a key saved or a subscription signed in; it starts on the provider's default model`
+          `${oneOf(usable)}, the providers that can run now; it starts on the provider's default model`
         ),
       ],
       [
