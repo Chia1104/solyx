@@ -14,6 +14,7 @@ import type { SymbolRef } from "@solyx/core/market";
 
 import { inWindow } from "../../app/device.ts";
 import { orpc } from "../../app/rpc.ts";
+import { ArmedButton } from "../../components/armed-button.tsx";
 import { ErrorAlert } from "../../components/error-alert.tsx";
 import { DraftButton } from "../agent/draft-button.tsx";
 import { ownRun } from "../backtests/backtest-form-values.ts";
@@ -154,35 +155,6 @@ export function RevealStrategy({ name }: { name: string | null }) {
       isPending={reveal.isPending}
       onPress={() => reveal.mutate(name)}>
       {t("strategies.page.reveal")}
-    </Button>
-  );
-}
-
-/** A button that does what it names only when pressed a second time, since it cannot be undone. */
-function ArmedButton({
-  label,
-  confirm,
-  isPending,
-  onConfirm,
-}: {
-  label: string;
-  confirm: string;
-  isPending: boolean;
-  onConfirm: () => void;
-}) {
-  const [armed, setArmed] = useState(false);
-
-  return (
-    <Button
-      size="sm"
-      variant={armed ? "danger-soft" : "tertiary"}
-      isPending={isPending}
-      onPress={() => {
-        if (armed) onConfirm();
-        else setArmed(true);
-      }}
-      onBlur={() => setArmed(false)}>
-      {armed ? confirm : label}
     </Button>
   );
 }

@@ -12,6 +12,7 @@ import type { SymbolRef } from "@solyx/core/market";
 
 import { useClock } from "../../app/clock.ts";
 import { orpc } from "../../app/rpc.ts";
+import { ArmedButton } from "../../components/armed-button.tsx";
 import { LoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { LowerView } from "../market/lower-view.ts";
@@ -214,29 +215,6 @@ function HistoryRow({
   );
 }
 
-/** Asks once more before clearing every run kept, since it cannot be undone. */
-function ClearHistory() {
-  const { t } = useTranslation();
-  const [armed, setArmed] = useState(false);
-  const clear = useMutation(orpc.backtests.clear.mutationOptions());
-
-  return (
-    <Button
-      size="sm"
-      variant={armed ? "danger-soft" : "tertiary"}
-      isPending={clear.isPending}
-      onPress={() => {
-        if (armed)
-          clear.mutate(undefined, { onSettled: () => setArmed(false) });
-        else setArmed(true);
-      }}>
-      {armed
-        ? t("backtests.history.clear-confirm")
-        : t("backtests.history.clear")}
-    </Button>
-  );
-}
-
 /**
  * The runs windows asked for, newest first: this listing's, or every listing's, each opened in its
  * mode again or removed, and up to `MAX_COMPARED` single runs picked to compare.
@@ -253,6 +231,7 @@ export function BacktestHistory({
   const { t } = useTranslation();
   const [everyListing, setEveryListing] = useState(false);
   const { data, error, refetch } = useQuery(historyQuery());
+  const clear = useMutation(orpc.backtests.clear.mutationOptions());
 
   if (error) return <LoadError error={error} onRetry={() => void refetch()} />;
 
@@ -277,7 +256,14 @@ export function BacktestHistory({
             </span>
           </Switch.Content>
         </Switch>
-        {data.length > 0 ? <ClearHistory /> : null}
+        {data.length > 0 ? (
+          <ArmedButton
+            label={t("backtests.history.clear")}
+            confirm={t("backtests.history.clear-confirm")}
+            isPending={clear.isPending}
+            onConfirm={() => clear.mutate(undefined)}
+          />
+        ) : null}
       </div>
       <p className="text-xs text-muted">
         {t("backtests.history.pick-hint", { count: MAX_COMPARED })}
