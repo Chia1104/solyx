@@ -1,7 +1,7 @@
 ---
 title: Privacy policy
 description: What Solyx keeps on your computer, what it sends and to whom, and what reaches the Solyx project itself.
-updated: 2026-10-27
+updated: 2026-12-25
 ---
 
 Solyx runs on your computer. The Solyx project runs no server that receives your conversations, keys, holdings or orders, there is no Solyx account, and neither the app nor this website carries analytics or advertising. What leaves your computer goes straight to the services you set up, on your own keys, or to the few places listed under [What reaches the Solyx project](#what-reaches-the-solyx-project).
@@ -27,6 +27,7 @@ Solyx sends data only to the services you set up, directly from your computer, a
 | Service                       | What it receives                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Market data (Fugle, or Fubon) | Your key, and the listings you chart, quote, watch or hold                                                                                                                                                                                                                                                                                                                                                                            |
+| Longbridge                    | Your sign-in, and the codes of the US listings you or the agent look up, chart, quote, watch or hold                                                                                                                                                                                                                                                                                                                                  |
 | Your broker (Fubon)           | Your sign-in, certificate and API key, and the orders you confirm or your mandate sends; it returns your balances, holdings and fills                                                                                                                                                                                                                                                                                                 |
 | FinMind                       | Its token if you set one, and the codes of listings whose figures Solyx reads                                                                                                                                                                                                                                                                                                                                                         |
 | Your model provider           | Your messages and the agent's replies, the files you attach to them (images, and the text of text files and PDFs), the context of each message (the time, your time zone, paper or live, what is on your screen, listings you name), your `AGENTS.md`, the index of the agent's memories, and the results of the tools it uses, which can include your cash, holdings, orders and proposals, news, filings and your strategies' files |
@@ -41,11 +42,11 @@ Your model provider sees what the agent reads, so it can see your account's bala
 
 ### Public sources
 
-Solyx also reads public data that needs no key: TWSE's and TPEx's open data, SITCA, Taiwan's statistics portal and DGBAS, and PTT's Stock board. Like any website, they see your IP address and what is asked. Searching PTT for news names the listings you hold and watch. News is collected every 72 hours by default; you can change or stop it under **Settings → Schedules**.
+Solyx also reads public data that needs no key: TWSE's and TPEx's open data, SITCA, Taiwan's statistics portal and DGBAS, Taiwan's central bank, the US Treasury, and PTT's Stock board. Like any website, they see your IP address and what is asked. Searching PTT for news names the listings you hold and watch. News is collected every 72 hours by default; you can change or stop it under **Settings → Schedules**.
 
 ### Signing in
 
-When you sign in to a model provider (ChatGPT, OpenRouter, GitHub Copilot, xAI or Meta), you do so on the provider's own page. Solyx receives the resulting token or key on a listener bound to `127.0.0.1` that stays open only while the sign-in waits, and keeps it with your other keys. Signing in with ChatGPT tells OpenAI the installation identifier and that the client is Solyx.
+When you sign in to a model provider (ChatGPT, OpenRouter, GitHub Copilot, xAI or Meta) or to Longbridge, you do so on that company's own page. Solyx receives the resulting token or key on a listener bound to `127.0.0.1` that stays open only while the sign-in waits, and keeps it with your other keys. Signing in with ChatGPT tells OpenAI the installation identifier and that the client is Solyx; signing in to Longbridge tells Longbridge that the client is Solyx.
 
 ### Paired browsers
 
