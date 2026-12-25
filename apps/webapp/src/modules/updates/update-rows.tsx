@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { UpdateStatus } from "@solyx/api/updates";
 import type { UpdateState } from "@solyx/api/updates";
 
-import { client, orpc } from "../../app/rpc.ts";
+import { orpc } from "../../app/rpc.ts";
 import { ErrorAlert } from "../../components/error-alert.tsx";
 import {
   RowSwitch,
@@ -33,9 +33,7 @@ export function UpdateRows() {
 
   const toggle = useMutation(orpc.settings.setUpdateChecks.mutationOptions());
 
-  const check = useMutation({
-    mutationFn: () => client.updates.check(),
-  });
+  const check = useMutation(orpc.updates.check.mutationOptions());
 
   if (!state || !settings || state.status === UpdateStatus.Unsupported) {
     return null;
@@ -75,7 +73,7 @@ export function UpdateRows() {
               size="sm"
               variant="secondary"
               isDisabled={busy}
-              onPress={() => check.mutate()}>
+              onPress={() => check.mutate(undefined)}>
               {t("updates.check-now")}
             </Button>
           )

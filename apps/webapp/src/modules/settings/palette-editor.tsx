@@ -224,13 +224,10 @@ function PaletteNameField({ id, name }: { id: string; name: string }) {
     defaultValues: { name },
   });
 
-  const rename = useMutation({
-    mutationFn: (next: string) =>
-      client.settings.renamePalette({ palette: id, name: next }),
-  });
+  const rename = useMutation(orpc.settings.renamePalette.mutationOptions());
 
   const submit = form.handleSubmit(({ name: next }) => {
-    if (next !== name) rename.mutate(next);
+    if (next !== name) rename.mutate({ palette: id, name: next });
   });
 
   return (
@@ -323,20 +320,14 @@ export function PaletteEditor({
   const colors = { ...PALETTES[palette.extends][scheme], ...changes };
 
   // A failed save leaves the preview standing, so the query goes back to what is saved.
-  const save = useMutation({
-    mutationFn: ({
-      token,
-      color,
-    }: {
-      token: PaletteToken;
-      color: string | null;
-    }) =>
-      client.settings.setPaletteColor({ palette: id, scheme, token, color }),
-    onError: () =>
-      queryClient.invalidateQueries({
-        queryKey: orpc.settings.appearance.key(),
-      }),
-  });
+  const save = useMutation(
+    orpc.settings.setPaletteColor.mutationOptions({
+      onError: () =>
+        queryClient.invalidateQueries({
+          queryKey: orpc.settings.appearance.key(),
+        }),
+    })
+  );
 
   const preview = (token: PaletteToken, color: string) =>
     queryClient.setQueryData<Appearance>(
@@ -398,7 +389,9 @@ export function PaletteEditor({
                 color={colors[token]}
                 changed={changes[token] !== undefined}
                 onPreview={(color) => preview(token, color)}
-                onSave={(color) => save.mutate({ token, color })}
+                onSave={(color) =>
+                  save.mutate({ palette: id, scheme, token, color })
+                }
               />
             ))}
           </div>

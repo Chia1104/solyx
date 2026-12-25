@@ -10,7 +10,7 @@ import * as z from "zod";
 
 import type { CollectionView } from "@solyx/api/schedules";
 import { ScheduleKind, collectionScheduleSchema } from "@solyx/core/schedule";
-import type { CollectionJob, CollectionPlan } from "@solyx/core/schedule";
+import type { CollectionJob } from "@solyx/core/schedule";
 
 import { currentTimeZone, useClock } from "../../app/clock.ts";
 import { client } from "../../app/rpc.ts";
@@ -118,10 +118,7 @@ function CollectionRow({ view }: { view: CollectionView }) {
     mutationFn: (enabled: boolean) =>
       client.schedules.setCollection({
         job,
-        plan: {
-          ...plan,
-          enabled,
-        } satisfies CollectionPlan,
+        plan: { ...plan, enabled },
       }),
   });
 

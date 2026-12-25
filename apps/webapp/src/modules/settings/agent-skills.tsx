@@ -10,7 +10,7 @@ import type { AgentSkillInfo } from "@solyx/api/settings";
 import { isEnumValue } from "@solyx/utils/is";
 import { matchesFilter } from "@solyx/utils/search";
 
-import { client } from "../../app/rpc.ts";
+import { client, orpc } from "../../app/rpc.ts";
 import { FilterField } from "../../components/filter-field.tsx";
 import { SectionLoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
@@ -80,10 +80,7 @@ export function AgentSkills() {
   const [scope, setScope] = useState<SkillScope>(SkillScope.Always);
   const [filter, setFilter] = useState("");
 
-  const offer = useMutation({
-    mutationFn: ({ name, offered }: { name: string; offered: boolean }) =>
-      client.settings.setSharedSkill({ name, enabled: offered }),
-  });
+  const offer = useMutation(orpc.settings.setSharedSkill.mutationOptions());
 
   const reveal = useMutation({
     mutationFn: () => client.settings.reveal(AppLocation.Skills),
@@ -113,7 +110,7 @@ export function AgentSkills() {
       key={skill.name}
       skill={skill}
       isDisabled={offer.isPending}
-      onOffer={(offered) => offer.mutate({ name: skill.name, offered })}
+      onOffer={(enabled) => offer.mutate({ name: skill.name, enabled })}
     />
   );
 
