@@ -210,7 +210,7 @@ async function runScript(
 
 const ORDER_OR_WHY_NOT = `
   try {
-    return await tools.mcp_fake_order({});
+    return await tools.mcp__fake__order({});
   } catch (error) {
     return "not placed: " + error.message;
   }
@@ -254,17 +254,17 @@ test("each call the user's settings ask about waits for them under the script, a
   const { id, runtime, events, waiting, ended } = await runScript(
     `
     try {
-      await tools.mcp_fake_order({});
+      await tools.mcp__fake__order({});
     } catch (error) {
       text("refused: " + error.message);
     }
-    return await tools.mcp_fake_quote({ symbol: "2330" });
+    return await tools.mcp__fake__quote({ symbol: "2330" });
     `,
     {}
   );
 
-  await runtime.approve(id, await waiting("mcp_fake_order"), false);
-  await runtime.approve(id, await waiting("mcp_fake_quote"), true);
+  await runtime.approve(id, await waiting("mcp__fake__order"), false);
+  await runtime.approve(id, await waiting("mcp__fake__quote"), true);
 
   const { output, tools } = await ended();
 
@@ -277,8 +277,8 @@ test("each call the user's settings ask about waits for them under the script, a
   expect(
     events.filter((event) => event.type === "approval:request")
   ).toMatchObject([
-    { toolName: "mcp_fake_order", parentToolCallId: script?.toolCallId },
-    { toolName: "mcp_fake_quote", parentToolCallId: script?.toolCallId },
+    { toolName: "mcp__fake__order", parentToolCallId: script?.toolCallId },
+    { toolName: "mcp__fake__quote", parentToolCallId: script?.toolCallId },
   ]);
   expect(
     events.filter((event) => event.type === "approval:resolved")
@@ -294,7 +294,7 @@ test("a script reaches the servers' tools and none of the app's own", async () =
   const { output } = await ended();
 
   expect(output).toContain(
-    '{"all":["mcp_fake_quote","mcp_fake_order"],"own":false}'
+    '{"all":["mcp__fake__quote","mcp__fake__order"],"own":false}'
   );
 });
 
@@ -303,7 +303,7 @@ test("a search loads the tools it finds for the next request, which may then cal
     { "fake/quote": McpToolPolicy.Auto },
     [
       calling(AgentToolName.ToolSearch, { query: "latest price" }),
-      calling("mcp_fake_quote", { symbol: "2330" }),
+      calling("mcp__fake__quote", { symbol: "2330" }),
       fauxAssistantMessage("Done."),
     ]
   );
@@ -315,12 +315,12 @@ test("a search loads the tools it finds for the next request, which may then cal
 
   expect(offered).toEqual([
     always,
-    [...always, "mcp_fake_quote"],
-    [...always, "mcp_fake_quote"],
+    [...always, "mcp__fake__quote"],
+    [...always, "mcp__fake__quote"],
   ]);
   expect(tools).toMatchObject([
     { toolName: AgentToolName.ToolSearch, status: "ok" },
-    { toolName: "mcp_fake_quote", status: "ok" },
+    { toolName: "mcp__fake__quote", status: "ok" },
   ]);
 });
 
@@ -330,7 +330,7 @@ test("stopping the run withdraws the question of a script's call, which is never
     {}
   );
 
-  const toolCallId = await waiting("mcp_fake_order");
+  const toolCallId = await waiting("mcp__fake__order");
 
   await runtime.abort(id);
 
@@ -356,7 +356,7 @@ test("a script's call left waiting when the app quit still waits for the user on
 
   const id = await quitting.start();
 
-  await quitting.waiting("mcp_fake_order");
+  await quitting.waiting("mcp__fake__order");
   await quitting.close();
 
   const restarted = await setup(
@@ -368,7 +368,7 @@ test("a script's call left waiting when the app quit still waits for the user on
   await restarted.runtime.resume();
   await restarted.runtime.approve(
     id,
-    await restarted.waiting("mcp_fake_order"),
+    await restarted.waiting("mcp__fake__order"),
     false
   );
 

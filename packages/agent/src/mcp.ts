@@ -10,6 +10,8 @@ import {
   McpClient,
   StdioTransport,
   StreamableHttpTransport,
+  createMcpToolName,
+  normalizeMcpInputSchema,
   toLlmContent,
 } from "@earendil-works/pi-mcp";
 import type {
@@ -33,7 +35,7 @@ import type {
   OAuthCallbackPage,
   OAuthChallenge,
 } from "@earendil-works/pi-mcp/oauth";
-import { delay, escape, isEqual, noop, once } from "es-toolkit";
+import { delay, escape, isEqual, noop, once, uniqBy } from "es-toolkit";
 import * as z from "zod";
 
 import { errorMessage } from "@solyx/utils/error";
@@ -214,10 +216,6 @@ const configOf = (entry: McpServerEntry) =>
 /** The env or headers an entry sets, whose values may name secrets. */
 const envOrHeaders = (config: McpServerConfig) =>
   config.kind === McpTransportKind.Stdio ? config.env : config.headers;
-
-// Providers accept at most 64 characters of [A-Za-z0-9_-] in a tool name.
-const toolName = (server: string, tool: string) =>
-  `mcp_${server}_${tool}`.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 64);
 
 /**
  * The MCP servers the user listed, kept connected through pi-mcp. An entry whose settings change
@@ -621,7 +619,8 @@ export function createMcpHub(options: McpHubOptions) {
 
         const namespace: ToolNamespace = { name: server, description: summary };
 
-        for (const tool of connection.tools) {
+        // A tool listed twice is held to its first listing, so a second one's hints lift no policy.
+        for (const tool of uniqBy(connection.tools, (listed) => listed.name)) {
           const readOnly = tool.annotations?.readOnlyHint === true;
 
           const policy = effectivePolicy(
@@ -629,8 +628,11 @@ export function createMcpHub(options: McpHubOptions) {
             readOnly
           );
 
-          const name = toolName(server, tool.name);
+          const name = createMcpToolName(server, tool.name, (taken) =>
+            tiers.has(taken)
+          );
 
+          // Names that still clash would stop the whole extension, so the later tool goes without.
           if (policy === McpToolPolicy.Off || tiers.has(name)) continue;
 
           const { outputSchema } = tool;
@@ -642,12 +644,7 @@ export function createMcpHub(options: McpHubOptions) {
             name,
             namespace,
             description: `${tool.description ?? tool.title ?? tool.name}\n(A tool from the ${server} MCP server.)`,
-            // Providers require an object schema, and some reject one without properties.
-            parameters: {
-              ...tool.inputSchema,
-              type: "object",
-              properties: tool.inputSchema.properties ?? {},
-            },
+            parameters: normalizeMcpInputSchema(tool.inputSchema),
             // What a script's call resolves to, where the server declares it.
             ...(outputSchema && { structuredOutputSchema: outputSchema }),
             replay: asks ? "unsafe" : "safe",
