@@ -1,4 +1,4 @@
-import { groupBy, sumBy, takeRight, uniq } from "es-toolkit";
+import { groupBy, sum, sumBy, takeRight, uniq } from "es-toolkit";
 
 import type { Market, SymbolRef } from "./market.ts";
 
@@ -138,8 +138,7 @@ export function netBuying(trades: readonly InvestorTrades[]): NetBuying[] {
       sumBy(nets[date] ?? [], ({ bought, sold }) => bought - sold)
     );
 
-    const over = (count: number) =>
-      sumBy(takeRight(daily, count), (net) => net);
+    const over = (count: number) => sum(takeRight(daily, count));
 
     const side = Math.sign(daily.at(-1) ?? 0);
     const run = daily.toReversed().findIndex((net) => Math.sign(net) !== side);
