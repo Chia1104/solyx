@@ -284,7 +284,7 @@ interface Filed {
 function setup(councils?: Council[], read?: string[], watched = false) {
   const clock = { now: AT_ANCHOR };
   const motions: string[] = [];
-  const bars = { daily: [ANCHOR_BAR] };
+  const bars = { daily: [ANCHOR_BAR], failure: "" };
 
   const filed: Filed = {
     quarters: QUARTERS,
@@ -295,7 +295,14 @@ function setup(councils?: Council[], read?: string[], watched = false) {
   };
 
   const store = fakeStore();
-  const marketData = { candles: async () => bars.daily };
+
+  const marketData = {
+    candles: async () => {
+      if (bars.failure) throw new Error(bars.failure);
+
+      return bars.daily;
+    },
+  };
 
   const fundamentals = {
     source: (market: Market) => (market === Market.TW ? "fake" : undefined),
@@ -1142,6 +1149,29 @@ test("a company's shares read with what they were worth and how many traded at t
 
   expect(text).toContain(
     "Shares issued, as its exchange lists them: 25932370067. At the close of 2026-09-29, 1000, they were worth 25932370 million TWD, and that session traded 0.00% of them."
+  );
+});
+
+test("what is set against the price reads on its own while bars cannot be read", async () => {
+  const { run, filed, bars } = setup();
+
+  filed.nav = { date: "2026-09-29", value: 990 };
+  filed.company = {
+    industry: { code: "24", name: "半導體業" },
+    shares: 25_932_370_067,
+  };
+  bars.failure = "Fugle answered 429";
+
+  const { text } = await run(AgentToolName.GetFundamentals, { symbol: TSMC });
+
+  expect(text).toContain(
+    "990 TWD a unit. No close of that session to set it against."
+  );
+  expect(text).toMatch(
+    /^Shares issued, as its exchange lists them: 25932370067\.$/m
+  );
+  expect(text).toContain(
+    "Price to earnings: no bars to price trailing EPS 72 against."
   );
 });
 

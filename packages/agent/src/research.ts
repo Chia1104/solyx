@@ -42,6 +42,7 @@ import type {
   MultipleStanding,
   NetAssetValue,
   PeerStanding,
+  QuarterStatement,
 } from "@solyx/core/fundamentals";
 import {
   BENCHMARK,
@@ -550,6 +551,10 @@ async function filed<Row>(
   }
 }
 
+/** `filed` for what a source has one of at most, `null` where it has none on file. */
+const filedOne = <Row>(asked: Promise<Row | null>) =>
+  filed(asked.then((row) => (row === null ? [] : [row])));
+
 /** What a fund is, as its exchange lists it, a line for each thing the exchange says. */
 function fundText(fund: FundProfile): string[] {
   return [
@@ -578,14 +583,11 @@ async function netAssetValueText(
 ): Promise<string> {
   const value = `Net asset value as its issuer struck it for ${nav.date}: ${nav.value} ${currencyOf(symbol.market)} a unit.`;
   const unpriced = `${value} No close of that session to set it against.`;
-  let daily;
 
-  try {
-    daily = await marketData.candles(symbol, Interval.OneDay);
-  } catch {
-    // The value still reads while bars are out of reach.
-    return unpriced;
-  }
+  // The value still reads while bars are out of reach.
+  const daily = await marketData
+    .candles(symbol, Interval.OneDay)
+    .catch(() => []);
 
   const bar = daily.find(
     ({ time }) => candleDate(symbol.market, time) === nav.date
@@ -668,14 +670,11 @@ async function sharesText(
   }
 
   const issued = `Shares issued, as its exchange lists them: ${shares}.`;
-  let daily;
 
-  try {
-    daily = await marketData.candles(symbol, Interval.OneDay);
-  } catch {
-    // The count still reads while bars are out of reach.
-    return issued;
-  }
+  // The count still reads while bars are out of reach.
+  const daily = await marketData
+    .candles(symbol, Interval.OneDay)
+    .catch(() => []);
 
   const today = exchangeDate(symbol.market, now);
 
@@ -751,9 +750,9 @@ function nothingFiledText(
 /** Where the shares trade against their trailing earnings now, and where they have over the bars the chart keeps. */
 async function valuationText(
   symbol: SymbolRef,
-  { fundamentals, marketData }: ResearchOptions
+  statements: readonly QuarterStatement[],
+  { marketData }: ResearchOptions
 ): Promise<string> {
-  const statements = await fundamentals.statements(symbol);
   const newest = statementMetrics(statements).at(-1);
 
   if (!newest || newest.trailingEps === null || newest.trailingEps <= 0) {
@@ -761,14 +760,11 @@ async function valuationText(
   }
 
   const unpriced = `Price to earnings: no bars to price trailing EPS ${figure(newest.trailingEps)} against.`;
-  let weekly;
 
-  try {
-    weekly = await marketData.candles(symbol, Interval.OneWeek);
-  } catch {
-    // The statements still read while bars are out of reach.
-    return unpriced;
-  }
+  // The statements still read while bars are out of reach.
+  const weekly = await marketData
+    .candles(symbol, Interval.OneWeek)
+    .catch(() => []);
 
   const history = priceToEarnings(symbol.market, weekly, statements);
   const latest = weekly.at(-1);
@@ -971,36 +967,12 @@ export function createResearch(options: ResearchOptions) {
             filed(fundamentals.cashFlows(symbol)),
             filed(fundamentals.monthlyRevenue(symbol)),
             filed(fundamentals.dividends(symbol)),
-            filed(
-              fundamentals
-                .fund(symbol)
-                .then((fund) => (fund === null ? [] : [fund]))
-            ),
-            filed(
-              fundamentals
-                .netAssetValue(symbol)
-                .then((nav) => (nav === null ? [] : [nav]))
-            ),
-            filed(
-              fundamentals
-                .fundCosts(symbol)
-                .then((paid) => (paid === null ? [] : [paid]))
-            ),
-            filed(
-              fundamentals
-                .multiples(symbol)
-                .then((each) => (each === null ? [] : [each]))
-            ),
-            filed(
-              fundamentals
-                .peers(symbol)
-                .then((each) => (each === null ? [] : [each]))
-            ),
-            filed(
-              fundamentals
-                .company(symbol)
-                .then((each) => (each === null ? [] : [each]))
-            ),
+            filedOne(fundamentals.fund(symbol)),
+            filedOne(fundamentals.netAssetValue(symbol)),
+            filedOne(fundamentals.fundCosts(symbol)),
+            filedOne(fundamentals.multiples(symbol)),
+            filedOne(fundamentals.peers(symbol)),
+            filedOne(fundamentals.company(symbol)),
             filed(fundamentals.governance(symbol)),
           ]);
 
@@ -1097,7 +1069,7 @@ export function createResearch(options: ResearchOptions) {
                   ].join(",")
                 ),
                 ...(statements.rows.length > 0
-                  ? [await valuationText(symbol, options)]
+                  ? [await valuationText(symbol, statements.rows, options)]
                   : []),
               ]),
               ...part("Balance sheets", sheets, [
