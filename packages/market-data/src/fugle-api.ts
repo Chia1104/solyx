@@ -207,7 +207,7 @@ function splitRange(from: string, to: string): [string, string][] {
 /** Taiwan stocks and ETFs from Fugle's market data API; bars stop at yesterday's close plus today's session. */
 export function createFugleApiProvider(
   access: FugleApiAccess,
-  options: FugleApiOptions = {}
+  options: FugleApiOptions
 ): MarketDataProvider {
   const api = ky.create({
     baseUrl: `${access.restBaseUrl}/${API_VERSION}/stock/`,

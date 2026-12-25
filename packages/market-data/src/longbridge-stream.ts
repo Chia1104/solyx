@@ -166,8 +166,8 @@ export interface LongbridgeStreamOptions {
   longbridge: Pick<Longbridge, "request" | "onPush" | "onDrop">;
   /** Where a watch starts from: the session's minute bars so far and the book as it stands. */
   provider: Pick<MarketDataProvider, "getCandles" | "getDepth">;
-  /** The days the US trades, which tell when a regular session closes early. @default () => weekdays */
-  tradingDays?: () => Promise<TradingDays>;
+  /** The days the US trades, which tell when a regular session closes early. */
+  tradingDays: () => Promise<TradingDays>;
   /** @default () => new Date() */
   now?: () => Date;
 }
@@ -187,7 +187,7 @@ const subscriptionOf = <Listener>(): Subscription<Listener> => ({
 export function createLongbridgeStream({
   longbridge,
   provider,
-  tradingDays = async () => weekdays,
+  tradingDays,
   now = () => new Date(),
 }: LongbridgeStreamOptions): MarketDataStream {
   const watched = new Map<string, Watched>();
