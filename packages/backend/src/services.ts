@@ -227,7 +227,13 @@ export function createServices(config: ConfigFile, host: Host) {
       }),
     locked: () => config.read().trading.locked,
     mandate: () => mandates.current(),
-    lockOrders: () => config.set(["trading", "locked"], true),
+    lockOrders() {
+      try {
+        config.set(["trading", "locked"], true);
+      } catch (error) {
+        diagnostics.recovered(error, "desk.lock-orders");
+      }
+    },
     maxDailyLoss: () => config.read().trading.maxDailyLoss,
     restored: restored !== null,
     basis: (symbol) => research.desk.basis(symbol),
