@@ -549,10 +549,8 @@ export function createMcpHub(options: McpHubOptions) {
     reconnect,
 
     /**
-     * Signs in to a remote server in the browser, with PKCE and a client registered with its
-     * authorization server, then reconnects it with the grant. A registration is reused while the
-     * loopback port it redirects to is free. Resolves once the grant is saved, or quietly once the
-     * sign-in is cancelled; a sign-in still open gives way to the new one.
+     * Signs in to a remote server in the browser. Resolves once the grant is saved, or quietly once
+     * the sign-in is cancelled; a sign-in still open gives way to the new one.
      */
     async signIn(name: string, browser: McpSignInOptions) {
       const connection = connections.get(name);
@@ -593,9 +591,7 @@ export function createMcpHub(options: McpHubOptions) {
 
     /**
      * Every connected server's tools under their policies, as `tools`, which wait for the agent to
-     * load them, and `search`, which lists the servers and finds and loads their tools. A call cut
-     * off by the app exiting runs again only for a tool that may run without asking, which its
-     * server marks read-only.
+     * load them, and `search`, which lists the servers and finds and loads their tools.
      */
     extensions({ policies }: McpToolOptions): McpExtensions {
       const tools: ToolRegistration[] = [];
