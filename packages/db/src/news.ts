@@ -91,7 +91,7 @@ type EmbeddingRow = typeof itemEmbeddings.$inferSelect;
 function toRecord(
   item: ItemRow,
   listing: ListingRow,
-  embedding: EmbeddingRow | null = null
+  embedding: EmbeddingRow | null
 ): NewsRecord {
   const { model, relevance, stance, kind, topic, speaker } = listing;
 
@@ -278,14 +278,7 @@ function newsStore(db: NodeSQLiteDatabase): NewsStore {
         );
 
       db.update(listingNews)
-        .set({
-          model: score.model,
-          relevance: score.relevance,
-          stance: score.stance,
-          kind: score.kind,
-          topic: score.topic,
-          speaker: score.speaker,
-        })
+        .set(score)
         .where(and(ofListing(symbol), inArray(listingNews.itemId, item)))
         .run();
     },
@@ -472,13 +465,6 @@ function newsStore(db: NodeSQLiteDatabase): NewsStore {
   };
 }
 
-export interface NewsUsage {
-  /** The file on disk, with its write-ahead log. */
-  bytes: number;
-  /** Each counted once, however many listings it was found for. */
-  items: number;
-}
-
 /**
  * What news sources found for each listing and how it was scored. Sources reach back only days,
  * so like the user's database it is never deleted, and a file its migrations cannot open is an
@@ -492,7 +478,7 @@ export function openNews(path: string, migrationsFolder: string) {
   return {
     store: newsStore(db),
 
-    usage(): NewsUsage {
+    usage() {
       return {
         bytes: databaseBytes(path),
         items: db.select({ items: count() }).from(newsItems).get()?.items ?? 0,

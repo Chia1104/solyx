@@ -200,20 +200,6 @@ function answerStores(db: NodeSQLiteDatabase): AnswerStores {
   });
 }
 
-/** What one provider's bars take up in the cache. */
-export interface SourceUsage {
-  /** The provider's `id`. */
-  source: string;
-  series: number;
-  bars: number;
-}
-
-export interface CacheUsage {
-  /** The file on disk, with its write-ahead log. */
-  bytes: number;
-  sources: SourceUsage[];
-}
-
 /**
  * The cache database, holding only what can be fetched again. A file that is corrupt, or
  * holds a schema these migrations do not know, is deleted and rebuilt; a second failure is
@@ -240,7 +226,7 @@ export function openCache(path: string, migrationsFolder: string) {
 
     answers: answerStores(db),
 
-    usage(): CacheUsage {
+    usage() {
       const sources = db
         .select({
           source: candleSeries.source,
