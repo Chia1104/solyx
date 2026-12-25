@@ -73,7 +73,7 @@ function reportText({ report, newest }: ReportMatch, query: string): string {
 }
 
 function newsText({ channel, item, listings }: NewsMatch): string {
-  const found = listings.map((listing) => `${symbolLabel(listing)}`).join(", ");
+  const found = listings.map(symbolLabel).join(", ");
 
   const lines = [
     `- ${publishedTime(listings[0]?.market ?? null, item.published)} ${item.site} (${channel}, found for ${found}): ${item.title}`,

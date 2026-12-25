@@ -11,6 +11,7 @@ import {
 } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
 import type { Headline } from "@solyx/core/news";
+import { heldThenWatched } from "@solyx/core/order";
 import type { ProposingDesk } from "@solyx/core/order-desk";
 import { DAY_MS } from "@solyx/utils/date";
 import { errorMessage } from "@solyx/utils/error";
@@ -60,16 +61,7 @@ export function createHeadlineTools(options: HeadlineToolsOptions) {
       const { positions } = await options.desk.account();
 
       return {
-        listings: uniqBy(
-          [
-            ...positions.map(({ instrument }) => ({
-              market: instrument.market,
-              symbol: instrument.symbol,
-            })),
-            ...watched,
-          ],
-          symbolKey
-        ),
+        listings: heldThenWatched(positions, watched),
         failure: null,
       };
     } catch (error) {

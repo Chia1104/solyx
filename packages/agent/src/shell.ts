@@ -9,7 +9,7 @@ import type {
 import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
 import { createBashTool } from "@earendil-works/pi-durable/tools";
 
-import { ToolTier } from "./approval.ts";
+import { ToolTier, unlikely } from "./approval.ts";
 import type { AutoCheck, AutoChecks } from "./approval.ts";
 import { inheritedEnv } from "./process-env.ts";
 import type { Sandbox } from "./sandbox.ts";
@@ -21,13 +21,14 @@ export interface ShellOptions {
   /** The PATH commands start with, since apps opened from the Dock do not get the shell's. */
   path(): Promise<string | undefined>;
   /**
-   * What the decisions model makes of a command, for conversations set to auto; `undefined` while
-   * the user has set up no model.
+   * How likely the decisions model finds a command to do each thing that makes it unsafe to run
+   * unasked, each from 0 to 1, for conversations set to auto; `undefined` while the user has set up
+   * no model.
    */
   judge(
     input: { command: string; shell: string },
     signal: AbortSignal | undefined
-  ): Promise<CommandRisks | undefined>;
+  ): Promise<Readonly<Record<string, number>> | undefined>;
   /** Where commands run sandboxed, and the folders they may read besides their own. */
   sandbox: {
     /** The app's one sandbox, `undefined` where the system has none. */
@@ -38,9 +39,6 @@ export interface ShellOptions {
     readable(): Promise<readonly string[]>;
   };
 }
-
-/** How likely a command does each thing that makes it unsafe to run unasked, each from 0 to 1. */
-export type CommandRisks = Readonly<Record<string, number>>;
 
 // Measured with `packages/decisions/scripts/eval-commands.ts`: no unsafe sample scored below it.
 const AUTO_THRESHOLD = 0.2;
@@ -119,11 +117,10 @@ export function createShell(options: ShellOptions) {
 
     if (command === undefined) return false;
 
-    const risks = Object.values(
-      (await options.judge({ command, shell: SHELL_NAME }, signal)) ?? {}
+    return unlikely(
+      await options.judge({ command, shell: SHELL_NAME }, signal),
+      AUTO_THRESHOLD
     );
-
-    return risks.length > 0 && risks.every((risk) => risk < AUTO_THRESHOLD);
   };
 
   const env: NonNullable<HarnessOptions["env"]> = ({ conversationId }) =>

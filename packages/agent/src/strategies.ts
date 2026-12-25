@@ -22,7 +22,7 @@ import type {
   StrategyRuntime,
 } from "@solyx/core/strategy";
 
-import { ToolTier } from "./approval.ts";
+import { ToolTier, unlikely } from "./approval.ts";
 import type { AutoCheck, AutoChecks } from "./approval.ts";
 import {
   AgentToolName,
@@ -52,9 +52,6 @@ export interface WorkedLines {
   lines: StrategyLines[];
   lookAhead: LookAheadAt | null;
 }
-
-/** How likely a strategy's code does each thing that makes it unsafe to allow unasked, each from 0 to 1. */
-export type CodeRisks = Readonly<Record<string, number>>;
 
 /** What a strategy's code is, as the decisions model judges it. */
 export type StrategyCode = Pick<StrategyView, "name" | "run" | "files">;
@@ -89,11 +86,14 @@ export interface StrategiesPort {
     version: string,
     by: StrategyApprover
   ): Promise<StrategyApproval>;
-  /** What the decisions model makes of a strategy's code; `undefined` while the user has set up no model. */
+  /**
+   * How likely the decisions model finds a strategy's code to do each thing that makes it unsafe to
+   * allow unasked, each from 0 to 1; `undefined` while the user has set up no model.
+   */
   judge(
     strategy: StrategyCode,
     signal: AbortSignal | undefined
-  ): Promise<CodeRisks | undefined>;
+  ): Promise<Readonly<Record<string, number>> | undefined>;
   /**
    * What `change` would make of the version `basedOn` of `name`'s files, `undefined` for a strategy
    * not yet written: refused where it would not read as a strategy, or the files left that version.
@@ -257,7 +257,6 @@ export function createStrategyTools(strategies: StrategiesPort) {
           "",
           ...files,
         ].join("\n"),
-        details: { name, version: strategy.version },
       };
     },
   });
@@ -283,7 +282,6 @@ export function createStrategyTools(strategies: StrategiesPort) {
       return strategy.allowed
         ? {
             text: `${name} may already run as its files are.`,
-            details: { name, version },
           }
         : undefined;
     },
@@ -301,7 +299,6 @@ export function createStrategyTools(strategies: StrategiesPort) {
 
       return {
         text: `${name} may now run as its files are (version ${shortVersion(version)}), ${approval.outside ? "outside the sandbox" : "in the sandbox"}.`,
-        details: { name, version },
       };
     },
   });
@@ -330,7 +327,6 @@ export function createStrategyTools(strategies: StrategiesPort) {
       return listed?.allowed
         ? {
             text: `${name}'s files are already so, and that version may run.`,
-            details: { name, version: current },
           }
         : undefined;
     },
@@ -351,7 +347,6 @@ export function createStrategyTools(strategies: StrategiesPort) {
       if (!allows) {
         return {
           text: `Saved ${name} as version ${version}. Outside the sandbox beside a live account only the user allows a strategy's code, so it runs once they allow it themselves, in the backtest panel or answering allow_strategy.`,
-          details: { name, version },
         };
       }
 
@@ -359,7 +354,6 @@ export function createStrategyTools(strategies: StrategiesPort) {
 
       return {
         text: `Saved ${name} as version ${version}, which may now run ${where(reach)}.`,
-        details: { name, version },
       };
     },
   });
@@ -406,9 +400,7 @@ export function createStrategyTools(strategies: StrategiesPort) {
 
     if (current !== null && versions[name] !== current) return false;
 
-    const risks = Object.values((await strategies.judge(draft, signal)) ?? {});
-
-    return risks.length > 0 && risks.every((risk) => risk < AUTO_THRESHOLD);
+    return unlikely(await strategies.judge(draft, signal), AUTO_THRESHOLD);
   };
 
   /** In a conversation set to auto, a version is allowed unasked only when every risk is unlikely. */
@@ -424,11 +416,7 @@ export function createStrategyTools(strategies: StrategiesPort) {
 
     if (strategy.version !== parsed.data.version) return false;
 
-    const risks = Object.values(
-      (await strategies.judge(strategy, signal)) ?? {}
-    );
-
-    return risks.length > 0 && risks.every((risk) => risk < AUTO_THRESHOLD);
+    return unlikely(await strategies.judge(strategy, signal), AUTO_THRESHOLD);
   };
 
   return {

@@ -32,7 +32,6 @@ import type {
   ListingRotation,
   RotationHistory,
   RotationPath,
-  RotationSet,
   SectorHistory,
   SectorRotation,
 } from "@solyx/core/rotation";
@@ -467,20 +466,16 @@ export function createRotations({
     async sectors(
       through?: string,
       benchmark?: SymbolRef
-    ): Promise<RotationSet<SectorRotation> | null> {
+    ): Promise<SectorRotation[] | null> {
       const read = await sectorPaths(wholeSpan, through, benchmark);
 
-      if (read === null) return null;
-
-      return {
-        benchmark: read.benchmark,
-        asOf: through ?? read.sessions.at(-1) ?? today(Market.TW),
-        sessions: read.sessions,
-        entries: read.entries.map(({ paths: all, ...index }) => ({
+      return (
+        read &&
+        read.entries.map(({ paths: all, ...index }) => ({
           ...index,
           readings: readingsOf(all, through),
-        })),
-      };
+        }))
+      );
     },
 
     /** The sectors' paths across the sessions a graph may play them back over, as `sectors` reads them, the newest year's first where the rest must come from the source. */
@@ -515,18 +510,13 @@ export function createRotations({
     async listings(
       symbols: readonly SymbolRef[],
       options: ListingsOptions = {}
-    ): Promise<RotationSet<ListingRotation>> {
+    ): Promise<ListingRotation[]> {
       const read = await listingPaths(symbols, options, wholeSpan.bars);
 
-      return {
-        benchmark: options.benchmark ?? null,
-        asOf: options.through ?? read.sessions.at(-1) ?? today(Market.TW),
-        sessions: read.sessions,
-        entries: read.entries.map(({ paths: all, ...entry }) => ({
-          ...entry,
-          readings: readingsOf(all, options.through),
-        })),
-      };
+      return read.entries.map(({ paths: all, ...entry }) => ({
+        ...entry,
+        readings: readingsOf(all, options.through),
+      }));
     },
 
     /** The listings' paths across the sessions a graph may play them back over, as `listings` reads them, the newest year's first where the rest must come from the source. */

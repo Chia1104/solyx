@@ -15,7 +15,7 @@ import {
 } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
 import type { MarketData } from "@solyx/core/market-data";
-import { positionValue } from "@solyx/core/order";
+import { heldThenWatched, positionValue } from "@solyx/core/order";
 import type { Position, PositionValue } from "@solyx/core/order";
 import type { ProposingDesk } from "@solyx/core/order-desk";
 import { quoteChange } from "@solyx/core/quote";
@@ -158,16 +158,9 @@ export function createQuoteTools(
           ])
         );
 
-        const listings = uniqBy(
-          symbols ?? [
-            ...account.positions.map(({ instrument }) => ({
-              market: instrument.market,
-              symbol: instrument.symbol,
-            })),
-            ...options.watchlist(),
-          ],
-          symbolKey
-        );
+        const listings = symbols
+          ? uniqBy(symbols, symbolKey)
+          : heldThenWatched(account.positions, options.watchlist());
 
         if (listings.length === 0) {
           return {

@@ -53,7 +53,7 @@ function setup(watched: SymbolRef[] = [TSMC]) {
 test("listings are added and removed once the user allows it, each named as the exchange names it", async () => {
   const { run, list, asked } = setup();
 
-  const { text, details } = await run({
+  const { text } = await run({
     add: [WISTRON, APPLE],
     remove: [TSMC],
   });
@@ -62,7 +62,6 @@ test("listings are added and removed once the user allows it, each named as the 
     "Now watching: TW 3231 緯創, US AAPL Apple.",
     "No longer watching: TW 2330.",
   ]);
-  expect(details).toEqual({ added: [WISTRON, APPLE], removed: [TSMC] });
   expect(list).toEqual([WISTRON, APPLE]);
   expect(asked).toHaveBeenCalledOnce();
 });

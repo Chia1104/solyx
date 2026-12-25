@@ -5,7 +5,7 @@ import type {
   ToolResult,
 } from "@chia1104/motoko-core";
 import { defineExtension } from "@earendil-works/pi-durable";
-import { maxBy, sumBy, takeRight, uniq, uniqBy } from "es-toolkit";
+import { maxBy, sumBy, takeRight, uniq } from "es-toolkit";
 import * as z from "zod";
 
 import type { BrokerOrder } from "@solyx/core/broker";
@@ -69,7 +69,6 @@ import {
   exchangeMidnight,
   exchangeTime,
   marketSchema,
-  symbolKey,
   symbolRefSchema,
   symbolLabel,
 } from "@solyx/core/market";
@@ -89,13 +88,13 @@ import type {
   Published,
   SentimentReading,
 } from "@solyx/core/news";
-import { OrderType, exitLegs, sideSchema } from "@solyx/core/order";
-import type {
-  AccountSnapshot,
-  Exit,
-  Fill,
-  OrderRequest,
+import {
+  OrderType,
+  exitLegs,
+  heldThenWatched,
+  sideSchema,
 } from "@solyx/core/order";
+import type { AccountSnapshot, Exit, OrderRequest } from "@solyx/core/order";
 import {
   MandateSending,
   ProposalSource,
@@ -603,7 +602,7 @@ export function describeProposal(proposal: TradeProposal): string {
   const parts = [
     proposal.id,
     exchangeTime(order.instrument.market, new Date(proposal.createdAt)),
-    `${symbolLabel(order.instrument)}`,
+    symbolLabel(order.instrument),
     exit
       ? exitText(proposal, exit)
       : `${order.side} ${order.quantity} @ ${price}`,
@@ -771,7 +770,6 @@ function createTradingTools(
             "time,open,high,low,close,volume",
             ...rows,
           ].join("\n"),
-          details: { symbol, interval, bars: recent.length },
         };
       },
     }),
@@ -829,7 +827,6 @@ function createTradingTools(
               ? sessionLevels(symbol.market, interval, candles)
               : []),
           ].join("\n"),
-          details: { symbol, interval },
         };
       },
     }),
@@ -847,7 +844,7 @@ function createTradingTools(
           text:
             listings.length === 0
               ? "The watchlist is empty."
-              : listings.map((ref) => `${symbolLabel(ref)}`).join("\n"),
+              : listings.map(symbolLabel).join("\n"),
         };
       },
     }),
@@ -924,14 +921,9 @@ function createTradingTools(
       execute: async ({ symbols, days }) => {
         const listings =
           symbols ??
-          uniqBy(
-            [
-              ...(await ports.desk.account()).positions.map(
-                ({ instrument: { market, symbol } }) => ({ market, symbol })
-              ),
-              ...ports.watchlist(),
-            ],
-            symbolKey
+          heldThenWatched(
+            (await ports.desk.account()).positions,
+            ports.watchlist()
           );
 
         const markets = uniq(listings.map(({ market }) => market));
@@ -952,15 +944,11 @@ function createTradingTools(
           (_, index) => figures[index]?.status === "rejected"
         );
 
-        const named = listings
-          .map(({ market, symbol }) => `${market} ${symbol}`)
-          .join(", ");
+        const named = listings.map(symbolLabel).join(", ");
 
         const missing = [
           ...(unread.length > 0
-            ? [
-                `the fundamentals of ${unread.map(({ market, symbol }) => `${market} ${symbol}`).join(", ")}`,
-              ]
+            ? [`the fundamentals of ${unread.map(symbolLabel).join(", ")}`]
             : []),
           ...(unreadMarkets.length > 0
             ? [`the releases or closures of ${unreadMarkets.join(", ")}`]
@@ -999,12 +987,6 @@ function createTradingTools(
                 ]
               : []),
           ].join("\n"),
-          details: {
-            symbols: listings,
-            days,
-            events: events.length + research.length,
-            releases: releases.length,
-          },
         };
       },
     }),
@@ -1179,7 +1161,6 @@ function createTradingTools(
           text: skill.folder
             ? `${skill.body}\n\nThis skill's files are in ${skill.folder}; run its scripts with bash from there.`
             : skill.body,
-          details: { name },
         };
       },
     }),
@@ -1281,7 +1262,6 @@ function createNewsTool(ports: TradingToolPorts) {
                 `The exchange's trading days could not be read (${calendar.failure}), so every weekday counted as a session.`,
               ]),
         ].join("\n"),
-        details: { symbol, stories: stories.length },
       };
     },
   });
