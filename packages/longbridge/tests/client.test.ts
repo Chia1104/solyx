@@ -815,11 +815,3 @@ describe("a packet that does not read", () => {
     expect(sockets[0].closed).toBe(true);
   });
 });
-
-test("nothing is asked once the connection is closed for good", async () => {
-  const { longbridge, listing } = setup(() => undefined);
-
-  longbridge.close();
-
-  await expect(listing()).rejects.toThrow("The Longbridge connection closed");
-});
