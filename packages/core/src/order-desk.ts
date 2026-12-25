@@ -74,7 +74,7 @@ export const SubmissionFailureCode = {
   Unknown: "unknown",
   /** The app exited before the broker answered, so it may hold the order. */
   Interrupted: "interrupted",
-  /** Its session is over and the broker holds no order under its tag, so it never took it. */
+  /** Its session is over and the broker holds no order under its tag and watches no leg of its exit, so it never took it. */
   Absent: "absent",
 } as const;
 
@@ -389,7 +389,7 @@ export class OrderDesk {
    * once its session is over failed for good. Never sends anything.
    */
   async reconcile(): Promise<void> {
-    const { broker, store, tradingDays, now = Date.now } = this.#options;
+    const { broker, store, now = Date.now } = this.#options;
 
     await this.reconcileExits();
 
@@ -411,10 +411,11 @@ export class OrderDesk {
       Math.min(...unsure.map(({ createdAt }) => createdAt))
     );
 
-    for (const { id, order, premise } of unsure) {
+    for (const listed of unsure) {
+      const { id, order } = listed;
       const tag = orderTag(id);
       const { instrument, side } = order;
-      const trades = (await tradingDays?.(instrument.market)) ?? weekdays;
+      const over = await this.#sessionOver(listed, at);
 
       const held = orders.find(
         (placed) =>
@@ -434,10 +435,7 @@ export class OrderDesk {
           status: ProposalStatus.Submitted,
           brokerOrderId: held.id,
         });
-      } else if (
-        premise &&
-        sessionDayAt(instrument.market, at, trades) > premise.session
-      ) {
+      } else if (over) {
         this.#save({
           ...proposal,
           failure: { code: SubmissionFailureCode.Absent },
@@ -446,11 +444,25 @@ export class OrderDesk {
     }
   }
 
+  /** Whether the session a proposal was made for is over at `at`, so what the broker holds nothing of by then it never took. */
+  async #sessionOver(
+    { order, premise }: TradeProposal,
+    at: Date
+  ): Promise<boolean> {
+    const { market } = order.instrument;
+    const trades = (await this.#options.tradingDays?.(market)) ?? weekdays;
+
+    return (
+      premise !== null && sessionDayAt(market, at, trades) > premise.session
+    );
+  }
+
   /**
    * The exits the broker watches, and those whose placing went unanswered, by the legs it watches
-   * now: one whose placing went unanswered is kept as submitted once every leg is found, and once
-   * one leg of an exit is no longer watched, since it sold, expired or was taken off, the others
-   * are cancelled, so one sale ends the exit. Places nothing.
+   * now: one whose placing went unanswered is kept as submitted once every leg is found, and as
+   * never placed where none is once its session is over. Once one leg of an exit is no longer
+   * watched, since it sold, expired or was taken off, the others are cancelled, so one sale ends
+   * the exit. Places nothing.
    */
   async reconcileExits(): Promise<void> {
     const { broker, store, now = Date.now } = this.#options;
@@ -469,20 +481,29 @@ export class OrderDesk {
 
     if (open.length === 0) return;
 
+    // Taken before the legs are read, so a session over by then is over in what they list.
+    const at = new Date(now());
     const watched = await exits.watching();
 
-    for (const { id } of open) {
+    for (const listed of open) {
+      const over = await this.#sessionOver(listed, at);
       // Read again after each await: a cancel or another reconcile may have settled it meanwhile.
-      const proposal = store.get(id);
+      const proposal = store.get(listed.id);
 
-      if (proposal && mayBeHeld(proposal)) {
-        const refs = this.#placedLegs(proposal, watched);
+      if (proposal?.exit && mayBeHeld(proposal)) {
+        const refs = this.#placedLegs(proposal, proposal.exit, watched);
 
-        if (refs) {
+        // With only some legs found it stays unsettled, since those may still sell its shares.
+        if (refs.every((ref) => ref !== undefined)) {
           this.#save({
             ...omit(proposal, ["failure"]),
             status: ProposalStatus.Submitted,
             exitRefs: refs,
+          });
+        } else if (over && refs.every((ref) => ref === undefined)) {
+          this.#save({
+            ...proposal,
+            failure: { code: SubmissionFailureCode.Absent },
           });
         }
       } else if (proposal && exitWatched(proposal)) {
@@ -496,7 +517,7 @@ export class OrderDesk {
 
         for (const ref of left) await exits.cancel(ref);
 
-        const ended = store.get(id);
+        const ended = store.get(proposal.id);
 
         if (ended && exitWatched(ended)) {
           this.#save({ ...ended, exitEnded: { at: now(), cancelled: false } });
@@ -505,13 +526,12 @@ export class OrderDesk {
     }
   }
 
-  /** The refs of `proposal`'s exit legs among those `watched`, where the broker watches every one of them. */
+  /** The refs of `proposal`'s exit legs among those `watched`, `undefined` for one the broker does not watch. */
   #placedLegs(
-    { id, order, exit, createdAt }: TradeProposal,
+    { id, order, createdAt }: TradeProposal,
+    exit: Exit,
     watched: WatchedExitLeg[]
-  ): string[] | null {
-    if (!exit) return null;
-
+  ): (string | undefined)[] {
     // A leg another proposal already holds is not this one's.
     const held = new Set(
       this.#options.store
@@ -519,7 +539,7 @@ export class OrderDesk {
         .flatMap((other) => (other.id === id ? [] : (other.exitRefs ?? [])))
     );
 
-    const refs = exitLegs(exit).map(
+    return exitLegs(exit).map(
       ({ leg, price }) =>
         watched.find(
           (placed) =>
@@ -531,8 +551,6 @@ export class OrderDesk {
             placed.placedAt >= createdAt - PLACED_SKEW_MS
         )?.ref
     );
-
-    return refs.every((ref) => ref !== undefined) ? refs : null;
   }
 
   /**

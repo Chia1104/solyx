@@ -1663,6 +1663,59 @@ test("an exit whose placing went unanswered is found among the legs the broker w
   expect(desk.list()[0]?.failure).toBeUndefined();
 });
 
+test("an exit the broker never took gives its shares back once its session is over", async () => {
+  const { desk, proposeExit, exits, clock } = exitSetup();
+  const { id } = await proposeExit();
+
+  exits.place.mockRejectedValueOnce(new Error("socket closed"));
+  await desk.confirm(id);
+  clock.now = AFTER_CLOSE;
+  await desk.reconcile();
+
+  expect(desk.list()[0]).toMatchObject({
+    status: ProposalStatus.Failed,
+    failure: { code: SubmissionFailureCode.Absent },
+  });
+  expect((await proposeExit()).violations).toEqual([]);
+});
+
+test("an unanswered exit keeps its shares until its session is over, and while the broker watches one leg of it", async () => {
+  const { desk, proposeExit, exits, watched, clock } = exitSetup();
+  const { id } = await proposeExit();
+  const place = exits.place.getMockImplementation();
+
+  exits.place.mockImplementationOnce(async (...args) => {
+    await place?.(...args);
+    watched.pop();
+
+    throw new Error("socket closed");
+  });
+  await desk.confirm(id);
+
+  const covered = { code: RiskViolationCode.InsufficientShares };
+
+  clock.now = AFTER_CLOSE;
+  await desk.reconcile();
+
+  expect(desk.list()[0]?.failure?.code).toBe(SubmissionFailureCode.Unknown);
+  expect((await proposeExit()).violations).toMatchObject([covered]);
+
+  // The leg left ends, so nothing of the exit can sell any more.
+  watched.pop();
+  await desk.reconcile();
+
+  expect(desk.list()[0]?.failure?.code).toBe(SubmissionFailureCode.Absent);
+
+  const early = exitSetup();
+  const made = await early.proposeExit();
+
+  early.exits.place.mockRejectedValueOnce(new Error("socket closed"));
+  await early.desk.confirm(made.id);
+  await early.desk.reconcile();
+
+  expect((await early.proposeExit()).violations).toMatchObject([covered]);
+});
+
 test("an exit's legs read stop first", () => {
   expect(exitLegs({ stop: 1, target: 2, until: "2026-10-29" })).toEqual([
     { leg: ExitLeg.Stop, price: 1 },
