@@ -47,7 +47,7 @@ export const agentContract = {
     .input(z.object({ id: idSchema, from: cursorSchema.nullable() }))
     .output(asyncIteratorObject(type<StreamItem>())),
   /**
-   * Starts a run and resolves once it is under way; its progress arrives through `events`.
+   * Starts a run and resolves once it is under way; its progress arrives through `follow`.
    * `locale` is the app's language, which the agent replies in, and `timeZone` the user's own
    * clock, which the agent is told the time on. Each file in `attachments` is read again as it
    * arrives, as `readAttachment` reads it, so a file the renderer let through may still be refused.

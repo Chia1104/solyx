@@ -835,10 +835,7 @@ export class ResearchDesk {
     };
   }
 
-  /**
-   * Has each claim read against its quote, and answers with the reading a claim was given: by what
-   * the auditor saw of it, so a claim built again from the same event reads the same.
-   */
+  /** Has each claim read against its quote, in the claims' order; `null` for one no model read. */
   async #audit(claims: readonly Claim[]): Promise<(ClaimSupport | null)[]> {
     const auditor = await this.#options.auditor?.();
 
