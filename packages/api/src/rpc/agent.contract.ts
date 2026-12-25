@@ -9,10 +9,11 @@ import type {
   AgentWireEvent,
   CompactionOutcome,
 } from "@solyx/agent/wire";
+import { timeZoneSchema } from "@solyx/core/schedule";
 
 import { agentScreenSchema } from "../agent.ts";
 import type { AgentUpdate, FileText } from "../agent.ts";
-import { localeSchema, timeZoneSchema } from "../settings.ts";
+import { localeSchema } from "../settings.ts";
 
 import { deviceOc } from "./access.ts";
 import { changesContract } from "./changes.ts";

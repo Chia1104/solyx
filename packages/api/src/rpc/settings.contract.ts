@@ -31,11 +31,11 @@ import {
 import {
   appLocationSchema,
   endpointSchema,
-  enteredSecretSchema,
   fubonFileSchema,
   languagePreferenceSchema,
   localeSchema,
   priceColorsSchema,
+  secretSchema,
   taiwanMarketDataSourceSchema,
   themeSchema,
   mandateDraftSchema,
@@ -116,9 +116,9 @@ export const settingsContract = {
   setTimeZone: oc.input(timeZonePreferenceSchema).output(type<void>()),
   secrets: deviceOc.output(type<SecretsStatus>()),
   saveSecret: oc
-    .input(z.object({ secret: enteredSecretSchema, value: keySchema }))
+    .input(z.object({ secret: secretSchema, value: keySchema }))
     .output(type<void>()),
-  deleteSecret: oc.input(enteredSecretSchema).output(type<void>()),
+  deleteSecret: oc.input(secretSchema).output(type<void>()),
   marketData: deviceOc.output(type<MarketDataStatus>()),
   /** Charts and the live stream switch to the source at once. */
   setMarketDataSource: oc

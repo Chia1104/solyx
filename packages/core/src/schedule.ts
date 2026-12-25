@@ -26,6 +26,11 @@ export const MIN_INTERVAL_MINUTES = 30;
 
 const MAX_INTERVAL_MINUTES = 7 * DAY_MINUTES;
 
+/** A time zone as an IANA name, such as `Asia/Taipei`. */
+export const timeZoneSchema = z
+  .string()
+  .refine(isTimeZone, "Not a time zone this computer knows");
+
 const intervalSchema = z.object({
   kind: z.literal(ScheduleKind.Interval),
   everyMinutes: z
@@ -35,10 +40,13 @@ const intervalSchema = z.object({
     .max(MAX_INTERVAL_MINUTES),
 });
 
+/** A time of day, `HH:MM` on a 24-hour clock. */
+export const timeOfDaySchema = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
+
 const fixedTimeSchema = z.object({
   kind: z.literal(ScheduleKind.FixedTime),
-  /** `HH:MM` on the clock it is kept with. */
-  time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+  /** On the clock it is kept with. */
+  time: timeOfDaySchema,
   /** Runs only where its moment falls on a day this market trades, on the exchange's calendar; `null` runs every day. */
   tradingDaysOf: marketSchema.nullable(),
 });
@@ -100,9 +108,7 @@ export const scheduledTaskDraftSchema = z.object({
     ),
   schedule: scheduleSchema,
   /** The user's own time zone as an IANA name: a fixed time reads on it, and so does the clock a run is told. */
-  timeZone: z
-    .string()
-    .refine(isTimeZone, "Not a time zone this computer knows"),
+  timeZone: timeZoneSchema,
   /** The language a run answers in, as a BCP 47 tag. */
   locale: z.string().min(1),
   approval: z.enum(ScheduleApproval),
@@ -304,9 +310,7 @@ export const collectionPlanSchema = z.object({
   enabled: z.boolean(),
   schedule: collectionScheduleSchema,
   /** The clock a time of day reads on, as an IANA name. */
-  timeZone: z
-    .string()
-    .refine(isTimeZone, "Not a time zone this computer knows"),
+  timeZone: timeZoneSchema,
 });
 
 export type CollectionPlan = z.infer<typeof collectionPlanSchema>;
