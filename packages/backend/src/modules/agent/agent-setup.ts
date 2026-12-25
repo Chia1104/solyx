@@ -50,7 +50,7 @@ import type { Embeddings } from "../embeddings/embeddings.ts";
 import type { MarketDataModule } from "../market/market-data.ts";
 import type { AppearanceSettings } from "../settings/appearance.ts";
 import { entryDescription } from "../settings/config-file.ts";
-import type { ConfigFile } from "../settings/config-file.ts";
+import type { ConfigFile, ConfigPath } from "../settings/config-file.ts";
 import type { SecretStore } from "../settings/secret-store.ts";
 import type { StorageApi } from "../storage/storage-api.ts";
 import type { WebSearchModule } from "../web-search/web-search.ts";
@@ -850,6 +850,15 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
       },
     });
 
+    /** A setting named by its path in the config file, which takes one of `values`. */
+    const saved = (
+      path: ConfigPath,
+      values: readonly string[]
+    ): [string, Changeable] => [
+      path.join("."),
+      choice(values, (value) => config.set(path, value)),
+    ];
+
     return new Map([
       [
         "appearance.theme",
@@ -891,24 +900,9 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
           },
         },
       ],
-      [
-        "marketData.TW",
-        choice(taiwanMarketDataSourceSchema.options, (source) =>
-          config.set(["marketData", Market.TW], source)
-        ),
-      ],
-      [
-        "providers.fugle.plan",
-        choice(Object.values(FuglePlan), (plan) =>
-          config.set(["providers", "fugle", "plan"], plan)
-        ),
-      ],
-      [
-        "providers.finmind.plan",
-        choice(Object.values(FinMindPlan), (plan) =>
-          config.set(["providers", "finmind", "plan"], plan)
-        ),
-      ],
+      saved(["marketData", Market.TW], taiwanMarketDataSourceSchema.options),
+      saved(["providers", "fugle", "plan"], Object.values(FuglePlan)),
+      saved(["providers", "finmind", "plan"], Object.values(FinMindPlan)),
       [
         "agent.provider",
         choice(
@@ -927,43 +921,18 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
             : oneOf(modelIds)
         ),
       ],
-      [
-        "agent.thinking",
-        choice(Object.values(AgentThinking), (thinking) =>
-          config.set(["agent", "thinking"], thinking)
-        ),
-      ],
-      [
-        "agent.decisionMode",
-        choice(Object.values(DecisionMode), (mode) =>
-          config.set(["agent", "decisionMode"], mode)
-        ),
-      ],
+      saved(["agent", "thinking"], Object.values(AgentThinking)),
+      saved(["agent", "decisionMode"], Object.values(DecisionMode)),
       ...Object.values(CollectionJob).map(
         (job) => [`collection.${job}`, collection(job)] as const
       ),
-      [
-        "webSearch.provider",
-        choice(Object.values(WebSearchProvider), (provider) =>
-          config.set(["webSearch", "provider"], provider)
-        ),
-      ],
-      [
-        "decisions.provider",
-        choice(Object.values(DecisionsProvider), (provider) =>
-          config.set(["decisions", "provider"], provider)
-        ),
-      ],
+      saved(["webSearch", "provider"], Object.values(WebSearchProvider)),
+      saved(["decisions", "provider"], Object.values(DecisionsProvider)),
       [
         "embeddings.enabled",
         flag((enabled) => config.set(["embeddings", "enabled"], enabled)),
       ],
-      [
-        "embeddings.provider",
-        choice(Object.values(EmbeddingsProvider), (provider) =>
-          config.set(["embeddings", "provider"], provider)
-        ),
-      ],
+      saved(["embeddings", "provider"], Object.values(EmbeddingsProvider)),
       [
         "updates.check",
         flag((check) => config.set(["updates", "check"], check)),
