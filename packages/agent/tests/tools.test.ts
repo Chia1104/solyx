@@ -556,6 +556,22 @@ test("an account holding US dollars gives the rate and its cash in all at it, an
   expect(exchangeRate).not.toHaveBeenCalled();
 });
 
+test("the account's cash and average prices read without the digits arithmetic leaves, and cash the broker cannot read as unknown", async () => {
+  const { run, desk } = setup();
+
+  desk.account.mockResolvedValueOnce({
+    cash: { TWD: 0.1 + 0.2, USD: null },
+    positions: [{ instrument: TSMC, quantity: 3000, avgPrice: 7200.5 / 3 }],
+  });
+
+  const { text } = await run(AgentToolName.GetAccount, {});
+
+  expect(text).toContain(
+    "cash: TWD 0.3, USD unknown: the broker cannot read it, so buys in it are refused"
+  );
+  expect(text).toContain("TW 2330: 3000 shares @ 2400.1667");
+});
+
 test("the account names each order of the day that may still fill", async () => {
   const { run, desk } = setup();
 

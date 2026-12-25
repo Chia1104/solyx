@@ -30,7 +30,7 @@ import type { PreparedForecast } from "@solyx/core/research";
 import { errorMessage } from "@solyx/utils/error";
 
 import { evidenceText } from "./evidence-text.ts";
-import { bandText, percent } from "./figures.ts";
+import { bandText, figure, percent } from "./figures.ts";
 
 /** The council as a conversation's calls put motions to it. */
 export interface Magi {
@@ -370,12 +370,15 @@ export function orderMotion(
   );
 
   const cash = Object.entries(account.cash)
-    .map(([currency, amount]) => `${currency} ${amount ?? "unknown"}`)
+    .map(
+      ([currency, amount]) =>
+        `${currency} ${amount === null ? "unknown" : figure(amount)}`
+    )
     .join(", ");
 
   return [
     `Motion: put before the user an order to ${order.side} ${order.quantity} shares of ${symbolKey(instrument)} at ${price}. The user still confirms or dismisses it; nothing is placed by this vote.`,
     `Rationale: ${rationale}`,
-    `The ${mode} account holds cash ${cash || "none"}, and ${held ? `${held.quantity} shares of it at an average of ${held.avgPrice}` : "none of it"}.`,
+    `The ${mode} account holds cash ${cash || "none"}, and ${held ? `${held.quantity} shares of it at an average of ${figure(held.avgPrice, 4)}` : "none of it"}.`,
   ].join("\n");
 }

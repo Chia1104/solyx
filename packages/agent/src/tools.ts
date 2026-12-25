@@ -1004,12 +1004,12 @@ function createTradingTools(
 
         const cash = Object.entries(account.cash).map(
           ([currency, amount]) =>
-            `${currency} ${amount ?? "unknown: the broker cannot read it, so buys in it are refused"}`
+            `${currency} ${amount === null ? "unknown: the broker cannot read it, so buys in it are refused" : figure(amount)}`
         );
 
         const positions = account.positions.map(
           (position) =>
-            `${symbolLabel(position.instrument)}: ${position.quantity} shares @ ${position.avgPrice}`
+            `${symbolLabel(position.instrument)}: ${position.quantity} shares @ ${figure(position.avgPrice, 4)}`
         );
 
         const holdsUsd =
