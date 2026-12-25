@@ -1,12 +1,6 @@
 import { useState } from "react";
 
-import {
-  Alert,
-  Button,
-  Switch,
-  ToggleButton,
-  ToggleButtonGroup,
-} from "@heroui/react";
+import { Alert, Button, ToggleButton, ToggleButtonGroup } from "@heroui/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { partition } from "es-toolkit";
 import { useTranslation } from "react-i18next";
@@ -22,7 +16,7 @@ import { SectionLoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { Section } from "../../components/section.tsx";
 
-import { SettingsList, SettingsRow } from "./settings-list.tsx";
+import { RowSwitch, SettingsList, SettingsRow } from "./settings-list.tsx";
 import { agentSkillsQuery } from "./settings-query.ts";
 
 /** Which skills the list shows: those always offered, or the shared ones switched on one by one. */
@@ -64,20 +58,12 @@ function SkillRow({
       }
       actions={
         skill.switchable ? (
-          <Switch
+          <RowSwitch
+            label={t("settings.skills.offer", { name: skill.name })}
             isSelected={skill.offered}
             isDisabled={isDisabled}
-            onChange={onOffer}>
-            {/* The field only frames the switch; Content is the label around the real input. */}
-            <Switch.Content>
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
-              <span className="sr-only">
-                {t("settings.skills.offer", { name: skill.name })}
-              </span>
-            </Switch.Content>
-          </Switch>
+            onChange={onOffer}
+          />
         ) : undefined
       }
     />

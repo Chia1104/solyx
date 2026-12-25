@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 
-import { Alert, AlertDialog, Button, Switch } from "@heroui/react";
+import { Alert, AlertDialog, Button } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import * as z from "zod";
@@ -26,6 +26,7 @@ import { Section } from "../../components/section.tsx";
 import { matching } from "../settings/matching.ts";
 import { AppSecretRow, SecretsUnavailable } from "../settings/secret-row.tsx";
 import {
+  RowSwitch,
   SaveError,
   SettingsList,
   SettingsRow,
@@ -193,19 +194,12 @@ function BackupNow({ status }: { status: BackupStatus }) {
                 label={t("settings.backup.now.automatic")}
                 description={t("settings.backup.now.automatic-description")}
                 actions={
-                  <Switch
+                  <RowSwitch
+                    label={t("settings.backup.now.automatic")}
                     isSelected={settings.data.automatic}
                     isDisabled={automatic.isPending}
-                    onChange={(on) => automatic.mutate(on)}>
-                    <Switch.Content>
-                      <Switch.Control>
-                        <Switch.Thumb />
-                      </Switch.Control>
-                      <span className="sr-only">
-                        {t("settings.backup.now.automatic")}
-                      </span>
-                    </Switch.Content>
-                  </Switch>
+                    onChange={(on) => automatic.mutate(on)}
+                  />
                 }
               />
               <SettingsRow

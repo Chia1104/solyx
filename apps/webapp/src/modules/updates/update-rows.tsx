@@ -1,4 +1,4 @@
-import { Button, Switch } from "@heroui/react";
+import { Button } from "@heroui/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -7,7 +7,11 @@ import type { UpdateState } from "@solyx/api/updates";
 
 import { client, orpc } from "../../app/rpc.ts";
 import { ErrorAlert } from "../../components/error-alert.tsx";
-import { SaveError, SettingsRow } from "../settings/settings-list.tsx";
+import {
+  RowSwitch,
+  SaveError,
+  SettingsRow,
+} from "../settings/settings-list.tsx";
 import { updateSettingsQuery } from "../settings/settings-query.ts";
 
 import { UpdateAction } from "./update-action.tsx";
@@ -51,17 +55,12 @@ export function UpdateRows() {
         label={t("updates.automatic")}
         description={t("updates.automatic-description")}
         actions={
-          <Switch
+          <RowSwitch
+            label={t("updates.automatic")}
             isSelected={settings.check}
             isDisabled={toggle.isPending}
-            onChange={(enabled) => toggle.mutate(enabled)}>
-            <Switch.Content>
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
-              <span className="sr-only">{t("updates.automatic")}</span>
-            </Switch.Content>
-          </Switch>
+            onChange={(enabled) => toggle.mutate(enabled)}
+          />
         }>
         <SaveError error={toggle.error} />
       </SettingsRow>

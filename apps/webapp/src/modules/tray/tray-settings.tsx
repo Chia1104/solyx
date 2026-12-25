@@ -1,10 +1,10 @@
-import { Switch } from "@heroui/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { orpc } from "../../app/rpc.ts";
 import { Section } from "../../components/section.tsx";
 import {
+  RowSwitch,
   SaveError,
   SettingsList,
   SettingsRow,
@@ -34,17 +34,12 @@ export function TraySettings() {
           label={showLabel}
           description={t("settings.tray.show-description")}
           actions={
-            <Switch
+            <RowSwitch
+              label={showLabel}
               isSelected={data.show}
               isDisabled={show.isPending}
-              onChange={(shown) => show.mutate(shown)}>
-              <Switch.Content>
-                <Switch.Control>
-                  <Switch.Thumb />
-                </Switch.Control>
-                <span className="sr-only">{showLabel}</span>
-              </Switch.Content>
-            </Switch>
+              onChange={(shown) => show.mutate(shown)}
+            />
           }>
           <SaveError error={show.error} />
         </SettingsRow>
@@ -53,19 +48,12 @@ export function TraySettings() {
             label={t("settings.tray.hide-dock")}
             description={t("settings.tray.hide-dock-description")}
             actions={
-              <Switch
+              <RowSwitch
+                label={t("settings.tray.hide-dock")}
                 isSelected={data.show && data.hideDock}
                 isDisabled={!data.show || hideDock.isPending}
-                onChange={(hidden) => hideDock.mutate(hidden)}>
-                <Switch.Content>
-                  <Switch.Control>
-                    <Switch.Thumb />
-                  </Switch.Control>
-                  <span className="sr-only">
-                    {t("settings.tray.hide-dock")}
-                  </span>
-                </Switch.Content>
-              </Switch>
+                onChange={(hidden) => hideDock.mutate(hidden)}
+              />
             }>
             <SaveError error={hideDock.error} />
           </SettingsRow>

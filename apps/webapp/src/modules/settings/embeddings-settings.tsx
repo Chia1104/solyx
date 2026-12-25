@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 
-import { Switch } from "@heroui/react";
 import ollama from "@lobehub/icons-static-svg/icons/ollama.svg?no-inline";
 import openai from "@lobehub/icons-static-svg/icons/openai.svg?no-inline";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -25,7 +24,12 @@ import { LocalModelRow } from "../embeddings/local-model-row.tsx";
 
 import { matching } from "./matching.ts";
 import { AppSecretRow, SecretsUnavailable } from "./secret-row.tsx";
-import { SaveError, SettingsList, SettingsRow } from "./settings-list.tsx";
+import {
+  RowSwitch,
+  SaveError,
+  SettingsList,
+  SettingsRow,
+} from "./settings-list.tsx";
 import { embeddingsSettingsQuery, secretsQuery } from "./settings-query.ts";
 import { TextSettingRow } from "./text-setting-row.tsx";
 
@@ -80,19 +84,14 @@ export function EmbeddingsSettings() {
             label={enabledLabel}
             description={t("settings.embeddings.enabled-description")}
             actions={
-              <Switch
+              <RowSwitch
+                label={enabledLabel}
                 isSelected={enabled}
                 isDisabled={save.isPending}
                 onChange={(next) =>
                   save.mutate(() => client.settings.setEmbeddingsEnabled(next))
-                }>
-                <Switch.Content>
-                  <Switch.Control>
-                    <Switch.Thumb />
-                  </Switch.Control>
-                  <span className="sr-only">{enabledLabel}</span>
-                </Switch.Content>
-              </Switch>
+                }
+              />
             }
           />
           <SettingsRow

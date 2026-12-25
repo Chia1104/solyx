@@ -1,4 +1,4 @@
-import { Button, Switch } from "@heroui/react";
+import { Button } from "@heroui/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -7,6 +7,7 @@ import { orpc } from "../../app/rpc.ts";
 import { ErrorAlert } from "../../components/error-alert.tsx";
 import { Section } from "../../components/section.tsx";
 import {
+  RowSwitch,
   SaveError,
   SettingsList,
   SettingsRow,
@@ -34,17 +35,12 @@ export function DevicesSettings() {
           label={t("settings.devices.enabled")}
           description={t("settings.devices.enabled-description")}
           actions={
-            <Switch
+            <RowSwitch
+              label={t("settings.devices.enabled")}
               isSelected={access.enabled}
               isDisabled={enable.isPending}
-              onChange={(enabled) => enable.mutate(enabled)}>
-              <Switch.Content>
-                <Switch.Control>
-                  <Switch.Thumb />
-                </Switch.Control>
-                <span className="sr-only">{t("settings.devices.enabled")}</span>
-              </Switch.Content>
-            </Switch>
+              onChange={(enabled) => enable.mutate(enabled)}
+            />
           }>
           <SaveError error={enable.error} />
           {access.error ? (

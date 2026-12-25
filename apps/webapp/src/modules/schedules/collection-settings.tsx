@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 
-import { Button, Form, Modal, Switch } from "@heroui/react";
+import { Button, Form, Modal } from "@heroui/react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { uniq } from "es-toolkit";
@@ -18,7 +18,11 @@ import { EditorFooter, EditorModal } from "../../components/editor-modal.tsx";
 import { ErrorAlert } from "../../components/error-alert.tsx";
 import { LoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
-import { SettingsList, SettingsRow } from "../settings/settings-list.tsx";
+import {
+  RowSwitch,
+  SettingsList,
+  SettingsRow,
+} from "../settings/settings-list.tsx";
 
 import { collectionsQuery } from "./schedules-query.ts";
 import {
@@ -166,19 +170,12 @@ function CollectionRow({ view }: { view: CollectionView }) {
             }}>
             {t("settings.edit")}
           </Button>
-          <Switch
+          <RowSwitch
+            label={t("settings.schedules.collections.enabled", { name })}
             isSelected={plan.enabled}
             isDisabled={enable.isPending}
-            onChange={(enabled) => enable.mutate(enabled)}>
-            <Switch.Content>
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
-              <span className="sr-only">
-                {t("settings.schedules.collections.enabled", { name })}
-              </span>
-            </Switch.Content>
-          </Switch>
+            onChange={(enabled) => enable.mutate(enabled)}
+          />
         </>
       }>
       <p className="text-xs text-muted">

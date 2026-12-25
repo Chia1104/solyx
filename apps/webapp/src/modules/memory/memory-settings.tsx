@@ -7,7 +7,6 @@ import {
   Input,
   Label,
   Modal,
-  Switch,
   TextArea,
   TextField,
 } from "@heroui/react";
@@ -35,6 +34,7 @@ import { LoadingState } from "../../components/loading-state.tsx";
 import { Section } from "../../components/section.tsx";
 import { ListingName } from "../market/listing-name.tsx";
 import {
+  RowSwitch,
   SaveError,
   SettingsList,
   SettingsRow,
@@ -240,19 +240,12 @@ export function MemorySettings() {
             label={t("settings.memory.enabled")}
             description={t("settings.memory.enabled-description")}
             actions={
-              <Switch
+              <RowSwitch
+                label={t("settings.memory.enabled")}
                 isSelected={settings.data.enabled}
                 isDisabled={enable.isPending}
-                onChange={(enabled) => enable.mutate(enabled)}>
-                <Switch.Content>
-                  <Switch.Control>
-                    <Switch.Thumb />
-                  </Switch.Control>
-                  <span className="sr-only">
-                    {t("settings.memory.enabled")}
-                  </span>
-                </Switch.Content>
-              </Switch>
+                onChange={(enabled) => enable.mutate(enabled)}
+              />
             }
           />
         </SettingsList>

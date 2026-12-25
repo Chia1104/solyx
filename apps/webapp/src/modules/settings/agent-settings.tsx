@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
 
-import { Switch, cn } from "@heroui/react";
+import { cn } from "@heroui/react";
 import { BotIcon, Key01Icon, UserCircleIcon } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -36,7 +36,12 @@ import {
 } from "./provider-tile.tsx";
 import { SecretRow, SecretsUnavailable } from "./secret-row.tsx";
 import { ServerModelsRow } from "./server-models-row.tsx";
-import { SaveError, SettingsList, SettingsRow } from "./settings-list.tsx";
+import {
+  RowSwitch,
+  SaveError,
+  SettingsList,
+  SettingsRow,
+} from "./settings-list.tsx";
 import { agentSettingsQuery, secretsQuery } from "./settings-query.ts";
 import { SubscriptionSignIn } from "./subscription-sign-in.tsx";
 import { TextSettingRow } from "./text-setting-row.tsx";
@@ -215,7 +220,8 @@ export function AgentSettings() {
             isDefault ? t("settings.agent.provider-is-default") : undefined
           }
           actions={
-            <Switch
+            <RowSwitch
+              label={t("settings.agent.enable-provider", { provider: name })}
               isSelected={each.enabled}
               // The default model's provider cannot be switched off.
               isDisabled={save.isPending || isDefault}
@@ -226,16 +232,8 @@ export function AgentSettings() {
                     enabled,
                   })
                 )
-              }>
-              <Switch.Content>
-                <Switch.Control>
-                  <Switch.Thumb />
-                </Switch.Control>
-                <span className="sr-only">
-                  {t("settings.agent.enable-provider", { provider: name })}
-                </span>
-              </Switch.Content>
-            </Switch>
+              }
+            />
           }
         />
         {each.enabled && each.subscription && !each.subscription.only ? (

@@ -9,7 +9,6 @@ import {
   Label,
   Modal,
   NumberField,
-  Switch,
   TextArea,
   TextField,
 } from "@heroui/react";
@@ -50,7 +49,11 @@ import { LoadingState } from "../../components/loading-state.tsx";
 import { OptionSelect } from "../../components/option-select.tsx";
 import { Section } from "../../components/section.tsx";
 import { useAgentStore } from "../agent/agent-store.ts";
-import { SettingsList, SettingsRow } from "../settings/settings-list.tsx";
+import {
+  RowSwitch,
+  SettingsList,
+  SettingsRow,
+} from "../settings/settings-list.tsx";
 
 import {
   ChangeScopeFields,
@@ -415,19 +418,12 @@ function TaskRow({ task }: { task: ScheduledTaskView }) {
             }}>
             {t("settings.edit")}
           </Button>
-          <Switch
+          <RowSwitch
+            label={t("settings.schedules.enabled", { name: task.name })}
             isSelected={task.enabled}
             isDisabled={enable.isPending}
-            onChange={(enabled) => enable.mutate(enabled)}>
-            <Switch.Content>
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
-              <span className="sr-only">
-                {t("settings.schedules.enabled", { name: task.name })}
-              </span>
-            </Switch.Content>
-          </Switch>
+            onChange={(enabled) => enable.mutate(enabled)}
+          />
         </>
       }>
       <p className="line-clamp-2 text-xs whitespace-pre-wrap text-muted">

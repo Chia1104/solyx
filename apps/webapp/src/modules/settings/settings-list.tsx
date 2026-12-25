@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { Switch } from "@heroui/react";
 import { useTranslation } from "react-i18next";
 
 import { ErrorAlert } from "../../components/error-alert.tsx";
@@ -46,6 +47,31 @@ export function SettingsRow({
       </div>
       {children}
     </li>
+  );
+}
+
+/** A row's switch, whose label only a screen reader hears, since the row already shows what it sets. */
+export function RowSwitch({
+  label,
+  isSelected,
+  isDisabled,
+  onChange,
+}: {
+  label: string;
+  isSelected: boolean;
+  isDisabled: boolean;
+  onChange: (selected: boolean) => void;
+}) {
+  return (
+    <Switch isSelected={isSelected} isDisabled={isDisabled} onChange={onChange}>
+      {/* The field only frames the switch; Content is the label around the real input. */}
+      <Switch.Content>
+        <Switch.Control>
+          <Switch.Thumb />
+        </Switch.Control>
+        <span className="sr-only">{label}</span>
+      </Switch.Content>
+    </Switch>
   );
 }
 

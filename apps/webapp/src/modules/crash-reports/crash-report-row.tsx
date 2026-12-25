@@ -1,10 +1,10 @@
-import { Switch } from "@heroui/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { orpc } from "../../app/rpc.ts";
 import { Section } from "../../components/section.tsx";
 import {
+  RowSwitch,
   SaveError,
   SettingsList,
   SettingsRow,
@@ -26,17 +26,12 @@ export function CrashReportRow() {
       description={t("crash-reports.send-description")}
       value={settings.available ? null : t("crash-reports.unavailable")}
       actions={
-        <Switch
+        <RowSwitch
+          label={t("crash-reports.send")}
           isSelected={settings.send}
           isDisabled={toggle.isPending}
-          onChange={(send) => toggle.mutate(send)}>
-          <Switch.Content>
-            <Switch.Control>
-              <Switch.Thumb />
-            </Switch.Control>
-            <span className="sr-only">{t("crash-reports.send")}</span>
-          </Switch.Content>
-        </Switch>
+          onChange={(send) => toggle.mutate(send)}
+        />
       }>
       <SaveError error={toggle.error} />
     </SettingsRow>
