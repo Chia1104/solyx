@@ -8,8 +8,6 @@ export interface KeptAnswer<Answer> {
 export interface AnswerStore<Answer> {
   read(key: string): KeptAnswer<Answer> | undefined;
   write(key: string, kept: KeptAnswer<Answer>): void;
-  /** Drops every answer kept. */
-  forget(): void;
 }
 
 /** Hands out each scope's store; a scope is a name one reader keeps one kind of answer under. */
@@ -40,14 +38,7 @@ export interface KeepFreshOptions<Key, Answer> {
    * @default false
    */
   keepOnFailure?: boolean;
-  /** @default Date.now */
-  now?: () => number;
-}
-
-export interface KeptFresh<Key, Answer> {
-  (key: Key): Promise<Answer>;
-  /** Drops every answer kept, and keeps nothing an ask under way brings back. */
-  forget(): void;
+  now: () => Date;
 }
 
 /**
@@ -61,64 +52,49 @@ export function keepFresh<Key, Answer>({
   ask,
   fresh,
   keepOnFailure = false,
-  now = Date.now,
-}: KeepFreshOptions<Key, Answer>): KeptFresh<Key, Answer> {
+  now,
+}: KeepFreshOptions<Key, Answer>): (key: Key) => Promise<Answer> {
   const asking = new Map<string, Promise<Answer>>();
-  let forgets = 0;
 
-  function read(key: Key): Promise<Answer> {
+  return (key) => {
     const under = id(key);
     const shared = asking.get(under);
 
     if (shared) return shared;
 
-    const at = now();
+    const at = now().getTime();
     const held = store.read(under);
 
     if (held && fresh(key, held.askedAt, at))
       return Promise.resolve(held.answer);
 
-    const before = forgets;
-
     const answer = ask(key)
       .then((answer) => {
-        if (forgets === before) store.write(under, { askedAt: at, answer });
+        store.write(under, { askedAt: at, answer });
 
         return answer;
       })
       .catch((error) => {
-        // An answer kept before a `forget` is gone with it.
-        if (keepOnFailure && held && forgets === before) return held.answer;
+        if (keepOnFailure && held) return held.answer;
 
         throw error;
       })
-      .finally(() => {
-        if (asking.get(under) === answer) asking.delete(under);
-      });
+      .finally(() => asking.delete(under));
 
     asking.set(under, answer);
 
     return answer;
-  }
-
-  return Object.assign(read, {
-    forget() {
-      forgets += 1;
-      asking.clear();
-      store.forget();
-    },
-  });
+  };
 }
 
-/** Answers kept in memory alone, for tests and hosts without a database. */
+/** Answers kept in memory alone. */
 export function memoryAnswers(): AnswerStores {
   const scopes = new Map<string, Map<string, KeptAnswer<unknown>>>();
 
   return <Answer>(scope: string): AnswerStore<Answer> => {
-    const kept =
-      scopes.get(scope) ??
-      scopes.set(scope, new Map()).get(scope) ??
-      new Map<string, KeptAnswer<unknown>>();
+    const kept = scopes.get(scope) ?? new Map<string, KeptAnswer<unknown>>();
+
+    scopes.set(scope, kept);
 
     return {
       // SAFETY: a scope's answers are written by `write` below with the `Answer` its one reader keeps.
@@ -126,7 +102,6 @@ export function memoryAnswers(): AnswerStores {
       write(key, answer) {
         kept.set(key, answer);
       },
-      forget: () => kept.clear(),
     };
   };
 }

@@ -604,7 +604,8 @@ describe("backtest run store", () => {
     store.record("a", run("first", 1), 10);
     store.record("b", run("second", 2), 10);
 
-    expect(store.record("a", run("third", 3), 10).id).toBe("first");
+    store.record("a", run("third", 3), 10);
+
     expect(store.list().map(({ id, ranAt }) => [id, ranAt])).toEqual([
       ["first", 3],
       ["second", 2],

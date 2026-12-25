@@ -6,7 +6,6 @@ import { mapValues, uniq } from "es-toolkit";
 
 import { effectivePolicy, mcpToolKey } from "@solyx/agent/mcp-config";
 import { SANDBOX_SUPPORTED, sandboxProblems } from "@solyx/agent/sandbox";
-import { SkillSource } from "@solyx/agent/skill-source";
 import type { SkillFolders } from "@solyx/agent/skills";
 import { settingsContract } from "@solyx/api/rpc/settings.contract";
 import {
@@ -346,7 +345,6 @@ export const settingsRouter = settings.router({
           source,
           offered,
           userInvocable,
-          switchable: source === SkillSource.Shared,
         })
       ),
       warnings: catalog.warnings.map((warning) => tildify(warning, home)),

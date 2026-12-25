@@ -312,14 +312,13 @@ describe("kept answers", () => {
     expect(days.read("TW")).toEqual({ askedAt: 2, answer: 2 });
   });
 
-  test("forgetting a scope leaves the others", () => {
+  test("scopes keep their answers apart", () => {
     const cache = open();
 
     cache.answers<number>("a").write("key", { askedAt: 1, answer: 1 });
     cache.answers<number>("b").write("key", { askedAt: 1, answer: 2 });
-    cache.answers<number>("a").forget();
 
-    expect(cache.answers<number>("a").read("key")).toBeUndefined();
+    expect(cache.answers<number>("a").read("key")?.answer).toBe(1);
     expect(cache.answers<number>("b").read("key")?.answer).toBe(2);
   });
 

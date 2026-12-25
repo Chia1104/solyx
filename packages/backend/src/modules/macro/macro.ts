@@ -76,7 +76,7 @@ export function createMacro({
         shiftDate(exchangeDate(market, now()), -RELEASED_DAYS)
       ),
     fresh: freshFor(SCHEDULE_FRESH_MS),
-    now: () => now().getTime(),
+    now,
   });
 
   const kept = keepFresh<Ask<MacroFiguresProvider>, MacroSeries[]>({
@@ -91,7 +91,7 @@ export function createMacro({
           .toString()
       ),
     fresh: freshFor(SERIES_FRESH_MS),
-    now: () => now().getTime(),
+    now,
   });
 
   const rate = keepFresh<ExchangeRateProvider, ExchangeRate>({
@@ -101,7 +101,7 @@ export function createMacro({
     fresh: freshFor(RATE_FRESH_MS),
     // A rate carries its day, so the last one read still reads for what it is.
     keepOnFailure: true,
-    now: () => now().getTime(),
+    now,
   });
 
   const curves = keepFresh<YieldCurveProvider, YieldCurve[]>({
@@ -112,7 +112,7 @@ export function createMacro({
     fresh: freshFor(YIELDS_FRESH_MS),
     // Each curve carries its day, so the last ones read still read for what they are.
     keepOnFailure: true,
-    now: () => now().getTime(),
+    now,
   });
 
   return {
