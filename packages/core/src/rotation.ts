@@ -34,8 +34,8 @@ export function quadrantOf(level: number, momentum: number): Quadrant {
 // reads it.
 const PRECISION = 32 * Number.EPSILON;
 
-// Below this share of the values' mean square, a variance from running sums may be mostly
-// rounding, so the window is summed again on its own terms.
+// Below this share of the square of the farthest value summed, a variance from running sums may be
+// mostly rounding, so the window is summed again on its own terms.
 const SUMS_RELIABLE = 1e-6;
 
 /** The last of `window` in standard deviations from their mean, centred and scaled first so rounding stays below the guard; `null` where they do not vary beyond it. */
@@ -84,18 +84,12 @@ function windowOf(
   return window;
 }
 
-/** One value of a window on a monotonic queue, with where it stands. */
-interface Queued {
-  index: number;
-  value: number;
-}
-
 /**
  * Each value's distance from the mean of the `period` values ending with it, in their population
  * standard deviations; `null` while those values are fewer, where any of them is `null`, or
- * where they do not vary beyond rounding. Running sums over the values less the first one, with
- * the window's range kept on monotonic queues, read every window in one pass; a window whose
- * variance those sums cannot vouch for is summed again on its own.
+ * where they do not vary beyond rounding. Running sums over the values less the first one read
+ * every window in one pass; a window whose variance those sums cannot vouch for, given the farthest
+ * and largest values they have held, is summed again on its own.
  */
 export function rollingZ(
   values: readonly (number | null)[],
@@ -109,11 +103,11 @@ export function rollingZ(
 
   if (base === undefined) return line;
 
-  // The window's values highest first and lowest first, each queue dropping what a newer value outdoes.
-  const highs: Queued[] = [];
-  const lows: Queued[] = [];
   let sum = 0;
   let squares = 0;
+  // Over every value so far, not the window's alone, since the sums keep the rounding of those dropped.
+  let farthest = 0;
+  let largest = 0;
   let lastNull = -1;
 
   for (let i = 0; i < values.length; i++) {
@@ -137,35 +131,20 @@ export function rollingZ(
 
     sum += centred;
     squares += centred * centred;
-
-    while (highs.length > 0 && highs[highs.length - 1].value <= value) {
-      highs.pop();
-    }
-
-    highs.push({ index: i, value });
-
-    while (lows.length > 0 && lows[lows.length - 1].value >= value) {
-      lows.pop();
-    }
-
-    lows.push({ index: i, value });
-
-    while (highs[0].index < start) highs.shift();
-
-    while (lows[0].index < start) lows.shift();
+    farthest = Math.max(farthest, Math.abs(centred));
+    largest = Math.max(largest, Math.abs(value));
 
     if (start < 0 || lastNull >= start) continue;
-
-    const high = highs[0].value;
-    const low = lows[0].value;
-    const magnitude = Math.max(Math.abs(high), Math.abs(low));
-
-    if (high - low <= PRECISION * magnitude) continue;
 
     const mean = sum / period;
     const variance = squares / period - mean * mean;
 
-    if (variance > SUMS_RELIABLE * (squares / period)) {
+    const doubted = Math.max(
+      SUMS_RELIABLE * farthest ** 2,
+      (PRECISION * largest) ** 2
+    );
+
+    if (variance > doubted) {
       line[i] = (centred - mean) / Math.sqrt(variance);
     } else {
       const window = windowOf(values, start, i);

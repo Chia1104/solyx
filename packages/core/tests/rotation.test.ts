@@ -63,12 +63,18 @@ describe("rollingZ", () => {
     ]);
   });
 
-  test("reads a long drifting series as each window read on its own would", () => {
-    const values = Array.from(
-      { length: 400 },
-      (_, i) => 1.2 + 0.3 * Math.sin(i / 7) + i / 1000
-    );
+  const drifting = Array.from(
+    { length: 400 },
+    (_, i) => 1.2 + 0.3 * Math.sin(i / 7) + i / 1000
+  );
 
+  test.each([
+    ["a long drifting series", drifting],
+    [
+      "a series whose level leaps a million times over and falls back",
+      drifting.map((each, i) => (i >= 100 && i < 150 ? each * 1e6 : each)),
+    ],
+  ])("reads %s as each window read on its own would", (_, values) => {
     const line = rollingZ(values, 60);
 
     for (let i = 59; i < values.length; i += 37) {
