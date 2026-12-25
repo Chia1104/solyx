@@ -10,11 +10,7 @@ import {
   RotationAgainst,
   RotationInterval,
 } from "@solyx/core/rotation";
-import type {
-  ListingRotation,
-  RotationSet,
-  SectorRotation,
-} from "@solyx/core/rotation";
+import type { ListingRotation, SectorRotation } from "@solyx/core/rotation";
 import {
   TW_SECTOR_INDICES,
   TwSector,
@@ -90,29 +86,19 @@ function setup(
         benchmark?: SymbolRef;
         against?: RotationAgainst;
       }
-    ): Promise<RotationSet<ListingRotation>> => ({
-      benchmark: null,
-      asOf: "2026-10-13",
-      sessions: ["2026-10-13"],
-      entries: symbols.map((symbol) => ({
+    ): Promise<ListingRotation[]> =>
+      symbols.map((symbol) => ({
         symbol,
         benchmark: { market: symbol.market, symbol: "IX0001" },
         readings: [],
-      })),
-    })
+      }))
   );
 
   const rotationsRead = vi.fn(
     async (
       _through?: string,
       _benchmark?: SymbolRef
-    ): Promise<RotationSet<SectorRotation> | null> =>
-      rotations && {
-        benchmark: { market: Market.TW, symbol: "IX0001" },
-        asOf: "2026-10-13",
-        sessions: ["2026-10-13"],
-        entries: rotations,
-      }
+    ): Promise<SectorRotation[] | null> => rotations
   );
 
   const tools = createSectorTools({
@@ -359,36 +345,31 @@ test("places listings the model names through the host's reading of them against
     { market: Market.TW, symbol: "2454" },
   ];
 
-  listingRotations.mockResolvedValueOnce({
-    benchmark: null,
-    asOf: "2026-10-13",
-    sessions: ["2026-10-13"],
-    entries: [
-      {
-        symbol: symbols[0],
-        benchmark: { market: Market.TW, symbol: "IX0001" },
-        readings: [reading([0.2, 0.1], [0.9, -0.4])],
-      },
-      {
-        symbol: symbols[1],
-        benchmark: { market: Market.US, symbol: "SPY" },
-        readings: [reading([-1, -1], [-0.2, 0.6])],
-      },
-      {
-        symbol: symbols[2],
-        benchmark: { market: Market.TW, symbol: "IX0001" },
-        readings: [
-          {
-            interval: RotationInterval.Daily,
-            period: 60,
-            trail: [],
-            quadrant: null,
-            transition: null,
-          },
-        ],
-      },
-    ],
-  });
+  listingRotations.mockResolvedValueOnce([
+    {
+      symbol: symbols[0],
+      benchmark: { market: Market.TW, symbol: "IX0001" },
+      readings: [reading([0.2, 0.1], [0.9, -0.4])],
+    },
+    {
+      symbol: symbols[1],
+      benchmark: { market: Market.US, symbol: "SPY" },
+      readings: [reading([-1, -1], [-0.2, 0.6])],
+    },
+    {
+      symbol: symbols[2],
+      benchmark: { market: Market.TW, symbol: "IX0001" },
+      readings: [
+        {
+          interval: RotationInterval.Daily,
+          period: 60,
+          trail: [],
+          quadrant: null,
+          transition: null,
+        },
+      ],
+    },
+  ]);
 
   const { text } = await runRotation({ symbols });
 
@@ -440,19 +421,14 @@ test("reads listings each against its own sector's index, naming the index and t
     { market: Market.TW, symbol: "9999" },
   ];
 
-  listingRotations.mockResolvedValueOnce({
-    benchmark: null,
-    asOf: "2026-10-13",
-    sessions: ["2026-10-13"],
-    entries: [
-      {
-        symbol: symbols[0],
-        benchmark: { market: Market.TW, symbol: "IX0028" },
-        readings: [reading([0.2, 0.1], [0.9, 0.4])],
-      },
-      { symbol: symbols[1], benchmark: null, readings: [] },
-    ],
-  });
+  listingRotations.mockResolvedValueOnce([
+    {
+      symbol: symbols[0],
+      benchmark: { market: Market.TW, symbol: "IX0028" },
+      readings: [reading([0.2, 0.1], [0.9, 0.4])],
+    },
+    { symbol: symbols[1], benchmark: null, readings: [] },
+  ]);
 
   const { text } = await runRotation({
     symbols,

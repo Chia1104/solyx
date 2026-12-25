@@ -28,7 +28,6 @@ import {
 import type {
   ListingRotation,
   RotationReading,
-  RotationSet,
   SectorRotation,
 } from "@solyx/core/rotation";
 import {
@@ -61,7 +60,7 @@ export interface SectorToolsOptions {
   rotations(
     through?: string,
     benchmark?: SymbolRef
-  ): Promise<RotationSet<SectorRotation> | null>;
+  ): Promise<SectorRotation[] | null>;
   /** Each listing's rotation on adjusted bars against its market's index, its own sector's or one benchmark, as the overview's chart reads it; rejects while no source covers a market or a benchmark does not qualify. */
   listingRotations(
     symbols: readonly SymbolRef[],
@@ -70,7 +69,7 @@ export interface SectorToolsOptions {
       benchmark?: SymbolRef;
       against?: RotationAgainst;
     }
-  ): Promise<RotationSet<ListingRotation>>;
+  ): Promise<ListingRotation[]>;
   marketData: Pick<MarketData, "candles">;
   /** @default () => new Date() */
   now?: () => Date;
@@ -395,17 +394,17 @@ export function createSectorTools(
         const asOf = `as_of ${exchangeTime(MARKET, now())} Taipei${through ? `, read as it stood at the close of ${through}` : ""}`;
 
         if (symbols) {
-          const set = await options.listingRotations(symbols, {
+          const listings = await options.listingRotations(symbols, {
             through,
             benchmark,
             against,
           });
 
-          const unread = set.entries
+          const unread = listings
             .filter((entry) => entry.benchmark === null)
             .map(({ symbol }) => symbolLabel(symbol));
 
-          const rows = set.entries.flatMap(
+          const rows = listings.flatMap(
             ({ symbol, benchmark: own, readings }) => {
               const reading = readings.find(
                 (each) => each.interval === interval && each.period === period
@@ -444,15 +443,15 @@ export function createSectorTools(
           };
         }
 
-        const set = await options.rotations(through, benchmark);
+        const sectors = await options.rotations(through, benchmark);
 
-        if (!set) {
+        if (!sectors) {
           return {
             text: "No sector indices: no market data source covers Taiwan yet. get_setup says what is missing.",
           };
         }
 
-        const rows = set.entries.flatMap(({ sector, symbol, readings }) => {
+        const rows = sectors.flatMap(({ sector, symbol, readings }) => {
           const reading = readings.find((each) => each.period === period);
 
           return reading
