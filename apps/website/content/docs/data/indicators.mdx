@@ -3,19 +3,7 @@ title: Indicators
 description: The formulas behind every line and pane on the chart, and what the agent reads.
 ---
 
-Every indicator is worked out on your computer by the same code for the chart and for the agent, on bars [as traded](/docs/data/market-data#as-traded-or-adjusted). A line is empty for the first bars until its window is full.
-
-## Which chart shows what
-
-| Indicator                                                       | Where it is drawn           |
-| --------------------------------------------------------------- | --------------------------- |
-| Moving averages, Bollinger bands                                | Every interval              |
-| VWAP, session levels                                            | Intraday bars only          |
-| Relative strength, 52-week range, support zones, volume profile | Daily bars only             |
-| MACD, RSI, KD, volume ratio                                     | Panes below the chart       |
-| Investor flows                                                  | Taiwan listings, daily bars |
-
-Short moving averages and KD are on until you turn them off. The panes stack in the order MACD, RSI, KD, volume ratio, relative strength.
+Every indicator is worked out on your computer by the same code for the chart and for the agent, on bars [as traded](/docs/data/market-data#as-traded-or-adjusted). A line is empty for the first bars until its window is full. [Which chart draws which](/docs/charts#indicators).
 
 ## Moving averages
 
