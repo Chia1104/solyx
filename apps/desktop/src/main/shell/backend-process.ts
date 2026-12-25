@@ -39,13 +39,13 @@ const SERVICE_NAME = "Backend";
 const REASON_WAIT_MS = 1000;
 
 /** Why the backend would not start, as a dialog says it. */
-export interface Refusal {
+interface Refusal {
   title: string;
   body: string;
 }
 
 /** How the backend's process ended. */
-export interface BackendEnding {
+interface BackendEnding {
   code: number;
   /** Electron's reason, such as `abnormal-exit` or `crashed`; `null` for a clean exit. */
   reason: Electron.Details["reason"] | null;
@@ -227,5 +227,3 @@ export function startBackend(windows: Windows, configFile: string) {
     send,
   };
 }
-
-export type Backend = ReturnType<typeof startBackend>;
