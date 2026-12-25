@@ -14,7 +14,7 @@
     "footer": "Footer"
   },
   "banner": {
-    "app": "Solyx is still in development. Builds are nightly and trade on a paper account.",
+    "app": "Solyx is still in development. Builds are nightly and start on a paper account.",
     "docs": "These docs are still being written, so some of what Solyx does is not covered yet."
   },
   "hero": {
@@ -23,7 +23,7 @@
     "lede": "Solyx is a desktop app for trading Taiwan and US stocks. An agent reads the market and proposes orders, and nothing reaches your broker unless you confirm it or it falls within a mandate you set.",
     "download": "Download for macOS or Windows",
     "docs": "Read the docs",
-    "note": "Free and open source. Nightly builds trade on a paper account."
+    "note": "Free and open source. Nightly builds start on a paper account."
   },
   "demo": {
     "title": "Take a proposal from pencil to ink",
@@ -113,7 +113,7 @@
       },
       "confirm": {
         "title": "You confirm",
-        "detail": "Only your click in the app gets past this step."
+        "detail": "Only you, or a mandate you set yourself, gets past this step."
       },
       "recheck": {
         "title": "The checks run again",
@@ -170,7 +170,7 @@
         },
         "notes": {
           "limit": "Without a token you get 300 requests an hour. A free token raises it to 600, and FinMind's paid plans go further.",
-          "cache": "A listing's fundamentals are kept for half a day, and its flows until FinMind's next update at 15:00, 18:00 or 21:00 Taipei time."
+          "cache": "A listing's fundamentals are kept for half a day, and its flows until FinMind's next update at 15:30, 18:30 or 21:30 Taipei time."
         }
       },
       "exchanges": {
@@ -263,7 +263,7 @@
     },
     "coming-soon": {
       "title": "Coming soon",
-      "lede": "Solyx has no stable release yet. Until then, Solyx Nightly is the one to try; it trades on a paper account.",
+      "lede": "Solyx has no stable release yet. Until then, Solyx Nightly is the one to try; it starts on a paper account.",
       "action": "Get Solyx Nightly"
     },
     "system": {
