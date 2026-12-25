@@ -1,5 +1,4 @@
 import { StoredData } from "@solyx/api/storage";
-import type { StorageUsage } from "@solyx/api/storage";
 import type { Cache } from "@solyx/db/cache";
 import type { NewsData } from "@solyx/db/news";
 
@@ -17,12 +16,6 @@ export interface StorageApiOptions {
   watchlist: Pick<Watchlist, "list" | "clear">;
 }
 
-/** The storage page's side of the main process, one method per procedure of `storageContract`. */
-export interface StorageApi {
-  usage(): Promise<StorageUsage>;
-  clear(data: StoredData): Promise<void>;
-}
-
 /** Measures and clears what the app keeps, each kind as a whole. */
 export function createStorageApi({
   cache,
@@ -31,7 +24,7 @@ export function createStorageApi({
   news,
   research,
   watchlist,
-}: StorageApiOptions): StorageApi {
+}: StorageApiOptions) {
   const clear: Record<StoredData, () => Promise<void>> = {
     [StoredData.Candles]: async () => cache.clear(),
     [StoredData.Conversations]: () => agent.deleteAllSessions(),
@@ -51,6 +44,8 @@ export function createStorageApi({
       watchlist: { listings: watchlist.list().length },
     }),
 
-    clear: (data) => clear[data](),
+    clear: (data: StoredData) => clear[data](),
   };
 }
+
+export type StorageApi = ReturnType<typeof createStorageApi>;

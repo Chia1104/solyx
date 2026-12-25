@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import {
   Dropdown,
@@ -30,12 +30,11 @@ import { Market } from "@solyx/core/market";
 import { isEnumValue } from "@solyx/utils/is";
 
 import { Icon } from "../components/icon.tsx";
+import { PaneSection } from "../components/pane-section.tsx";
 import { PositionList } from "../modules/account/position-list.tsx";
 import { Watchlist } from "../modules/watchlist/watchlist.tsx";
 
 import { CategoryIcon, useLayoutStore } from "./layout-store.ts";
-
-const TOOLTIP_DELAY = 600;
 
 // How far a sideways swipe over the lists travels before it moves to the next category.
 const SWIPE_DISTANCE = 60;
@@ -93,8 +92,6 @@ function CategoryGlyph({ icon }: { icon: CategoryIcon }) {
 export function CategoryLists() {
   const { t } = useTranslation();
   const name = useCategoryName();
-  const watchlistId = useId();
-  const positionsId = useId();
   const market = useLayoutStore((state) => state.symbolsMarket);
   const setMarket = useLayoutStore((state) => state.setSymbolsMarket);
 
@@ -153,19 +150,13 @@ export function CategoryLists() {
       <h2 className="shrink-0 px-4 text-sm font-semibold text-muted">
         {name(market)}
       </h2>
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto py-3">
-        <section aria-labelledby={watchlistId} className="flex flex-col gap-1">
-          <h3 id={watchlistId} className="px-4 text-xs font-medium text-muted">
-            {t("watchlist.title")}
-          </h3>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <PaneSection title={t("watchlist.title")}>
           <Watchlist market={market} />
-        </section>
-        <section aria-labelledby={positionsId} className="flex flex-col gap-1">
-          <h3 id={positionsId} className="px-4 text-xs font-medium text-muted">
-            {t("account.positions")}
-          </h3>
+        </PaneSection>
+        <PaneSection title={t("account.positions")}>
           <PositionList market={market} />
-        </section>
+        </PaneSection>
       </div>
     </div>
   );
@@ -277,7 +268,7 @@ export function CategoryDots() {
                 event.preventDefault();
                 setMenu({ category, anchor: event.currentTarget });
               }}>
-              <Tooltip delay={TOOLTIP_DELAY}>
+              <Tooltip>
                 <ToggleButton
                   isIconOnly
                   variant="ghost"

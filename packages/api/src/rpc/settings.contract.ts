@@ -13,7 +13,7 @@ import {
 } from "@solyx/agent/providers";
 import { MagiUnit, decisionModeSchema } from "@solyx/core/council";
 import type { Mandate } from "@solyx/core/mandate";
-import { Currency, Market } from "@solyx/core/market";
+import { Currency } from "@solyx/core/market";
 import { NewsVoice } from "@solyx/core/news";
 import { decisionsProviderSchema } from "@solyx/decisions/provider";
 import { embeddingsProviderSchema } from "@solyx/embeddings/provider";
@@ -31,11 +31,11 @@ import {
 import {
   appLocationSchema,
   endpointSchema,
-  enteredSecretSchema,
   fubonFileSchema,
   languagePreferenceSchema,
   localeSchema,
   priceColorsSchema,
+  secretSchema,
   taiwanMarketDataSourceSchema,
   themeSchema,
   mandateDraftSchema,
@@ -65,7 +65,7 @@ import type {
   WebSearchSettings,
 } from "../settings.ts";
 
-import { forDevices } from "./access.ts";
+import { deviceOc } from "./access.ts";
 import { changesContract } from "./changes.ts";
 
 /** A key or token as the user pastes it. */
@@ -83,7 +83,7 @@ const paletteIdSchema = z.string().min(1).max(128);
 const paletteNameSchema = z.string().trim().min(1).max(60);
 
 export const settingsContract = {
-  appearance: oc.meta(forDevices(true)).output(type<Appearance>()),
+  appearance: deviceOc.output(type<Appearance>()),
   /** Saves the theme; every window switches at once. */
   setTheme: oc.input(themeSchema).output(type<void>()),
   setPalette: oc
@@ -114,20 +114,15 @@ export const settingsContract = {
   setLanguage: oc.input(languagePreferenceSchema).output(type<void>()),
   /** Saves the clock the app's own times show on; every window and the tray's menu follow at once. */
   setTimeZone: oc.input(timeZonePreferenceSchema).output(type<void>()),
-  secrets: oc.meta(forDevices(true)).output(type<SecretsStatus>()),
+  secrets: deviceOc.output(type<SecretsStatus>()),
   saveSecret: oc
-    .input(z.object({ secret: enteredSecretSchema, value: keySchema }))
+    .input(z.object({ secret: secretSchema, value: keySchema }))
     .output(type<void>()),
-  deleteSecret: oc.input(enteredSecretSchema).output(type<void>()),
-  marketData: oc.meta(forDevices(true)).output(type<MarketDataStatus>()),
-  /** Charts and the live stream switch to the source at once. */
+  deleteSecret: oc.input(secretSchema).output(type<void>()),
+  marketData: deviceOc.output(type<MarketDataStatus>()),
+  /** Taiwan's charts and the live stream switch to the source at once. */
   setMarketDataSource: oc
-    .input(
-      z.object({
-        market: z.literal(Market.TW),
-        source: taiwanMarketDataSourceSchema,
-      })
-    )
+    .input(taiwanMarketDataSourceSchema)
     .output(type<void>()),
   /** Saves the plan the Fugle key belongs to; request budgets and the live stream follow it at once. */
   setFuglePlan: oc.input(fuglePlanSchema).output(type<void>()),
@@ -145,7 +140,7 @@ export const settingsContract = {
   cancelLongbridgeSignIn: oc.output(type<void>()),
   /** Forgets the sign-in and takes it off the user's Longbridge account. */
   signOutLongbridge: oc.output(type<void>()),
-  agent: oc.meta(forDevices(true)).output(type<AgentSettings>()),
+  agent: deviceOc.output(type<AgentSettings>()),
   /** Lets conversations pick the provider's models, or stops offering them. */
   setAgentProviderEnabled: oc
     .input(z.object({ provider: agentProviderSchema, enabled: z.boolean() }))
@@ -215,7 +210,7 @@ export const settingsContract = {
     .input(z.object({ provider: webSearchProviderSchema, value: keySchema }))
     .output(type<void>()),
   deleteWebSearchKey: oc.input(webSearchProviderSchema).output(type<void>()),
-  decisions: oc.meta(forDevices(true)).output(type<DecisionsSettings>()),
+  decisions: deviceOc.output(type<DecisionsSettings>()),
   /** Picks the provider whose model scores texts. */
   setDecisionsProvider: oc.input(decisionsProviderSchema).output(type<void>()),
   /** `null` goes back to the default. */
@@ -248,7 +243,7 @@ export const settingsContract = {
     .output(type<void>()),
   /** Points Ollama's embeddings at a host of the user's own; `null` goes back to this computer's. */
   setOllamaBaseURL: oc.input(endpointSchema.nullable()).output(type<void>()),
-  agentSkills: oc.meta(forDevices(true)).output(type<AgentSkills>()),
+  agentSkills: deviceOc.output(type<AgentSkills>()),
   /** Offers a skill from ~/.agents/skills to the agent, or stops offering it. */
   setSharedSkill: oc
     .input(z.object({ name: z.string().min(1).max(64), enabled: z.boolean() }))
@@ -261,10 +256,10 @@ export const settingsContract = {
   memory: oc.output(type<MemorySettings>()),
   /** Gives the agent its memories from its next run on, or takes them away; they stay saved. */
   setMemoryEnabled: oc.input(z.boolean()).output(type<void>()),
-  trading: oc.meta(forDevices(true)).output(type<TradingSettings>()),
+  trading: deviceOc.output(type<TradingSettings>()),
   /** Picks the account orders go to from the app's next start on. */
   setTradingAccount: oc.input(tradingAccountSchema).output(type<void>()),
-  /** Quits the app and starts it again, as a change that waits for a restart needs. */
+  /** Quits the app and starts it again, as a change that waits for it or a failed store needs. */
   restart: oc.output(type<void>()),
   /** The user's trading mandate; `null` while they have none. */
   mandate: oc.output(type<Mandate | null>()),
@@ -341,9 +336,7 @@ export const settingsContract = {
   /** Some setting or saved secret changed, here or by hand in the config file. */
   changes: changesContract,
   /** Yields the appearance on every change, whether saved here or by hand in the config file. */
-  appearanceChanges: oc
-    .meta(forDevices(true))
-    .output(asyncIteratorObject(type<Appearance>())),
+  appearanceChanges: deviceOc.output(asyncIteratorObject(type<Appearance>())),
   /** Yields the code a sign-in under way has for the user to enter on the provider's page. */
   signInCodes: oc.output(asyncIteratorObject(type<SignInCode>())),
 };

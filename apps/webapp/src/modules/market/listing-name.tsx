@@ -30,7 +30,7 @@ function useListings(symbols: readonly SymbolRef[]): (Listing | null)[] {
   return useQueries({
     queries: symbols.map((symbol) => ({
       ...listingQuery(symbol),
-      enabled: sources.data?.[symbol.market]?.ready === true,
+      enabled: sources.data?.[symbol.market].ready === true,
     })),
   }).map((listing) => listing.data ?? null);
 }

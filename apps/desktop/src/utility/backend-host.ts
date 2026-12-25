@@ -90,8 +90,8 @@ export function createBackendHost({
   }
 
   const host: Host = {
-    name: start.name,
-    version: start.version,
+    name: start.about.name,
+    version: start.about.version,
     channel: start.channel,
     locale: start.locale,
     dataDir: start.dataDir,

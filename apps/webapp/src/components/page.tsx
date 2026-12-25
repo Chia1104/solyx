@@ -5,16 +5,9 @@ import { cn } from "@heroui/react";
 import { ColumnHeader } from "./column-header.tsx";
 
 /** Keeps reading content at a comfortable width in the middle of the main view, its sheets a gap apart. */
-export function PageColumn({
-  className,
-  children,
-}: {
-  className?: string;
-  children?: ReactNode;
-}) {
+export function PageColumn({ children }: { children: ReactNode }) {
   return (
-    <div
-      className={cn("mx-auto flex w-full max-w-3xl flex-col gap-2", className)}>
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-2">
       {children}
     </div>
   );

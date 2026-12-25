@@ -3,8 +3,6 @@ import type { ReactNode } from "react";
 
 import {
   CandlestickSeries,
-  ColorType,
-  CrosshairMode,
   HistogramSeries,
   LineSeries,
 } from "lightweight-charts";
@@ -12,7 +10,6 @@ import type {
   CandlestickSeriesPartialOptions,
   ChartOptions,
   DeepPartial,
-  HistogramSeriesPartialOptions,
   LineWidth,
 } from "lightweight-charts";
 import { useTranslation } from "react-i18next";
@@ -37,6 +34,9 @@ import { LINE_COLORS, MOVING_AVERAGE_COLORS } from "./chart-palette.ts";
 import {
   LOWER_PANE_STRETCH,
   PRICE_PANE_STRETCH,
+  VOLUME_OPTIONS,
+  VWAP_OPTIONS,
+  chartTheme,
   lineOptions,
   toLine,
 } from "./chart-series.ts";
@@ -79,18 +79,6 @@ const MOVING_AVERAGES = {
   long: averages(MOVING_AVERAGE_PERIODS.long, MOVING_AVERAGE_COLORS.long, 2),
 };
 
-// Drawn as heavy as the long lines: it is the session's trend, as they are the market's.
-const VWAP_OPTIONS = {
-  ...lineOptions(LINE_COLORS.vwap),
-  lineWidth: 2 as const,
-};
-
-const VOLUME_OPTIONS: HistogramSeriesPartialOptions = {
-  priceFormat: { type: "volume" },
-  priceLineVisible: false,
-  lastValueVisible: false,
-};
-
 // Older bars are asked for once this few are left to the left of the view.
 const NEAR_OLDEST_BARS = 20;
 
@@ -126,17 +114,7 @@ export function PriceChart({
     );
 
     return {
-      layout: {
-        background: { type: ColorType.Solid, color: "transparent" },
-        textColor: colors.muted,
-        panes: { separatorColor: colors.separator },
-      },
-      grid: {
-        vertLines: { color: colors.separator },
-        horzLines: { color: colors.separator },
-      },
-      crosshair: { mode: CrosshairMode.Normal },
-      rightPriceScale: { borderVisible: false },
+      ...chartTheme(colors),
       timeScale: {
         borderVisible: false,
         timeVisible: isIntraday(interval),

@@ -34,7 +34,7 @@ export function ListingsRotation({
 
   const rotations = useQuery({
     ...listingRotationsQuery(symbols),
-    enabled: symbols.length > 0 && !unset,
+    enabled: !unset,
   });
 
   if (unset) {

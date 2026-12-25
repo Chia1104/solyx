@@ -1,11 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-import {
-  ColorType,
-  CrosshairMode,
-  LineSeries,
-  LineStyle,
-} from "lightweight-charts";
+import { LineSeries, LineStyle } from "lightweight-charts";
 import type {
   ChartOptions,
   DeepPartial,
@@ -21,6 +16,7 @@ import { Series } from "@solyx/trading-chart/series";
 
 import { usePaletteColors } from "../../app/theme.ts";
 import { LINE_COLORS } from "../market/chart-palette.ts";
+import { chartTheme } from "../market/chart-series.ts";
 import { numberFormats } from "../market/number-formats.ts";
 
 /** A value at each session's close, as a run's equity and holding are kept. */
@@ -106,16 +102,7 @@ export function ReturnChart({
 
   const options = useMemo<DeepPartial<ChartOptions>>(
     () => ({
-      layout: {
-        background: { type: ColorType.Solid, color: "transparent" },
-        textColor: colors.muted,
-      },
-      grid: {
-        vertLines: { color: colors.separator },
-        horzLines: { color: colors.separator },
-      },
-      crosshair: { mode: CrosshairMode.Normal },
-      rightPriceScale: { borderVisible: false },
+      ...chartTheme(colors),
       // Ten years of sessions fit a narrow pane only below the default spacing.
       timeScale: { borderVisible: false, minBarSpacing: 0.05 },
       localization: { locale: i18n.language },

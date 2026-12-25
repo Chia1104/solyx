@@ -229,19 +229,13 @@ describe("the look-ahead check", () => {
     Math.round(100 + 10 * Math.sin(index / 3))
   );
 
-  /** What a strategy's code would give over the first `bars` of the closes. */
-  const runs = (code: (values: number[]) => (number | null)[]) => ({
-    full: { line: code(closes) },
-    cuts: lookAheadCuts(closes.length).map((bars) => ({
-      line: code(closes.slice(0, bars)),
-    })),
-  });
-
-  const check = (code: (values: number[]) => (number | null)[]) => {
-    const { full, cuts } = runs(code);
-
-    return lookAhead(full, cuts);
-  };
+  const check = (code: (values: number[]) => (number | null)[]) =>
+    lookAhead(
+      { line: code(closes) },
+      lookAheadCuts(closes.length).map((bars) => ({
+        line: code(closes.slice(0, bars)),
+      }))
+    );
 
   test("finds nothing in a line read from its bar and the ones before it", () => {
     expect(

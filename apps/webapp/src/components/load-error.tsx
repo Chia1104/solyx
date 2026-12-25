@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 
+import type { UseQueryResult } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { ErrorAlert } from "./error-alert.tsx";
@@ -30,4 +31,20 @@ export function SectionLoadError(props: ComponentProps<typeof LoadError>) {
       <LoadError {...props} />
     </div>
   );
+}
+
+/** What a load error shows for content that needs every one of `queries`; nothing unless one failed. */
+export function loadFailure(
+  ...queries: Pick<UseQueryResult, "error" | "refetch">[]
+): ComponentProps<typeof LoadError> | undefined {
+  const error = queries.find((query) => query.error)?.error;
+
+  return error
+    ? {
+        error,
+        onRetry: () => {
+          for (const query of queries) void query.refetch();
+        },
+      }
+    : undefined;
 }

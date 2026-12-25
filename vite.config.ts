@@ -100,8 +100,8 @@ export default defineConfig({
       // Dependencies mark what their next version drops; a use of it is a lint error, not a surprise at upgrade.
       "typescript/no-deprecated": "error",
       "oxc/no-accumulating-spread": "error",
-      // A failure goes through the main process's diagnostics, which log it where the user set and
-      // report what nothing should cause; a stray console line reaches neither.
+      // A failure goes through the backend's diagnostics, which log it where the user set and report
+      // what nothing should cause; a stray console line reaches neither.
       "no-console": "error",
       // Its preferred iterator-helper form is not in the es2023 lib, and the arrays here are small.
       "anti-slop/no-array-filter-map": "off",
@@ -133,7 +133,7 @@ export default defineConfig({
       },
       {
         // The backend reaches Electron only through its Host port, so it runs wherever a host runs it.
-        files: ["apps/desktop/src/{backend,worker}/**", "packages/**"],
+        files: ["packages/**"],
         rules: {
           "no-restricted-imports": [
             "error",
@@ -141,13 +141,13 @@ export default defineConfig({
               paths: ["electron", "electron-updater"].map((name) => ({
                 name,
                 message:
-                  "Reach Electron through the Host port in backend/host.ts.",
+                  "Reach Electron through the Host port in packages/backend/src/host.ts.",
               })),
               patterns: [
                 {
                   group: ["@sentry/electron", "@sentry/electron/*"],
                   message:
-                    "Reach Electron through the Host port in backend/host.ts.",
+                    "Reach Electron through the Host port in packages/backend/src/host.ts.",
                 },
               ],
             },

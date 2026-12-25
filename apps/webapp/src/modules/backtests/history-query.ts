@@ -1,11 +1,11 @@
-import type { QueryClient } from "@tanstack/react-query";
+import type { QueryClient, skipToken } from "@tanstack/react-query";
 
 import { client, forEachEvent, orpc } from "../../app/rpc.ts";
 
 export const historyQuery = () => orpc.backtests.history.queryOptions();
 
 // Comparing runs each setup again, so its answer stands until the user compares again.
-export const compareQuery = (ids: string[]) =>
+export const compareQuery = (ids: string[] | typeof skipToken) =>
   orpc.backtests.compare.queryOptions({ input: ids, staleTime: Infinity });
 
 /**

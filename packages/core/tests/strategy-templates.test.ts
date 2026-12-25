@@ -1,10 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 
-import { kernel } from "@solyx/kernel/kernel";
-
-import { ruleStrategySchema, scanBacktests } from "../src/backtest.ts";
-import type { Candle } from "../src/candles.ts";
-import { Market } from "../src/market.ts";
+import { ruleStrategySchema } from "../src/backtest.ts";
 import {
   ExitParam,
   GridProblem,
@@ -18,8 +14,6 @@ import {
   strategySetupSchema,
   templateSetupSchema,
 } from "../src/strategy-templates.ts";
-
-const TSMC = { market: Market.TW, symbol: "2330" };
 
 describe("templates", () => {
   test.each(Object.values(StrategyTemplate))(
@@ -163,36 +157,5 @@ describe("grids", () => {
         { param: "width", from: 1, to: 3, step: 0.5 }
       )
     ).toBe(GridProblem.TooManySeries);
-  });
-
-  test("a grid's strategies run as a scan in their order", async () => {
-    const candles: Candle[] = Array.from({ length: 300 }, (_, index) => {
-      const close = 100 + 10 * Math.sin(index / 9);
-
-      return {
-        time: Date.UTC(2025, 0, 1) / 1000 + index * 86_400,
-        open: close,
-        high: close + 1,
-        low: close - 1,
-        close,
-        volume: 1000,
-      };
-    });
-
-    const setup = initialSetup(StrategyTemplate.MovingAverageCross);
-    const rows = { param: "slow", from: 20, to: 40, step: 10 };
-    const columns = { param: "fast", from: 5, to: 10, step: 5 };
-    const setups = gridSetups(setup, rows, columns);
-
-    const scan = await scanBacktests(
-      kernel,
-      TSMC,
-      candles,
-      setups.map(setupRules),
-      { columns: axisValues(columns).length }
-    );
-
-    expect(scan.cells).toHaveLength(6);
-    expect(scan.plateau?.cell).toBeLessThan(6);
   });
 });

@@ -175,6 +175,14 @@ function proposeFromAgent(desk: OrderDesk) {
   });
 }
 
+function proposeFromUser(desk: OrderDesk) {
+  return desk.propose({
+    order,
+    source: ProposalSource.User,
+    rationale: "",
+  });
+}
+
 test("proposing never reaches the broker", async () => {
   const { desk, placeOrder } = setup();
   const proposal = await proposeFromAgent(desk);
@@ -221,11 +229,7 @@ test("a proposal keeps what research held of its listing as it was made, whoever
 
   const agent = await proposeFromAgent(desk);
 
-  const user = await desk.propose({
-    order,
-    source: ProposalSource.User,
-    rationale: "",
-  });
+  const user = await proposeFromUser(desk);
 
   expect(basis).toHaveBeenCalledWith(order.instrument);
   expect(agent.basis).toEqual(held);
@@ -289,7 +293,7 @@ test("rejected proposals cannot be confirmed", async () => {
   const { id, status } = await proposeFromAgent(desk);
 
   expect(status).toBe(ProposalStatus.Rejected);
-  await expect(desk.confirm(id)).rejects.toThrow();
+  await expect(desk.confirm(id)).rejects.toThrow("can no longer change");
   expect(placeOrder).not.toHaveBeenCalled();
 });
 
@@ -297,17 +301,13 @@ test("a broker error leaves the outcome unknown, and is terminal", async () => {
   const { desk, placeOrder } = setup();
   placeOrder.mockRejectedValueOnce(new Error("timeout"));
 
-  const { id } = await desk.propose({
-    order,
-    source: ProposalSource.User,
-    rationale: "test",
-  });
+  const { id } = await proposeFromUser(desk);
 
   expect(await desk.confirm(id)).toMatchObject({
     status: ProposalStatus.Failed,
     failure: { code: SubmissionFailureCode.Unknown, message: "timeout" },
   });
-  await expect(desk.confirm(id)).rejects.toThrow();
+  await expect(desk.confirm(id)).rejects.toThrow("can no longer change");
   expect(placeOrder).toHaveBeenCalledTimes(1);
 });
 
@@ -324,7 +324,7 @@ test("a broker's refusal says nothing was placed, and is terminal too", async ()
       message: "not enough cash",
     },
   });
-  await expect(desk.confirm(id)).rejects.toThrow();
+  await expect(desk.confirm(id)).rejects.toThrow("can no longer change");
 });
 
 function brokerOrder(
@@ -543,7 +543,9 @@ test("a submission cut off by an exit fails and is never resubmitted", async () 
       failure: { code: SubmissionFailureCode.Interrupted },
     },
   ]);
-  await expect(reopened.desk.confirm(id)).rejects.toThrow();
+  await expect(reopened.desk.confirm(id)).rejects.toThrow(
+    "can no longer change"
+  );
   expect(reopened.placeOrder).not.toHaveBeenCalled();
 });
 
@@ -581,7 +583,9 @@ test("a proposal that waited in a backup is dismissed, since it may have been co
     { id: waiting.id, status: ProposalStatus.Dismissed },
     { id: placed.id, status: ProposalStatus.Submitted },
   ]);
-  await expect(restored.desk.confirm(waiting.id)).rejects.toThrow();
+  await expect(restored.desk.confirm(waiting.id)).rejects.toThrow(
+    "can no longer change"
+  );
   expect(restored.placeOrder).not.toHaveBeenCalled();
 });
 
@@ -596,7 +600,9 @@ test("a proposal is made for the desk's broker, and one waiting for another is d
   expect(elsewhere.desk.list()).toMatchObject([
     { id: waiting.id, broker: "fake", status: ProposalStatus.Dismissed },
   ]);
-  await expect(elsewhere.desk.confirm(waiting.id)).rejects.toThrow();
+  await expect(elsewhere.desk.confirm(waiting.id)).rejects.toThrow(
+    "can no longer change"
+  );
   expect(elsewhere.placeOrder).not.toHaveBeenCalled();
 });
 
@@ -1045,9 +1051,7 @@ test("in shadow the mandate only marks what it would send", async () => {
 test("the user's own proposal waits for them, and none the checks refused is put to the mandate", async () => {
   const { desk, placeOrder } = setup(undefined, { mandate: () => covering() });
 
-  expect(
-    await desk.propose({ order, source: ProposalSource.User, rationale: "" })
-  ).toMatchObject({
+  expect(await proposeFromUser(desk)).toMatchObject({
     status: ProposalStatus.AwaitingConfirmation,
     mandate: null,
   });
@@ -1122,11 +1126,7 @@ test("the mandate counts the day's orders of proposals it never covered, so a pr
     mandate: () => covering({ maxDayOrders: 1 }),
   });
 
-  const own = await desk.propose({
-    order,
-    source: ProposalSource.User,
-    rationale: "",
-  });
+  const own = await proposeFromUser(desk);
 
   expect(await desk.confirm(own.id)).toMatchObject({
     status: ProposalStatus.Submitted,
@@ -1245,11 +1245,7 @@ test("an order sent under the mandate that went unanswered locks orders", async 
   expect(lockOrders).toHaveBeenCalledTimes(1);
 
   // One the user confirmed is theirs to look into.
-  const { id } = await desk.propose({
-    order,
-    source: ProposalSource.User,
-    rationale: "",
-  });
+  const { id } = await proposeFromUser(desk);
 
   placeOrder.mockRejectedValueOnce(new Error("timeout"));
   await desk.confirm(id);
@@ -1319,11 +1315,7 @@ test("an order the mandate was sending when the app exited locks orders as the d
   // One the user confirmed is theirs to look into.
   const user = setup();
 
-  const { id } = await user.desk.propose({
-    order,
-    source: ProposalSource.User,
-    rationale: "",
-  });
+  const { id } = await proposeFromUser(user.desk);
 
   user.placeOrder.mockReturnValueOnce(new Promise(noop));
   void user.desk.confirm(id);
@@ -1363,8 +1355,8 @@ test("how far the desk got sending under the mandate follows each proposal's sta
 
   const [sending, queued] = desk.list();
 
-  expect(sending && mandateSending(sending)).toBe(MandateSending.Sent);
-  expect(queued && mandateSending(queued)).toBe(MandateSending.Checking);
+  expect(mandateSending(sending)).toBe(MandateSending.Sent);
+  expect(mandateSending(queued)).toBe(MandateSending.Checking);
 
   // The lock reaches the second one's checks before sending, which then refuse it.
   locked = true;
@@ -1380,11 +1372,7 @@ test("a mandate revoked while its order waited for the one before leaves the ord
   let mandate: Mandate | null = covering();
   const { desk, placeOrder } = setup(undefined, { mandate: () => mandate });
 
-  const { id } = await desk.propose({
-    order,
-    source: ProposalSource.User,
-    rationale: "",
-  });
+  const { id } = await proposeFromUser(desk);
 
   let answer: (placed: { orderId: string }) => void = noop;
 

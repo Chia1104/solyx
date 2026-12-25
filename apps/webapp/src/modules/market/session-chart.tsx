@@ -3,8 +3,6 @@ import type { ReactNode } from "react";
 
 import {
   BaselineSeries,
-  ColorType,
-  CrosshairMode,
   HistogramSeries,
   LineSeries,
   LineStyle,
@@ -14,7 +12,6 @@ import type {
   BaselineSeriesPartialOptions,
   ChartOptions,
   DeepPartial,
-  HistogramSeriesPartialOptions,
 } from "lightweight-charts";
 import { useTranslation } from "react-i18next";
 
@@ -38,6 +35,9 @@ import { LINE_COLORS } from "./chart-palette.ts";
 import {
   LOWER_PANE_STRETCH,
   PRICE_PANE_STRETCH,
+  VOLUME_OPTIONS,
+  VWAP_OPTIONS,
+  chartTheme,
   toLine,
 } from "./chart-series.ts";
 import { useDirectionColors } from "./price-colors.ts";
@@ -46,20 +46,6 @@ const MINUTE_S = 60;
 
 // A quiet session still shows its moves at this share of the reference above and below it.
 const LEAST_SPAN = 0.005;
-
-const VWAP_OPTIONS = {
-  color: LINE_COLORS.vwap,
-  lineWidth: 2 as const,
-  priceLineVisible: false,
-  lastValueVisible: false,
-  crosshairMarkerVisible: false,
-};
-
-const VOLUME_OPTIONS: HistogramSeriesPartialOptions = {
-  priceFormat: { type: "volume" },
-  priceLineVisible: false,
-  lastValueVisible: false,
-};
 
 /** The newest session's minute bars, and the close of the session before them where the bars reach back to it. */
 function newestSession(market: Market, candles: Candle[]) {
@@ -130,17 +116,7 @@ export function SessionChart({
     );
 
     return {
-      layout: {
-        background: { type: ColorType.Solid, color: "transparent" },
-        textColor: colors.muted,
-        panes: { separatorColor: colors.separator },
-      },
-      grid: {
-        vertLines: { color: colors.separator },
-        horzLines: { color: colors.separator },
-      },
-      crosshair: { mode: CrosshairMode.Normal },
-      rightPriceScale: { borderVisible: false },
+      ...chartTheme(colors),
       // The session is the whole view, so it neither scrolls nor zooms.
       handleScroll: false,
       handleScale: false,

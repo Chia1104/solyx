@@ -8,7 +8,7 @@ import * as z from "zod";
 import { passkeyRegistrationSchema, signedActionSchema } from "../devices.ts";
 import type { PairedDevice, PairingCode, RemoteAccess } from "../devices.ts";
 
-import { forDevices } from "./access.ts";
+import { deviceOc } from "./access.ts";
 import { changesContract } from "./changes.ts";
 
 export const devicesContract = {
@@ -23,22 +23,17 @@ export const devicesContract = {
   /** The edge, a pairing or the paired devices changed. */
   changes: changesContract,
   /** The paired browser asking; `null` for this computer's windows. */
-  thisDevice: oc.meta(forDevices(true)).output(type<PairedDevice | null>()),
+  thisDevice: deviceOc.output(type<PairedDevice | null>()),
   /**
    * What the asking browser hands its authenticator to add a passkey, which it may do once and only
    * minutes after it paired, so a token taken later cannot add one.
    */
-  passkeyOptions: oc
-    .meta(forDevices(true))
-    .output(type<PublicKeyCredentialCreationOptionsJSON>()),
+  passkeyOptions:
+    deviceOc.output(type<PublicKeyCredentialCreationOptionsJSON>()),
   /** Keeps the passkey the asking browser added, once its answer checks against those options. */
-  addPasskey: oc
-    .meta(forDevices(true))
-    .input(passkeyRegistrationSchema)
-    .output(type<void>()),
+  addPasskey: deviceOc.input(passkeyRegistrationSchema).output(type<void>()),
   /** What the asking browser's passkey signs to take one action, good once and for minutes. */
-  actionOptions: oc
-    .meta(forDevices(true))
+  actionOptions: deviceOc
     .input(signedActionSchema)
     .output(type<PublicKeyCredentialRequestOptionsJSON>()),
 };

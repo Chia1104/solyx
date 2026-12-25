@@ -1,4 +1,3 @@
-import { Switch } from "@heroui/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -9,7 +8,7 @@ import { SectionLoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { Section } from "../../components/section.tsx";
 
-import { SettingsList, SettingsRow } from "./settings-list.tsx";
+import { RowSwitch, SettingsList, SettingsRow } from "./settings-list.tsx";
 import { codeExecutionQuery } from "./settings-query.ts";
 
 /** The switch for the sandbox, saying why it cannot start or that the system has none. */
@@ -33,19 +32,12 @@ function SandboxRow({ sandbox }: { sandbox: SandboxStatus }) {
       label={t("settings.code-execution.sandbox")}
       description={description}
       actions={
-        <Switch
+        <RowSwitch
+          label={t("settings.code-execution.sandbox-label")}
           isSelected={sandbox.supported && sandbox.enabled}
           isDisabled={!sandbox.supported || save.isPending}
-          onChange={(enabled) => save.mutate(enabled)}>
-          <Switch.Content>
-            <Switch.Control>
-              <Switch.Thumb />
-            </Switch.Control>
-            <span className="sr-only">
-              {t("settings.code-execution.sandbox-label")}
-            </span>
-          </Switch.Content>
-        </Switch>
+          onChange={(enabled) => save.mutate(enabled)}
+        />
       }
     />
   );
@@ -70,19 +62,12 @@ export function CodeExecutionSettings() {
           label={t("settings.code-execution.shell")}
           description={t("settings.code-execution.shell-description")}
           actions={
-            <Switch
+            <RowSwitch
+              label={t("settings.code-execution.shell-label")}
               isSelected={data.shell}
               isDisabled={shell.isPending}
-              onChange={(enabled) => shell.mutate(enabled)}>
-              <Switch.Content>
-                <Switch.Control>
-                  <Switch.Thumb />
-                </Switch.Control>
-                <span className="sr-only">
-                  {t("settings.code-execution.shell-label")}
-                </span>
-              </Switch.Content>
-            </Switch>
+              onChange={(enabled) => shell.mutate(enabled)}
+            />
           }
         />
         <SandboxRow sandbox={data.sandbox} />

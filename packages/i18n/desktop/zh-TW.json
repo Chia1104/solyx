@@ -619,7 +619,7 @@
   },
   "themes": {
     "title": "主題",
-    "description": "長期可能波及持股的國際時事。每個主題每天搜尋一次，在新聞符合某個觀察訊號之前都保持安靜。",
+    "description": "長期可能波及持股的國際時事。每個主題會依排程搜尋，在新聞符合某個觀察訊號之前都保持安靜。",
     "empty": "還沒有主題。請 Agent 追蹤一個議題，或到設定裡自己寫一個。",
     "manage": "管理主題",
     "developments_one": "{{count}} 個訊號可能已發生",
@@ -908,7 +908,7 @@
       "read-page-description": "你的網路搜尋供應商會讀取這個網址。如果不是你預期的網址，可能是 Agent 讀過的網頁想藉此把你的資料送出去，允許前請先確認。",
       "remember-description": "Agent 想把這段內容留到之後的對話，而且每次對話都會讀取。允許前請確認它寫的是你的意思。",
       "forget-description": "Agent 想遺忘這筆記憶，之後的對話將不再知道它。",
-      "save-theme-description": "Agent 想讓 App 觀察這個主題。你允許後，App 每天會用你的網路搜尋金鑰搜尋一次，並對照觀察訊號判讀。",
+      "save-theme-description": "Agent 想讓 App 觀察這個主題。你允許後，App 會依排程用你的網路搜尋金鑰搜尋，並對照觀察訊號判讀。",
       "change-setting-description": "Agent 想變更這項設定。允許後會立即生效，如同你在設定頁變更。",
       "save-task-description": "Agent 想保留這個排程任務。你允許後，Solyx 開著時會自動傳送這則訊息，每次執行都是獨立的對話，並會消耗模型 token。你可以在設定頁修改或移除它。",
       "save-task-off": "已關閉",
@@ -2487,7 +2487,7 @@
       "stop": "停止傳送"
     },
     "theme-watch": {
-      "description-text": "App 替你觀察的國際時事，例如疫情、衝突或醞釀中的法規。每個主題每天搜尋一次，在新聞符合某個觀察訊號之前都保持安靜。",
+      "description-text": "App 替你觀察的國際時事，例如疫情、衝突或醞釀中的法規。每個主題會依排程搜尋，在新聞符合某個觀察訊號之前都保持安靜。",
       "add": "新增主題",
       "name": "觀察什麼",
       "thesis": "為什麼可能有影響",
@@ -2797,8 +2797,8 @@
       "files": "檔案",
       "files-description": "每個檔案現在的內容。",
       "files-on-computer": "檔案內容只能在電腦上查看。",
-      "bytes_one": "{{bytes}} 位元組",
-      "bytes_other": "{{bytes}} 位元組",
+      "bytes_one": "{{count, number}} 位元組",
+      "bytes_other": "{{count, number}} 位元組",
       "versions": "允許過的版本",
       "versions-description": "保留最近允許的版本，新的在前；改回其中一個版本時，不必再允許就能執行。",
       "no-versions": "還沒有允許過任何版本。",

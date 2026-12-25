@@ -1,7 +1,6 @@
 import { useState } from "react";
 
 import {
-  AlertDialog,
   Button,
   ListLayout,
   Popover,
@@ -21,7 +20,7 @@ import type { AgentSession } from "@solyx/agent/wire";
 
 import { useClock } from "../../app/clock.ts";
 import { orpc } from "../../app/rpc.ts";
-import { ErrorAlert } from "../../components/error-alert.tsx";
+import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
 import { Icon } from "../../components/icon.tsx";
 
 import { agentQueryKeys, agentSessionsQuery } from "./agent-query.ts";
@@ -58,59 +57,28 @@ function DeleteSessionDialog({
     })
   );
 
-  const close = () => {
-    remove.reset();
-    onClose();
-  };
-
   return (
-    <AlertDialog
+    <ConfirmDialog
       isOpen={isOpen}
       onOpenChange={(open) => {
-        if (!open && !remove.isPending) close();
+        if (open) return;
+
+        remove.reset();
+        onClose();
+      }}
+      title={t("agent.delete-title")}
+      confirmLabel={t("agent.delete")}
+      isPending={remove.isPending}
+      error={remove.error}
+      errorTitle={t("agent.delete-failed")}
+      onConfirm={() => {
+        if (session) remove.mutate(session.id);
       }}>
-      <AlertDialog.Backdrop>
-        <AlertDialog.Container>
-          <AlertDialog.Dialog className="sm:max-w-sm">
-            <AlertDialog.Header>
-              <AlertDialog.Heading>
-                {t("agent.delete-title")}
-              </AlertDialog.Heading>
-            </AlertDialog.Header>
-            <AlertDialog.Body className="flex flex-col gap-3">
-              <p className="truncate rounded-sm bg-surface-secondary px-3 py-2 text-sm font-medium text-foreground">
-                {session?.title || t("agent.untitled")}
-              </p>
-              <p className="text-sm text-muted">
-                {t("agent.delete-description")}
-              </p>
-              {remove.error ? (
-                <ErrorAlert
-                  title={t("agent.delete-failed")}
-                  description={remove.error.message}
-                />
-              ) : null}
-            </AlertDialog.Body>
-            <AlertDialog.Footer>
-              <Button
-                variant="tertiary"
-                isDisabled={remove.isPending}
-                onPress={close}>
-                {t("common.cancel")}
-              </Button>
-              <Button
-                variant="danger"
-                isPending={remove.isPending}
-                onPress={() => {
-                  if (session) remove.mutate(session.id);
-                }}>
-                {t("agent.delete")}
-              </Button>
-            </AlertDialog.Footer>
-          </AlertDialog.Dialog>
-        </AlertDialog.Container>
-      </AlertDialog.Backdrop>
-    </AlertDialog>
+      <p className="truncate rounded-sm bg-surface-secondary px-3 py-2 text-sm font-medium text-foreground">
+        {session?.title || t("agent.untitled")}
+      </p>
+      <p className="text-sm text-muted">{t("agent.delete-description")}</p>
+    </ConfirmDialog>
   );
 }
 

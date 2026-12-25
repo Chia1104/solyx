@@ -85,10 +85,7 @@ export interface SentimentScore {
  * (`@solyx/decisions/*`); it runs only in the main process.
  */
 export interface SentimentScorer {
-  score(
-    input: SentimentInput,
-    options?: { signal?: AbortSignal }
-  ): Promise<SentimentScore>;
+  score(input: SentimentInput): Promise<SentimentScore>;
 }
 
 // Each level's place on a scale from clearly bad news for the share price to clearly good.

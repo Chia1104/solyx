@@ -172,6 +172,13 @@ export interface StrategyReach {
   live: boolean;
 }
 
+/** Why a folder among the strategies holds none the app can run. */
+export interface StrategyProblem {
+  /** The folder's name; `null` where the strategies' own folder could not be read. */
+  folder: string | null;
+  message: string;
+}
+
 /** An interpreter a strategy's code finds on its PATH where it would run now. */
 export interface StrategyRuntime {
   /** What a strategy's `run` names it by. */
@@ -307,7 +314,8 @@ export function readStrategyOutput(
     json = JSON.parse(text.replace(NOT_A_NUMBER, "null"));
   } catch (error) {
     throw new Error(
-      `The strategy's code wrote what does not read as JSON: ${errorMessage(error)}`
+      `The strategy's code wrote what does not read as JSON: ${errorMessage(error)}`,
+      { cause: error }
     );
   }
 

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Table } from "@heroui/react";
 import { useTranslation } from "react-i18next";
 
-import { netBuying } from "@solyx/core/flows";
+import { Investor, netBuying } from "@solyx/core/flows";
 import type { BalanceTrend, InvestorTrades } from "@solyx/core/flows";
 
 const NUMBER = "text-end tabular-nums";
@@ -24,7 +24,8 @@ function Caption({ title, through }: { title: string; through: string }) {
 
 /**
  * Each investor group's net buying over a session, a week and a month of sessions, and its run of
- * sessions on one side, each figure as `format` writes it.
+ * sessions on one side, each figure as `format` writes it, with a note where dealers' hedging is
+ * among them.
  */
 export function NetBuyingTable({
   title,
@@ -79,6 +80,9 @@ export function NetBuyingTable({
           </Table.Content>
         </Table.ScrollContainer>
       </Table>
+      {trades.some(({ investor }) => investor === Investor.DealerHedging) ? (
+        <p className="text-xs text-muted">{t("flows.hedging-note")}</p>
+      ) : null}
     </section>
   );
 }

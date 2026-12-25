@@ -75,7 +75,9 @@ describe("createSecretStore", () => {
 
     os.available = false;
 
-    await expect(store.save(Secret.FugleApiKey, KEY)).rejects.toThrow();
+    await expect(store.save(Secret.FugleApiKey, KEY)).rejects.toThrow(
+      /no secure storage/
+    );
     await expect(stat(file)).rejects.toThrow();
   });
 

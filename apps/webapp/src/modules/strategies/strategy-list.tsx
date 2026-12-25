@@ -20,7 +20,7 @@ import { LoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { Section } from "../../components/section.tsx";
 import {
-  useOpenRecord,
+  useOpenBacktest,
   useRecordWords,
 } from "../backtests/backtest-history.tsx";
 import { historyQuery } from "../backtests/history-query.ts";
@@ -80,7 +80,7 @@ export function KeptRun({ record }: { record: BacktestRecord }) {
   const { t } = useTranslation();
   const clock = useClock();
   const words = useRecordWords();
-  const open = useOpenRecord();
+  const open = useOpenBacktest();
 
   return (
     <div className="flex items-start gap-3">
@@ -91,7 +91,7 @@ export function KeptRun({ record }: { record: BacktestRecord }) {
         </span>
         <span className="text-xs tabular-nums">{words.headline(record)}</span>
       </div>
-      <Button size="sm" variant="tertiary" onPress={() => open(record)}>
+      <Button size="sm" variant="tertiary" onPress={() => open(record.request)}>
         {t("backtests.history.open")}
       </Button>
     </div>
@@ -213,9 +213,6 @@ export function StrategyList() {
   );
 }
 
-// `<folder>/<name>/STRATEGY.md: why`, as the backend names a folder it could not read.
-const PROBLEM = /([^/\\]+)[/\\]STRATEGY\.md: ([\s\S]*)$/;
-
 /** The folders that hold no strategy that reads, each with why, as a section; nothing while there are none. */
 export function StrategyProblems() {
   const { t } = useTranslation();
@@ -229,27 +226,22 @@ export function StrategyProblems() {
       title={t("strategies.page.problems")}
       description={t("strategies.page.problems-description")}>
       <ul className="flex flex-col gap-3">
-        {problems.map((problem) => {
-          const match = PROBLEM.exec(problem);
-          const folder = match?.[1];
-
-          return (
-            <li key={problem} className="flex flex-col gap-1">
-              {folder ? (
-                <span className="font-mono text-sm">{folder}/</span>
+        {problems.map(({ folder, message }) => (
+          <li key={folder ?? ""} className="flex flex-col gap-1">
+            {folder ? (
+              <span className="font-mono text-sm">{folder}/</span>
+            ) : null}
+            <span className="text-xs whitespace-pre-wrap text-muted">
+              {message}
+            </span>
+            <div className="flex gap-1.5">
+              <RevealStrategy name={null} />
+              {folder && strategyNameSchema.safeParse(folder).success ? (
+                <TrashStrategy name={folder} />
               ) : null}
-              <span className="text-xs whitespace-pre-wrap text-muted">
-                {match?.[2] ?? problem}
-              </span>
-              <div className="flex gap-1.5">
-                <RevealStrategy name={null} />
-                {folder && strategyNameSchema.safeParse(folder).success ? (
-                  <TrashStrategy name={folder} />
-                ) : null}
-              </div>
-            </li>
-          );
-        })}
+            </div>
+          </li>
+        ))}
       </ul>
     </Section>
   );

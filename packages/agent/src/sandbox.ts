@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { lstat, readdir, realpath } from "node:fs/promises";
+import { lstat, mkdir, readdir, realpath } from "node:fs/promises";
 import {
   basename,
   delimiter,
@@ -39,8 +39,6 @@ export interface SandboxOptions {
 interface SandboxPlaces {
   /** The folder it works in, the only one it may write. */
   workspace: string;
-  /** Where its temporary files go, inside the workspace. */
-  tmp: string;
   /** Folders it may read besides, such as the skills offered. */
   readable: readonly string[];
   /** The PATH it starts with, whose folders under the home stay readable. */
@@ -263,7 +261,7 @@ export function createSandbox(options: SandboxOptions) {
   let ready = false;
 
   return {
-    /** `command` as it runs in the sandbox. */
+    /** `command` as it runs in the sandbox, its temporary folder made in its workspace. */
     async wrap(
       command: string,
       places: SandboxPlaces,
@@ -280,6 +278,10 @@ export function createSandbox(options: SandboxOptions) {
         ready = true;
       }
 
+      const tmp = join(places.workspace, ".tmp");
+
+      await mkdir(tmp, { recursive: true });
+
       const denials = await start();
 
       const [realHome, realClosed, realSystem] = await Promise.all([
@@ -295,7 +297,7 @@ export function createSandbox(options: SandboxOptions) {
 
       return SandboxManager.wrapWithSandbox(
         // sandbox-runtime points TMPDIR at the shared folder, so the command points it back.
-        `export TMPDIR=${quote(places.tmp)}\n${command}`,
+        `export TMPDIR=${quote(tmp)}\n${command}`,
         undefined,
         policy(places, denials, [
           ...skills.filter((folder) => !opens(folder, bounds)),

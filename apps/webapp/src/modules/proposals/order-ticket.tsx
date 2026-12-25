@@ -10,8 +10,6 @@ import {
   Label,
   NumberField,
   TextField,
-  ToggleButton,
-  ToggleButtonGroup,
   cn,
 } from "@heroui/react";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -30,10 +28,10 @@ import { ProposalStatus } from "@solyx/core/order-desk";
 import { tickSize } from "@solyx/core/risk";
 import type { PriceBand } from "@solyx/core/risk";
 import { TW_BOARD_LOT, twTradeCosts } from "@solyx/core/rules/tw";
-import { isEnumValue } from "@solyx/utils/is";
 
 import { Pane, useLayoutStore } from "../../app/layout-store.ts";
 import { orpc } from "../../app/rpc.ts";
+import { EnumToggle } from "../../components/enum-toggle.tsx";
 import { ErrorAlert } from "../../components/error-alert.tsx";
 import { LoadError } from "../../components/load-error.tsx";
 import { sellableOf } from "../account/positions-table.tsx";
@@ -138,27 +136,17 @@ function SymbolInput({ symbol }: { symbol: SymbolRef | null }) {
           }}
         />
       </TextField>
-      <ToggleButtonGroup
+      <EnumToggle
         aria-label={t("order-form.market")}
-        selectionMode="single"
-        disallowEmptySelection
-        size="sm"
         className="shrink-0"
-        selectedKeys={[market]}
-        onSelectionChange={(keys) => {
-          const [next] = keys;
-
-          if (isEnumValue(Market, next)) {
-            setMarket(next);
-            commit(next);
-          }
-        }}>
-        {Object.values(Market).map((option) => (
-          <ToggleButton key={option} id={option}>
-            {t(`market.${option}`)}
-          </ToggleButton>
-        ))}
-      </ToggleButtonGroup>
+        options={Object.values(Market)}
+        value={market}
+        labelOf={(option) => t(`market.${option}`)}
+        onChange={(next) => {
+          setMarket(next);
+          commit(next);
+        }}
+      />
     </div>
   );
 }
@@ -181,7 +169,7 @@ function ListingTicket({
   const tab = useTicketStore((state) => state.tab);
   const setTab = useTicketStore((state) => state.setTab);
   const sources = useMarketSources();
-  const ready = sources.data?.[symbol.market]?.ready === true;
+  const ready = sources.data?.[symbol.market].ready === true;
   const lookup = useQuery({ ...listingQuery(symbol), enabled: ready });
   const listing = lookup.data ?? null;
   const depth = useDepth(listing && inView ? symbol : null);
@@ -212,25 +200,14 @@ function ListingTicket({
           !listing && "opacity-50"
         )}>
         {/* A mode of the one panel rather than tabs, which the pane's own already are. */}
-        <ToggleButtonGroup
+        <EnumToggle
           aria-label={t("order-form.title")}
-          selectionMode="single"
-          disallowEmptySelection
-          size="sm"
-          fullWidth
-          selectedKeys={[tab]}
-          onSelectionChange={(keys) => {
-            const [next] = keys;
-
-            if (isEnumValue(TicketTab, next)) setTab(next);
-          }}>
-          {Object.values(TicketTab).map((option, index) => (
-            <ToggleButton key={option} id={option} className="flex-1">
-              {index > 0 ? <ToggleButtonGroup.Separator /> : null}
-              {t(`order-form.tabs.${option}`)}
-            </ToggleButton>
-          ))}
-        </ToggleButtonGroup>
+          className="w-full"
+          options={Object.values(TicketTab)}
+          value={tab}
+          labelOf={(option) => t(`order-form.tabs.${option}`)}
+          onChange={setTab}
+        />
         {/* Both stay mounted, so moving between them keeps each one's draft. */}
         <div hidden={tab !== TicketTab.Order}>
           <OrderPanel symbol={symbol} depth={depth} />
@@ -364,7 +341,7 @@ function StepField({
       step={step}
       formatOptions={{ maximumFractionDigits: 4 }}
       value={value}
-      onChange={(next) => onChange(next ?? Number.NaN)}
+      onChange={onChange}
       onBlur={onBlur}>
       <Label>{label}</Label>
       <NumberField.Group>
@@ -410,45 +387,6 @@ function Draft({
   );
 }
 
-/** One of an enum's values, as a row of toggles. */
-function EnumToggle<T extends string>({
-  options,
-  value,
-  label,
-  labelOf,
-  className,
-  onChange,
-}: {
-  options: readonly T[];
-  value: T;
-  label: string;
-  labelOf: (option: T) => string;
-  className: string;
-  onChange: (option: T) => void;
-}) {
-  return (
-    <ToggleButtonGroup
-      aria-label={label}
-      selectionMode="single"
-      disallowEmptySelection
-      size="sm"
-      className={className}
-      selectedKeys={[value]}
-      onSelectionChange={(keys) => {
-        const [key] = keys;
-        const next = options.find((option) => option === key);
-
-        if (next !== undefined) onChange(next);
-      }}>
-      {options.map((option) => (
-        <ToggleButton key={option} id={option} className="flex-1">
-          {labelOf(option)}
-        </ToggleButton>
-      ))}
-    </ToggleButtonGroup>
-  );
-}
-
 /** Calls `take` with each price picked elsewhere on the page for `symbol`, such as from the book. */
 function usePickedPrice(symbol: SymbolRef, take: (price: number) => void) {
   const picked = useTicketStore((state) => state.picked);
@@ -481,16 +419,12 @@ function useTicketRequest(
 }
 
 /** The shares `quantity` makes in `unit`. */
-function sharesIn(unit: TicketUnit | undefined, quantity: number) {
+function sharesIn(unit: TicketUnit, quantity: number) {
   return unit === TicketUnit.Lots ? quantity * TW_BOARD_LOT : quantity;
 }
 
 /** How many of `sellable` shares a sale in `unit` can take: whole board lots, or the odd shares a Taiwan account has left over. */
-function sellableIn(
-  unit: TicketUnit | undefined,
-  sellable: number,
-  taiwan: boolean
-) {
+function sellableIn(unit: TicketUnit, sellable: number, taiwan: boolean) {
   if (unit === TicketUnit.Lots) return Math.floor(sellable / TW_BOARD_LOT);
 
   return taiwan ? sellable % TW_BOARD_LOT : sellable;
@@ -502,7 +436,7 @@ function sellableIn(
  * the account could sell in the unit.
  */
 function orderFigures(
-  { side, unit, type, price, quantity }: Partial<OrderTicketValues>,
+  { side, unit, type, price, quantity }: OrderTicketValues,
   band: PriceBand | null | undefined,
   sellable: number,
   symbol: SymbolRef
@@ -510,13 +444,8 @@ function orderFigures(
   const taiwan = symbol.market === Market.TW;
   const marketOrder = type === OrderType.Market;
 
-  const priced =
-    price !== undefined && !Number.isNaN(price) && price > 0 ? price : null;
-
-  const shares =
-    quantity === undefined || Number.isNaN(quantity)
-      ? null
-      : sharesIn(unit, quantity);
+  const priced = !Number.isNaN(price) && price > 0 ? price : null;
+  const shares = Number.isNaN(quantity) ? null : sharesIn(unit, quantity);
 
   // A market order is sized at the session's limit, the furthest it could fill.
   const sizedAt = marketOrder
@@ -533,7 +462,7 @@ function orderFigures(
     priced,
     value,
     costs:
-      value !== null && taiwan && side
+      value !== null && taiwan
         ? twTradeCosts(value, side, symbol.symbol)
         : null,
     all: sellableIn(unit, sellable, taiwan),
@@ -694,9 +623,8 @@ function OrderPanel({
     },
   });
 
-  const values = useWatch({ control: form.control });
-  const side = values.side ?? Side.Buy;
-  const unit = values.unit ?? TicketUnit.Shares;
+  const values = form.watch();
+  const { side, unit, quantity } = values;
   const quoted = depth ? (depth.last ?? depth.reference) : null;
 
   useEffect(() => {
@@ -747,16 +675,13 @@ function OrderPanel({
     propose.mutate({ order: toOrder(symbol, submitted), rationale: "" });
   });
 
-  const { quantity } = values;
-
   const sentence = t(
     marketOrder ? "order-form.draft-market" : "order-form.draft",
     {
       side: t(`side.${side}`),
-      quantity:
-        quantity === undefined || Number.isNaN(quantity)
-          ? "–"
-          : t(`order-form.count.${unit}`, { count: quantity }),
+      quantity: Number.isNaN(quantity)
+        ? "–"
+        : t(`order-form.count.${unit}`, { count: quantity }),
       name,
       price: priced === null ? "–" : format.quotePrice.format(priced),
     }
@@ -773,7 +698,7 @@ function OrderPanel({
           name="side"
           render={({ field }) => (
             <EnumToggle
-              label={t("order-form.side")}
+              aria-label={t("order-form.side")}
               options={Object.values(Side)}
               value={field.value}
               labelOf={(option) => t(`side.${option}`)}
@@ -790,7 +715,7 @@ function OrderPanel({
           name="type"
           render={({ field }) => (
             <EnumToggle
-              label={t("order-form.type")}
+              aria-label={t("order-form.type")}
               options={Object.values(OrderType)}
               value={field.value}
               labelOf={(option) => t(`order-type.${option}`)}
@@ -840,7 +765,7 @@ function OrderPanel({
             name="unit"
             render={({ field }) => (
               <EnumToggle
-                label={t("order-form.unit")}
+                aria-label={t("order-form.unit")}
                 options={Object.values(TicketUnit)}
                 value={field.value}
                 labelOf={(option) => t(`order-form.units.${option}`)}
@@ -910,10 +835,7 @@ function toOrder(symbol: SymbolRef, values: OrderTicketValues): OrderRequest {
   const order = {
     instrument: symbol,
     side: values.side,
-    quantity:
-      values.unit === TicketUnit.Lots
-        ? values.quantity * TW_BOARD_LOT
-        : values.quantity,
+    quantity: sharesIn(values.unit, values.quantity),
   };
 
   return values.type === OrderType.Limit
@@ -1013,7 +935,10 @@ function ExitPanel({ symbol }: { symbol: SymbolRef }) {
     },
   });
 
-  const { quantity, stop, target, days } = useWatch({ control: form.control });
+  const [quantity, stop, target, days] = useWatch({
+    control: form.control,
+    name: ["quantity", "stop", "target", "days"],
+  });
 
   // The account may answer after the panel opens.
   useEffect(() => {
@@ -1043,13 +968,10 @@ function ExitPanel({ symbol }: { symbol: SymbolRef }) {
     });
   });
 
-  const priceOf = (value: number | undefined) =>
-    value === undefined || Number.isNaN(value)
-      ? "–"
-      : format.quotePrice.format(value);
+  const priceOf = (value: number) =>
+    Number.isNaN(value) ? "–" : format.quotePrice.format(value);
 
-  const priceStep = (value: number | undefined) =>
-    tickSize(symbol, value !== undefined && value > 0 ? value : 1);
+  const priceStep = (value: number) => tickSize(symbol, value > 0 ? value : 1);
 
   return (
     <Form
@@ -1088,14 +1010,13 @@ function ExitPanel({ symbol }: { symbol: SymbolRef }) {
       </div>
       <Draft
         sentence={t("exit-form.draft", {
-          quantity:
-            quantity === undefined || Number.isNaN(quantity)
-              ? "–"
-              : format.amount.format(quantity),
+          quantity: Number.isNaN(quantity)
+            ? "–"
+            : format.amount.format(quantity),
           name,
           stop: priceOf(stop),
           target: priceOf(target),
-          days: days === undefined || Number.isNaN(days) ? "–" : days,
+          days: Number.isNaN(days) ? "–" : days,
         })}
       />
       <Button

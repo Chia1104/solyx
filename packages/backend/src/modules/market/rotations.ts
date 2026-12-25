@@ -226,7 +226,7 @@ export function createRotations({
       id: symbolKey,
       ask: (symbol) => newest(symbol, daysBack(symbol.market, RECENT_DAYS)),
       fresh,
-      now: () => now().getTime(),
+      now,
     });
 
     const span = keepFresh<SymbolRef, Candle[]>({
@@ -244,7 +244,7 @@ export function createRotations({
         return [...older, ...kept];
       },
       fresh,
-      now: () => now().getTime(),
+      now,
     });
 
     return { recent, span };
@@ -590,3 +590,5 @@ export function createRotations({
     },
   };
 }
+
+export type Rotations = ReturnType<typeof createRotations>;

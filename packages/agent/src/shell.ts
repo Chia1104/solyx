@@ -97,9 +97,6 @@ export function createShell(options: ShellOptions) {
 
         if (sandbox === undefined || !options.sandbox.enabled()) return;
 
-        const tmp = join(execution.cwd, ".tmp");
-
-        await mkdir(tmp, { recursive: true });
         // Tools read and keep their settings in HOME, which the sandbox hides.
         execution.env.HOME = execution.cwd;
         execution.command = await sandbox.wrap(
@@ -108,7 +105,6 @@ export function createShell(options: ShellOptions) {
             workspace: execution.cwd,
             readable: await options.sandbox.readable(),
             path,
-            tmp,
           },
           context.abortSignal
         );

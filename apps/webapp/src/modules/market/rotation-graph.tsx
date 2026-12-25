@@ -22,7 +22,6 @@ import {
 } from "@solyx/core/rotation";
 import type { RotationPath, RotationReading } from "@solyx/core/rotation";
 import { cssPercent } from "@solyx/utils/format";
-import { isEnumValue } from "@solyx/utils/is";
 
 import { ChartMark } from "../../components/chart-mark.tsx";
 import { OptionSelect } from "../../components/option-select.tsx";
@@ -83,7 +82,7 @@ const QUADRANT_CORNERS: Record<Quadrant, string> = {
 const LEAST_REACH = 1.5;
 
 /** The period picked first in each interval: a quarter of sessions, or half a year of weeks. */
-const DEFAULT_PERIOD: Record<RotationInterval, number> = {
+export const DEFAULT_PERIOD: Record<RotationInterval, number> = {
   [RotationInterval.Daily]: 60,
   [RotationInterval.Weekly]: 26,
 };
@@ -570,10 +569,8 @@ export function RotationGraph({
             label: t(`heat-map.rotation.intervals.${each}`),
           }))}
           onChange={(next) => {
-            if (isEnumValue(RotationInterval, next)) {
-              setInterval(next);
-              setPeriod(DEFAULT_PERIOD[next]);
-            }
+            setInterval(next);
+            setPeriod(DEFAULT_PERIOD[next]);
           }}
           className="w-36"
         />

@@ -30,6 +30,15 @@ export async function snapshotDatabase(
   }
 }
 
+/** Runs a query on a snapshot, whose failure says `refusal` of the file. */
+function read<Rows>(file: string, refusal: string, query: () => Rows): Rows {
+  try {
+    return query();
+  } catch (cause) {
+    throw new Error(`${basename(file)} ${refusal}`, { cause });
+  }
+}
+
 /** Reads a snapshot without changing it, once its pages are known to hold together. */
 function inspect(file: string, check: (db: NodeSQLiteDatabase) => void) {
   const client = new DatabaseSync(file, { readOnly: true });
@@ -37,8 +46,8 @@ function inspect(file: string, check: (db: NodeSQLiteDatabase) => void) {
   try {
     const db = drizzle({ client });
 
-    const [first] = db.all<{ integrity_check: string }>(
-      sql`PRAGMA integrity_check`
+    const [first] = read(file, "is damaged", () =>
+      db.all<{ integrity_check: string }>(sql`PRAGMA integrity_check`)
     );
 
     if (first?.integrity_check !== "ok") {
@@ -69,8 +78,10 @@ export function verifySnapshot(file: string, migrationsFolder: string) {
   );
 
   inspect(file, (db) => {
-    const applied = db.all<{ name: string | null }>(
-      sql`SELECT name FROM __drizzle_migrations`
+    const applied = read(file, "is not one of Solyx's databases", () =>
+      db.all<{ name: string | null }>(
+        sql`SELECT name FROM __drizzle_migrations`
+      )
     );
 
     if (applied.some(({ name }) => name === null || !known.has(name))) {

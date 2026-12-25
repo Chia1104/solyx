@@ -6,7 +6,6 @@ import { SignedActionKind } from "@solyx/api/devices";
 import type { BrokerOrder } from "@solyx/core/broker";
 import { symbolKey } from "@solyx/core/market";
 import type { Market, SymbolRef } from "@solyx/core/market";
-import { OrderType } from "@solyx/core/order";
 
 import { inWindow } from "../../app/device.ts";
 import { client, orpc } from "../../app/rpc.ts";
@@ -16,6 +15,7 @@ import { LoadingState } from "../../components/loading-state.tsx";
 import { PaneSection } from "../../components/pane-section.tsx";
 import { signAction, useCanTrade } from "../devices/device-signing.ts";
 import { numberFormats } from "../market/number-formats.ts";
+import { orderSummary } from "../proposals/order-summary.ts";
 
 import { ListingLink } from "./listing-link.tsx";
 
@@ -57,18 +57,11 @@ function CancelButton({ id }: { id: string }) {
   );
 }
 
-/** The order as one line: side, shares and its limit or the market. */
+/** The order as one line, a component so that a cached table row follows the language. */
 function OrderSummary({ working: { order } }: { working: BrokerOrder }) {
   const { t, i18n } = useTranslation();
 
-  return t("proposals.summary", {
-    side: t(`side.${order.side}`),
-    quantity: order.quantity,
-    price:
-      order.type === OrderType.Limit
-        ? numberFormats(i18n.language).price.format(order.limitPrice)
-        : t("proposals.market-price"),
-  });
+  return orderSummary(t, order, i18n.language);
 }
 
 /**

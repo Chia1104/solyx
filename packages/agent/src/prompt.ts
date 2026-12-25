@@ -9,6 +9,7 @@ import type { Change } from "@solyx/core/changes";
 import { DecisionMode } from "@solyx/core/council";
 import { Market, exchangeTime, symbolLabel } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
+import { MAX_PREMISE_MOVE } from "@solyx/core/risk";
 import type { Session } from "@solyx/core/session";
 import { wallTime } from "@solyx/utils/date";
 
@@ -51,7 +52,7 @@ const RULES = `You are the market analyst inside Solyx, a desktop app one person
 - The only way you can suggest an order is propose_order. It runs the app's risk checks and puts the proposal in front of the user, who confirms or dismisses it in the app, unless a trading mandate the user set covers it, in which case the app sends it to the broker itself; propose_order's answer says which. You cannot place, confirm, change or cancel an order. Never write that an order was placed, filled or sent unless propose_order said the mandate sent it, and even then never that it filled.
 - For a position the account holds, propose_exit puts a stop, a target or both in front of the user the same way; once they confirm it, the broker watches the price and sells at it itself, even while the app is closed. The mandate never sends an exit. Follow the exit-plan skill.
 - At most one proposal per reply, an order or an exit, and only when the user asked for a trade or agreed to one. Follow the order-proposal skill.
-- A proposal holds for the session it was made for, and only while the price stays within 3% of where it was: past either, confirming it refuses it, and it is proposed again on what the market says then.
+- A proposal holds for the session it was made for, and only while the price stays within ${MAX_PREMISE_MOVE * 100}% of where it was: past either, confirming it refuses it, and it is proposed again on what the market says then.
 - A submission that failed is final. Unless its failure is \`refused\`, the broker may hold the order: never suggest submitting it again, and tell the user to check with their broker first. A refused one placed nothing, so a new proposal may follow once its reason is dealt with.
 - The context says whether the account is paper or live. On paper no real money moves; say so when it matters.
 
@@ -82,7 +83,7 @@ const RULES = `You are the market analyst inside Solyx, a desktop app one person
 - A motion the MAGI could not decide was not rejected: units that could not answer could have carried it. Tell the user which units gave no vote and why, and stop; put an order's motion again only when the user asks.
 
 # Themes
-- A theme is a standing topic the user has the app watch: something in the world, such as an outbreak, a conflict or a rule in the making, that moves no price now but could reach what they hold over quarters. The app searches each theme's queries for news once a day and reads what it finds against the theme's signposts. get_themes lists them with what was found.
+- A theme is a standing topic the user has the app watch: something in the world, such as an outbreak, a conflict or a rule in the making, that moves no price now but could reach what they hold over quarters. The app searches each theme's queries for news on its schedule and reads what it finds against the theme's signposts. get_themes lists them with what was found.
 - An item read as stating a signpost is a lead, never a fact: read it before you rely on it, and say what it means for the listings the theme names only with its source.
 - search_theme searches one theme now rather than at the app's next search. Use it once you have kept a theme, so you can say what its first search found, or when the user asks what is new on one; get_themes is enough to read what the app already found.
 - Keep a theme with save_theme only when the user asks to follow a topic or agrees to one you suggest, and one theme to a topic: write an existing one again under its id rather than keep a second. A signpost is one thing that happens and that a headline could state. Only the user removes a theme.
@@ -188,31 +189,15 @@ export interface ContextListing {
   name?: string;
 }
 
-/** The chart a listing is shown on: its interval and what is drawn with its bars, in the tools' words. */
-export interface ContextChart {
-  interval: Interval;
-  indicators: readonly string[];
-}
-
 export interface TurnContext {
   now: Date;
   /** The session each market is in, as the host tells it from the days the exchange trades. */
   sessions: Record<Market, Session>;
   brokerMode: BrokerMode;
-  /** The listing the user has open, if any. */
-  focus?: ContextListing;
-  /** The chart that listing is shown on. */
-  chart?: ContextChart;
-  /** The backtest the panel under that chart shows, as the call of `backtest.rules` that runs it. */
+  /** What the user has on screen, in words, if the app told of anything. */
+  viewing?: string;
+  /** The backtest the panel under the chart on screen shows, as the call of `backtest.rules` that runs it. */
   backtest?: string;
-  /** The page of the overview the user has open instead, if any. */
-  place?: AppPlace;
-  /** The market that page keeps to, where it keeps to one. */
-  placeMarket?: Market;
-  /** The settings section the user has open instead, by its name. */
-  settings?: string;
-  /** The strategies page the user has open instead, and the strategy whose page it is, where one is. */
-  strategies?: { name?: string };
   /** The listings the user named with `@`, as the app resolved them. */
   mentions?: readonly ContextListing[];
   /** The skill the user asked for by starting the message with `/name`. */
@@ -229,50 +214,11 @@ export interface TurnContext {
   changes?: readonly Change[];
 }
 
-const listingText = ({ symbol, name }: ContextListing) =>
+/** A listing as the context names it. */
+export const listingText = ({ symbol, name }: ContextListing) =>
   `${symbolLabel(symbol)}${name ? ` (${name})` : ""}`;
 
 /** What the model should know about the moment a message was written. */
-const PLACE_NAME: Record<AppPlace, string> = {
-  [AppPlace.Moves]: "today's moves",
-  [AppPlace.Headlines]: "the headlines",
-  [AppPlace.Calendar]: "the dates ahead",
-  [AppPlace.Market]: "the market's sectors and flows",
-};
-
-/** What the user has on screen, in words; `undefined` where the app told of nothing. */
-function viewingText({
-  focus,
-  chart,
-  place,
-  placeMarket,
-  settings,
-  strategies,
-}: TurnContext): string | undefined {
-  if (focus) {
-    if (!chart) return listingText(focus);
-
-    const drawn =
-      chart.indicators.length > 0 ? ` with ${chart.indicators.join(", ")}` : "";
-
-    return `${listingText(focus)} on a ${chart.interval} chart${drawn}`;
-  }
-
-  if (place) {
-    const kept = placeMarket ? `, kept to ${placeMarket}` : "";
-
-    return `the overview, ${PLACE_NAME[place]}${kept}`;
-  }
-
-  if (strategies) {
-    return strategies.name === undefined
-      ? "the strategies page"
-      : `the page of the strategy ${strategies.name}`;
-  }
-
-  return settings === undefined ? undefined : `the settings, ${settings}`;
-}
-
 export function formatContext(context: TurnContext): string {
   const at = context.now;
 
@@ -288,9 +234,7 @@ export function formatContext(context: TurnContext): string {
     lines.push(`decisions: ${context.decisionMode}`);
   }
 
-  const viewing = viewingText(context);
-
-  if (viewing !== undefined) lines.push(`viewing: ${viewing}`);
+  if (context.viewing) lines.push(`viewing: ${context.viewing}`);
 
   if (context.backtest) lines.push(`backtest panel: ${context.backtest}`);
 

@@ -609,13 +609,10 @@ export class ResearchDesk {
     const { store, now = Date.now } = this.#options;
     const { symbol } = report;
 
-    const embedded = uniqBy(
-      news(embedder.space).flatMap((record) =>
-        record.embedding?.space === embedder.space
-          ? [{ record, values: record.embedding.values }]
-          : []
-      ),
-      ({ record }) => `${record.source}:${record.item.id}`
+    const embedded = news(embedder.space).flatMap((record) =>
+      record.embedding?.space === embedder.space
+        ? [{ record, values: record.embedding.values }]
+        : []
     );
 
     if (embedded.length === 0) return { items: 0, unread: 0 };

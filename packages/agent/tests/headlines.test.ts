@@ -52,7 +52,6 @@ function headline(symbols: Headline["symbols"], ...records: NewsRecord[]) {
   return {
     story: { channel: NewsChannel.Article, lead: records[0], records },
     symbols,
-    weight: 1,
   };
 }
 

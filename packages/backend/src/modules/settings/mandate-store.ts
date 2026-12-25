@@ -8,21 +8,20 @@ import type { SecretStore } from "./secret-store.ts";
 /**
  * The user's trading mandate, sealed with the secrets and held decrypted here, so the order desk
  * reads it at every proposal without waiting. None is held until it has been read, so an order
- * proposed as the app starts waits for the user. Follows the store, whoever changed it.
+ * proposed as the app starts waits for the user.
  */
 export function createMandateStore(secrets: SecretStore) {
   let current: Mandate | null = null;
+  // Set once the user saved or revoked one, so a read still under way never brings back what it replaced.
+  let changed = false;
 
   async function load() {
     const sealed = await secrets.get(MANDATE_SECRET);
 
-    current =
-      sealed === undefined ? null : (parseJson(sealed, mandateSchema) ?? null);
-  }
+    if (changed || sealed === undefined) return;
 
-  secrets.onChange((secret) => {
-    if (secret === MANDATE_SECRET) void load();
-  });
+    current = parseJson(sealed, mandateSchema) ?? null;
+  }
 
   void load();
 
@@ -32,11 +31,13 @@ export function createMandateStore(secrets: SecretStore) {
     async save(mandate: Mandate) {
       await secrets.save(MANDATE_SECRET, JSON.stringify(mandate));
       current = mandate;
+      changed = true;
     },
 
     async revoke() {
       await secrets.delete(MANDATE_SECRET);
       current = null;
+      changed = true;
     },
   };
 }

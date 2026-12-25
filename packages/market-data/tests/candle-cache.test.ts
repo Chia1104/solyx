@@ -1,9 +1,6 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
+import { describe, expect, test } from "vite-plus/test";
 
 import { Interval, isIntraday } from "@solyx/core/candles";
 import type { BarInterval, Candle } from "@solyx/core/candles";
@@ -13,7 +10,6 @@ import type {
   MarketDataProvider,
 } from "@solyx/core/market-data";
 import { openCache } from "@solyx/db/cache";
-import type { Cache } from "@solyx/db/cache";
 import { shiftDate } from "@solyx/utils/date";
 
 import { withCandleCache } from "../src/candle-cache.ts";
@@ -93,33 +89,13 @@ function fakeProvider(
   return { provider, calls };
 }
 
-let directory: string;
-
-let caches: Cache[];
-
-beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), "solyx-candles-"));
-  caches = [];
-});
-
-afterEach(async () => {
-  for (const cache of caches) cache.close();
-  await rm(directory, { recursive: true, force: true });
-});
-
-function open(file = "cache.sqlite") {
-  const cache = openCache(join(directory, file), MIGRATIONS);
-
-  caches.push(cache);
-
-  return cache;
-}
+const openCandles = () => openCache(":memory:", MIGRATIONS).candles;
 
 function setup(today = "2026-09-29", holidays: string[] = []) {
   const clock = { now: duringSession(today) };
   const { provider, calls } = fakeProvider(clock, "fake", holidays);
 
-  const cached = withCandleCache(provider, open().candles, {
+  const cached = withCandleCache(provider, openCandles(), {
     now: () => clock.now,
   });
 
@@ -218,7 +194,7 @@ describe("withCandleCache", () => {
   test("after a restart, intraday series keep only the requested window", async () => {
     const clock = { now: duringSession("2026-09-29") };
     const { provider, calls } = fakeProvider(clock);
-    const { candles } = open();
+    const candles = openCandles();
 
     const restarted = () =>
       withCandleCache(provider, candles, { now: () => clock.now });
@@ -261,7 +237,7 @@ describe("withCandleCache", () => {
 
   test("providers never share bars", async () => {
     const clock = { now: duringSession("2026-09-29") };
-    const cache = open();
+    const candles = openCandles();
     const first = fakeProvider(clock, "first");
     const second = fakeProvider(clock, "second");
 
@@ -272,8 +248,8 @@ describe("withCandleCache", () => {
       to: "2026-09-25",
     };
 
-    await withCandleCache(first.provider, cache.candles).getCandles(request);
-    await withCandleCache(second.provider, cache.candles).getCandles(request);
+    await withCandleCache(first.provider, candles).getCandles(request);
+    await withCandleCache(second.provider, candles).getCandles(request);
 
     expect(second.calls).toHaveLength(1);
   });

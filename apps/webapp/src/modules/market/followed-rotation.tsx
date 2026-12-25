@@ -15,11 +15,7 @@ const HELD = "held";
 
 const WATCHED = "watched";
 
-/**
- * What the user holds and watches in `market` on a relative rotation graph against its index,
- * held first and each once; a listing held and watched counts as held. An account that fails to
- * read leaves the watchlist.
- */
+/** What the user holds and watches in `market` on a relative rotation graph against its index. */
 export function FollowedRotation({ market }: { market: Market }) {
   const { t } = useTranslation();
   const followed = useFollowed(market);

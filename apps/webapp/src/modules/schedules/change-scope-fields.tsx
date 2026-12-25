@@ -13,8 +13,7 @@ import {
   watchesThemes,
 } from "@solyx/core/changes";
 import type { Change, ChangeScope } from "@solyx/core/changes";
-import { symbolKey } from "@solyx/core/market";
-import type { SymbolRef } from "@solyx/core/market";
+import { symbolKey, symbolLabel } from "@solyx/core/market";
 
 import { orpc } from "../../app/rpc.ts";
 import { OptionSelect } from "../../components/option-select.tsx";
@@ -228,8 +227,6 @@ export function ChangeScopeFields({
   );
 }
 
-const listingText = ({ market, symbol }: SymbolRef) => `${market} ${symbol}`;
-
 /**
  * What a task that waits on a change runs for, in a line: its kinds, then the listings and themes
  * they come from, a theme by its title while it is kept.
@@ -254,7 +251,7 @@ export function useScopeText() {
             listings === null
               ? t("settings.schedules.scope.every-listing")
               : listings
-                  .map(listingText)
+                  .map(symbolLabel)
                   .join(t("settings.schedules.scope.separator")),
           ]
         : []),
@@ -278,12 +275,12 @@ export function changeLine(t: TFunction, change: Change): string {
   switch (change.kind) {
     case ChangeKind.FalsifierMet:
       return t("settings.schedules.scope.changes.falsifier-met", {
-        listing: listingText(change.symbol),
+        listing: symbolLabel(change.symbol),
         falsifier: change.falsifier,
       });
     case ChangeKind.EventPassed:
       return t("settings.schedules.scope.changes.event-passed", {
-        listing: listingText(change.symbol),
+        listing: symbolLabel(change.symbol),
         date: change.date,
         label: change.label,
       });

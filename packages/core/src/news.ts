@@ -777,8 +777,6 @@ export interface Headline {
   story: NewsStory;
   /** Every listing it is about, the one it weighs most for first. */
   symbols: SymbolRef[];
-  /** Zero or more, and comparable only among headlines ranked together. */
-  weight: number;
 }
 
 // The company's own word outranks the press and regulators, and they the crowd; a page of data
@@ -870,7 +868,7 @@ export function rankHeadlines(
   const headlines: Headline[] = [];
   const byItem = new Map<string, Headline>();
 
-  for (const { symbol, story, weight } of told) {
+  for (const { symbol, story } of told) {
     const keys = story.records.map(recordKey);
 
     let headline =
@@ -880,7 +878,7 @@ export function rankHeadlines(
       );
 
     if (headline === undefined) {
-      headline = { story, symbols: [symbol], weight };
+      headline = { story, symbols: [symbol] };
       headlines.push(headline);
     } else if (
       !headline.symbols.some((each) => symbolKey(each) === symbolKey(symbol))

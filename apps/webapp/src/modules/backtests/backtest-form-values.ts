@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 
 import { omit } from "es-toolkit";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import * as z from "zod";
 
@@ -58,7 +59,7 @@ export type StrategyChoice =
 /** Shares of the sessions the in-sample stretch may take. */
 export const SPLITS = [0.5, 0.6, 2 / 3, 0.7, 0.75, 0.8];
 
-const DEFAULT_SPLIT = 2 / 3;
+export const DEFAULT_SPLIT = 2 / 3;
 
 const DEFAULT_CAPITAL = 1_000_000;
 
@@ -107,15 +108,11 @@ const axisSchema = z.object({
 });
 
 /** The words for why a grid would not run. */
-function useGridProblemText() {
-  const { t } = useTranslation();
-
-  return (problem: GridProblem) =>
-    t(`backtests.grid.problems.${problem}`, {
-      values: MAX_AXIS_VALUES,
-      series: MAX_SCAN_SERIES,
-    });
-}
+const gridProblemText = (t: TFunction, problem: GridProblem) =>
+  t(`backtests.grid.problems.${problem}`, {
+    values: MAX_AXIS_VALUES,
+    series: MAX_SCAN_SERIES,
+  });
 
 /**
  * Rebuilt per language and mode so field errors come out localized; the setup's own bounds hold in
@@ -123,7 +120,6 @@ function useGridProblemText() {
  */
 export function useFormSchema(mode: BacktestMode) {
   const { t } = useTranslation();
-  const problemText = useGridProblemText();
 
   return useMemo(() => {
     const number = z.number({ error: t("backtests.form.required") });
@@ -186,17 +182,16 @@ export function useFormSchema(mode: BacktestMode) {
           context.addIssue({
             code: "custom",
             path: ["rows"],
-            message: problemText(problem),
+            message: gridProblemText(t, problem),
           });
         }
       });
-  }, [t, mode, problemText]);
+  }, [t, mode]);
 }
 
 export type FormValues = z.output<ReturnType<typeof useFormSchema>>;
 
-const optionalNumber = (value: number | undefined) =>
-  value === undefined ? Number.NaN : value;
+const optionalNumber = (value: number | undefined) => value ?? Number.NaN;
 
 const presentNumber = (value: number) =>
   Number.isNaN(value) ? undefined : value;
@@ -450,7 +445,7 @@ export function useGridSize(
   rows: GridAxis,
   columns: GridAxis
 ) {
-  const problemText = useGridProblemText();
+  const { t } = useTranslation();
   const setup = templateSetup(values);
 
   if (ownSetup(values)) {
@@ -459,7 +454,7 @@ export function useGridSize(
     return {
       cells: problem ? 0 : axisValues(rows).length * axisValues(columns).length,
       series: null,
-      problem: problem ? problemText(problem) : undefined,
+      problem: problem ? gridProblemText(t, problem) : undefined,
     };
   }
 
@@ -468,7 +463,7 @@ export function useGridSize(
   const problem = gridProblem(setup, rows, columns);
 
   if (problem && UNCOUNTED.includes(problem)) {
-    return { cells: 0, series: 0, problem: problemText(problem) };
+    return { cells: 0, series: 0, problem: gridProblemText(t, problem) };
   }
 
   const setups = gridSetups(setup, rows, columns);
@@ -476,6 +471,6 @@ export function useGridSize(
   return {
     cells: setups.length,
     series: distinctSeries(setups.map(setupRules)),
-    problem: problem ? problemText(problem) : undefined,
+    problem: problem ? gridProblemText(t, problem) : undefined,
   };
 }
