@@ -3,7 +3,7 @@ import * as z from "zod";
 
 import { Market } from "@solyx/core/market";
 import { NewsChannel, TimePrecision } from "@solyx/core/news";
-import type { NewsItem, NewsQuery, NewsSource } from "@solyx/core/news";
+import type { NewsQuery, NewsSource } from "@solyx/core/news";
 import type { Longbridge } from "@solyx/longbridge/client";
 import { readRows } from "@solyx/utils/rows";
 import { normalizeSpace } from "@solyx/utils/text";
@@ -84,7 +84,7 @@ function feed(
     return readRows(items, entrySchema, "Longbridge", what);
   }
 
-  const item = (entry: Entry): NewsItem => ({
+  const item = (entry: Entry) => ({
     id: entry.url,
     url: entry.url,
     title: headline(entry),
@@ -105,13 +105,11 @@ function feed(
     async search({ symbol, since, limit }: NewsQuery) {
       const found = (await entries(symbol.symbol))
         .map(item)
-        .filter(
-          ({ title, published }) => title && published && published.at >= since
-        );
+        .filter(({ title, published }) => title && published.at >= since);
 
       return orderBy(
         found,
-        [({ published }) => published?.at.getTime() ?? 0],
+        [({ published }) => published.at.getTime()],
         ["desc"]
       ).slice(0, limit);
     },

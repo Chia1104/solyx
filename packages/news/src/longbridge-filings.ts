@@ -3,7 +3,7 @@ import * as z from "zod";
 
 import { Market } from "@solyx/core/market";
 import { NewsChannel, TimePrecision } from "@solyx/core/news";
-import type { NewsItem, NewsQuery, NewsSource } from "@solyx/core/news";
+import type { NewsQuery, NewsSource } from "@solyx/core/news";
 import type { Longbridge } from "@solyx/longbridge/client";
 import { readRows } from "@solyx/utils/rows";
 
@@ -65,7 +65,7 @@ export interface LongbridgeFilingsOptions {
   api: Pick<Longbridge, "read">;
 }
 
-function filingItem(filing: Filing, form: string): NewsItem {
+function filingItem(filing: Filing, form: string) {
   const url = filing.file_urls[0] ?? null;
 
   return {
@@ -118,8 +118,8 @@ export function createLongbridgeFilings({
       });
 
       return orderBy(
-        listed.filter(({ published }) => published && published.at >= since),
-        [({ published }) => published?.at.getTime() ?? 0],
+        listed.filter(({ published }) => published.at >= since),
+        [({ published }) => published.at.getTime()],
         ["desc"]
       ).slice(0, limit);
     },
