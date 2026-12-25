@@ -13,10 +13,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { noop } from "es-toolkit";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 
@@ -30,9 +27,6 @@ import { readBundle, writeBundle } from "@solyx/backup/bundle";
 import { createBucket } from "@solyx/backup/s3";
 import type { Bucket } from "@solyx/backup/s3";
 import { Market } from "@solyx/core/market";
-import { openMemory } from "@solyx/db/memory";
-import { openNews } from "@solyx/db/news";
-import { openResearch } from "@solyx/db/research";
 import { openUserData } from "@solyx/db/user";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "@solyx/utils/date";
 
@@ -42,6 +36,7 @@ import {
   readBackupKey,
 } from "../src/modules/backup/backup-jobs.ts";
 import { createBackups } from "../src/modules/backup/backups.ts";
+import type { BackupsOptions } from "../src/modules/backup/backups.ts";
 import {
   RestoreFailure,
   restorePaths,
@@ -51,6 +46,7 @@ import {
 import { createConfigFile } from "../src/modules/settings/config-file.ts";
 import { createSecretStore } from "../src/modules/settings/secret-store.ts";
 
+import { MIGRATIONS, computerIn } from "./computer.ts";
 import { fakeCipher } from "./fake-cipher.ts";
 
 vi.mock("node:fs/promises", async (importOriginal) => {
@@ -60,10 +56,6 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 });
 
 const fs = await vi.importActual<typeof NodeFsPromises>("node:fs/promises");
-
-const MIGRATIONS = fileURLToPath(
-  new URL("../../db/migrations", import.meta.url)
-);
 
 const TSMC = { market: Market.TW, symbol: "2330" };
 
@@ -120,18 +112,16 @@ afterEach(async () => {
 async function computer(
   name: keyof typeof INSTALLATIONS,
   shared: ReturnType<typeof memoryBucket>,
-  passphrase = "correct horse battery staple",
-  // The jobs run where the test stands, on the bucket in memory, as a thread runs them in the app.
-  engine = createBackupJobs(() => shared.bucket),
-  conversion = Promise.resolve()
+  {
+    passphrase = "correct horse battery staple",
+    // The jobs run where the test stands, on the bucket in memory, as a thread runs them in the app.
+    engine = createBackupJobs(() => shared.bucket),
+    conversion = Promise.resolve(),
+  }: Partial<Pick<BackupsOptions, "engine" | "conversion">> & {
+    passphrase?: string;
+  } = {}
 ) {
-  const folders = {
-    dataDir: join(directory, name, "data"),
-    configDir: join(directory, name, "config"),
-    workspaces: join(directory, name, "data", "agent-workspaces"),
-  };
-
-  await mkdir(folders.dataDir, { recursive: true });
+  const { folders, opened, user } = await computerIn(join(directory, name));
 
   const config = createConfigFile(join(folders.configDir, "config.json"));
 
@@ -145,31 +135,6 @@ async function computer(
   await secrets.save(Secret.BackupAccessKeyId, "AKIAIOSFODNN7EXAMPLE");
   await secrets.save(Secret.BackupSecretAccessKey, "not-a-real-secret");
   await secrets.save(Secret.BackupPassphrase, passphrase);
-
-  const user = () =>
-    openUserData(
-      join(folders.dataDir, "user.sqlite"),
-      join(MIGRATIONS, "user")
-    );
-
-  // Every database is made as the app starts, and stays open while a backup is made.
-  const opened = user();
-
-  openMemory(
-    join(folders.dataDir, "memory.sqlite"),
-    join(MIGRATIONS, "memory")
-  ).close();
-  openNews(
-    join(folders.dataDir, "news.sqlite"),
-    join(MIGRATIONS, "news")
-  ).close();
-  openResearch(
-    join(folders.dataDir, "research.sqlite"),
-    join(MIGRATIONS, "research")
-  ).close();
-  await (
-    await openNodeSqliteStorage(join(folders.dataDir, "conversations.sqlite"))
-  ).close(BACKGROUND_CONTEXT);
 
   const restart = vi.fn();
   const onChange = vi.fn();
@@ -438,22 +403,20 @@ test("a restore takes away old conversations not converted yet, which the backup
 
 test("no backup is made before the old conversations are converted", async () => {
   const shared = memoryBucket();
+  const engine = createBackupJobs(() => shared.bucket);
+  const backUp = vi.spyOn(engine, "backUp");
   let converted: () => void = noop;
 
-  const desk = await computer(
-    "desk",
-    shared,
-    undefined,
-    undefined,
-    new Promise<void>((resolve) => {
-      converted = resolve;
-    })
-  );
+  const conversion = new Promise<void>((resolve) => {
+    converted = resolve;
+  });
 
+  const desk = await computer("desk", shared, { engine, conversion });
   const made = desk.backups.backUp();
 
+  // Long enough for the secrets to be read, after which nothing but the conversion is waited for.
   await new Promise((resolve) => setTimeout(resolve, 20));
-  expect(shared.objects.size).toBe(0);
+  expect(backUp).not.toHaveBeenCalled();
 
   converted();
   await made;
@@ -466,7 +429,7 @@ test("a backup fails with why while the old conversations could not be converted
 
   conversion.catch(noop);
 
-  const desk = await computer("desk", shared, undefined, undefined, conversion);
+  const desk = await computer("desk", shared, { conversion });
 
   await expect(desk.backups.backUp()).rejects.toThrow(
     "could not be carried over"
@@ -617,7 +580,11 @@ test("a restore that cannot be put in place stops the start and is tried again",
 test("a backup that does not open under this passphrase stages nothing", async () => {
   const shared = memoryBucket();
   const desk = await computer("desk", shared);
-  const laptop = await computer("laptop", shared, "another passphrase");
+
+  const laptop = await computer("laptop", shared, {
+    passphrase: "another passphrase",
+  });
+
   const { key } = await desk.backups.backUp();
 
   await expect(laptop.backups.restore(key)).rejects.toThrow(
@@ -764,11 +731,9 @@ test("a passphrase changed is backed up under at the next pass, though nothing e
 
   expect(shared.objects.size).toBe(2);
 
-  const laptop = await computer(
-    "laptop",
-    shared,
-    "a passphrase of another day"
-  );
+  const laptop = await computer("laptop", shared, {
+    passphrase: "a passphrase of another day",
+  });
 
   await laptop.backups.restore(
     backupKey("solyx", DESK, AT + HOUR_MS + MINUTE_MS)
@@ -798,16 +763,19 @@ test("a pass that found nothing changed as the passphrase changed leaves the nex
   const shared = memoryBucket();
   const jobs = createBackupJobs(() => shared.bucket);
 
-  const desk = await computer("desk", shared, "correct horse", {
-    ...jobs,
-    async backUpIfChanged(options) {
-      const made = await jobs.backUpIfChanged(options);
+  const desk = await computer("desk", shared, {
+    passphrase: "correct horse",
+    engine: {
+      ...jobs,
+      async backUpIfChanged(options) {
+        const made = await jobs.backUpIfChanged(options);
 
-      if (!made) {
-        await desk.secrets.save(Secret.BackupPassphrase, "changed meanwhile");
-      }
+        if (!made) {
+          await desk.secrets.save(Secret.BackupPassphrase, "changed meanwhile");
+        }
 
-      return made;
+        return made;
+      },
     },
   });
 
@@ -955,12 +923,9 @@ test("thinning deletes nothing a listing names of another installation or above 
       : new Response(null, { status: 200 });
   };
 
-  const desk = await computer(
-    "desk",
-    memoryBucket(),
-    "correct horse battery staple",
-    createBackupJobs((options) => createBucket({ ...options, fetch }))
-  );
+  const desk = await computer("desk", memoryBucket(), {
+    engine: createBackupJobs((options) => createBucket({ ...options, fetch })),
+  });
 
   await desk.backups.backUp();
 
