@@ -338,11 +338,6 @@ export class OrderDesk {
     return this.#options.broker.getFills(since);
   }
 
-  /** The account's orders placed from `since`, UTC milliseconds, on, oldest first. */
-  orders(since: number): Promise<BrokerOrder[]> {
-    return this.#options.broker.getOrders(since);
-  }
-
   /**
    * Asks the broker to cancel the account's order `orderId`, whoever placed it; the account's
    * orders then tell what came of it. Only a user action reaches it.
