@@ -236,10 +236,6 @@ export function createStrategyRunner(options: StrategyRunnerOptions) {
     timeout: number,
     signal: AbortSignal | undefined
   ) {
-    const tmp = join(folder, ".tmp");
-
-    await mkdir(tmp, { recursive: true });
-
     const path = await options.path();
     const sandbox = options.sandboxed() ? options.sandbox : undefined;
 
@@ -247,14 +243,14 @@ export function createStrategyRunner(options: StrategyRunnerOptions) {
       ...inheritedEnv(),
       ...(path && { PATH: path }),
       // Tools read and keep their settings in HOME, which the sandbox hides.
-      ...(sandbox && { HOME: folder, TMPDIR: tmp }),
+      ...(sandbox && { HOME: folder }),
       ...own,
     };
 
     const wrapped = sandbox
       ? await sandbox.wrap(
           command,
-          { workspace: folder, tmp, readable: [], path },
+          { workspace: folder, readable: [], path },
           signal
         )
       : command;
