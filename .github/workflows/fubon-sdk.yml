@@ -121,7 +121,6 @@ jobs:
           curl -fsSL -o "$RUNNER_TEMP/sdk.zip" "$FUBON_SDK/fubon_binary/fubon-neo-$VERSION.nodejs.zip"
           mkdir -p "$RUNNER_TEMP/sdk" "$RUNNER_TEMP/test"
           unzip -q "$RUNNER_TEMP/sdk.zip" -d "$RUNNER_TEMP/sdk"
-          # GNU tar on Windows reads a drive letter as a remote host, so it is given a relative path.
           (cd "$RUNNER_TEMP/sdk" && tar -xzf "fubon-neo-$VERSION.tgz")
           curl -fsSL -o "$RUNNER_TEMP/test.zip" "$FUBON_SDK/sample_code/test_environment.zip"
           unzip -q "$RUNNER_TEMP/test.zip" -d "$RUNNER_TEMP/test"
