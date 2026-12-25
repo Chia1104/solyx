@@ -171,8 +171,6 @@ function cashOf(description: string): number | null {
 /**
  * US listings' quarterly statements and distributions from Longbridge's fundamentals, on the
  * user's sign-in. Longbridge gives no filing date, so a quarter is dated by its results' release.
- * Its balance sheet holds no current lines, borrowings or cash apart from short-term
- * investments, so those are empty, and the US reports no monthly revenue.
  */
 export function createLongbridgeFundamentals({
   api,

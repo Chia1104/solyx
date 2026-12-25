@@ -734,10 +734,7 @@ interface Exchange {
   code: string;
 }
 
-/**
- * A list's rows, each dropped unless it parses. A list none of whose rows parse fails, since that
- * is the exchange writing the list another way, not a market with nothing listed.
- */
+/** A list's rows, each dropped unless it parses. */
 async function list<Row>(
   { name, api, code: usualCode }: Exchange,
   path: string,
@@ -769,14 +766,9 @@ export interface TwExchangesOptions {
 }
 
 /**
- * The restrictions Taiwan's exchanges put on their listings, the funds they list, the multiples
- * they work out, their notices of shares going ex, their companies' shareholders' meetings, the
- * industry they class each company in and the price limits they set for the next session,
- * from the open data of the Taiwan Stock Exchange and the Taipei Exchange, which need no key. Each
- * list is the exchange's own of today, so one request answers for every listing and a restriction
- * that ended may be gone from it. The Taipei Exchange publishes no list of its funds, so those
- * have no profile. The market's closures are the Taiwan Stock Exchange's of the year, which the
- * Taipei Exchange keeps too.
+ * What the Taiwan Stock Exchange and the Taipei Exchange list as open data, which needs no key.
+ * Each list is the exchange's own of today, so a restriction that ended may be gone from it, and
+ * the Taipei Exchange publishes none of its funds, so those have no profile.
  */
 export function createTwExchanges(
   options: TwExchangesOptions = {}
@@ -1003,6 +995,7 @@ export function createTwExchanges(
       return orderBy(lists.flat(), [({ date }) => date], ["desc"]);
     },
 
+    // The Taiwan Stock Exchange's of the year, which the Taipei Exchange keeps too.
     async getClosures(market) {
       if (market !== Market.TW) return [];
 

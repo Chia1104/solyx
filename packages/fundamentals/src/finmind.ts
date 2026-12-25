@@ -273,10 +273,7 @@ export function createFinMind(
     };
   }
 
-  /**
-   * A dataset's rows, each dropped unless it parses. An answer none of whose rows parse fails,
-   * since that is FinMind writing the dataset another way, not a listing with nothing filed.
-   */
+  /** A dataset's rows, each dropped unless it parses. */
   async function data<Row>(
     dataset: string,
     params: Record<string, string>,
