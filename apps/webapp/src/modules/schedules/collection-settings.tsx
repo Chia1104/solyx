@@ -3,7 +3,6 @@ import { useMemo, useState } from "react";
 import { Button, Form, Modal } from "@heroui/react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { uniq } from "es-toolkit";
 import { FormProvider, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import * as z from "zod";
@@ -11,6 +10,7 @@ import * as z from "zod";
 import type { CollectionView } from "@solyx/api/schedules";
 import { ScheduleKind, collectionScheduleSchema } from "@solyx/core/schedule";
 import type { CollectionJob } from "@solyx/core/schedule";
+import { DAY_MINUTES } from "@solyx/utils/date";
 
 import { currentTimeZone, useClock } from "../../app/clock.ts";
 import { client } from "../../app/rpc.ts";
@@ -39,7 +39,7 @@ import type { TimingForm } from "./timing-fields.tsx";
 const KINDS = [ScheduleKind.Interval, ScheduleKind.FixedTime];
 
 // The spans a collection may recur at, in minutes: six hours to a week.
-const INTERVALS = [360, 720, 1440, 4320, 10080];
+const INTERVALS = [360, 720, DAY_MINUTES, 4320, 10080];
 
 /**
  * When one collection runs, edited as a task's time is. A plan saved again follows the clock the
@@ -59,7 +59,12 @@ function CollectionEditor({
   const form = useForm({
     resolver: zodResolver(schema),
     reValidateMode: "onSubmit",
-    defaultValues: { ...NEW_TIMING, ...timingOf(plan.schedule) },
+    defaultValues: {
+      ...NEW_TIMING,
+      // Daily, as a time of day is; a new schedule's own span is shorter than a collection's.
+      everyMinutes: DAY_MINUTES,
+      ...timingOf(plan.schedule),
+    },
   });
 
   const save = useMutation({
@@ -77,14 +82,6 @@ function CollectionEditor({
 
   const submit = form.handleSubmit((values) => save.mutate(values));
 
-  // A span written by hand in the config file joins the ones offered.
-  const intervals = uniq([
-    ...INTERVALS,
-    ...(plan.schedule.kind === ScheduleKind.Interval
-      ? [plan.schedule.everyMinutes]
-      : []),
-  ]).toSorted((a, b) => a - b);
-
   return (
     <FormProvider {...form}>
       <Form
@@ -92,7 +89,7 @@ function CollectionEditor({
         className="contents"
         onSubmit={(event) => void submit(event)}>
         <Modal.Body className="flex flex-col gap-3 text-foreground">
-          <TimingFields kinds={KINDS} intervals={intervals} />
+          <TimingFields kinds={KINDS} intervals={INTERVALS} />
           {save.error ? (
             <ErrorAlert
               title={t("settings.schedules.collections.change-failed")}
