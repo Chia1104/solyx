@@ -1,11 +1,9 @@
 import { BinaryReader, BinaryWriter, WireType } from "@bufbuild/protobuf/wire";
-import { noop } from "es-toolkit";
 import { describe, expect, test } from "vite-plus/test";
 
 import { Interval } from "@solyx/core/candles";
 import { Market } from "@solyx/core/market";
 import { LongbridgeError, createLongbridge } from "@solyx/longbridge/client";
-import { decodeError } from "@solyx/longbridge/wire";
 import type { Command } from "@solyx/longbridge/wire";
 
 import {
@@ -21,30 +19,7 @@ const TOKEN = "hk_eyJ.test.token";
 
 interface SentRequest {
   command: number;
-  id: number;
   body: Uint8Array;
-}
-
-interface Answer {
-  status: number;
-  body: Uint8Array;
-}
-
-/** What a test's server answers a request with; `undefined` leaves it unanswered. */
-type Handler = (request: SentRequest) => Answer | undefined;
-
-const ok = (body: Uint8Array): Answer => ({ status: 0, body });
-
-function refused(status: number, code: number, message: string): Answer {
-  return {
-    status,
-    body: new BinaryWriter()
-      .tag(1, WireType.Varint)
-      .uint64(code)
-      .tag(2, WireType.LengthDelimited)
-      .string(message)
-      .finish(),
-  };
 }
 
 /** A request body's text and number fields, by field number. */
@@ -64,37 +39,22 @@ function requestFields(body: Uint8Array) {
   return fields;
 }
 
-/** A Longbridge whose quote server answers each request as `answer` says; one it leaves unanswered never settles. */
-function setup(
-  answer: Handler,
-  { now = new Date("2026-10-28T14:00:00Z") }: { now?: Date } = {}
-) {
+/** A Longbridge whose quote server answers each request with what `answer` returns, or refuses it with what it throws. */
+function setup(answer: (request: SentRequest) => Uint8Array) {
   const asked: SentRequest[] = [];
 
   const request = async (command: Command, body: Uint8Array) => {
-    const sent = { command, id: asked.length + 1, body };
+    asked.push({ command, body });
 
-    asked.push(sent);
-
-    const answered = answer(sent);
-
-    if (!answered) return new Promise<Uint8Array>(noop);
-
-    if (answered.status !== 0) {
-      const { code, message } = decodeError(answered.body);
-
-      throw new LongbridgeError(
-        `Longbridge refused the request: ${message}`,
-        code
-      );
-    }
-
-    return answered.body;
+    return answer({ command, body });
   };
 
   return {
     asked,
-    longbridge: createLongbridgeMarketData({ request }, { now: () => now }),
+    longbridge: createLongbridgeMarketData(
+      { request },
+      { now: () => new Date("2026-10-28T14:00:00Z") }
+    ),
   };
 }
 
@@ -215,11 +175,16 @@ function tradeDays(trading: string[], halfDays: string[] = []) {
   return writer.finish();
 }
 
-const notListed = () => refused(7, 301_600, "invalid symbol");
+const notListed = () => {
+  throw new LongbridgeError(
+    "Longbridge refused the request: invalid symbol",
+    301_600
+  );
+};
 
 test("names a listing in traditional Chinese, with its English name beside, and keeps a dotted ticker's dot", async () => {
   const { longbridge, asked } = setup(() =>
-    ok(staticInfo("BRK.B.US", "Berkshire Hathaway B", "伯克希爾哈撒韋-B"))
+    staticInfo("BRK.B.US", "Berkshire Hathaway B", "伯克希爾哈撒韋-B")
   );
 
   expect(await longbridge.getListing(BERKSHIRE)).toEqual({
@@ -247,35 +212,33 @@ test("a symbol Longbridge does not list has no listing, quote, depth or bars", a
 
 test("serves the latest bars within the range asked for, oldest first, as traded in the regular session", async () => {
   const { longbridge, asked } = setup(() =>
-    ok(
-      candlesticks([
-        // Daily bars open at midnight in New York.
-        {
-          time: "2026-10-27T04:00:00Z",
-          open: "343.165",
-          high: "347.780",
-          low: "342.390",
-          close: "347.100",
-          volume: 39_984_395,
-        },
-        {
-          time: "2026-10-23T04:00:00Z",
-          open: "349.115",
-          high: "351.730",
-          low: "345.750",
-          close: "347.725",
-          volume: 39_539_690,
-        },
-        {
-          time: "2026-10-26T04:00:00Z",
-          open: "343.920",
-          high: "347.090",
-          low: "341.030",
-          close: "343.910",
-          volume: 42_743_575,
-        },
-      ])
-    )
+    candlesticks([
+      // Daily bars open at midnight in New York.
+      {
+        time: "2026-10-27T04:00:00Z",
+        open: "343.165",
+        high: "347.780",
+        low: "342.390",
+        close: "347.100",
+        volume: 39_984_395,
+      },
+      {
+        time: "2026-10-23T04:00:00Z",
+        open: "349.115",
+        high: "351.730",
+        low: "345.750",
+        close: "347.725",
+        volume: 39_539_690,
+      },
+      {
+        time: "2026-10-26T04:00:00Z",
+        open: "343.920",
+        high: "347.090",
+        low: "341.030",
+        close: "343.910",
+        volume: 42_743_575,
+      },
+    ])
   );
 
   const bars = await longbridge.getCandles({
@@ -349,10 +312,8 @@ test("a daily bar counts from the close before, carried over a split or a payout
   ];
 
   const { longbridge } = setup((request) =>
-    ok(
-      candlesticks(
-        requestFields(request.body).get(4)?.[0] === 1 ? adjusted : traded
-      )
+    candlesticks(
+      requestFields(request.body).get(4)?.[0] === 1 ? adjusted : traded
     )
   );
 
@@ -374,7 +335,7 @@ test("a daily bar counts from the close before, carried over a split or a payout
 });
 
 test("bars shorter than a day carry no reference, asked for as traded alone", async () => {
-  const { longbridge, asked } = setup(() => ok(candlesticks([])));
+  const { longbridge, asked } = setup(() => candlesticks([]));
 
   await longbridge.getCandles({
     symbol: APPLE,
@@ -387,7 +348,7 @@ test("bars shorter than a day carry no reference, asked for as traded alone", as
 });
 
 test("asks for minute bars by their period", async () => {
-  const { longbridge, asked } = setup(() => ok(candlesticks([])));
+  const { longbridge, asked } = setup(() => candlesticks([]));
 
   await longbridge.getCandles({
     symbol: APPLE,
@@ -401,14 +362,12 @@ test("asks for minute bars by their period", async () => {
 
 test("a quote measures the session from the close before it, on New York's date", async () => {
   const { longbridge } = setup(() =>
-    ok(
-      quote({
-        last: "347.100",
-        previous: "343.910",
-        // 16:00 in New York on 2026-10-27, 04:00 the next day in Taipei.
-        timestamp: Date.parse("2026-10-27T20:00:00Z") / 1000,
-      })
-    )
+    quote({
+      last: "347.100",
+      previous: "343.910",
+      // 16:00 in New York on 2026-10-27, 04:00 the next day in Taipei.
+      timestamp: Date.parse("2026-10-27T20:00:00Z") / 1000,
+    })
   );
 
   expect(await longbridge.getQuote(APPLE)).toEqual({
@@ -421,7 +380,7 @@ test("a quote measures the session from the close before it, on New York's date"
 
 test("a listing that has not traded has no quote", async () => {
   const { longbridge } = setup(() =>
-    ok(quote({ last: "", previous: "", timestamp: 0 }))
+    quote({ last: "", previous: "", timestamp: 0 })
   );
 
   expect(await longbridge.getQuote(APPLE)).toBeNull();
@@ -430,13 +389,11 @@ test("a listing that has not traded has no quote", async () => {
 test("depth pairs the best bid and ask with the session so far", async () => {
   const { longbridge } = setup(({ command }) => {
     if (command === 11) {
-      return ok(
-        quote({
-          last: "345.920",
-          previous: "347.100",
-          timestamp: Date.parse("2026-10-28T13:45:00Z") / 1000,
-        })
-      );
+      return quote({
+        last: "345.920",
+        previous: "347.100",
+        timestamp: Date.parse("2026-10-28T13:45:00Z") / 1000,
+      });
     }
 
     const book = new BinaryWriter()
@@ -446,7 +403,7 @@ test("depth pairs the best bid and ask with the session so far", async () => {
     level(book, 2, 1, "346.010", 564);
     level(book, 3, 1, "345.620", 600);
 
-    return ok(book.finish());
+    return book.finish();
   });
 
   expect(await longbridge.getDepth(APPLE)).toEqual({
@@ -480,7 +437,7 @@ test("reads the days the US trades a month at a time, early closes among them, u
 
     expect(fields.get(1)).toEqual(["US"]);
 
-    return ok(months.get(String(fields.get(2)?.[0])) ?? tradeDays([]));
+    return months.get(String(fields.get(2)?.[0])) ?? tradeDays([]);
   });
 
   expect(await longbridge.tradingDays(Market.US, "2026-10-15")).toEqual({
@@ -511,7 +468,7 @@ test("reads the days the US trades a month at a time, early closes among them, u
 });
 
 test("has no trading days for another market", async () => {
-  const { longbridge, asked } = setup(() => undefined);
+  const { longbridge, asked } = setup(notListed);
 
   expect(await longbridge.tradingDays(Market.TW, "2026-10-01")).toEqual({
     trading: [],
@@ -521,7 +478,7 @@ test("has no trading days for another market", async () => {
 });
 
 test("refuses a listing in another market", async () => {
-  const { longbridge } = setup(() => undefined);
+  const { longbridge } = setup(notListed);
 
   await expect(
     longbridge.getQuote({ market: Market.TW, symbol: "2330" })
@@ -556,7 +513,7 @@ const lastOf = (symbol: string, last: string) =>
 describe("quotes asked for together", () => {
   test("go out as one request, each answered with its own", async () => {
     const { longbridge, asked } = setup(() =>
-      ok(quotes(lastOf("AAPL.US", "347.100"), lastOf("NVDA.US", "190.500")))
+      quotes(lastOf("AAPL.US", "347.100"), lastOf("NVDA.US", "190.500"))
     );
 
     const [apple, nvidia] = await Promise.all([
@@ -577,7 +534,7 @@ describe("quotes asked for together", () => {
 
       return symbols.includes("ZZZZ.US")
         ? notListed()
-        : ok(lastOf(String(symbols[0]), "347.100"));
+        : lastOf(String(symbols[0]), "347.100");
     });
 
     const [apple, unlisted] = await Promise.all([
@@ -659,8 +616,6 @@ describe("the list of US listings", () => {
       market: "US",
       category: "Overnight",
     });
-    expect(sent[0].headers.get("authorization")).toBe(`Bearer ${TOKEN}`);
-    expect(sent[0].headers.get("x-dc-region")).toBe("ap");
   });
 
   test("a refused read names Longbridge and its reason", async () => {

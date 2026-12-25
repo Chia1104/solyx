@@ -5,7 +5,6 @@ import type { SymbolRef } from "../src/market.ts";
 import { OrderType, Side } from "../src/order.ts";
 import type { AccountSnapshot, OrderRequest } from "../src/order.ts";
 import {
-  MAX_EXIT_DAYS,
   RiskViolationCode,
   checkExit,
   checkOrder,
@@ -442,7 +441,7 @@ describe("an exit", () => {
     expect(checkExit(request, context)).toEqual([]);
   });
 
-  test("ends from tomorrow through MAX_EXIT_DAYS on", () => {
+  test("ends from tomorrow through sixty days on", () => {
     const range = {
       code: RiskViolationCode.ExitUntilOutOfRange,
       first: "2026-10-20",
@@ -456,7 +455,6 @@ describe("an exit", () => {
     expect(checkExit({ ...request, until: "2026-12-19" }, context)).toEqual([
       range,
     ]);
-    expect(MAX_EXIT_DAYS).toBe(60);
   });
 
   test("sets a price, on the listing's tick, and sells no more than the working sales and other exits leave", () => {
