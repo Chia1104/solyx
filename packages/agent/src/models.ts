@@ -283,12 +283,7 @@ export interface SignInOptions {
   onCode: (code: SignInCode) => void;
 }
 
-/**
- * The providers' model catalogs and their sign-ins. A request on an API key carries it explicitly;
- * one on a subscription resolves and refreshes its sign-in through `credentials`. OpenAI signs in
- * through the app's own Sign in with ChatGPT flow in place of pi-ai's, and OpenRouter through the
- * app's own run of its flow, which ends in a key.
- */
+/** The providers' model catalogs and their sign-ins, which it refreshes through `credentials`. */
 export function createModelCatalog({
   credentials,
   appName,
@@ -298,9 +293,9 @@ export function createModelCatalog({
   modelsStore,
   fetch,
 }: ModelCatalogOptions) {
-  // pi-ai loads a sign-in flow by its file, which a bundle such as the app's main process does not
-  // hold, so its flows are registered up front, all of them, as pi-ai offers no fewer. Only those
-  // of the providers kept below can run.
+  // pi-ai loads a sign-in flow by its file, which a bundle such as the app's backend does not hold,
+  // so its flows are registered up front, all of them, as pi-ai offers no fewer. Only those of the
+  // providers kept below can run.
   registerBunOAuthFlows();
 
   const slot = createSignInSlot();
@@ -310,9 +305,8 @@ export function createModelCatalog({
 
   const ollamaEndpoint = () => endpoint(OLLAMA) ?? OLLAMA_ENDPOINT;
 
-  // A provider runs on its key, and one with a subscription also signs in, or only signs in,
-  // through the app's own flow where it has one and pi-ai's otherwise. Every other sign-in of
-  // pi-ai's is stripped. Ollama is the app's own, a server the user runs.
+  // Only the subscriptions in `SIGN_INS` sign in here; pi-ai's other sign-ins are stripped. Ollama
+  // is the app's own, a server the user runs.
   const offered = builtinProviders()
     .filter(isOffered)
     .map((provider): Provider => {

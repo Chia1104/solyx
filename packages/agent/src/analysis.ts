@@ -761,10 +761,7 @@ function strategyBacktests(
   ];
 }
 
-/**
- * The functions a script calls as `tools.<name>`. `admitHistory` is asked before a listing's bars
- * are read from further back than the app's own history.
- */
+/** The functions a script calls as `tools.<name>`. */
 function dataFunctions(
   ports: AnalysisPorts,
   history: HistoryReader

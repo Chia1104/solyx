@@ -1274,7 +1274,10 @@ function createNewsTool(ports: TradingToolPorts) {
   });
 }
 
-/** The tools and the system prompt the agent runs with in every conversation. */
+/**
+ * The trading tools except `propose_order`, together with `get_news`, and an extension that holds
+ * the prompt's sections and the hook that passes one proposal a reply.
+ */
 export const createTrading = (ports: TradingToolPorts) => ({
   tools: [...createTradingTools(ports), createNewsTool(ports)],
   extension: defineExtension({

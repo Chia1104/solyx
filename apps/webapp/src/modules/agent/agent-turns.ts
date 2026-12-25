@@ -143,7 +143,6 @@ const sameItems = (
 ) =>
   left.length === right.length && left.every((item, at) => item === right[at]);
 
-/** The last reply, once no call has followed it. */
 function answerOf(items: readonly SessionViewItem[]) {
   const last = items.findLast(
     (item) => item.kind === "assistant" || item.kind === "tool"
