@@ -29,13 +29,10 @@
     "title": "Take a proposal from pencil to ink",
     "lede": "This workspace runs in your browser on made-up prices. Pick a listing, ask the agent, and confirm its order yourself.",
     "market-closed": "TW closed",
-    "paper-trading": "Paper trading",
     "market": "TW",
     "daily": "Daily, made-up prices",
     "no-proposals": "Nothing waits for you. Proposals the agent drafts show up here.",
     "composer": "The demo answers the questions above",
-    "done": "Done",
-    "running": "Running",
     "paper": "Paper",
     "ask": {
       "forecast": "Where could {{code}} close in ten sessions?",
@@ -48,8 +45,6 @@
     },
     "forecast": {
       "header": "Forecast, {{sessions}} sessions from {{from}}",
-      "open": "Open",
-      "history": "history {{share}}",
       "below": "Loses support, below {{price}}",
       "range": "Holds the range",
       "above": "Clears {{price}}"
@@ -79,8 +74,6 @@
     "ink-title": "Ink is what you signed",
     "ink-body": "An order turns to ink once you confirm it. Confirm is the only button Solyx fills with ink, and no setting lets the agent press it.",
     "drafts-label": "Drafts",
-    "signed": "Buy 1,000 2454 @ 4,520",
-    "submitted": "Submitted",
     "status": {
       "awaiting": "Awaiting confirmation",
       "dismissed": "Dismissed",

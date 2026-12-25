@@ -29,13 +29,10 @@
     "title": "把提案從鉛筆變成墨水",
     "lede": "這個工作區在你的瀏覽器裡執行，價格都是虛構的。挑一檔股票、問問 Agent，再親手確認它提出的委託。",
     "market-closed": "台股休市",
-    "paper-trading": "模擬交易",
     "market": "台股",
     "daily": "日線，虛構價格",
     "no-proposals": "目前沒有等你確認的提案。Agent 起草的提案會出現在這裡。",
     "composer": "這個示範只回答上面的問題",
-    "done": "完成",
-    "running": "執行中",
     "paper": "模擬",
     "ask": {
       "forecast": "{{code}} 十個交易日後可能收在哪裡？",
@@ -48,8 +45,6 @@
     },
     "forecast": {
       "header": "預測：{{sessions}} 個交易日，起點 {{from}}",
-      "open": "進行中",
-      "history": "歷史 {{share}}",
       "below": "跌破支撐，低於 {{price}}",
       "range": "守在區間內",
       "above": "突破 {{price}}"
@@ -79,8 +74,6 @@
     "ink-title": "墨水是你簽下的",
     "ink-body": "你確認之後，委託才會變成墨水。確認是 Solyx 唯一用墨水填滿的按鈕，沒有任何設定能讓 Agent 替你按下。",
     "drafts-label": "草稿",
-    "signed": "買進 1,000 股 2454 @ 4,520",
-    "submitted": "已送出",
     "status": {
       "awaiting": "待確認",
       "dismissed": "已取消",

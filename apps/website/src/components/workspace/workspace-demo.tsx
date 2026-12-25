@@ -22,6 +22,7 @@ const SUBMIT_MS = 900;
 /** The app's workspace on made-up prices: a watchlist, a daily chart and the agent. */
 export function WorkspaceDemo() {
   const { t } = useTranslation();
+  const { t: app } = useTranslation("desktop");
 
   const listings = useMemo(
     () =>
@@ -112,7 +113,7 @@ export function WorkspaceDemo() {
           {t("demo.market-closed")}
         </span>
         <span className="rounded-sm pencil px-2 py-0.5 font-medium">
-          {t("demo.paper-trading")}
+          {app("broker-mode.paper")}
         </span>
       </div>
 
