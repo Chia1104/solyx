@@ -10,7 +10,6 @@ import {
 import type {
   FubonFile,
   FubonSessionStatus,
-  Locale,
   MarketDataStatus,
   TaiwanMarketDataSource,
 } from "@solyx/api/settings";
@@ -504,12 +503,6 @@ export function createMarketDataSources({
 
     /** Every US listing Longbridge lists, with its names. */
     usListings: () => readLongbridgeSecurities(longbridgeClient),
-
-    signInLongbridge: (locale: Locale) => longbridge.signIn(locale),
-
-    cancelLongbridgeSignIn: () => longbridge.cancelSignIn(),
-
-    signOutLongbridge: () => longbridge.signOut(),
 
     /** Signs in again with the saved settings, even after a failure; the stream follows the new session. */
     async signInFubon(): Promise<void> {

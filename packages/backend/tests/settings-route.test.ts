@@ -108,10 +108,8 @@ function setup() {
     marketData: {
       status: vi.fn(),
       signInFubon: vi.fn(),
-      signInLongbridge: vi.fn(),
-      cancelLongbridgeSignIn: vi.fn(),
-      signOutLongbridge: vi.fn(),
     },
+    longbridge: { signIn: vi.fn(), cancelSignIn: vi.fn(), signOut: vi.fn() },
     agent: {
       models: createAgentModels({
         config,
