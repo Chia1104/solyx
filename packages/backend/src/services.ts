@@ -333,7 +333,7 @@ export function createServices(config: ConfigFile, host: Host) {
       runs: join(userDataDir, "strategy-runs"),
       sandbox,
       sandboxed: () => config.read().agent.shellSandbox,
-      path: loginShellPath(),
+      path: loginShellPath,
     }),
     approvals: createStrategyApprovals(secrets),
     snapshots: createStrategySnapshots(join(userDataDir, "strategy-versions")),

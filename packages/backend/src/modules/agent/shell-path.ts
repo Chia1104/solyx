@@ -28,6 +28,4 @@ async function read(): Promise<string | undefined> {
  * The PATH the user's login shell sets up, read once. An app opened from the Dock on macOS starts
  * with a bare PATH, where stdio MCP servers launched through `npx` or `uvx` would not be found.
  */
-export function loginShellPath(): () => Promise<string | undefined> {
-  return once(read);
-}
+export const loginShellPath = once(read);

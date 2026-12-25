@@ -682,7 +682,7 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
     ]);
 
     const missing = [
-      ...(error ? [`mcp.json does not parse: ${error}`] : []),
+      ...(error ? [`mcp.json could not be read: ${error}`] : []),
       ...servers.flatMap((server) => {
         const unsaved = server.secrets.filter(
           (name) => !saved.includes(mcpSecretKey(name))

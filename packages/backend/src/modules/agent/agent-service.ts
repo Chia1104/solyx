@@ -277,7 +277,7 @@ export function createAgentService(options: AgentServiceOptions) {
 
   const shell = createShell({
     workspace,
-    path: loginShellPath(),
+    path: loginShellPath,
     judge: options.judgeCommand,
     sandbox: {
       box: options.sandbox,
