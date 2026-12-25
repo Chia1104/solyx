@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { Popover, ToggleButton, ToggleButtonGroup } from "@heroui/react";
-import type { Selection } from "@heroui/react";
+import type { Key } from "@heroui/react";
 import { useTranslation } from "react-i18next";
 
 import { Interval, isIntraday } from "@solyx/core/candles";
@@ -44,9 +44,7 @@ export function IntervalSelect({
       ? t("chart.session")
       : t(`chart.intervals.${option}`);
 
-  const select = (keys: Selection) => {
-    if (keys === "all") return;
-
+  const select = (keys: Set<Key>) => {
     const [next] = keys;
 
     setOpen(false);

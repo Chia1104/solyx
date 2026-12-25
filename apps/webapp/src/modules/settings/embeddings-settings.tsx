@@ -11,7 +11,6 @@ import {
   EMBEDDINGS_DEFAULTS,
   EmbeddingsProvider,
 } from "@solyx/embeddings/provider";
-import { isEnumValue } from "@solyx/utils/is";
 
 import { client } from "../../app/rpc.ts";
 import { SectionLoadError, loadFailure } from "../../components/load-error.tsx";
@@ -106,11 +105,9 @@ export function EmbeddingsSettings() {
                 icon: <LogoMark logo={LOGOS[each]} name={label} />,
               };
             })}
-            onChange={(next) => {
-              if (!isEnumValue(EmbeddingsProvider, next)) return;
-
-              save.mutate(() => client.settings.setEmbeddingsProvider(next));
-            }}
+            onChange={(next) =>
+              save.mutate(() => client.settings.setEmbeddingsProvider(next))
+            }
           />
           <SettingsRow
             label={t("settings.embeddings.model")}
