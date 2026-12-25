@@ -1,6 +1,3 @@
-import { chunk } from "es-toolkit";
-
-import { CLAIM_SAMPLES } from "./claim-samples.ts";
 /**
  * Measures how well the claim auditor tells a claim its quote states from one that outruns it,
  * against the decisions API on a real key. Run from the repository root, for TypeSafe, Cloudflare
@@ -10,6 +7,9 @@ import { CLAIM_SAMPLES } from "./claim-samples.ts";
  *   DECISIONS_PROVIDER=cloudflare node --env-file=.env packages/decisions/scripts/eval-claims.ts
  *   DECISIONS_PROVIDER=openai node --env-file=.env packages/decisions/scripts/eval-claims.ts
  */
+import { mapAsync } from "es-toolkit";
+
+import { CLAIM_SAMPLES } from "./claim-samples.ts";
 import { modelFromEnv } from "./env-model.ts";
 
 const { claimAuditor } = modelFromEnv();
@@ -18,35 +18,21 @@ const THRESHOLDS = [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8];
 
 const CONCURRENCY = 6;
 
-const results: {
-  claim: string;
-  supported: boolean;
-  note: string;
-  model: string;
-  likelihood: number;
-}[] = [];
-
 const started = performance.now();
 
-for (const batch of chunk(CLAIM_SAMPLES, CONCURRENCY)) {
-  results.push(
-    ...(await Promise.all(
-      batch.map(async (sample) => {
-        const support = await claimAuditor.audit({
-          text: sample.claim,
-          source: "sample",
-          quote: sample.quote,
-        });
+const results = await mapAsync(
+  CLAIM_SAMPLES,
+  async (sample) => {
+    const support = await claimAuditor.audit({
+      text: sample.claim,
+      source: "sample",
+      quote: sample.quote,
+    });
 
-        return {
-          ...sample,
-          model: support.model,
-          likelihood: support.supported,
-        };
-      })
-    ))
-  );
-}
+    return { ...sample, model: support.model, likelihood: support.supported };
+  },
+  { concurrency: CONCURRENCY }
+);
 
 const seconds = (performance.now() - started) / 1000;
 

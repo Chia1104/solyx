@@ -7,7 +7,7 @@
  *   DECISIONS_PROVIDER=cloudflare node --env-file=.env packages/decisions/scripts/eval-speakers.ts
  *   DECISIONS_PROVIDER=openai node --env-file=.env packages/decisions/scripts/eval-speakers.ts
  */
-import { chunk, maxBy } from "es-toolkit";
+import { mapAsync, maxBy } from "es-toolkit";
 
 import { CHANNEL_SPEAKER, SPEAKER_CONFIDENCE } from "@solyx/core/news";
 import { TextSpeaker } from "@solyx/core/sentiment";
@@ -25,41 +25,28 @@ const SPEAKERS = Object.values(TextSpeaker);
 
 const EVEN = 1 / SPEAKERS.length;
 
-const results: {
-  title: string;
-  note: string;
-  speaker: TextSpeaker;
-  channelSpeaker: TextSpeaker;
-  likeliest: TextSpeaker;
-  sureness: number;
-  model: string;
-}[] = [];
-
 const started = performance.now();
 
-for (const batch of chunk(SPEAKER_SAMPLES, CONCURRENCY)) {
-  results.push(
-    ...(await Promise.all(
-      batch.map(async (sample) => {
-        const score = await scorer.score(sample.input);
+const results = await mapAsync(
+  SPEAKER_SAMPLES,
+  async (sample) => {
+    const score = await scorer.score(sample.input);
 
-        const likeliest =
-          maxBy(SPEAKERS, (speaker) => score.speaker[speaker]) ??
-          TextSpeaker.Other;
+    const likeliest =
+      maxBy(SPEAKERS, (speaker) => score.speaker[speaker]) ?? TextSpeaker.Other;
 
-        return {
-          title: sample.input.title ?? sample.input.text,
-          note: sample.note,
-          speaker: sample.speaker,
-          channelSpeaker: CHANNEL_SPEAKER[sample.channel],
-          likeliest,
-          sureness: (score.speaker[likeliest] - EVEN) / (1 - EVEN),
-          model: score.model,
-        };
-      })
-    ))
-  );
-}
+    return {
+      title: sample.input.title ?? sample.input.text,
+      note: sample.note,
+      speaker: sample.speaker,
+      channelSpeaker: CHANNEL_SPEAKER[sample.channel],
+      likeliest,
+      sureness: (score.speaker[likeliest] - EVEN) / (1 - EVEN),
+      model: score.model,
+    };
+  },
+  { concurrency: CONCURRENCY }
+);
 
 const seconds = (performance.now() - started) / 1000;
 

@@ -1,5 +1,3 @@
-import { chunk, meanBy } from "es-toolkit";
-
 /**
  * Measures how the fact reader reads facts that are good, bad or neutral for a share price,
  * against the decisions API on a real key. Run from the repository root, for TypeSafe, Cloudflare
@@ -9,6 +7,8 @@ import { chunk, meanBy } from "es-toolkit";
  *   DECISIONS_PROVIDER=cloudflare node --env-file=.env packages/decisions/scripts/eval-facts.ts
  *   DECISIONS_PROVIDER=openai node --env-file=.env packages/decisions/scripts/eval-facts.ts
  */
+import { mapAsync, meanBy } from "es-toolkit";
+
 import { EVIDENCE_LEAN_LINE } from "@solyx/core/forecast";
 import { stanceValue } from "@solyx/core/sentiment";
 
@@ -28,30 +28,21 @@ const reads = (bearing: FactBearing, lean: number, line: number) => {
   return bearing === FactBearing.Bad ? lean <= -line : Math.abs(lean) < line;
 };
 
-const results: {
-  fact: string;
-  bearing: FactBearing;
-  model: string;
-  lean: number;
-}[] = [];
-
 const started = performance.now();
 
-for (const batch of chunk(FACT_SAMPLES, CONCURRENCY)) {
-  results.push(
-    ...(await Promise.all(
-      batch.map(async ({ fact, quote, bearing }) => {
-        const { model, stance } = await factReader.read({
-          text: fact,
-          source: "sample",
-          quote,
-        });
+const results = await mapAsync(
+  FACT_SAMPLES,
+  async ({ fact, quote, bearing }) => {
+    const { model, stance } = await factReader.read({
+      text: fact,
+      source: "sample",
+      quote,
+    });
 
-        return { fact, bearing, model, lean: stanceValue(stance) };
-      })
-    ))
-  );
-}
+    return { fact, bearing, model, lean: stanceValue(stance) };
+  },
+  { concurrency: CONCURRENCY }
+);
 
 const seconds = (performance.now() - started) / 1000;
 
