@@ -32,7 +32,7 @@ function run(request: BackupRequest): Promise<BackupAnswers[BackupJob]> {
   }
 }
 
-// SAFETY: only the main process starts this thread, and it hands it nothing but a BackupRequest.
+// SAFETY: only the backend starts this thread, and it hands it nothing but a BackupRequest.
 const request = workerData as BackupRequest;
 
 let reply: BackupReply;

@@ -127,8 +127,8 @@ class CountedPublisher extends MemoryPublisher<WindowEvents> {
 }
 
 /**
- * Serves the router on one end of a channel as the main process serves a window's, and returns a
- * window's link on the other end, its client and what closes it.
+ * Serves the router on one end of a channel as the backend serves a window's, and returns a window's
+ * link on the other end, its client and what closes it.
  */
 function connect(
   services: Partial<RpcContext>,

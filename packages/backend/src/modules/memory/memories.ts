@@ -2,7 +2,7 @@ import type { MemoryStore } from "@solyx/core/memory";
 import type { MemoryData } from "@solyx/db/memory";
 
 /**
- * The memories as the main process shares them: every write, whether the agent's, the settings
+ * The memories as the backend shares them: every write, whether the agent's, the settings
  * page's or clearing them all, tells `onChange`, so every window reads them again.
  */
 export function createMemories(data: MemoryData, onChange: () => void) {

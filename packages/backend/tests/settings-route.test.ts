@@ -150,7 +150,7 @@ function setup() {
     client: { kind: ClientKind.Window, window: 1 },
   };
 
-  // As a window calls them, failures told as the main process words them.
+  // As a window calls them, failures told as the backend words them.
   const api = createRouterClient(settingsRouter, {
     context,
     interceptors: [keepMessages],

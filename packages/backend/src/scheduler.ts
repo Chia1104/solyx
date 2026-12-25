@@ -7,7 +7,7 @@ import type { Telemetry } from "./modules/telemetry/telemetry.ts";
 // A minute places each pass closely enough for work due every half hour or less often.
 const TICK_MS = MINUTE_MS;
 
-/** Work the main process does on its own while the app runs. */
+/** Work the backend does on its own while the app runs. */
 export interface ScheduledWork {
   /** How long after a pass starts the next is due. */
   everyMs: number;
@@ -33,7 +33,7 @@ interface Registration {
 }
 
 /**
- * The one clock for the main process's periodic work: on each tick it starts a pass of every
+ * The one clock for the backend's periodic work: on each tick it starts a pass of every
  * registered work that is due. A pass still going when its next is due is skipped rather than
  * queued, and a pass that fails is reported and leaves the others going. Timers sleep with the
  * computer, so the host ticks it again as the computer wakes.

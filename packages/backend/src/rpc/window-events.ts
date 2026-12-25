@@ -4,7 +4,7 @@ import type { Appearance, SignInCode } from "@solyx/api/settings";
 import type { SymbolRef } from "@solyx/core/market";
 
 /**
- * What the main process tells every window of, by event, through the services' `windowEvents`.
+ * What the backend tells every window of, by event, through the services' `windowEvents`.
  * Records rather than an interface, since the publisher takes only a record of object payloads.
  */
 export type WindowEvents = Record<

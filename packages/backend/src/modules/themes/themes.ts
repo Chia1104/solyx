@@ -40,7 +40,7 @@ export interface ThemesOptions {
 }
 
 /**
- * The user's themes as the main process watches them: the one `ThemeDesk` over the user's
+ * The user's themes as the backend watches them: the one `ThemeDesk` over the user's
  * database, and a news search of each theme's queries as the user's plan has it due, through the
  * web search vendor the user set up, on no market's calendar since a theme is not one market's.
  * Without that vendor nothing is searched, and what is found goes unread until a decisions model

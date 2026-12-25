@@ -12,9 +12,8 @@ import { errorMessage } from "@solyx/utils/error";
 
 /**
  * What `run` gives, or its failure in its own words, which oRPC would replace with "Internal
- * server error": a window shows the main process's message, and the main process reports the
- * Fubon SDK's. Input that does not parse is told issue by issue, since the issues' JSON is
- * unreadable there.
+ * server error": a window shows the backend's message, and the backend reports the Fubon SDK's.
+ * Input that does not parse is told issue by issue, since the issues' JSON is unreadable there.
  */
 async function told<T>(path: readonly string[], run: () => Promise<T>) {
   try {

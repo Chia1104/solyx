@@ -11,9 +11,8 @@ import { fromJobFailure } from "./backup-jobs.ts";
 
 /**
  * Runs each job of a backup or a restore in a worker thread of its own, started from `entry`,
- * which ends with its job, so nothing of it stays in memory between backups. The main process's
- * event loop, which every window, the scheduler and the order desk share, only waits for the
- * answer.
+ * which ends with its job, so nothing of it stays in memory between backups. The backend's event
+ * loop, which every window, the scheduler and the order desk share, only waits for the answer.
  */
 export function createBackupThreads(entry: URL): BackupEngine {
   async function run<Job extends BackupJob>(

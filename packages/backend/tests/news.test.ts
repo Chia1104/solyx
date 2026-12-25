@@ -483,7 +483,7 @@ test("outlets wording one event too differently for their titles are one story o
   const reading = await news.reading(FOXCONN, SINCE);
 
   expect(reading.stories).toHaveLength(1);
-  // Vectors stay in the main process, and nothing kept is embedded again.
+  // Vectors stay in the backend, and nothing kept is embedded again.
   expect(reading.stories[0].records.every((record) => !record.embedding)).toBe(
     true
   );

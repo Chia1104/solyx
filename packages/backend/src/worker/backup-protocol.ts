@@ -65,7 +65,7 @@ export interface MadeBackup {
 
 /**
  * What makes, lists and restores backups. In the app each call is a job a worker thread of its own
- * runs, since packing and sealing would hold the main process's event loop.
+ * runs, since packing and sealing would hold the backend's event loop.
  */
 export interface BackupEngine {
   /** Uploads a backup of what the app keeps now, then thins out the installation's older ones. */
