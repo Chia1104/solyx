@@ -112,7 +112,7 @@ export type StrategyParams = Record<string, number>;
  */
 export function strategyParams(
   manifest: StrategyManifest,
-  given: Readonly<StrategyParams> = {}
+  given: Readonly<StrategyParams>
 ): StrategyParams {
   const params = new Map(Object.entries(manifest.params));
 
