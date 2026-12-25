@@ -4,6 +4,7 @@ import { strategyNameSchema } from "@solyx/core/strategy";
 import type {
   StrategyApproval,
   StrategyManifest,
+  StrategyProblem,
   StrategyReach,
 } from "@solyx/core/strategy";
 
@@ -32,8 +33,7 @@ export interface StrategyEntry extends StrategyManifest {
 export interface StrategyCatalog {
   strategies: StrategyEntry[];
   reach: StrategyReach;
-  /** Each a folder and why it holds no strategy the app can run. */
-  problems: string[];
+  problems: StrategyProblem[];
 }
 
 /** One version of a strategy's files, each with what it says where it is text. */

@@ -214,9 +214,6 @@ export function StrategyList() {
   );
 }
 
-// `<folder>/<name>/STRATEGY.md: why`, as the backend names a folder it could not read.
-const PROBLEM = /([^/\\]+)[/\\]STRATEGY\.md: ([\s\S]*)$/;
-
 /** The folders that hold no strategy that reads, each with why, as a section; nothing while there are none. */
 export function StrategyProblems() {
   const { t } = useTranslation();
@@ -230,27 +227,22 @@ export function StrategyProblems() {
       title={t("strategies.page.problems")}
       description={t("strategies.page.problems-description")}>
       <ul className="flex flex-col gap-3">
-        {problems.map((problem) => {
-          const match = PROBLEM.exec(problem);
-          const folder = match?.[1];
-
-          return (
-            <li key={problem} className="flex flex-col gap-1">
-              {folder ? (
-                <span className="font-mono text-sm">{folder}/</span>
+        {problems.map(({ folder, message }) => (
+          <li key={folder ?? ""} className="flex flex-col gap-1">
+            {folder ? (
+              <span className="font-mono text-sm">{folder}/</span>
+            ) : null}
+            <span className="text-xs whitespace-pre-wrap text-muted">
+              {message}
+            </span>
+            <div className="flex gap-1.5">
+              <RevealStrategy name={null} />
+              {folder && strategyNameSchema.safeParse(folder).success ? (
+                <TrashStrategy name={folder} />
               ) : null}
-              <span className="text-xs whitespace-pre-wrap text-muted">
-                {match?.[2] ?? problem}
-              </span>
-              <div className="flex gap-1.5">
-                <RevealStrategy name={null} />
-                {folder && strategyNameSchema.safeParse(folder).success ? (
-                  <TrashStrategy name={folder} />
-                ) : null}
-              </div>
-            </li>
-          );
-        })}
+            </div>
+          </li>
+        ))}
       </ul>
     </Section>
   );

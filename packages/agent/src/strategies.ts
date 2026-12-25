@@ -25,6 +25,7 @@ import type {
   StrategyChange,
   StrategyManifest,
   StrategyParams,
+  StrategyProblem,
   StrategyReach,
   StrategyRuntime,
 } from "@solyx/core/strategy";
@@ -81,7 +82,7 @@ export interface StrategiesPort {
   catalog(): Promise<{
     strategies: StrategyView[];
     reach: StrategyReach;
-    problems: string[];
+    problems: StrategyProblem[];
   }>;
   /** Refused unless the strategy, as its files are now, may run where it would. */
   lines(
@@ -224,14 +225,12 @@ export function createStrategyTools(strategies: StrategiesPort) {
     const strategy = catalog.strategies.find((each) => each.name === name);
 
     if (!strategy) {
-      const problem = catalog.problems.find(
-        (each) =>
-          each.includes(`${name}/STRATEGY.md:`) ||
-          each.includes(`${name}\\STRATEGY.md:`)
-      );
+      const problem = catalog.problems.find((each) => each.folder === name);
 
       throw new Error(
-        problem ?? `No strategy is named ${name}; the prompt lists them`
+        problem
+          ? `${name}/STRATEGY.md: ${problem.message}`
+          : `No strategy is named ${name}; the prompt lists them`
       );
     }
 

@@ -10,7 +10,11 @@ import {
   STRATEGY_LEFT_OUT,
   strategyManifestSchema,
 } from "@solyx/core/strategy";
-import type { StrategyChange, StrategyManifest } from "@solyx/core/strategy";
+import type {
+  StrategyChange,
+  StrategyManifest,
+  StrategyProblem,
+} from "@solyx/core/strategy";
 import { errorMessage, isErrnoError } from "@solyx/utils/error";
 import { writeFileAtomic } from "@solyx/utils/server";
 
@@ -193,7 +197,7 @@ async function readStrategy(folder: string, name: string): Promise<Strategy> {
  */
 export async function readStrategies(root: string) {
   const strategies: Strategy[] = [];
-  const problems: string[] = [];
+  const problems: StrategyProblem[] = [];
 
   let names: string[];
 
@@ -202,7 +206,10 @@ export async function readStrategies(root: string) {
   } catch (error) {
     // A folder the user never made holds no strategies.
     if (!isErrnoError(error, "ENOENT")) {
-      problems.push(`${root}: ${errorMessage(error)}`);
+      problems.push({
+        folder: null,
+        message: `${root}: ${errorMessage(error)}`,
+      });
     }
 
     return { strategies, problems };
@@ -221,7 +228,7 @@ export async function readStrategies(root: string) {
     } catch (error) {
       // A folder without STRATEGY.md holds no strategy.
       if (!isErrnoError(error, "ENOENT")) {
-        problems.push(`${join(folder, "STRATEGY.md")}: ${errorMessage(error)}`);
+        problems.push({ folder: name, message: errorMessage(error) });
       }
     }
   }

@@ -228,7 +228,11 @@ describe("a strategy's folder", () => {
     expect(await readStrategies(folder)).toEqual({
       strategies: [],
       problems: [
-        `${join(folder, "crossing", "STRATEGY.md")}: holds a link at data; copy what it points to into the folder instead`,
+        {
+          folder: "crossing",
+          message:
+            "holds a link at data; copy what it points to into the folder instead",
+        },
       ],
     });
   });
@@ -242,8 +246,14 @@ describe("a strategy's folder", () => {
 
     expect(strategies).toEqual([]);
     expect(problems).toEqual([
-      `${join(folder, "broken", "STRATEGY.md")}: STRATEGY.md opens with no frontmatter between --- lines`,
-      `${join(folder, "other", "STRATEGY.md")}: name "crossing" does not match its folder "other"`,
+      {
+        folder: "broken",
+        message: "STRATEGY.md opens with no frontmatter between --- lines",
+      },
+      {
+        folder: "other",
+        message: 'name "crossing" does not match its folder "other"',
+      },
     ]);
   });
 });
@@ -424,6 +434,20 @@ describe("a strategy's lines", () => {
       ).resolves.toMatchObject({ lookAhead: null });
     }
   );
+
+  test("explain a strategy that does not read by its own folder's problem alone", async () => {
+    await writeStrategy("my-atr", "", "no frontmatter");
+
+    const { strategies } = setup();
+
+    const approve = (name: string) =>
+      strategies.approve(name, "v1", StrategyApprover.User);
+
+    await expect(approve("my-atr")).rejects.toThrow(
+      "my-atr/STRATEGY.md: STRATEGY.md opens with no frontmatter"
+    );
+    await expect(approve("atr")).rejects.toThrow("No strategy is named atr");
+  });
 
   test("refuse a version other than the strategy's files are now", async () => {
     await writeStrategy();

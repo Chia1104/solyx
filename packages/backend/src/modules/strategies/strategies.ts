@@ -120,10 +120,13 @@ export function createStrategies(options: StrategiesOptions) {
 
     if (strategy) return strategy;
 
-    const own = join(options.folder, name, "STRATEGY.md");
-    const problem = problems.find((each) => each.startsWith(`${own}:`));
+    const problem = problems.find((each) => each.folder === name);
 
-    throw new Error(problem ?? `No strategy is named ${name}`);
+    throw new Error(
+      problem
+        ? `${name}/STRATEGY.md: ${problem.message}`
+        : `No strategy is named ${name}`
+    );
   }
 
   /**
