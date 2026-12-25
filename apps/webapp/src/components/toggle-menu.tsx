@@ -4,8 +4,6 @@ import type { IconSvgElement } from "@hugeicons/react";
 import { Icon } from "./icon.tsx";
 import { MenuButton } from "./menu-button.tsx";
 
-const TOOLTIP_DELAY = 600;
-
 interface Option<Id extends string> {
   id: Id;
   label: string;
@@ -33,7 +31,7 @@ export function ToggleMenu<Id extends string>({
 }) {
   return (
     <Dropdown>
-      <Tooltip delay={TOOLTIP_DELAY}>
+      <Tooltip>
         <MenuButton aria-label={label}>
           <Icon icon={icon} />
           <span className="text-muted tabular-nums">{selected.length}</span>

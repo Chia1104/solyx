@@ -1,28 +1,23 @@
 import { useState } from "react";
 
-import {
-  Alert,
-  Button,
-  Switch,
-  ToggleButton,
-  ToggleButtonGroup,
-} from "@heroui/react";
+import { Alert, Button, ToggleButton, ToggleButtonGroup } from "@heroui/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { partition } from "es-toolkit";
 import { useTranslation } from "react-i18next";
 
+import { SkillSource } from "@solyx/agent/skill-source";
 import { AppLocation } from "@solyx/api/settings";
 import type { AgentSkillInfo } from "@solyx/api/settings";
 import { isEnumValue } from "@solyx/utils/is";
 import { matchesFilter } from "@solyx/utils/search";
 
-import { client } from "../../app/rpc.ts";
+import { client, orpc } from "../../app/rpc.ts";
 import { FilterField } from "../../components/filter-field.tsx";
 import { SectionLoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { Section } from "../../components/section.tsx";
 
-import { SettingsList, SettingsRow } from "./settings-list.tsx";
+import { RowSwitch, SettingsList, SettingsRow } from "./settings-list.tsx";
 import { agentSkillsQuery } from "./settings-query.ts";
 
 /** Which skills the list shows: those always offered, or the shared ones switched on one by one. */
@@ -58,26 +53,18 @@ function SkillRow({
         </span>
       }
       value={
-        skill.switchable
+        skill.source === SkillSource.Shared
           ? undefined
           : t(`settings.skills.sources.${skill.source}`)
       }
       actions={
-        skill.switchable ? (
-          <Switch
+        skill.source === SkillSource.Shared ? (
+          <RowSwitch
+            label={t("settings.skills.offer", { name: skill.name })}
             isSelected={skill.offered}
             isDisabled={isDisabled}
-            onChange={onOffer}>
-            {/* The field only frames the switch; Content is the label around the real input. */}
-            <Switch.Content>
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
-              <span className="sr-only">
-                {t("settings.skills.offer", { name: skill.name })}
-              </span>
-            </Switch.Content>
-          </Switch>
+            onChange={onOffer}
+          />
         ) : undefined
       }
     />
@@ -94,10 +81,7 @@ export function AgentSkills() {
   const [scope, setScope] = useState<SkillScope>(SkillScope.Always);
   const [filter, setFilter] = useState("");
 
-  const offer = useMutation({
-    mutationFn: ({ name, offered }: { name: string; offered: boolean }) =>
-      client.settings.setSharedSkill({ name, enabled: offered }),
-  });
+  const offer = useMutation(orpc.settings.setSharedSkill.mutationOptions());
 
   const reveal = useMutation({
     mutationFn: () => client.settings.reveal(AppLocation.Skills),
@@ -109,7 +93,10 @@ export function AgentSkills() {
 
   if (!data) return <LoadingState />;
 
-  const [shared, always] = partition(data.skills, (skill) => skill.switchable);
+  const [shared, always] = partition(
+    data.skills,
+    (skill) => skill.source === SkillSource.Shared
+  );
 
   // A filter searches every skill, so a match never hides behind the other scope.
   const filtering = filter.trim() !== "";
@@ -127,7 +114,7 @@ export function AgentSkills() {
       key={skill.name}
       skill={skill}
       isDisabled={offer.isPending}
-      onOffer={(offered) => offer.mutate({ name: skill.name, offered })}
+      onOffer={(enabled) => offer.mutate({ name: skill.name, enabled })}
     />
   );
 

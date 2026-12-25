@@ -45,6 +45,4 @@ Decisions:
 
 **Why:** news existed only as listing × article with nothing durable above it; unattended reading of third-party text that becomes kept views is the main risk, so writes stay sourced, audited, reversible and visible.
 
-**How to apply:** the four steps and #86 are merged, so what is left is the deferred list above, as PRs into develop ([[solyx-commit-to-main]], [[solyx-stacked-pr-merges]]); do not reopen the approval-mode question.
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-news-organization.md`, type `project`).
+**How to apply:** the four steps and #86 are merged, so what is left is the deferred list above, as PRs into develop ([[solyx-stacked-pr-merges]]); do not reopen the approval-mode question.

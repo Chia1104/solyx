@@ -36,7 +36,6 @@ function fakeStream(takes = true) {
   const listeners = new Map<string, (depth: Depth) => void>();
 
   const stream: MarketDataStream = {
-    id: "fake",
     markets: [Market.TW],
     watchMinutes: () => undefined,
     watchDepth(symbol, listener) {

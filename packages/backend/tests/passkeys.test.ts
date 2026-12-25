@@ -32,7 +32,7 @@ async function paired() {
 
   const registry = createDeviceRegistry(secrets);
   const passkeys = createPasskeys(registry, vi.fn());
-  const { device } = await registry.pair("Phone");
+  const { device, token } = await registry.pair("Phone");
 
   passkeys.paired(device.id);
 
@@ -42,7 +42,7 @@ async function paired() {
     origin: ORIGIN,
   };
 
-  return { registry, passkeys, phone, secrets };
+  return { registry, passkeys, phone, secrets, token };
 }
 
 /** `paired`, with the browser's passkey added. */
@@ -130,7 +130,7 @@ test("a signature made on another page, or by another key, is refused", async ()
         "http://localhost:9999"
       )
     )
-  ).rejects.toThrow();
+  ).rejects.toThrow(/Unexpected response origin/);
 
   await expect(
     passkeys.verifyAction(
@@ -138,7 +138,7 @@ test("a signature made on another page, or by another key, is refused", async ()
       action,
       softwarePasskey(ORIGIN).sign(await passkeys.actionOptions(phone, action))
     )
-  ).rejects.toThrow();
+  ).rejects.toThrow("The passkey's signature did not check");
 });
 
 test("a signature not sent within minutes of being asked for is refused", async () => {
@@ -165,11 +165,12 @@ test("a passkey is bound to localhost, since browsers bind none to an IP address
 });
 
 test("the passkey is sealed with the secrets, without the token", async () => {
-  const { secrets, registry, phone } = await signing();
+  const { secrets, registry, phone, token } = await signing();
 
   const sealed = await secrets.get("paired-devices");
 
   expect(sealed).toContain(registry.passkey(phone.device)?.publicKey);
+  expect(sealed).not.toContain(token);
 });
 
 test("what a browser signed is not taken once it is unpaired", async () => {
@@ -180,9 +181,9 @@ test("what a browser signed is not taken once it is unpaired", async () => {
 
   await registry.remove(phone.device);
 
-  await expect(
-    passkeys.verifyAction(phone, action, signature)
-  ).rejects.toThrow();
+  await expect(passkeys.verifyAction(phone, action, signature)).rejects.toThrow(
+    "Sign this with the browser's passkey first"
+  );
   expect(registry.list()).toEqual([]);
 });
 

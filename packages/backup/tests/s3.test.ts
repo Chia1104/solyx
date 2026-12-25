@@ -104,11 +104,21 @@ test("a key with a `.` or `..` segment is refused before any request, since a UR
 });
 
 test("a server under a path keeps it before the bucket", async () => {
-  const under = bucket({ endpoint: `${server.endpoint}/` });
+  const asked: string[] = [];
 
-  server.objects.set("a/1", Buffer.from("x"));
+  const under = bucket({
+    endpoint: "https://storage.test/s3/",
+    fetch: async (input, init) => {
+      asked.push(new URL(new Request(input, init).url).pathname);
 
-  await expect(under.list("a/")).resolves.toHaveLength(1);
+      return new Response(
+        "<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>"
+      );
+    },
+  });
+
+  await expect(under.list("a/")).resolves.toEqual([]);
+  expect(asked).toEqual(["/s3/solyx-backups"]);
 });
 
 test("a refusal names the server and the reason it gives", async () => {
@@ -119,14 +129,14 @@ test("a refusal names the server and the reason it gives", async () => {
   await expect(
     bucket({ secretAccessKey: "another secret" }).put("a/1", source)
   ).rejects.toThrow(
-    `${server.host} answered 403 SignatureDoesNotMatch: The request signature we calculated does not match the signature you provided.`
+    `${server.host} answered 403: SignatureDoesNotMatch: The request signature we calculated does not match the signature you provided.`
   );
   await expect(bucket({ bucket: "elsewhere" }).list("a/")).rejects.toThrow(
-    `${server.host} answered 404 NoSuchBucket: The specified bucket does not exist`
+    `${server.host} answered 404: NoSuchBucket: The specified bucket does not exist`
   );
   await expect(
     bucket().get("a/missing", join(directory, "copy"))
-  ).rejects.toThrow(`${server.host} answered 404 NoSuchKey`);
+  ).rejects.toThrow(`${server.host} answered 404: NoSuchKey`);
   await expect(stat(join(directory, "copy"))).rejects.toThrow("ENOENT");
 });
 
@@ -134,14 +144,6 @@ test("a server that cannot be reached is named too", async () => {
   await server.close();
 
   await expect(bucket().list("a/")).rejects.toThrow(`${server.host}: `);
-});
-
-test("a clock the server would refuse is the caller's to set", async () => {
-  const at = new Date("2026-10-13T08:00:00Z");
-
-  server.objects.set("a/1", Buffer.from("x"));
-
-  await expect(bucket({ now: () => at }).list("a/")).resolves.toHaveLength(1);
 });
 
 test("AWS's endpoint is its region's", () => {

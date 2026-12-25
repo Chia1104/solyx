@@ -140,9 +140,11 @@ test("the exchange rate is read every three hours at most, and the last one read
 test("the yield curve is read from about three months back on New York's calendar, once an hour at most", async () => {
   const { clock, treasury, macro } = setup();
 
+  // Still 2026-10-07 in New York, though the 8th in Taipei.
+  clock.now = Date.parse("2026-10-08T02:00:00Z");
   await macro.yields();
 
-  expect(treasury.curves).toHaveBeenCalledExactlyOnceWith("2026-07-08");
+  expect(treasury.curves).toHaveBeenCalledExactlyOnceWith("2026-07-07");
 
   clock.now += HOUR_MS - 1;
   await macro.yields();

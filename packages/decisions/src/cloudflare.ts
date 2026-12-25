@@ -1,20 +1,7 @@
 import { omit, trimEnd } from "es-toolkit";
 import * as z from "zod";
 
-import type { FactReader } from "@solyx/core/forecast";
-import type { ClaimAuditor } from "@solyx/core/report";
-import type { SentimentScorer } from "@solyx/core/sentiment";
-
-import type { CodeJudge } from "./code.ts";
-import type { CommandJudge } from "./command.ts";
-import {
-  COMMAND_QUESTIONS,
-  createClaimAuditor,
-  createCodeJudge,
-  createCommandJudge,
-  createFactReader,
-  createScorer,
-} from "./system-one.ts";
+import { COMMAND_QUESTIONS, createDecisionsModel } from "./system-one.ts";
 import type { Ask } from "./system-one.ts";
 
 /** Workers AI serves Clef under unversioned ids: `clef`, and the faster `clef-flash`. */
@@ -82,28 +69,6 @@ function cloudflare(options: CloudflareOptions): Ask {
   };
 }
 
-/** Judges strategies' code with a Clef model on Workers AI, on the user's own token. */
-export const createCloudflareCodeJudge = (
-  options: CloudflareOptions
-): CodeJudge => createCodeJudge(cloudflare(options));
-
-/** Judges shell commands with a Clef model on Workers AI, on the user's own token. */
-export const createCloudflareCommandJudge = (
-  options: CloudflareOptions
-): CommandJudge =>
-  createCommandJudge(cloudflare(options), CLEF_COMMAND_QUESTIONS);
-
-/** Scores texts with a Clef model on Workers AI, on the user's own token. */
-export const createCloudflareScorer = (
-  options: CloudflareOptions
-): SentimentScorer => createScorer(cloudflare(options));
-
-/** Reads claims against their quotes with a Clef model on Workers AI, on the user's own token. */
-export const createCloudflareClaimAuditor = (
-  options: CloudflareOptions
-): ClaimAuditor => createClaimAuditor(cloudflare(options));
-
-/** Reads how a fact bears on a share price with a Clef model on Workers AI, on the user's own token. */
-export const createCloudflareFactReader = (
-  options: CloudflareOptions
-): FactReader => createFactReader(cloudflare(options));
+/** A Clef model on Workers AI, on the user's own token. */
+export const createCloudflare = (options: CloudflareOptions) =>
+  createDecisionsModel(cloudflare(options), CLEF_COMMAND_QUESTIONS);

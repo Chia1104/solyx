@@ -1,6 +1,3 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
@@ -16,19 +13,13 @@ const MIGRATIONS = fileURLToPath(
   new URL("../../db/migrations/research", import.meta.url)
 );
 
-let directory: string;
-
 let data: ResearchData;
 
-beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), "solyx-research-"));
-  data = openResearch(join(directory, "research.sqlite"), MIGRATIONS);
+beforeEach(() => {
+  data = openResearch(":memory:", MIGRATIONS);
 });
 
-afterEach(async () => {
-  data.close();
-  await rm(directory, { recursive: true, force: true });
-});
+afterEach(() => data.close());
 
 test("windows are told as each exchange's day turns and its regular session opens or closes, and not otherwise", async () => {
   const clock = { now: Date.parse("2026-10-16T13:28:00+08:00") };

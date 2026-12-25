@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 
-import { AlertDialog, Button } from "@heroui/react";
+import { Button } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { QueryKey } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -14,14 +14,18 @@ import { formatBytes } from "@solyx/utils/format";
 import { isEnumValue } from "@solyx/utils/is";
 
 import { client, orpc } from "../../app/rpc.ts";
+import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
 import { ErrorAlert } from "../../components/error-alert.tsx";
 import { SectionLoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
-import { OptionSelect } from "../../components/option-select.tsx";
 import { Section } from "../../components/section.tsx";
 import { agentQueryKeys } from "../agent/agent-query.ts";
 import { useAgentStore } from "../agent/agent-store.ts";
-import { SettingsList, SettingsRow } from "../settings/settings-list.tsx";
+import {
+  SelectRow,
+  SettingsList,
+  SettingsRow,
+} from "../settings/settings-list.tsx";
 import { newsRetentionQuery } from "../settings/settings-query.ts";
 
 import { storageUsageQuery } from "./storage-query.ts";
@@ -70,43 +74,24 @@ function ClearButton({
   });
 
   return (
-    <AlertDialog isOpen={confirming} onOpenChange={setConfirming}>
-      <Button size="sm" variant="secondary" isDisabled={isDisabled}>
-        {t(`settings.storage.${data}.clear`)}
-      </Button>
-      <AlertDialog.Backdrop>
-        <AlertDialog.Container>
-          <AlertDialog.Dialog className="sm:max-w-100">
-            <AlertDialog.Header>
-              <AlertDialog.Heading>
-                {t(`settings.storage.${data}.confirm-title`)}
-              </AlertDialog.Heading>
-            </AlertDialog.Header>
-            <AlertDialog.Body className="flex flex-col gap-3">
-              <p>{t(`settings.storage.${data}.confirm-body`)}</p>
-              {clear.error ? (
-                <ErrorAlert
-                  title={t(`settings.storage.${data}.clear-failed`)}
-                  description={clear.error.message}
-                />
-              ) : null}
-            </AlertDialog.Body>
-            <AlertDialog.Footer>
-              <Button slot="close" variant="tertiary">
-                {t("common.cancel")}
-              </Button>
-              {/* Only candles can be fetched again. */}
-              <Button
-                variant={data === StoredData.Candles ? "secondary" : "danger"}
-                isPending={clear.isPending}
-                onPress={() => clear.mutate()}>
-                {t(`settings.storage.${data}.confirm`)}
-              </Button>
-            </AlertDialog.Footer>
-          </AlertDialog.Dialog>
-        </AlertDialog.Container>
-      </AlertDialog.Backdrop>
-    </AlertDialog>
+    <ConfirmDialog
+      trigger={
+        <Button size="sm" variant="secondary" isDisabled={isDisabled}>
+          {t(`settings.storage.${data}.clear`)}
+        </Button>
+      }
+      isOpen={confirming}
+      onOpenChange={setConfirming}
+      title={t(`settings.storage.${data}.confirm-title`)}
+      confirmLabel={t(`settings.storage.${data}.confirm`)}
+      // Only candles can be fetched again.
+      variant={data === StoredData.Candles ? "secondary" : "danger"}
+      isPending={clear.isPending}
+      error={clear.error}
+      errorTitle={t(`settings.storage.${data}.clear-failed`)}
+      onConfirm={() => clear.mutate()}>
+      <p>{t(`settings.storage.${data}.confirm-body`)}</p>
+    </ConfirmDialog>
   );
 }
 
@@ -135,79 +120,48 @@ function RetentionRow({
     })
   );
 
-  const label = t(`settings.storage.news.kept.${voice}`);
-
   return (
-    <SettingsRow
-      label={label}
+    <SelectRow
+      label={t(`settings.storage.news.kept.${voice}`)}
       description={t(`settings.storage.news.kept-description.${voice}`)}
-      actions={
-        <OptionSelect
-          aria-label={label}
-          className="w-32"
-          value={retention}
-          isDisabled={keep.isPending}
-          options={Object.values(NewsRetention).map((id) => ({
-            id,
-            label: t(`settings.storage.news.retention.${id}`),
-          }))}
-          onChange={(next) => {
-            if (keptDays(next) < keptDays(retention)) setShorter(next);
-            else keep.mutate({ voice, retention: next });
-          }}
-        />
-      }>
+      className="w-32"
+      value={retention}
+      isDisabled={keep.isPending}
+      options={Object.values(NewsRetention).map((id) => ({
+        id,
+        label: t(`settings.storage.news.retention.${id}`),
+      }))}
+      onChange={(next) => {
+        if (keptDays(next) < keptDays(retention)) setShorter(next);
+        else keep.mutate({ voice, retention: next });
+      }}>
       {keep.error && shorter === null ? (
         <ErrorAlert
           title={t("settings.storage.news.keep-failed")}
           description={keep.error.message}
         />
       ) : null}
-      <AlertDialog
+      <ConfirmDialog
         isOpen={shorter !== null}
         onOpenChange={(open) => {
           if (!open) setShorter(null);
+        }}
+        title={t("settings.storage.news.shorten-title")}
+        confirmLabel={t("settings.storage.news.shorten")}
+        isPending={keep.isPending}
+        error={keep.error}
+        errorTitle={t("settings.storage.news.keep-failed")}
+        onConfirm={() => {
+          if (shorter) keep.mutate({ voice, retention: shorter });
         }}>
-        <AlertDialog.Backdrop>
-          <AlertDialog.Container>
-            <AlertDialog.Dialog className="sm:max-w-100">
-              <AlertDialog.Header>
-                <AlertDialog.Heading>
-                  {t("settings.storage.news.shorten-title")}
-                </AlertDialog.Heading>
-              </AlertDialog.Header>
-              <AlertDialog.Body className="flex flex-col gap-3">
-                <p>
-                  {t("settings.storage.news.shorten-body", {
-                    kind: t(`settings.storage.news.kinds.${voice}`),
-                    days: shorter === null ? null : RETENTION_DAYS[shorter],
-                  })}
-                </p>
-                {keep.error ? (
-                  <ErrorAlert
-                    title={t("settings.storage.news.keep-failed")}
-                    description={keep.error.message}
-                  />
-                ) : null}
-              </AlertDialog.Body>
-              <AlertDialog.Footer>
-                <Button slot="close" variant="tertiary">
-                  {t("common.cancel")}
-                </Button>
-                <Button
-                  variant="danger"
-                  isPending={keep.isPending}
-                  onPress={() => {
-                    if (shorter) keep.mutate({ voice, retention: shorter });
-                  }}>
-                  {t("settings.storage.news.shorten")}
-                </Button>
-              </AlertDialog.Footer>
-            </AlertDialog.Dialog>
-          </AlertDialog.Container>
-        </AlertDialog.Backdrop>
-      </AlertDialog>
-    </SettingsRow>
+        <p>
+          {t("settings.storage.news.shorten-body", {
+            kind: t(`settings.storage.news.kinds.${voice}`),
+            days: shorter === null ? null : RETENTION_DAYS[shorter],
+          })}
+        </p>
+      </ConfirmDialog>
+    </SelectRow>
   );
 }
 

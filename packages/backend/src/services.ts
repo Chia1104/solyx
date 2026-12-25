@@ -877,6 +877,7 @@ export function createServices(config: ConfigFile, host: Host) {
     },
     appearance,
     marketData,
+    longbridge,
     backtests,
     rotations,
     userData,

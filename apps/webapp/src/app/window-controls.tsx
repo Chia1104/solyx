@@ -15,10 +15,8 @@ import { SplitterEdge } from "../components/pane-splitter.tsx";
 
 import { BACK_HOTKEYS, PANE_HOTKEY, toggleAtOnce } from "./hotkeys.ts";
 import { PANE_EDGE, Pane, paneId, useLayoutStore } from "./layout-store.ts";
-import { PEEK_DELAY, usePeekStore } from "./pane-peek.ts";
+import { usePeekStore } from "./pane-peek.ts";
 import { useHeldPane, useSettingsOpen } from "./settings-open.ts";
-
-const TOOLTIP_DELAY = 600;
 
 // The window with the pane at each edge, drawn differently while the pane is open.
 const PANE_ICON = {
@@ -41,7 +39,7 @@ function PaneToggle({ pane }: { pane: Pane }) {
   });
 
   return (
-    <Tooltip delay={TOOLTIP_DELAY}>
+    <Tooltip>
       <Button
         isIconOnly
         size="sm"
@@ -52,7 +50,7 @@ function PaneToggle({ pane }: { pane: Pane }) {
         isDisabled={held}
         data-peek={pane}
         onHoverStart={() => {
-          if (!open) peek(pane, PEEK_DELAY);
+          if (!open) peek(pane);
         }}
         onHoverEnd={leave}
         // A pane shown over the page snaps into place rather than sliding in from the edge.
@@ -84,7 +82,7 @@ function BackButton() {
   const settings = useSettingsOpen();
 
   return (
-    <Tooltip delay={TOOLTIP_DELAY}>
+    <Tooltip>
       <Button
         isIconOnly
         size="sm"

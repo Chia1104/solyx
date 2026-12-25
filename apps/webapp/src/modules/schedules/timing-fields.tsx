@@ -10,6 +10,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
 import { parseTime } from "@internationalized/date";
+import { uniq } from "es-toolkit";
 import type { TFunction } from "i18next";
 import { TimeFieldStateContext } from "react-aria-components";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
@@ -23,18 +24,16 @@ import {
   watchesThemes,
 } from "@solyx/core/changes";
 import { Market, marketSchema, symbolRefSchema } from "@solyx/core/market";
-import { ScheduleKind } from "@solyx/core/schedule";
+import { ScheduleKind, timeOfDaySchema } from "@solyx/core/schedule";
 import type { Schedule } from "@solyx/core/schedule";
 import { HOUR_MINUTES, DAY_MINUTES } from "@solyx/utils/date";
 
 import { useClock } from "../../app/clock.ts";
 import { Icon } from "../../components/icon.tsx";
 import { OptionSelect } from "../../components/option-select.tsx";
+import { matching } from "../settings/matching.ts";
 
 const EVERY_DAY = "every-day";
-
-// A time of day as a schedule keeps it: `HH:MM` on a 24-hour clock.
-const TIME_OF_DAY = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 const twoDigits = (value: number) => String(value).padStart(2, "0");
 
@@ -96,9 +95,7 @@ export function scheduleText(
 export const timingFieldSchemas = (t: TFunction) => ({
   kind: z.enum(ScheduleKind),
   everyMinutes: z.number(),
-  time: z.string().regex(TIME_OF_DAY, {
-    error: t("settings.schedules.time-required"),
-  }),
+  time: matching(timeOfDaySchema, t("settings.schedules.time-required")),
   days: z.union([z.literal(EVERY_DAY), marketSchema]),
   changeKinds: z.array(z.enum(ChangeKind)),
   everyListing: z.boolean(),
@@ -248,8 +245,12 @@ export function TimingFields({
 }) {
   const { t } = useTranslation();
   const clock = useClock();
-  const { control } = useFormContext<TimingForm>();
+  const { control, formState } = useFormContext<TimingForm>();
   const kind = useWatch({ control, name: "kind" });
+
+  // The span kept joins the ones offered, since the agent or the config file may have set any.
+  const kept = formState.defaultValues?.everyMinutes ?? [];
+  const spans = uniq(intervals.concat(kept)).toSorted((a, b) => a - b);
 
   return (
     <div className="grid gap-3 @min-[40rem]/main:grid-cols-3">
@@ -285,7 +286,9 @@ export function TimingFields({
                 name={field.name}
                 isInvalid={fieldState.invalid}
                 defaultValue={
-                  TIME_OF_DAY.test(field.value) ? parseTime(field.value) : null
+                  timeOfDaySchema.safeParse(field.value).success
+                    ? parseTime(field.value)
+                    : null
                 }
                 onBlur={field.onBlur}>
                 <ShownTime />
@@ -344,7 +347,7 @@ export function TimingFields({
                   ? t("settings.schedules.on-change-description")
                   : undefined
               }
-              options={intervals.map((minutes) => ({
+              options={spans.map((minutes) => ({
                 id: String(minutes),
                 label: everyText(t, minutes),
               }))}

@@ -14,7 +14,7 @@ import { LoadingState } from "../../components/loading-state.tsx";
 
 import { PlanLimits } from "./plan-limits.tsx";
 import { AppSecretRow, SecretsUnavailable } from "./secret-row.tsx";
-import { SettingsList, SettingsRow } from "./settings-list.tsx";
+import { SaveError, SettingsList, SettingsRow } from "./settings-list.tsx";
 import { secretsQuery } from "./settings-query.ts";
 
 const FUBON_SECRETS = [
@@ -218,12 +218,7 @@ export function FubonSettings({ status }: { status: MarketDataStatus }) {
           />
         ))}
       </SettingsList>
-      {choose.error ? (
-        <ErrorAlert
-          title={t("settings.save-failed")}
-          description={choose.error.message}
-        />
-      ) : null}
+      <SaveError error={choose.error} />
     </div>
   );
 }

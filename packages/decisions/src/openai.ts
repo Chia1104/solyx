@@ -5,19 +5,7 @@ import type {
 } from "openai/resources/decisions";
 import * as z from "zod";
 
-import type { FactReader } from "@solyx/core/forecast";
-import type { ClaimAuditor } from "@solyx/core/report";
-import type { SentimentScorer } from "@solyx/core/sentiment";
-
-import type { CodeJudge } from "./code.ts";
-import type { CommandJudge } from "./command.ts";
-import {
-  createClaimAuditor,
-  createCodeJudge,
-  createCommandJudge,
-  createFactReader,
-  createScorer,
-} from "./system-one.ts";
+import { createDecisionsModel } from "./system-one.ts";
 import type { Ask, SharedQuestion } from "./system-one.ts";
 
 /** OpenAI serves Luna, its only decisions model, under one unversioned id. */
@@ -39,8 +27,9 @@ const instructionsSchema = z.string();
 const criterionSchema = z.string().optional();
 
 // A noul goes as a predicate whose instructions end with what each outcome means: Luna reads that
-// better than a choice between `true` and `false`, measured with both eval scripts. A score's
-// levels are labelled by their index, as System One numbers them.
+// better than a choice between `true` and `false`, measured with `scripts/eval-claims.ts` and
+// `scripts/eval-commands.ts`. A score's levels are labelled by their index, as System One numbers
+// them.
 function question(
   name: string,
   asked: SharedQuestion
@@ -116,7 +105,6 @@ function openAI(options: OpenAIOptions): Ask {
     project: null,
     webhookSecret: null,
     baseURL: options.baseURL,
-    // Failures reach the caller as errors.
     logLevel: "off",
     fetch: options.fetch,
   });
@@ -143,24 +131,6 @@ function openAI(options: OpenAIOptions): Ask {
   };
 }
 
-/** Judges strategies' code with OpenAI's decisions model, on the user's own key. */
-export const createOpenAICodeJudge = (options: OpenAIOptions): CodeJudge =>
-  createCodeJudge(openAI(options));
-
-/** Judges shell commands with OpenAI's decisions model, on the user's own key. */
-export const createOpenAICommandJudge = (
-  options: OpenAIOptions
-): CommandJudge => createCommandJudge(openAI(options));
-
-/** Scores texts with OpenAI's decisions model, on the user's own key. */
-export const createOpenAIScorer = (options: OpenAIOptions): SentimentScorer =>
-  createScorer(openAI(options));
-
-/** Reads claims against their quotes with OpenAI's decisions model, on the user's own key. */
-export const createOpenAIClaimAuditor = (
-  options: OpenAIOptions
-): ClaimAuditor => createClaimAuditor(openAI(options));
-
-/** Reads how a fact bears on a share price with OpenAI's decisions model, on the user's own key. */
-export const createOpenAIFactReader = (options: OpenAIOptions): FactReader =>
-  createFactReader(openAI(options));
+/** OpenAI's decisions model, on the user's own key. */
+export const createOpenAI = (options: OpenAIOptions) =>
+  createDecisionsModel(openAI(options));

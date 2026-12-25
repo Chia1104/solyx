@@ -2,11 +2,8 @@ import { expect, test } from "vite-plus/test";
 
 import { brokerId, brokerOfId, orderTag } from "../src/broker.ts";
 
-test("an order's tag is six letters and digits, the same for the same proposal", () => {
-  const tag = orderTag("4d0c1f5e-7a52-4c55-9d61-2f6a3e0b9c11");
-
-  expect(tag).toMatch(/^[0-9A-Z]{6}$/);
-  expect(orderTag("4d0c1f5e-7a52-4c55-9d61-2f6a3e0b9c11")).toBe(tag);
+test("an order's tag is worked out from its proposal's id, as the desk finds an order already sent by it", () => {
+  expect(orderTag("4d0c1f5e-7a52-4c55-9d61-2f6a3e0b9c11")).toBe("6NMYG3");
 });
 
 test("proposals made one after another take different tags", () => {

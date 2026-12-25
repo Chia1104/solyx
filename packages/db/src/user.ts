@@ -416,8 +416,8 @@ function backtestRunStore(db: NodeSQLiteDatabase) {
      * Keeps a run under `key`, its request as one string: a request run before keeps its id and
      * takes the new time and headline. Past `keep` runs, the oldest go, in the same transaction.
      */
-    record(key: string, run: BacktestRun, keep: number): BacktestRun {
-      return db.transaction((tx) => {
+    record(key: string, run: BacktestRun, keep: number) {
+      db.transaction((tx) => {
         tx.insert(backtestRuns)
           .values({ ...run, key })
           .onConflictDoUpdate({
@@ -437,14 +437,6 @@ function backtestRunStore(db: NodeSQLiteDatabase) {
         if (stale.length > 0) {
           tx.delete(backtestRuns).where(inArray(backtestRuns.id, stale)).run();
         }
-
-        const kept = tx
-          .select()
-          .from(backtestRuns)
-          .where(eq(backtestRuns.key, key))
-          .get();
-
-        return kept ? omit(kept, ["key"]) : run;
       });
     },
 

@@ -31,5 +31,3 @@ Fixes opened 2026-10-22 as independent PRs against develop, all merged since: #2
 
 **Why:** public issues would disclose unfixed vulns in a shipped app.
 **How to apply:** file security findings as draft advisories, not issues; out of scope still unscanned: renderer, website, other packages (Linear CHI-14). Plugin subagents fail with "synced for another account" when the user switches Claude accounts.
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-security-scan.md`, type `project`).

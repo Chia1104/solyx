@@ -38,7 +38,6 @@ function fakeStream(room = Infinity) {
   let closed = false;
 
   const stream: MarketDataStream = {
-    id: "fake",
     markets: [Market.TW],
     watchMinutes(symbol) {
       if (watched.size >= room) return undefined;
@@ -79,10 +78,6 @@ function setup() {
     usListings: vi.fn<MarketDataSources["usListings"]>(async () => [
       { symbol: "AAPL", name: "蘋果", englishName: "Apple Inc." },
     ]),
-    signInLongbridge: vi.fn<MarketDataSources["signInLongbridge"]>(),
-    cancelLongbridgeSignIn:
-      vi.fn<MarketDataSources["cancelLongbridgeSignIn"]>(),
-    signOutLongbridge: vi.fn<MarketDataSources["signOutLongbridge"]>(),
     fubonSession: vi.fn<MarketDataSources["fubonSession"]>(),
     onStreamChange(listener) {
       streamListeners.add(listener);

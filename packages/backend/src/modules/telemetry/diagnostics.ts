@@ -13,7 +13,7 @@ export type ReportError = (
   tags: Readonly<Record<string, string>>
 ) => void;
 
-/** Every failure the main process does not rethrow goes through these, never through `console`. */
+/** Every failure the backend does not rethrow goes through these, never through `console`. */
 export interface Diagnostics {
   /** A failure the app recovers from, such as a provider that did not answer: logged, never reported. */
   recovered(

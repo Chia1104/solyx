@@ -3,8 +3,9 @@ import * as z from "zod";
 
 import { Market } from "@solyx/core/market";
 import { NewsChannel, TimePrecision } from "@solyx/core/news";
-import type { NewsItem, NewsQuery, NewsSource } from "@solyx/core/news";
+import type { NewsQuery, NewsSource } from "@solyx/core/news";
 import type { Longbridge } from "@solyx/longbridge/client";
+import { readRows } from "@solyx/utils/rows";
 
 /** What each form a US company files says it is, as the SEC names it. */
 const FORMS = new Map([
@@ -64,7 +65,7 @@ export interface LongbridgeFilingsOptions {
   api: Pick<Longbridge, "read">;
 }
 
-function filingItem(filing: Filing, form: string): NewsItem {
+function filingItem(filing: Filing, form: string) {
   const url = filing.file_urls[0] ?? null;
 
   return {
@@ -90,26 +91,16 @@ export function createLongbridgeFilings({
   api,
 }: LongbridgeFilingsOptions): NewsSource {
   async function filings(symbol: string): Promise<Filing[]> {
+    const what = `the filings of ${symbol}`;
+
     const { items } = await api.read(
       "v1/quote/filings",
       { symbol: `${symbol}.US` },
       filingsSchema,
-      `the filings of ${symbol}`
+      what
     );
 
-    const read = items.flatMap((item) => {
-      const parsed = filingSchema.safeParse(item);
-
-      return parsed.success ? [parsed.data] : [];
-    });
-
-    if (items.length > 0 && read.length === 0) {
-      throw new Error(
-        `Longbridge: none of the ${items.length} filings of ${symbol} read as expected`
-      );
-    }
-
-    return read;
+    return readRows(items, filingSchema, "Longbridge", what);
   }
 
   return {
@@ -127,8 +118,8 @@ export function createLongbridgeFilings({
       });
 
       return orderBy(
-        listed.filter(({ published }) => published && published.at >= since),
-        [({ published }) => published?.at.getTime() ?? 0],
+        listed.filter(({ published }) => published.at >= since),
+        [({ published }) => published.at.getTime()],
         ["desc"]
       ).slice(0, limit);
     },

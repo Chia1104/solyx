@@ -69,7 +69,6 @@ export const agentRouter = agent.router({
   storeFailed: agent.storeFailed.handler(({ context }) =>
     context.agent.storeFailed()
   ),
-  restart: agent.restart.handler(({ context }) => context.restart()),
   // Deltas come many times a second, and one dropped would leave a reply short of its words, so
   // this stream keeps every event it has not sent yet.
   events: agent.events.handler(({ context, signal }) =>
