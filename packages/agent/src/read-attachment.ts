@@ -2,6 +2,8 @@ import { defineTool } from "@chia1104/motoko-core";
 import type { ToolDefinition } from "@chia1104/motoko-core";
 import * as z from "zod";
 
+import { normalizeSpace } from "@solyx/utils/text";
+
 import { ToolTier } from "./approval.ts";
 import { ATTACHMENT_PATH } from "./attachment.ts";
 import { AgentToolName } from "./wire.ts";
@@ -80,10 +82,9 @@ function searchText(path: string, text: string, words: string) {
     ...found.slice(0, FOUND).map((at) => {
       const page = pageAt(text, at);
 
-      const around = text
-        .slice(Math.max(0, at - BEFORE), at + needle.length + AFTER)
-        .replace(/\s+/g, " ")
-        .trim();
+      const around = normalizeSpace(
+        text.slice(Math.max(0, at - BEFORE), at + needle.length + AFTER)
+      );
 
       return `- start ${Math.max(0, at - LEAD)}${page === undefined ? "" : ` (page ${page})`}: …${around}…`;
     }),
