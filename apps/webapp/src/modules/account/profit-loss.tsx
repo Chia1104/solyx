@@ -188,6 +188,9 @@ function RealizedTotals() {
                     ? "–"
                     : format.percent.format(all.winRate)
                 }`,
+                ...(all.unreckoned > 0
+                  ? [t("review.unreckoned", { count: all.unreckoned })]
+                  : []),
               ].join(" · ")}
             />
           ))}
@@ -204,7 +207,8 @@ function RealizedLine({
   details,
 }: {
   currency: Currency;
-  realized: number;
+  /** `null` while none of the trips has been reckoned. */
+  realized: number | null;
   trips: readonly RoundTrip[];
   details: string;
 }) {
@@ -218,9 +222,11 @@ function RealizedLine({
         <span
           className={cn(
             "text-base font-semibold tabular-nums",
-            directionOf(direction, realized)?.text
+            realized !== null && directionOf(direction, realized)?.text
           )}>
-          {numberFormats(i18n.language).signedAmount.format(realized)}
+          {realized === null
+            ? "–"
+            : numberFormats(i18n.language).signedAmount.format(realized)}
         </span>
       </div>
       <p className="text-xs text-muted tabular-nums">{details}</p>

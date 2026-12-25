@@ -33,54 +33,61 @@ function RecordTable({ currency, all, stances }: CurrencyRecord) {
   ];
 
   return (
-    <Table variant="secondary">
-      <Table.ScrollContainer>
-        <Table.Content aria-label={t("review.table", { currency })}>
-          <Table.Header>
-            <Table.Column isRowHeader>
-              {t("review.stance", { currency })}
-            </Table.Column>
-            <Table.Column>{t("review.trips")}</Table.Column>
-            <Table.Column>{t("review.win-rate")}</Table.Column>
-            <Table.Column>{t("review.average-win")}</Table.Column>
-            <Table.Column>{t("review.average-loss")}</Table.Column>
-            <Table.Column>{t("review.payoff-ratio")}</Table.Column>
-            <Table.Column>{t("review.realized")}</Table.Column>
-          </Table.Header>
-          <Table.Body>
-            <Table.Collection items={rows}>
-              {({ id, label, record }) => (
-                <Table.Row id={id}>
-                  <Table.Cell>{label}</Table.Cell>
-                  <Table.Cell className="tabular-nums">
-                    {record.trips}
-                  </Table.Cell>
-                  <Table.Cell className="tabular-nums">
-                    {record.winRate === null
-                      ? "—"
-                      : format.percent.format(record.winRate)}
-                  </Table.Cell>
-                  <Table.Cell className="tabular-nums">
-                    {amount(record.averageWin)}
-                  </Table.Cell>
-                  <Table.Cell className="tabular-nums">
-                    {amount(record.averageLoss)}
-                  </Table.Cell>
-                  <Table.Cell className="tabular-nums">
-                    {record.payoffRatio === null
-                      ? "—"
-                      : format.indicator.format(record.payoffRatio)}
-                  </Table.Cell>
-                  <Table.Cell className="tabular-nums">
-                    {amount(record.realized)}
-                  </Table.Cell>
-                </Table.Row>
-              )}
-            </Table.Collection>
-          </Table.Body>
-        </Table.Content>
-      </Table.ScrollContainer>
-    </Table>
+    <div className="flex flex-col gap-2">
+      <Table variant="secondary">
+        <Table.ScrollContainer>
+          <Table.Content aria-label={t("review.table", { currency })}>
+            <Table.Header>
+              <Table.Column isRowHeader>
+                {t("review.stance", { currency })}
+              </Table.Column>
+              <Table.Column>{t("review.trips")}</Table.Column>
+              <Table.Column>{t("review.win-rate")}</Table.Column>
+              <Table.Column>{t("review.average-win")}</Table.Column>
+              <Table.Column>{t("review.average-loss")}</Table.Column>
+              <Table.Column>{t("review.payoff-ratio")}</Table.Column>
+              <Table.Column>{t("review.realized")}</Table.Column>
+            </Table.Header>
+            <Table.Body>
+              <Table.Collection items={rows}>
+                {({ id, label, record }) => (
+                  <Table.Row id={id}>
+                    <Table.Cell>{label}</Table.Cell>
+                    <Table.Cell className="tabular-nums">
+                      {record.trips}
+                    </Table.Cell>
+                    <Table.Cell className="tabular-nums">
+                      {record.winRate === null
+                        ? "—"
+                        : format.percent.format(record.winRate)}
+                    </Table.Cell>
+                    <Table.Cell className="tabular-nums">
+                      {amount(record.averageWin)}
+                    </Table.Cell>
+                    <Table.Cell className="tabular-nums">
+                      {amount(record.averageLoss)}
+                    </Table.Cell>
+                    <Table.Cell className="tabular-nums">
+                      {record.payoffRatio === null
+                        ? "—"
+                        : format.indicator.format(record.payoffRatio)}
+                    </Table.Cell>
+                    <Table.Cell className="tabular-nums">
+                      {amount(record.realized)}
+                    </Table.Cell>
+                  </Table.Row>
+                )}
+              </Table.Collection>
+            </Table.Body>
+          </Table.Content>
+        </Table.ScrollContainer>
+      </Table>
+      {all.unreckoned > 0 && (
+        <p className="text-xs text-muted">
+          {t("review.unreckoned", { count: all.unreckoned })}
+        </p>
+      )}
+    </div>
   );
 }
 

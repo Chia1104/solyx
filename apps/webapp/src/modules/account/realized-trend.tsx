@@ -18,8 +18,8 @@ const COLUMNS = 40;
 /**
  * What closed round trips have realized in one market's currency: the running total from zero by
  * when each closed, and under it the newest trips a column each, a gain above the line and a loss
- * below in their direction's colours, each named as it is pointed at. Nothing is drawn for fewer
- * than two trips.
+ * below in their direction's colours, each named as it is pointed at. A trip the broker has yet to
+ * reckon is left out, and nothing is drawn for fewer than two of the rest.
  */
 export function RealizedTrend({
   trips,
@@ -33,21 +33,25 @@ export function RealizedTrend({
   const { signedAmount } = numberFormats(i18n.language);
   const direction = useDirectionColors(market);
 
-  if (trips.length < 2) return null;
+  const closed = trips.flatMap(({ realized, ...trip }) =>
+    realized === null ? [] : { ...trip, realized }
+  );
+
+  if (closed.length < 2) return null;
 
   // The running total from zero, by when each trip closed.
   let total = 0;
-  const points = [{ time: trips[0].openedAt, value: total }];
+  const points = [{ time: closed[0].openedAt, value: total }];
 
-  for (const { closedAt, realized } of trips) {
+  for (const { closedAt, realized } of closed) {
     total += realized;
     points.push({ time: closedAt, value: total });
   }
 
-  const shown = trips.slice(-COLUMNS);
+  const shown = closed.slice(-COLUMNS);
   const largest = Math.max(...shown.map(({ realized }) => Math.abs(realized)));
 
-  const describe = (trip: RoundTrip) =>
+  const describe = (trip: (typeof closed)[number]) =>
     t("account.realized-trip", {
       date: exchangeDate(trip.instrument.market, new Date(trip.closedAt)),
       symbol: trip.instrument.symbol,
@@ -60,8 +64,8 @@ export function RealizedTrend({
       className="flex flex-col gap-1">
       <Sparkline
         points={points}
-        from={trips[0].openedAt}
-        to={trips[trips.length - 1].closedAt}
+        from={closed[0].openedAt}
+        to={closed[closed.length - 1].closedAt}
         baseline={0}
         color="var(--accent)"
         className="h-12 w-full"

@@ -151,7 +151,9 @@
     "average-win": "Avg. win",
     "average-loss": "Avg. loss",
     "payoff-ratio": "Payoff ratio",
-    "realized": "Realized"
+    "realized": "Realized",
+    "unreckoned_one": "{{count}} trip not counted: the broker has yet to report its gain",
+    "unreckoned_other": "{{count}} trips not counted: the broker has yet to report their gains"
   },
   "watchlist": {
     "title": "Watchlist",

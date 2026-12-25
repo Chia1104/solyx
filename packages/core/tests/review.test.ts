@@ -139,7 +139,31 @@ test("a position held before the fills began opens no trip until it is sold off,
   );
 });
 
-const trip = (realized: number, stance: ReportStance | null = null) =>
+test("a trip is unreckoned once the broker has yet to reckon any of its sales, whatever the others gained", () => {
+  const fills = [
+    fill("B-1", Side.Buy, 1000, 1),
+    fill("B-2", Side.Sell, 400, 2, 5_000),
+    fill("B-3", Side.Sell, 400, 3, null),
+    fill("B-4", Side.Sell, 200, 4, 5_000),
+    fill("B-5", Side.Buy, 1000, 5),
+    fill("B-6", Side.Sell, 1000, 6, null),
+    fill("B-7", Side.Buy, 1000, 7),
+    fill("B-8", Side.Sell, 1000, 8, 5_000),
+  ];
+
+  expect(
+    roundTrips(fills, [], []).map(({ closedAt, realized }) => [
+      closedAt,
+      realized,
+    ])
+  ).toEqual([
+    [4, null],
+    [6, null],
+    [8, 5_000],
+  ]);
+});
+
+const trip = (realized: number | null, stance: ReportStance | null = null) =>
   ({
     instrument: TSMC,
     openedAt: 0,
@@ -153,6 +177,7 @@ test("a record weighs the average win against the average loss", () => {
     tradeRecord([trip(30_000), trip(10_000), trip(-10_000), trip(0)])
   ).toEqual({
     trips: 4,
+    unreckoned: 0,
     wins: 2,
     losses: 1,
     winRate: 0.5,
@@ -164,7 +189,27 @@ test("a record weighs the average win against the average loss", () => {
   expect(tradeRecord([])).toMatchObject({
     winRate: null,
     payoffRatio: null,
-    realized: 0,
+    realized: null,
+  });
+});
+
+test("a record counts the trips not yet reckoned apart, and its figures leave them out", () => {
+  expect(tradeRecord([trip(20_000), trip(null), trip(-10_000)])).toEqual({
+    trips: 3,
+    unreckoned: 1,
+    wins: 1,
+    losses: 1,
+    winRate: 0.5,
+    averageWin: 20_000,
+    averageLoss: -10_000,
+    payoffRatio: 2,
+    realized: 10_000,
+  });
+  expect(tradeRecord([trip(null)])).toMatchObject({
+    trips: 1,
+    unreckoned: 1,
+    winRate: null,
+    realized: null,
   });
 });
 
