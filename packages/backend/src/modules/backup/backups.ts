@@ -98,8 +98,8 @@ export interface BackupsOptions {
   /** Called whenever what `status` answers changes. */
   onChange: () => void;
   /**
-   * Settles once the conversations from before the app ran on Motoko are in Motoko's file, the one a
-   * backup holds, so no backup goes without them.
+   * Resolves once the conversations from before the app ran on Motoko are in Motoko's file, the one a
+   * backup holds, and rejects where they could not be moved, so no backup goes without them.
    */
   conversion: Promise<void>;
   now?: () => number;

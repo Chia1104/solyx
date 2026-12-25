@@ -2,12 +2,14 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { noop } from "es-toolkit";
 import * as z from "zod";
 
 import { readOldConversations } from "@solyx/agent/conversion";
 import type { ImportedConversation } from "@solyx/agent/runtime";
 import type { ScheduleStore } from "@solyx/core/schedule";
 import { removeDatabase } from "@solyx/db/database-file";
+import { errorMessage } from "@solyx/utils/error";
 
 export interface ConversionOptions {
   /** The file the app kept its conversations in before it ran on Motoko. */
@@ -143,4 +145,38 @@ export async function convertConversations(
   await rm(options.progress, { force: true });
 
   return true;
+}
+
+/**
+ * Starts the conversion as the app opens. What needs it done, such as a new conversation, waits on
+ * the promise, which rejects where it failed: the instance has to stay empty for the next start to
+ * try again. A failure is reported once, whether or not anything waits.
+ */
+export function startConversion({
+  onConverted,
+  report,
+  ...options
+}: ConversionOptions & {
+  onConverted: () => void;
+  report: (error: Error) => void;
+}): Promise<void> {
+  const converted = convertConversations(options).then(
+    (found) => {
+      if (found) onConverted();
+    },
+    (cause) => {
+      const error = new Error(
+        `The conversations from before this version could not be carried over: ${errorMessage(cause)}. Start Solyx again to retry.`,
+        { cause }
+      );
+
+      report(error);
+
+      throw error;
+    }
+  );
+
+  converted.catch(noop);
+
+  return converted;
 }
