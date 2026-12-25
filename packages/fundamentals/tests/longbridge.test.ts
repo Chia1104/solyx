@@ -60,14 +60,11 @@ interface Answers {
   actions?: { items: object[] };
 }
 
-const RATE_LIMITED = "已達到 1S 區間調用上限，請 0.2 秒後重試";
-
-/** Answers each path with its data in Longbridge's envelope, the first `limited` requests with a 429, and records what was asked. */
-function fakeLongbridge(answers: Answers, { limited = 0 } = {}) {
+/** Answers each path with its data in Longbridge's envelope, and records what was asked. */
+function fakeLongbridge(answers: Answers) {
   const asked: {
     path: string;
     params: Record<string, string>;
-    headers: Headers;
   }[] = [];
 
   const byPath = new Map<string, Answers[keyof Answers]>([
@@ -83,15 +80,7 @@ function fakeLongbridge(answers: Answers, { limited = 0 } = {}) {
     asked.push({
       path: url.pathname,
       params: Object.fromEntries(url.searchParams),
-      headers: request.headers,
     });
-
-    if (asked.length <= limited) {
-      return Response.json(
-        { code: 429_001, message: RATE_LIMITED, data: null },
-        { status: 429, headers: { "retry-after": "0" } }
-      );
-    }
 
     const answer = byPath.get(url.pathname);
 
@@ -199,9 +188,6 @@ test("a quarter's statement is that quarter alone, dated by the release of its r
     kind: "IS",
     report: "qf",
   });
-  expect(reports?.headers.get("authorization")).toBe(`Bearer ${TOKEN}`);
-  expect(reports?.headers.get("x-dc-region")).toBe("ap");
-  expect(reports?.headers.get("accept-language")).toBe("zh-HK");
 });
 
 test("a quarter without a release within 45 days is dated by the 10-Q's deadline", async () => {
@@ -429,31 +415,6 @@ test("a refusal names Longbridge and its reason, and a listing of another market
     longbridge.getCashFlows({ market: Market.TW, symbol: "2330" }, "2026-01-01")
   ).rejects.toThrow("Longbridge has no fundamentals for TW");
   expect(asked).toHaveLength(1);
-});
-
-test("a request Longbridge refuses as too frequent is tried again, and one refused every time names its reason", async () => {
-  const cashFlows = report("CF", [
-    {
-      field: "NetOperateCashFlow",
-      values: [{ period: "Q3 2026", date: "2026-06-27", value: "1" }],
-    },
-  ]);
-
-  const briefly = fakeLongbridge({ reports: cashFlows }, { limited: 2 });
-
-  expect(
-    await briefly.longbridge.getCashFlows(APPLE, "2026-01-01")
-  ).toHaveLength(1);
-  expect(briefly.asked).toHaveLength(3);
-
-  const always = fakeLongbridge({ reports: cashFlows }, { limited: 99 });
-
-  await expect(
-    always.longbridge.getCashFlows(APPLE, "2026-01-01")
-  ).rejects.toThrow(
-    `Longbridge refused the statements of AAPL: ${RATE_LIMITED}`
-  );
-  expect(always.asked).toHaveLength(5);
 });
 
 test("a row that does not read is dropped, but an answer none of whose rows read fails", async () => {

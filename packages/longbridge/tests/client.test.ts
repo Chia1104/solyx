@@ -540,6 +540,32 @@ describe("the budget", () => {
     ]);
   });
 
+  test("a 429's Retry-After header sets the pause before its message does", async () => {
+    fakeClock();
+
+    let refusals = 1;
+
+    const { reads, rateLimited, longbridge } = setup(() => undefined, {
+      http: () =>
+        refusals-- > 0
+          ? Response.json(
+              { code: 429_002, message: "retry after: 0.5s", data: null },
+              { status: 429, headers: { "retry-after": "2" } }
+            )
+          : Response.json({ code: 0, message: "success", data: {} }),
+    });
+
+    const read = longbridge.read("/v1/read", {}, z.unknown(), "a read");
+
+    await until(() => rateLimited.length >= 1);
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(reads).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(1);
+    await read;
+    expect(reads).toHaveLength(2);
+  });
+
   test("reads Longbridge's pause from its Chinese message too", async () => {
     let refusals = 1;
 
