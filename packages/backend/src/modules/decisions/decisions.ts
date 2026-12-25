@@ -1,37 +1,20 @@
 import { DECISIONS_SECRETS } from "@solyx/api/settings";
 import type { DecisionsSettings } from "@solyx/api/settings";
-import type { FactReader } from "@solyx/core/forecast";
-import type { ClaimAuditor } from "@solyx/core/report";
-import type { SentimentScorer } from "@solyx/core/sentiment";
 import {
   CLOUDFLARE_BASE_URL,
   CLOUDFLARE_DEFAULT_MODEL,
-  createCloudflareClaimAuditor,
-  createCloudflareCodeJudge,
-  createCloudflareCommandJudge,
-  createCloudflareFactReader,
-  createCloudflareScorer,
+  createCloudflare,
 } from "@solyx/decisions/cloudflare";
-import type { CodeJudge } from "@solyx/decisions/code";
-import type { CommandJudge } from "@solyx/decisions/command";
 import {
   OPENAI_BASE_URL,
   OPENAI_DEFAULT_MODEL,
-  createOpenAIClaimAuditor,
-  createOpenAICodeJudge,
-  createOpenAICommandJudge,
-  createOpenAIFactReader,
-  createOpenAIScorer,
+  createOpenAI,
 } from "@solyx/decisions/openai";
 import { DecisionsProvider } from "@solyx/decisions/provider";
 import {
   TYPESAFE_BASE_URL,
   TYPESAFE_DEFAULT_MODEL,
-  createTypeSafeClaimAuditor,
-  createTypeSafeCodeJudge,
-  createTypeSafeCommandJudge,
-  createTypeSafeFactReader,
-  createTypeSafeScorer,
+  createTypeSafe,
 } from "@solyx/decisions/typesafe";
 
 import type { ConfigFile } from "../settings/config-file.ts";
@@ -109,17 +92,8 @@ export function createDecisions({ config, secrets }: DecisionsOptions) {
     };
   }
 
-  /** What the provider's model answers; `undefined` until the user saves what the provider needs. */
-  async function model(): Promise<
-    | {
-        scorer: SentimentScorer;
-        judge: CommandJudge;
-        code: CodeJudge;
-        auditor: ClaimAuditor;
-        reader: FactReader;
-      }
-    | undefined
-  > {
+  /** `undefined` until the user saves a key, and for Cloudflare an account. */
+  async function model() {
     const { provider, typesafe, cloudflare, openai } = read();
     const apiKey = await secrets.get(DECISIONS_SECRETS[provider]);
 
@@ -127,71 +101,27 @@ export function createDecisions({ config, secrets }: DecisionsOptions) {
 
     switch (provider) {
       case DecisionsProvider.TypeSafe:
-        return {
-          scorer: createTypeSafeScorer({ apiKey, ...typesafe }),
-          judge: createTypeSafeCommandJudge({ apiKey, ...typesafe }),
-          code: createTypeSafeCodeJudge({ apiKey, ...typesafe }),
-          auditor: createTypeSafeClaimAuditor({ apiKey, ...typesafe }),
-          reader: createTypeSafeFactReader({ apiKey, ...typesafe }),
-        };
+        return createTypeSafe({ apiKey, ...typesafe });
       case DecisionsProvider.Cloudflare: {
         const { accountId, ...endpoint } = cloudflare;
 
-        if (accountId === null) return undefined;
-
-        return {
-          scorer: createCloudflareScorer({ apiKey, accountId, ...endpoint }),
-          judge: createCloudflareCommandJudge({
-            apiKey,
-            accountId,
-            ...endpoint,
-          }),
-          code: createCloudflareCodeJudge({
-            apiKey,
-            accountId,
-            ...endpoint,
-          }),
-          auditor: createCloudflareClaimAuditor({
-            apiKey,
-            accountId,
-            ...endpoint,
-          }),
-          reader: createCloudflareFactReader({
-            apiKey,
-            accountId,
-            ...endpoint,
-          }),
-        };
+        return accountId === null
+          ? undefined
+          : createCloudflare({ apiKey, accountId, ...endpoint });
       }
 
       case DecisionsProvider.OpenAI:
-        return {
-          scorer: createOpenAIScorer({ apiKey, ...openai }),
-          judge: createOpenAICommandJudge({ apiKey, ...openai }),
-          code: createOpenAICodeJudge({ apiKey, ...openai }),
-          auditor: createOpenAIClaimAuditor({ apiKey, ...openai }),
-          reader: createOpenAIFactReader({ apiKey, ...openai }),
-        };
+        return createOpenAI({ apiKey, ...openai });
     }
   }
 
   return {
     settings,
-
-    /** `undefined` until the user saves a key, and for Cloudflare an account. */
     scorer: async () => (await model())?.scorer,
-
-    /** Judges the agent's shell commands; `undefined` until the user saves a key, and for Cloudflare an account. */
-    commandJudge: async () => (await model())?.judge,
-
-    /** Judges the code of the user's strategies; `undefined` until the user saves a key, and for Cloudflare an account. */
-    codeJudge: async () => (await model())?.code,
-
-    /** Reads the agent's claims against their quotes; `undefined` until the user saves a key, and for Cloudflare an account. */
-    claimAuditor: async () => (await model())?.auditor,
-
-    /** Reads how the facts a forecast rests on bear on the price; `undefined` until the user saves a key, and for Cloudflare an account. */
-    factReader: async () => (await model())?.reader,
+    commandJudge: async () => (await model())?.commandJudge,
+    codeJudge: async () => (await model())?.codeJudge,
+    claimAuditor: async () => (await model())?.claimAuditor,
+    factReader: async () => (await model())?.factReader,
   };
 }
 

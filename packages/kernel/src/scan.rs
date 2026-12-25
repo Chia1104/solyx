@@ -72,10 +72,7 @@ pub fn plateau(scores: &[Option<f64>], columns: usize) -> Option<KernelPlateau> 
         .enumerate()
         .filter(|(_, score)| score.is_some())
         .map(|(cell, _)| (cell, neighbourhood(cell)))
-        .fold(None, |best: Option<(usize, f64)>, (cell, mean)| match best {
-            Some((_, kept)) if kept >= mean => best,
-            _ => Some((cell, mean)),
-        })?;
+        .reduce(|kept, next| if kept.1 >= next.1 { kept } else { next })?;
 
     let (row, column) = (cell / columns, cell % columns);
 
