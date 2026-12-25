@@ -581,10 +581,7 @@ function CalendarNotes({
 }
 
 /**
- * The listings' coming filings and distributions, the dates their reports hold and their markets'
- * economic releases and closures, on an agenda that shows a week or a month of them soonest
- * first, with the listings and markets whose dates could not be read. The releases whose day has
- * come stay above it for a while, newest first, so the figures they brought are read at a glance.
+ * What is coming for the listings and their markets, on an agenda under the releases just out.
  * Each listing, each market's releases and closures and each market's figures are read apart, so
  * what came shows while a source slow to answer or out of its limit is still being read.
  */

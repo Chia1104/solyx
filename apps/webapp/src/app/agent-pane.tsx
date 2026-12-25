@@ -24,12 +24,7 @@ import { proposalsQuery } from "../modules/proposals/proposals-query.ts";
 // Each holds what it shows a gap inside the pane's rule and the window's edge.
 const PANEL = "min-h-0 flex-1 overflow-y-auto px-2 pt-0 pb-2";
 
-/**
- * The conversation with the agent and trading, as one row of tabs: the conversation with the
- * controls over which one, what waits on the user or the broker, the order panel, and what the
- * account holds and has made. A proposal the agent makes also shows in the conversation where it
- * was made.
- */
+/** The conversation with the agent and trading, as one row of tabs. */
 export function AgentPane() {
   const { t } = useTranslation();
   const selected = useAgentStore((state) => state.selected);

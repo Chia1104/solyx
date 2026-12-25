@@ -102,11 +102,6 @@ function ProviderTab({
   );
 }
 
-/**
- * The providers whose models conversations may pick, as a grid of tiles that each open below it
- * with how the provider is paid for (a key, or a subscription where the provider offers one),
- * then the model new conversations start on and how long it thinks.
- */
 type PickerSettings = ComponentProps<typeof AgentModelPicker>["settings"];
 
 /** The model that names conversations: one the user picks, or each conversation's own. */
@@ -146,6 +141,11 @@ function TitleModelRow({ settings }: { settings: PickerSettings }) {
   );
 }
 
+/**
+ * The providers whose models conversations may pick, as a grid of tiles that each open below it
+ * with how the provider is paid for (a key, or a subscription where the provider offers one),
+ * then the model new conversations start on and how long it thinks.
+ */
 export function AgentSettings() {
   const { t } = useTranslation();
   const providersLabelId = useId();

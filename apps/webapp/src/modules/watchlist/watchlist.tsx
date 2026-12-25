@@ -192,7 +192,7 @@ export function Watchlist({ market }: { market: Market | null }) {
 
   const remove = useMutation(orpc.watchlist.remove.mutationOptions());
 
-  // The row lands where it was dropped at once; the main process's order replaces it once saved,
+  // The row lands where it was dropped at once; the backend's order replaces it once saved,
   // and a move that failed pushes nothing, so the list is read again either way.
   const move = useMutation(
     orpc.watchlist.move.mutationOptions({

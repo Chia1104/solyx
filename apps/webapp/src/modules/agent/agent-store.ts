@@ -3,7 +3,6 @@ import { create } from "zustand";
 import type { AgentModelPick } from "@solyx/agent/providers";
 import { ApprovalMode } from "@solyx/agent/wire";
 
-/** The agent pane's tabs. */
 export const AgentTab = {
   /** The conversation with the agent and the controls over which one. */
   Chat: "chat",
@@ -32,7 +31,6 @@ interface AgentState {
    */
   selected: string | null | undefined;
   select: (id: string | null) => void;
-  /** The agent pane's tab on screen. */
   tab: AgentTab;
   showTab: (tab: AgentTab) => void;
   /** The listing the user chose not to send; a different listing on screen is attached again. */

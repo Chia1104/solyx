@@ -5,7 +5,7 @@ import type { SymbolRef } from "@solyx/core/market";
 import { client, forEachEvent, orpc } from "../../app/rpc.ts";
 
 /**
- * Never stale: the main process says when research changes, and as a market's regular session
+ * Never stale: the backend says when research changes, and as a market's regular session
  * closes, after which reading a listing's coverage settles the forecasts whose horizon ended.
  */
 export const researchCoverageQuery = (symbol: SymbolRef) =>

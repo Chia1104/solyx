@@ -82,7 +82,7 @@ const MOVING_AVERAGES = {
 // Older bars are asked for once this few are left to the left of the view.
 const NEAR_OLDEST_BARS = 20;
 
-/** Indicators compute only while enabled, each in its own component. */
+/** A listing's candles and volume with the indicators the user switched on. */
 export function PriceChart({
   candles,
   market,

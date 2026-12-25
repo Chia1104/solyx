@@ -176,11 +176,7 @@ function StartsChart({
   );
 }
 
-/**
- * Rolling windows' record: what keeps them from saying much, the share of starts that beat holding
- * and that gained, how their returns spread beside holding's, each start's return against holding
- * through it, and every window's own figures.
- */
+/** Rolling windows' record, each start against holding the listing through its window. */
 export function RollingReport({ rolling }: { rolling: Warned<RollingResult> }) {
   const { t, i18n } = useTranslation();
   const format = numberFormats(i18n.language);

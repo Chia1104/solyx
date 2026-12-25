@@ -8,7 +8,7 @@ import type { AgentSettings, MarketDataStatus } from "@solyx/api/settings";
 
 import { client, forEachEvent, orpc } from "../../app/rpc.ts";
 
-/** Which secrets are saved; their values never leave the main process. Never stale, as below. */
+/** Which secrets are saved; their values never reach a window. Never stale, as below. */
 export const secretsQuery = () =>
   orpc.settings.secrets.queryOptions({
     staleTime: Infinity,
@@ -51,7 +51,7 @@ export function isModelReady(settings: AgentSettings, model: AgentModelRef) {
   );
 }
 
-/** Never stale, since the main process pushes every change, hand edits to the config file included. */
+/** Never stale, since the backend pushes every change, hand edits to the config file included. */
 export const appearanceQuery = () =>
   orpc.settings.appearance.queryOptions({
     staleTime: Infinity,
@@ -168,7 +168,7 @@ export const codeExecutionQuery = () =>
     staleTime: 0,
   });
 
-/** Polled while a server is still connecting, since connecting happens in the main process. */
+/** Polled while a server is still connecting, since connecting happens in the backend. */
 export const mcpQuery = () =>
   orpc.settings.mcp.queryOptions({
     staleTime: 0,

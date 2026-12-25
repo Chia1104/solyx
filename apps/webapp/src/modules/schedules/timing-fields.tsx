@@ -37,7 +37,6 @@ const EVERY_DAY = "every-day";
 
 const twoDigits = (value: number) => String(value).padStart(2, "0");
 
-// Every day, or only the days one market trades.
 const KIND_ICON: Record<ScheduleKind, IconSvgElement> = {
   [ScheduleKind.Interval]: RepeatIcon,
   [ScheduleKind.FixedTime]: Clock01Icon,

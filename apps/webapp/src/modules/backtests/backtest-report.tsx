@@ -13,10 +13,7 @@ import {
 } from "./run-warnings.tsx";
 import { MetricsTable, Stretch, runStretches } from "./stretch-figures.tsx";
 
-/**
- * A run's record: the bars it read and where its out-of-sample stretch starts, what keeps it from
- * saying much, each stretch's figures against holding the listing, and what its trades cost.
- */
+/** A run's record, each stretch against holding the listing. */
 export function BacktestReport({
   setup,
   result,

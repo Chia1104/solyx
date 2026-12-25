@@ -14,7 +14,7 @@ const HEADLINE_COUNT = 8;
 
 /**
  * The listing's stories, gauge and daily stance over the symbol page's window. Never stale: the
- * main process says when what is stored about the listing changes.
+ * backend says when what is stored about the listing changes.
  */
 export const newsReadingQuery = (symbol: SymbolRef) =>
   orpc.news.reading.queryOptions({
@@ -26,7 +26,7 @@ export const newsReadingQuery = (symbol: SymbolRef) =>
 export const newsCoverageQuery = (symbol: SymbolRef) =>
   orpc.news.coverage.queryOptions({ input: symbol });
 
-/** Never stale: the main process says when what is stored about any listing changes. */
+/** Never stale: the backend says when what is stored about any listing changes. */
 export const newsHeadlinesQuery = (symbols: SymbolRef[]) =>
   orpc.news.headlines.queryOptions({
     input: {
@@ -38,7 +38,7 @@ export const newsHeadlinesQuery = (symbols: SymbolRef[]) =>
   });
 
 /**
- * Refetches a listing's news whenever the main process collects or scores some, and every
+ * Refetches a listing's news whenever the backend collects or scores some, and every
  * listing's coverage and the headlines, since sources are shared and headlines span listings.
  */
 export function followNewsChanges(queryClient: QueryClient) {

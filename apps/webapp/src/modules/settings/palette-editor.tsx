@@ -58,7 +58,7 @@ const GROUP_TOKENS: Record<TokenGroup, PaletteToken[]> = {
   [TokenGroup.Accent]: [PaletteToken.Accent, PaletteToken.AccentForeground],
 };
 
-// Lower case, as the main process saves it, so a preview and its save read the same.
+// Lower case, as the backend saves it, so a preview and its save read the same.
 const hex = (color: Color) => color.toString("hex").toLowerCase();
 
 /** The palette's paper, ink, accent and price pair, drawn as a small panel. */

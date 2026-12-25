@@ -214,10 +214,9 @@ function PickedCell({
 }
 
 /**
- * A scan's grid as a heat map of each cell's in-sample Sharpe ratio, its plateau outlined, and the
- * cell picked shown in full. Out-of-sample figures stay hidden until asked for, and then only the
- * picked cell's, so the grid is read to pick on the in-sample stretch alone; a cell may then be run
- * on its own, which shows its record whole.
+ * A scan's grid as a heat map of each cell's in-sample Sharpe ratio, and the cell picked. Its
+ * out-of-sample figures stay hidden until asked for, and the others' are never shown, so the pick
+ * is made on the in-sample stretch alone.
  */
 export function ScanReport({
   setup,

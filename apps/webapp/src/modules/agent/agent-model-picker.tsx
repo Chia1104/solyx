@@ -235,10 +235,8 @@ function TriggerLabel({
 }
 
 /**
- * A model to run on: a rail of the providers switched on, their models to search through, and how
- * long the chosen one thinks. The first row follows the default model in Settings, which is what
- * a conversation runs on until the user picks its own. A model whose provider has no key or
- * sign-in cannot be picked, and one already picked is marked on the trigger.
+ * A model to run on and how long it thinks. The first row follows the default model in Settings,
+ * or what `fallback` names, and a model whose provider has no key or sign-in cannot be picked.
  */
 export function AgentModelPicker({
   settings,

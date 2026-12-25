@@ -37,10 +37,8 @@ export function toggleAtOnce(toggle: () => void) {
 }
 
 /**
- * ⌘B and ⌘I show or hide the side panes, but for one held open, and ⌘K jumps to symbol search,
- * with Ctrl off macOS. A keyboard toggle is instant, since a shortcut is for getting somewhere
- * fast; the pane toggles slide the panes. The back shortcuts and the mouse's back button
- * go back a page.
+ * The workspace's shortcuts and the mouse's back button. A pane toggled by keyboard shows or hides
+ * at once, since a shortcut is for getting somewhere fast.
  */
 export function useWorkspaceHotkeys(openSearch: () => void) {
   const toggle = useLayoutStore((state) => state.toggle);

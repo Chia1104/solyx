@@ -12,7 +12,6 @@ export function LanguageSelect() {
   const { t } = useTranslation();
   const { data } = useSuspenseQuery(appearanceQuery());
 
-  // The main process pushes the saved appearance, which the query takes.
   const save = useMutation(orpc.settings.setLanguage.mutationOptions());
 
   return (

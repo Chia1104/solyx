@@ -21,11 +21,7 @@ import { MetricsTable, Stretch } from "./stretch-figures.tsx";
 /** Below it, the picks did far worse after their training than in it. */
 const FITTED_LINE = 0.5;
 
-/**
- * A walk forward's record: what keeps it from saying much, its tests run as one against holding
- * the listing, how much of its training's Sharpe ratio it kept, and each window's training, test
- * and pick on one time line.
- */
+/** A walk forward's record, its tests run as one against holding the listing. */
 export function WalkReport({
   setup,
   walk,

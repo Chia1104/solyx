@@ -66,8 +66,8 @@ function applyPalettes(appearance: Appearance) {
 
 /**
  * Mirrors the appearance Electron forwards, which is the theme chosen in settings or else the
- * computer's, and the palettes and price colours the main process pushes. Resolves once the
- * saved palettes apply, so the first render already shows them.
+ * computer's, and the palettes and price colours the backend pushes. Resolves once the saved
+ * palettes apply, so the first render already shows them.
  */
 export async function followAppearance() {
   // Adopted sheets cascade after every sheet in the document, so the palette overrides HeroUI's

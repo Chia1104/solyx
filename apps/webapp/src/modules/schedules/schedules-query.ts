@@ -2,11 +2,11 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { client, forEachEvent, orpc } from "../../app/rpc.ts";
 
-/** Never stale: the main process says when a task changes or runs, and the agent when a run ends. */
+/** Never stale: the backend says when a task changes or runs, and the agent when a run ends. */
 export const schedulesQuery = () =>
   orpc.schedules.list.queryOptions({ staleTime: Infinity });
 
-/** Never stale: the main process says when a plan changes, and news and themes when something is collected. */
+/** Never stale: the backend says when a plan changes, and news and themes when something is collected. */
 export const collectionsQuery = () =>
   orpc.schedules.collections.queryOptions({ staleTime: Infinity });
 

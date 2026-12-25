@@ -51,7 +51,7 @@ const SIDES: Record<Sides, Side[]> = {
 
 const DEFAULT_DAYS = 7;
 
-/** Rebuilt per language so field errors come out localized; the main process checks the draft again. */
+/** Rebuilt per language so field errors come out localized; the backend checks the draft again. */
 function useMandateFormSchema() {
   const { t } = useTranslation();
 

@@ -9,7 +9,7 @@ import { SignInCode } from "./sign-in-code.tsx";
 
 /**
  * An account signed in through the browser, which comes back to this computer on its own. The
- * main process keeps and refreshes what the sign-in grants, and never shows it.
+ * backend keeps and refreshes what the sign-in grants, and never shows it.
  */
 export function SignInRow({
   label,

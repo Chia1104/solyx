@@ -6,7 +6,7 @@ import { client, forEachEvent, orpc } from "../../app/rpc.ts";
 export const marketSessionsQuery = () =>
   orpc.market.sessions.queryOptions({ staleTime: Infinity });
 
-/** Loads bars, names and the sources' state again whenever the main process says the sources changed. */
+/** Loads bars, names and the sources' state again whenever the backend says the sources changed. */
 export function followMarketDataChanges(queryClient: QueryClient) {
   void forEachEvent(client.market.sourceChanges(), () => {
     void queryClient.invalidateQueries({ queryKey: orpc.market.key() });
