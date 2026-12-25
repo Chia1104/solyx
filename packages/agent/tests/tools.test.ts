@@ -504,6 +504,9 @@ test("the account tells how its closed round trips went by the stance they were 
     fill("B-2", Side.Sell, 2, 20_000),
     fill("B-3", Side.Buy, 3, null),
     fill("B-4", Side.Sell, 4, -10_000),
+    // The broker has yet to reckon this sale.
+    fill("B-5", Side.Buy, 5, null),
+    fill("B-6", Side.Sell, 6, null),
   ]);
 
   desk.list.mockReturnValue([
@@ -535,10 +538,12 @@ test("the account tells how its closed round trips went by the stance they were 
   const { text } = await run(AgentToolName.GetAccount, {});
 
   expect(text).toContain(
-    "- TWD all: 2 trips, 1 won (50.0%), average win +20000, average loss -10000, payoff ratio 2, realized +10000"
+    "- TWD all: 3 trips, 1 of them left out of the rest since the broker has yet to reckon their sales, 1 won (50.0%), average win +20000, average loss -10000, payoff ratio 2, realized +10000"
   );
   expect(text).toContain("- TWD bullish: 1 trips, 1 won (100.0%)");
-  expect(text).toContain("- TWD no report: 1 trips, 0 won (0.0%)");
+  expect(text).toContain(
+    "- TWD no report: 2 trips, 1 of them left out of the rest since the broker has yet to reckon their sales, 0 won (0.0%)"
+  );
   expect(text).toContain("working orders:\nnone");
   expect(desk.fills).toHaveBeenCalledWith(0);
 });

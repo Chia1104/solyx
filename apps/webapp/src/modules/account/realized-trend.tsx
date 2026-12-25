@@ -18,8 +18,8 @@ const COLUMNS = 40;
 /**
  * What closed round trips have realized in one market's currency: the running total from zero by
  * when each closed, and under it the newest trips a column each, a gain above the line and a loss
- * below in their direction's colours, each named as it is pointed at. Nothing is drawn for fewer
- * than two trips.
+ * below in their direction's colours, each named as it is pointed at. A trip the broker has yet to
+ * reckon is left out, and nothing is drawn for fewer than two of the rest.
  */
 export function RealizedTrend({
   trips,
@@ -32,9 +32,13 @@ export function RealizedTrend({
   const { signedAmount } = numberFormats(i18n.language);
   const direction = useDirectionColors(market);
 
-  if (trips.length < 2) return null;
+  const closed = trips
+    .flatMap(({ realized, ...trip }) =>
+      realized === null ? [] : { ...trip, realized }
+    )
+    .toSorted((a, b) => a.closedAt - b.closedAt);
 
-  const closed = trips.toSorted((a, b) => a.closedAt - b.closedAt);
+  if (closed.length < 2) return null;
 
   // The running total from zero, by when each trip closed.
   const points = [{ time: closed[0].openedAt, value: 0 }];
@@ -49,7 +53,7 @@ export function RealizedTrend({
   const shown = closed.slice(-COLUMNS);
   const largest = Math.max(...shown.map(({ realized }) => Math.abs(realized)));
 
-  const describe = (trip: RoundTrip) =>
+  const describe = (trip: (typeof closed)[number]) =>
     t("account.realized-trip", {
       date: exchangeDate(trip.instrument.market, new Date(trip.closedAt)),
       symbol: trip.instrument.symbol,

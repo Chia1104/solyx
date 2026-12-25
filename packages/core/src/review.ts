@@ -1,4 +1,4 @@
-import { meanBy, sumBy } from "es-toolkit";
+import { mean, sum } from "es-toolkit";
 
 import { Currency, currencyOf, symbolKey } from "./market.ts";
 import type { SymbolRef } from "./market.ts";
@@ -14,11 +14,18 @@ export interface RoundTrip {
   openedAt: number;
   /** UTC milliseconds of the sale that closed it. */
   closedAt: number;
-  /** What its sales gained in all over the average cost, before fees and tax, in the market's currency. */
-  realized: number;
+  /**
+   * What its sales gained in all over the average cost, before fees and tax, in the market's
+   * currency; `null` while the broker has yet to reckon one of them.
+   */
+  realized: number | null;
   /** The stance of the report its first buy was proposed under; `null` where none was in force. */
   stance: ReportStance | null;
 }
+
+/** Two sales' gains in all; `null` where either is not reckoned. */
+const together = (one: number | null, other: number | null) =>
+  one === null || other === null ? null : one + other;
 
 /**
  * The round trips the fills close, oldest first, each opened under the research its first buy's
@@ -63,10 +70,10 @@ export function roundTrips(
   const closed: RoundTrip[] = [];
 
   for (const fill of fills.toSorted((a, b) => a.filledAt - b.filledAt)) {
-    const position = positions.get(symbolKey(fill.instrument)) ?? {
-      held: 0,
-      trip: null,
-    };
+    const position = positions.get(symbolKey(fill.instrument));
+
+    // Every fill's listing was given one above, so this only narrows the type.
+    if (!position) continue;
 
     if (fill.side === Side.Buy) {
       if (position.held === 0) {
@@ -83,7 +90,12 @@ export function roundTrips(
     } else {
       position.held -= fill.quantity;
 
-      if (position.trip) position.trip.realized += fill.realized ?? 0;
+      if (position.trip) {
+        position.trip.realized = together(
+          position.trip.realized,
+          fill.realized
+        );
+      }
 
       if (position.held <= 0) {
         if (position.trip) {
@@ -94,19 +106,22 @@ export function roundTrips(
         position.trip = null;
       }
     }
-
-    positions.set(symbolKey(fill.instrument), position);
   }
 
   return closed;
 }
 
-/** How a set of round trips went: how many gained, and what the average gain was against the average loss. */
+/**
+ * How a set of round trips went: how many gained, and what the average gain was against the average
+ * loss. Every figure but `trips` leaves out those the broker has yet to reckon.
+ */
 export interface TradeRecord {
   trips: number;
+  /** The trips the broker has yet to reckon. */
+  unreckoned: number;
   wins: number;
   losses: number;
-  /** `null` with no trips. */
+  /** `null` with no trip reckoned. */
   winRate: number | null;
   /** `null` with no wins. */
   averageWin: number | null;
@@ -114,29 +129,30 @@ export interface TradeRecord {
   averageLoss: number | null;
   /** The average win over the size of the average loss; `null` without both. */
   payoffRatio: number | null;
-  realized: number;
+  /** `null` with no trip reckoned. */
+  realized: number | null;
 }
 
 export function tradeRecord(trips: readonly RoundTrip[]): TradeRecord {
-  const wins = trips.filter(({ realized }) => realized > 0);
-  const losses = trips.filter(({ realized }) => realized < 0);
-  const averageWin = wins.length > 0 ? meanBy(wins, (t) => t.realized) : null;
-
-  const averageLoss =
-    losses.length > 0 ? meanBy(losses, (t) => t.realized) : null;
+  const gains = trips.flatMap(({ realized }) => realized ?? []);
+  const wins = gains.filter((gain) => gain > 0);
+  const losses = gains.filter((gain) => gain < 0);
+  const averageWin = wins.length > 0 ? mean(wins) : null;
+  const averageLoss = losses.length > 0 ? mean(losses) : null;
 
   return {
     trips: trips.length,
+    unreckoned: trips.length - gains.length,
     wins: wins.length,
     losses: losses.length,
-    winRate: trips.length > 0 ? wins.length / trips.length : null,
+    winRate: gains.length > 0 ? wins.length / gains.length : null,
     averageWin,
     averageLoss,
     payoffRatio:
       averageWin !== null && averageLoss !== null
         ? averageWin / -averageLoss
         : null,
-    realized: sumBy(trips, (t) => t.realized),
+    realized: gains.length > 0 ? sum(gains) : null,
   };
 }
 

@@ -613,6 +613,7 @@ function basisText(market: Market, { report, forecast }: ProposalBasis) {
 /** How a set of round trips went, in one line. */
 function recordText({
   trips,
+  unreckoned,
   wins,
   winRate,
   averageWin,
@@ -620,7 +621,15 @@ function recordText({
   payoffRatio,
   realized,
 }: TradeRecord) {
-  return `${trips} trips, ${wins} won (${percent(winRate)}), average win ${averageWin === null ? "n/a" : signedFigure(averageWin)}, average loss ${averageLoss === null ? "n/a" : signedFigure(averageLoss)}, payoff ratio ${figure(payoffRatio)}, realized ${signedFigure(realized)}`;
+  const gain = (value: number | null) =>
+    value === null ? "n/a" : signedFigure(value);
+
+  const leftOut =
+    unreckoned === 0
+      ? ""
+      : `, ${unreckoned} of them left out of the rest since the broker has yet to reckon their sales`;
+
+  return `${trips} trips${leftOut}, ${wins} won (${percent(winRate)}), average win ${gain(averageWin)}, average loss ${gain(averageLoss)}, payoff ratio ${figure(payoffRatio)}, realized ${gain(realized)}`;
 }
 
 function describeBrokerOrder({

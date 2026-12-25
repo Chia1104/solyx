@@ -151,7 +151,9 @@
     "average-win": "平均獲利",
     "average-loss": "平均虧損",
     "payoff-ratio": "賺賠比",
-    "realized": "已實現"
+    "realized": "已實現",
+    "unreckoned_one": "{{count}} 筆未計入，券商尚未結算損益",
+    "unreckoned_other": "{{count}} 筆未計入，券商尚未結算損益"
   },
   "watchlist": {
     "title": "自選",
