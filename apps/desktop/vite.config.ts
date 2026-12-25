@@ -38,7 +38,7 @@ const restartElectron = debounce(() => {
   electron = spawn(electronBinary, ["."], { stdio: "inherit", env });
 }, 200);
 
-// The agent's scripts run in QuickJS, whose wasm ships beside the main bundle.
+// The agent's scripts run in QuickJS, whose wasm ships beside the backend's bundle.
 const quickjsWasm = createRequire(
   import.meta.resolve("@earendil-works/pi-codemode")
 ).resolve("quickjs-wasi/quickjs.wasm");
@@ -79,13 +79,13 @@ export default defineConfig({
   // stalls packaging on Windows.
   run: {
     tasks: {
-      // The package workflow's Sentry DSN is written into the main bundle, so it reaches the task.
       // The kernel's build ships beside the backend's bundle, so it is built first.
       dev: {
         command: "node scripts/dev.mjs",
         dependsOn: ["@solyx/kernel#build"],
         cache: false,
       },
+      // The package workflow's Sentry DSN is written into the main bundle, so it reaches the task.
       build: {
         command: "vp pack",
         dependsOn: ["@solyx/webapp#build", "@solyx/kernel#build"],
@@ -147,9 +147,7 @@ export default defineConfig({
       },
       outDir: "dist/utility",
       format: "esm",
-      // drizzle's migrator reads SQL files, the agent's scripts QuickJS's wasm, the images' worker
-      // Photon's, the PDFs' worker pdf.js's CMaps and the kernel's process its native build at
-      // runtime, so they ship beside the bundles.
+      // drizzle's migrator reads SQL files at runtime, so they ship beside the backend's bundle.
       copy: [
         { from: "../../packages/db/migrations", to: "dist/utility" },
         { from: quickjsWasm, to: "dist/utility" },

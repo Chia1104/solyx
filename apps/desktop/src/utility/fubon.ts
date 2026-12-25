@@ -64,7 +64,7 @@ const handler = new RPCHandler(
   { clientInterceptors: [keepMessages] }
 );
 
-// The main process hands over one end of a channel as the process starts and calls through it.
+// The main process hands over one end of a channel as the process starts, and the backend calls through it.
 process.parentPort.once("message", ({ ports: [port] }) => {
   handler.upgrade(port);
   port.start();
