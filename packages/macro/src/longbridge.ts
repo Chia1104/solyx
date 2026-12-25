@@ -219,8 +219,6 @@ function periodOf(observed: string, released: Date, cycle: Cycle): string {
 export interface LongbridgeMacroOptions {
   /** The sign-in's HTTP API, which rejects while signed out. */
   api: Pick<Longbridge, "read">;
-  /** @default Date.now */
-  now?: () => number;
 }
 
 /**
@@ -230,7 +228,6 @@ export interface LongbridgeMacroOptions {
  */
 export function createLongbridgeMacro({
   api,
-  now = Date.now,
 }: LongbridgeMacroOptions): MacroCalendarProvider & MacroFiguresProvider {
   /** A series' newest points, oldest first. */
   async function points({ code, name, cycle }: Followed): Promise<Point[]> {
@@ -274,7 +271,7 @@ export function createLongbridgeMacro({
 
   /** Every followed series' newest points, each beside the series it is of, read once for the schedule and the figures alike. */
   function everyPoint() {
-    const at = now();
+    const at = Date.now();
 
     if (shared && at - shared.at < SHARED_MS) return shared.read;
 
@@ -317,23 +314,17 @@ export function createLongbridgeMacro({
           released.filter(({ date }) => date >= since),
           ({ followed, date }) => `${followed.indicator}:${date}`
         )
-      ).flatMap(([headline]): MacroRelease[] =>
-        headline
-          ? [
-              {
-                market: Market.US,
-                indicator: headline.followed.indicator,
-                date: headline.date,
-                time: exchangeTime(Market.US, headline.point.released).slice(
-                  "YYYY-MM-DD ".length
-                ),
-                timing: EventTiming.Set,
-                period: headline.point.period,
-                page: null,
-              },
-            ]
-          : []
-      );
+      ).map(([headline]): MacroRelease => ({
+        market: Market.US,
+        indicator: headline.followed.indicator,
+        date: headline.date,
+        time: exchangeTime(Market.US, headline.point.released).slice(
+          "YYYY-MM-DD ".length
+        ),
+        timing: EventTiming.Set,
+        period: headline.point.period,
+        page: null,
+      }));
 
       return sortBy(releases, [({ date }) => date, ({ time }) => time]);
     },
