@@ -13,8 +13,7 @@ export interface AgentStore {
 
 /**
  * The agent's conversations, in one file Motoko keeps in pi-durable's schema, migrated as it
- * opens. Motoko erases a deleted conversation on the file's own connection, with SQLite's
- * `secure_delete` on, so what it held is overwritten rather than left in free pages.
+ * opens.
  */
 export function openAgentStore(path: string): AgentStore {
   return {

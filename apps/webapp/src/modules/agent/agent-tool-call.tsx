@@ -106,10 +106,7 @@ const argumentsSchema = z.object({
   path: z.string().optional(),
 });
 
-/**
- * What a call was about: a listing and its interval, an order's or a forecast's listing, a
- * playbook, a search, a page, a memory, a setting or a file a message carried.
- */
+/** What a call was about, by the first argument that names it. */
 export function Subject({ tool }: { tool: Pick<ToolItem, "args"> }) {
   const { t } = useTranslation();
   const args = argumentsSchema.safeParse(tool.args).data;
@@ -291,9 +288,7 @@ interface ApprovalRequest {
 
 /**
  * What a call that waits for the user is about to do: a sentence saying so, and what it sends as
- * the user would read it. A shell command is shown whole, as the user would type it, a page by its
- * address, a setting with the value it would take and a memory as the agent wrote it; a call whose
- * arguments do not parse shows them as sent.
+ * the user would read it. Arguments that do not parse are shown as sent.
  */
 function useApprovalRequest(tool: CallRequest): ApprovalRequest {
   const { t } = useTranslation();

@@ -102,10 +102,8 @@ function memoryBlock(memory: Memory) {
 }
 
 /**
- * What the agent keeps across conversations: the list of memories in the prompt, `recall` to read
- * and search them, `remember`, whose calls wait for the user unless every call runs unasked or the
- * call saves a new note in a conversation set to auto, and `forget`, whose calls wait unless every
- * call runs unasked.
+ * What the agent keeps across conversations: the list of memories in the prompt, and the tools that
+ * read, write and forget them.
  */
 export function createMemory(options: MemoryOptions) {
   const { store } = options;
