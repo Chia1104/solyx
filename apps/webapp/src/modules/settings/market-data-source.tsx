@@ -4,9 +4,8 @@ import { useTranslation } from "react-i18next";
 
 import { taiwanMarketDataSourceSchema } from "@solyx/api/settings";
 import type { TaiwanMarketDataSource } from "@solyx/api/settings";
-import { Market } from "@solyx/core/market";
 
-import { client } from "../../app/rpc.ts";
+import { orpc } from "../../app/rpc.ts";
 import { ErrorAlert } from "../../components/error-alert.tsx";
 
 /** Where Taiwan charts come from; charts switch as soon as another source is picked. */
@@ -19,10 +18,7 @@ export function MarketDataSourceSelect({
 }) {
   const { t } = useTranslation();
 
-  const save = useMutation({
-    mutationFn: (next: TaiwanMarketDataSource) =>
-      client.settings.setMarketDataSource({ market: Market.TW, source: next }),
-  });
+  const save = useMutation(orpc.settings.setMarketDataSource.mutationOptions());
 
   return (
     <div className="flex flex-col gap-3">
