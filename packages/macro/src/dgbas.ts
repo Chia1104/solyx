@@ -1,5 +1,5 @@
 import { uniq } from "es-toolkit";
-import ky, { isHTTPError } from "ky";
+import ky from "ky";
 import * as z from "zod";
 
 import { MacroFigure, MacroIndicator, MacroUnit } from "@solyx/core/macro";
@@ -9,6 +9,7 @@ import type {
   MacroSeries,
 } from "@solyx/core/macro";
 import { Market, exchangeDate } from "@solyx/core/market";
+import { failuresOf } from "@solyx/utils/http";
 
 const DGBAS_URL = "https://nstatdb.dgbas.gov.tw/dgbasAll/";
 
@@ -215,17 +216,7 @@ export function createDgbas(options: DgbasOptions = {}): MacroFiguresProvider {
     fetch: options.fetch,
     timeout: TIMEOUT_MS,
     retry: { limit: RETRIES, retryOnTimeout: true },
-    hooks: {
-      beforeError: [
-        ({ error }) => {
-          error.message = isHTTPError(error)
-            ? `DGBAS answered ${error.response.status}`
-            : `DGBAS: ${error.message}`;
-
-          return error;
-        },
-      ],
-    },
+    hooks: failuresOf("DGBAS"),
   });
 
   /** A table's followed figures from `since` through the month it is now. */

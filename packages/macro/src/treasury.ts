@@ -4,6 +4,7 @@ import * as z from "zod";
 
 import { TreasuryTenor } from "@solyx/core/yields";
 import type { YieldCurve, YieldCurveProvider } from "@solyx/core/yields";
+import { failuresOf } from "@solyx/utils/http";
 
 const TREASURY_URL =
   "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/";
@@ -58,17 +59,7 @@ export function createTreasury(
   const api = ky.create({
     baseUrl: TREASURY_URL,
     fetch: options.fetch,
-    hooks: {
-      beforeError: [
-        ({ error }) => {
-          error.message = isHTTPError(error)
-            ? `The Treasury answered ${error.response.status}`
-            : `The Treasury: ${error.message}`;
-
-          return error;
-        },
-      ],
-    },
+    hooks: failuresOf("The Treasury"),
   });
 
   /** A year's curves by the names the file's first line gives its columns. */

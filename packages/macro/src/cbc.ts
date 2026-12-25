@@ -1,11 +1,12 @@
 import { maxBy } from "es-toolkit";
-import ky, { isHTTPError } from "ky";
+import ky from "ky";
 import * as z from "zod";
 
 import type {
   ExchangeRate,
   ExchangeRateProvider,
 } from "@solyx/core/exchange-rate";
+import { failuresOf } from "@solyx/utils/http";
 
 const CBC_URL = "https://cpx.cbc.gov.tw/api/OpenData/";
 
@@ -28,17 +29,7 @@ export function createCbc(options: CbcOptions = {}): ExchangeRateProvider {
   const api = ky.create({
     baseUrl: CBC_URL,
     fetch: options.fetch,
-    hooks: {
-      beforeError: [
-        ({ error }) => {
-          error.message = isHTTPError(error)
-            ? `The central bank answered ${error.response.status}`
-            : `The central bank: ${error.message}`;
-
-          return error;
-        },
-      ],
-    },
+    hooks: failuresOf("The central bank"),
   });
 
   return {

@@ -119,14 +119,14 @@ test("a refusal names the server and the reason it gives", async () => {
   await expect(
     bucket({ secretAccessKey: "another secret" }).put("a/1", source)
   ).rejects.toThrow(
-    `${server.host} answered 403 SignatureDoesNotMatch: The request signature we calculated does not match the signature you provided.`
+    `${server.host} answered 403: SignatureDoesNotMatch: The request signature we calculated does not match the signature you provided.`
   );
   await expect(bucket({ bucket: "elsewhere" }).list("a/")).rejects.toThrow(
-    `${server.host} answered 404 NoSuchBucket: The specified bucket does not exist`
+    `${server.host} answered 404: NoSuchBucket: The specified bucket does not exist`
   );
   await expect(
     bucket().get("a/missing", join(directory, "copy"))
-  ).rejects.toThrow(`${server.host} answered 404 NoSuchKey`);
+  ).rejects.toThrow(`${server.host} answered 404: NoSuchKey`);
   await expect(stat(join(directory, "copy"))).rejects.toThrow("ENOENT");
 });
 

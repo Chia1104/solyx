@@ -5,10 +5,11 @@ import { pipeline } from "node:stream/promises";
 
 import { trimEnd } from "es-toolkit";
 import { XMLParser } from "fast-xml-parser";
-import ky, { isHTTPError } from "ky";
+import ky from "ky";
 import * as z from "zod";
 
 import { HOUR_MS } from "@solyx/utils/date";
+import { failuresOf } from "@solyx/utils/http";
 
 import { awsEncode, sha256Hex, signRequest } from "./sigv4.ts";
 
@@ -114,23 +115,7 @@ export function createBucket(options: BucketOptions) {
 
   const http = ky.create({
     fetch: options.fetch,
-    hooks: {
-      beforeError: [
-        ({ error }) => {
-          if (!isHTTPError(error)) {
-            error.message = `${endpoint.host}: ${error.message}`;
-
-            return error;
-          }
-
-          const reason = failureSchema.safeParse(error.data).data;
-
-          error.message = `${endpoint.host} answered ${error.response.status}${reason ? ` ${reason}` : ""}`;
-
-          return error;
-        },
-      ],
-    },
+    hooks: failuresOf(endpoint.host, failureSchema),
   });
 
   function objectUrl(key: string) {

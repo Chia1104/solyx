@@ -1,5 +1,5 @@
 import { mapKeys, orderBy, sortBy } from "es-toolkit";
-import ky, { isHTTPError } from "ky";
+import ky from "ky";
 import type { KyInstance } from "ky";
 import * as z from "zod";
 
@@ -23,6 +23,7 @@ import type { SessionClose } from "@solyx/core/sectors";
 import { weekdays } from "@solyx/core/session";
 import type { ClosuresProvider } from "@solyx/core/session";
 import { shiftDate } from "@solyx/utils/date";
+import { failuresOf } from "@solyx/utils/http";
 
 import { readRows } from "./rows.ts";
 
@@ -789,17 +790,7 @@ export function createTwExchanges(
     api: ky.create({
       baseUrl,
       fetch: options.fetch,
-      hooks: {
-        beforeError: [
-          ({ error }) => {
-            error.message = isHTTPError(error)
-              ? `${name} answered ${error.response.status}`
-              : `${name}: ${error.message}`;
-
-            return error;
-          },
-        ],
-      },
+      hooks: failuresOf(name),
     }),
   });
 

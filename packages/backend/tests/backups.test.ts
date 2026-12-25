@@ -913,7 +913,7 @@ test("a backup stays made when thinning out the older ones fails", async () => {
 
   // As ky throws it, with the server's answer beside the message.
   const refused = Object.assign(
-    new Error("r2.example answered 403 AccessDenied"),
+    new Error("r2.example answered 403: AccessDenied"),
     { name: "HTTPError", response: { status: 403 } }
   );
 
@@ -933,7 +933,7 @@ test("a backup stays made when thinning out the older ones fails", async () => {
   // What kind of failure it was reaches the log, though the error itself stayed with the job.
   expect(desk.diagnostics.recovered).toHaveBeenCalledWith(
     expect.objectContaining({
-      message: "r2.example answered 403 AccessDenied",
+      message: "r2.example answered 403: AccessDenied",
       name: "HTTPError",
       status: 403,
     }),
@@ -942,7 +942,7 @@ test("a backup stays made when thinning out the older ones fails", async () => {
   await expect(desk.backups.status()).resolves.toMatchObject({
     lastBackupAt: AT,
     stored: null,
-    failure: "r2.example answered 403 AccessDenied",
+    failure: "r2.example answered 403: AccessDenied",
   });
 });
 
