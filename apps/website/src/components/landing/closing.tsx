@@ -1,15 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { cn } from "cn";
 import { useTranslation } from "react-i18next";
 
 import { langParam, useLocale } from "../../lib/i18n.ts";
 import { GITHUB_URL } from "../../lib/links.ts";
 import { Logo } from "../logo.tsx";
-import { buttonVariants } from "../ui/button.tsx";
+import { pill } from "../ui/button.tsx";
 
 import { SheetRow } from "./sheet.tsx";
-
-const PILL = "h-12 rounded-full px-6 text-base";
 
 export function Closing() {
   const { t } = useTranslation();
@@ -28,18 +25,10 @@ export function Closing() {
         <Link
           to="/{-$lang}/download"
           params={{ lang: langParam(locale) }}
-          className={cn(
-            buttonVariants({ variant: "foreground", size: "lg" }),
-            PILL
-          )}>
+          className={pill("foreground")}>
           {t("hero.download")}
         </Link>
-        <a
-          href={GITHUB_URL}
-          className={cn(
-            buttonVariants({ variant: "outline", size: "lg" }),
-            PILL
-          )}>
+        <a href={GITHUB_URL} className={pill("outline")}>
           {t("closing.github")}
         </a>
       </div>
