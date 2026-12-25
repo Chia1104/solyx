@@ -66,50 +66,6 @@ import type { GridNumbers } from "./grid-fields.tsx";
 /** A number's bounds, as a field snaps to them. */
 type Bounds = Omit<TemplateParam, "initial">;
 
-/** A number the form holds, empty as NaN, snapped to `param`'s bounds and steps. */
-function ParamField({
-  label,
-  description,
-  param,
-  value,
-  invalid,
-  formatOptions = { maximumFractionDigits: 4 },
-  onChange,
-  onBlur,
-}: {
-  label: string;
-  description?: string;
-  param: Bounds;
-  value: number;
-  invalid?: string;
-  formatOptions?: Intl.NumberFormatOptions;
-  onChange: (value: number) => void;
-  onBlur: () => void;
-}) {
-  return (
-    <NumberField
-      isInvalid={invalid !== undefined}
-      minValue={param.min}
-      maxValue={param.max}
-      step={param.step}
-      formatOptions={formatOptions}
-      value={value}
-      onChange={(next) => onChange(next ?? Number.NaN)}
-      onBlur={onBlur}>
-      <Label>{label}</Label>
-      <NumberField.Group>
-        <NumberField.DecrementButton />
-        <NumberField.Input className="text-center tabular-nums" />
-        <NumberField.IncrementButton />
-      </NumberField.Group>
-      {description === undefined ? null : (
-        <Description>{description}</Description>
-      )}
-      <FieldError>{invalid}</FieldError>
-    </NumberField>
-  );
-}
-
 // What the costs' fields take: a fraction for the commission, whole ticks for the slippage.
 const COMMISSION: Bounds = { min: 0, max: 0.01, step: 0.000001 };
 
@@ -137,14 +93,14 @@ const CAPITAL: Bounds = { min: 100_000, max: 1_000_000_000, step: 100_000 };
 
 const FIELDS = "grid grid-cols-2 gap-3 @min-[36rem]/setup:grid-cols-4";
 
-/** A number of the form by its name, with its bounds and the words beside it. */
+/** A number of the form by its name, empty as NaN and snapped to `param`'s bounds and steps, with the words beside it. */
 function NumberControl({
   control,
   name,
   label,
   description,
   param,
-  formatOptions,
+  formatOptions = { maximumFractionDigits: 4 },
 }: {
   control: Control<FormValues>;
   name:
@@ -166,16 +122,26 @@ function NumberControl({
       control={control}
       name={name}
       render={({ field, fieldState }) => (
-        <ParamField
-          label={label}
-          description={description}
-          param={param}
-          value={field.value}
-          invalid={fieldState.error?.message}
+        <NumberField
+          isInvalid={fieldState.invalid}
+          minValue={param.min}
+          maxValue={param.max}
+          step={param.step}
           formatOptions={formatOptions}
+          value={field.value}
           onChange={field.onChange}
-          onBlur={field.onBlur}
-        />
+          onBlur={field.onBlur}>
+          <Label>{label}</Label>
+          <NumberField.Group>
+            <NumberField.DecrementButton />
+            <NumberField.Input className="text-center tabular-nums" />
+            <NumberField.IncrementButton />
+          </NumberField.Group>
+          {description === undefined ? null : (
+            <Description>{description}</Description>
+          )}
+          <FieldError>{fieldState.error?.message}</FieldError>
+        </NumberField>
       )}
     />
   );
