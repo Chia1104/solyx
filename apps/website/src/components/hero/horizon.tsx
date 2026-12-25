@@ -48,13 +48,11 @@ export function Horizon({
   const colors = useSheetColors();
   const [ready, setReady] = useState(false);
   const [rise, setRise] = useState(0);
-  const [still, setStill] = useState(false);
 
   useEffect(() => {
     if (!ready) return;
 
     if (prefersReducedMotion()) {
-      setStill(true);
       setRise(1);
 
       return;
@@ -149,7 +147,7 @@ export function Horizon({
         colorB={colors.primaryDeep}
         colorC={colors.primary}
         colorD={colors.primaryLight}
-        speed={still ? 0 : 0.25}
+        speed={prefersReducedMotion() ? 0 : 0.25}
         distortion={0.25}
       />
     </Shader>
