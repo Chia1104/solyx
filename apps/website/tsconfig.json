@@ -18,11 +18,5 @@
     "skipLibCheck": true,
     "resolveJsonModule": true
   },
-  "include": [
-    "src",
-    "tests",
-    "vite.config.ts",
-    "shaders.config.ts",
-    "void.config.ts"
-  ]
+  "include": ["src", "tests", "vite.config.ts", "void.config.ts"]
 }
