@@ -66,7 +66,6 @@ export const listingRotationsQuery = (symbols: SymbolRef[]) =>
   orpc.market.listingRotations.liveOptions({
     input: { symbols },
     staleTime: Infinity,
-    enabled: symbols.length > 0,
     placeholderData: keepPreviousData,
   });
 

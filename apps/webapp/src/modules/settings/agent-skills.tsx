@@ -200,11 +200,9 @@ export function AgentSkills() {
             {t("settings.skills.no-matches", { query: filter.trim() })}
           </p>
         )}
-        <div>
-          <Button size="sm" variant="secondary" onPress={() => reveal.mutate()}>
-            {t("settings.skills.open-folder")}
-          </Button>
-        </div>
+        <Button size="sm" variant="secondary" onPress={() => reveal.mutate()}>
+          {t("settings.skills.open-folder")}
+        </Button>
       </div>
     </Section>
   );

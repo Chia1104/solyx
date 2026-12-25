@@ -15,14 +15,8 @@ import { LoadingState } from "../../components/loading-state.tsx";
 import { LINE_COLORS } from "./chart-palette.ts";
 import { numberFormats } from "./number-formats.ts";
 import { listingRotationQuery } from "./quote-query.ts";
-import { RotationPlot } from "./rotation-graph.tsx";
+import { DEFAULT_PERIOD, RotationPlot } from "./rotation-graph.tsx";
 import type { PlacedEntry } from "./rotation-graph.tsx";
-
-/** The period picked first in each interval: a quarter of sessions, or half a year of weeks. */
-const DEFAULT_PERIOD: Record<RotationInterval, number> = {
-  [RotationInterval.Daily]: 60,
-  [RotationInterval.Weekly]: 26,
-};
 
 /** The line against the market's index, and the one against the listing's own sector's. */
 const Against = {

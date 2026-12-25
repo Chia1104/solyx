@@ -47,7 +47,6 @@ function ContinueRun({ sessionId }: { sessionId: string }) {
       <Button
         size="sm"
         variant="secondary"
-        className="self-start"
         isPending={carryOn.isPending}
         onPress={() => carryOn.mutate(sessionId)}>
         {t("agent.continue")}

@@ -1,5 +1,3 @@
-import { useEffect, useRef } from "react";
-
 import { Chip, cn } from "@heroui/react";
 import { useTranslation } from "react-i18next";
 
@@ -7,11 +5,10 @@ import { Interval } from "@solyx/core/candles";
 import type { SymbolRef } from "@solyx/core/market";
 import type { Depth } from "@solyx/core/market-data";
 
-import { highlight } from "../../components/highlight.ts";
-
 import { useListingName } from "./listing-name.tsx";
 import { numberFormats } from "./number-formats.ts";
 import { useDirectionColors } from "./price-colors.ts";
+import { directionOf, usePriceFlash } from "./quote-figures.tsx";
 import { useCandles } from "./use-candles.ts";
 
 /**
@@ -33,27 +30,14 @@ export function SymbolQuote({
   const name = useListingName(symbol);
   const format = numberFormats(i18n.language);
   const direction = useDirectionColors(symbol.market);
-  const priceElement = useRef<HTMLElement>(null);
-  const seen = useRef<number | null>(null);
 
   const bars = candles.data?.candles ?? [];
   const live = depth?.last !== null && depth?.last !== undefined;
   const last = live ? depth.last : (bars.at(-1)?.close ?? null);
   const base = live ? depth.reference : (bars.at(-2)?.close ?? null);
   const change = last !== null && base !== null ? last - base : null;
-
-  useEffect(() => {
-    const before = seen.current;
-
-    seen.current = last;
-
-    if (!live || last === null || before === null || last === before) return;
-
-    highlight(
-      priceElement.current,
-      (last > before ? direction.rise : direction.fall).solid
-    );
-  }, [live, last, direction]);
+  const tone = change === null ? null : directionOf(direction, change)?.text;
+  const priceElement = usePriceFlash(last, direction, live);
 
   return (
     <div className="flex min-w-0 items-baseline gap-3 @min-[34rem]/main:gap-4">
@@ -71,8 +55,7 @@ export function SymbolQuote({
             ref={priceElement}
             className={cn(
               "-mx-1 rounded-sm px-1 text-base font-semibold tabular-nums",
-              live && change !== null && change > 0 && direction.rise.text,
-              live && change !== null && change < 0 && direction.fall.text
+              live && tone
             )}>
             {format.quotePrice.format(last)}
           </dd>
@@ -86,8 +69,7 @@ export function SymbolQuote({
               <dd
                 className={cn(
                   "flex gap-1.5 text-xs font-medium tabular-nums",
-                  change > 0 && direction.rise.text,
-                  change < 0 && direction.fall.text
+                  tone
                 )}>
                 <span className="hidden @min-[34rem]/main:inline">
                   {format.quoteChange.format(change)}

@@ -262,7 +262,7 @@ export function mandateSending(proposal: TradeProposal): MandateSending | null {
 const PLACED_SKEW_MS = 60_000;
 
 /** A failure that leaves whether the broker holds the order unknown, until the desk finds it. */
-function mayBeHeld({ status, failure }: TradeProposal): boolean {
+export function mayBeHeld({ status, failure }: TradeProposal): boolean {
   return (
     status === ProposalStatus.Failed &&
     (failure?.code === SubmissionFailureCode.Unknown ||

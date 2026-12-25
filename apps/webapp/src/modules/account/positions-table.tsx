@@ -50,11 +50,34 @@ export function WatchedExits({ symbol }: { symbol: SymbolRef }) {
 export const sellableOf = (position: Position) =>
   position.sellable ?? position.quantity;
 
+/** Opens a sale or an exit of a holding in the order panel, for the user to finish. */
+export function PositionActions({
+  position,
+  className,
+}: {
+  position: Position;
+  className: string;
+}) {
+  const { t } = useTranslation();
+  const openSale = useOpenSale();
+
+  const open = (tab: TicketTab) =>
+    openSale(position.instrument, sellableOf(position), tab);
+
+  return (
+    <ButtonGroup size="sm" variant="tertiary" className={className}>
+      <Button onPress={() => open(TicketTab.Order)}>{t("account.sell")}</Button>
+      <Button onPress={() => open(TicketTab.Exit)}>
+        {t("account.set-exit")}
+      </Button>
+    </ButtonGroup>
+  );
+}
+
 /** What the account holds, marked at each listing's last price, with a sale or an exit a click away. */
 export function PositionsTable({ positions }: { positions: Position[] }) {
   const { t, i18n } = useTranslation();
   const format = numberFormats(i18n.language);
-  const openSale = useOpenSale();
 
   return (
     <Table variant="secondary">
@@ -80,10 +103,7 @@ export function PositionsTable({ positions }: { positions: Position[] }) {
             )}>
             <Table.Collection items={positions}>
               {(position) => {
-                const symbol = {
-                  market: position.instrument.market,
-                  symbol: position.instrument.symbol,
-                };
+                const { instrument: symbol } = position;
 
                 return (
                   <Table.Row id={symbolKey(symbol)}>
@@ -109,31 +129,10 @@ export function PositionsTable({ positions }: { positions: Position[] }) {
                       <WatchedExits symbol={symbol} />
                     </Table.Cell>
                     <Table.Cell>
-                      <ButtonGroup
-                        size="sm"
-                        variant="tertiary"
-                        className="ml-auto">
-                        <Button
-                          onPress={() =>
-                            openSale(
-                              symbol,
-                              sellableOf(position),
-                              TicketTab.Order
-                            )
-                          }>
-                          {t("account.sell")}
-                        </Button>
-                        <Button
-                          onPress={() =>
-                            openSale(
-                              symbol,
-                              sellableOf(position),
-                              TicketTab.Exit
-                            )
-                          }>
-                          {t("account.set-exit")}
-                        </Button>
-                      </ButtonGroup>
+                      <PositionActions
+                        position={position}
+                        className="ml-auto"
+                      />
                     </Table.Cell>
                   </Table.Row>
                 );

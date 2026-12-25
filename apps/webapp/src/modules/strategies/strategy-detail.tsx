@@ -71,12 +71,10 @@ export function StrategyDetail({ name }: { name: string }) {
       <Section
         title={t("strategies.page.live-title")}
         description={t("strategies.page.live-description")}>
-        <div>
-          <DraftButton
-            label={t("strategies.page.live")}
-            prompt={t("strategies.page.live-prompt", { name })}
-          />
-        </div>
+        <DraftButton
+          label={t("strategies.page.live")}
+          prompt={t("strategies.page.live-prompt", { name })}
+        />
       </Section>
     </>
   );

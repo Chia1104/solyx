@@ -6,7 +6,7 @@ import { NewsChannel, TimePrecision } from "@solyx/core/news";
 import type { NewsQuery, NewsSource } from "@solyx/core/news";
 import type { Longbridge } from "@solyx/longbridge/client";
 import { readRows } from "@solyx/utils/rows";
-import { normalizeSpace } from "@solyx/utils/text";
+import { normalizeSpace, truncate } from "@solyx/utils/text";
 
 const contentSchema = z.object({ items: z.array(z.unknown()) });
 
@@ -37,15 +37,7 @@ const plain = (text: string) =>
   );
 
 function headline({ title, description }: Entry): string {
-  const own = plain(title);
-
-  if (own) return own;
-
-  const summary = plain(description);
-
-  return summary.length > HEADLINE_LENGTH
-    ? `${summary.slice(0, HEADLINE_LENGTH)}…`
-    : summary;
+  return plain(title) || truncate(plain(description), HEADLINE_LENGTH);
 }
 
 export interface LongbridgeContentOptions {

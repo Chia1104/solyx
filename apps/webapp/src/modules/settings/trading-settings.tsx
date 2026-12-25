@@ -3,7 +3,6 @@ import {
   Button,
   Description,
   buttonVariants,
-  cn,
   NumberField,
   Radio,
   RadioGroup,
@@ -157,10 +156,7 @@ function BrokerRow({
         <Link
           to="/settings"
           search={{ section: SettingsSection.Brokers }}
-          className={cn(
-            buttonVariants({ size: "sm", variant: "secondary" }),
-            "self-start"
-          )}>
+          className={buttonVariants({ size: "sm", variant: "secondary" })}>
           {t("settings.trading.set-up-fubon")}
         </Link>
       )}

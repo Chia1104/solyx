@@ -383,14 +383,9 @@ export function MandateSettings({ trading }: { trading: string }) {
         <MandateForm mandate={mandate} onDone={() => setEditing(false)} />
       </EditorModal>
       {mandate === null ? (
-        <div>
-          <Button
-            size="sm"
-            variant="secondary"
-            onPress={() => setEditing(true)}>
-            {t("mandate.set")}
-          </Button>
-        </div>
+        <Button size="sm" variant="secondary" onPress={() => setEditing(true)}>
+          {t("mandate.set")}
+        </Button>
       ) : (
         <div className="flex flex-col gap-3">
           <MandateSummary mandate={mandate} trading={trading} />

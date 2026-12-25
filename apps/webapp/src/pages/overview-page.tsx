@@ -62,10 +62,7 @@ function TodaysMoves({ market }: { market: Market | null }) {
       id: "positions",
       label: t("account.positions"),
       tiles: positions.map((position) => ({
-        symbol: {
-          market: position.instrument.market,
-          symbol: position.instrument.symbol,
-        },
+        symbol: position.instrument,
         shares: position.quantity,
       })),
     },

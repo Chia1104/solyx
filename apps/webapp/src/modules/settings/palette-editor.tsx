@@ -398,13 +398,7 @@ export function PaletteEditor({
         </fieldset>
       ))}
       <SaveError error={save.error} />
-      <div>
-        <DeletePalette
-          id={id}
-          name={name}
-          base={paletteName(palette.extends)}
-        />
-      </div>
+      <DeletePalette id={id} name={name} base={paletteName(palette.extends)} />
     </section>
   );
 }

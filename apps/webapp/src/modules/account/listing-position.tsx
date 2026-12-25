@@ -1,4 +1,3 @@
-import { Button, ButtonGroup } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -7,11 +6,9 @@ import type { SymbolRef } from "@solyx/core/market";
 
 import { orpc } from "../../app/rpc.ts";
 import { numberFormats } from "../market/number-formats.ts";
-import { useOpenSale } from "../proposals/show-ticket.ts";
-import { TicketTab } from "../proposals/ticket-store.ts";
 
 import { PositionGain, PositionReturn } from "./position-figures.tsx";
-import { WatchedExits, sellableOf } from "./positions-table.tsx";
+import { PositionActions, WatchedExits } from "./positions-table.tsx";
 
 /**
  * What the account holds of one listing, marked at its last price, with a sale or an exit of it a
@@ -20,7 +17,6 @@ import { WatchedExits, sellableOf } from "./positions-table.tsx";
 export function ListingPosition({ symbol }: { symbol: SymbolRef }) {
   const { t, i18n } = useTranslation();
   const format = numberFormats(i18n.language);
-  const openSale = useOpenSale();
 
   const { data: position } = useQuery({
     ...orpc.account.summary.queryOptions(),
@@ -31,8 +27,6 @@ export function ListingPosition({ symbol }: { symbol: SymbolRef }) {
   });
 
   if (!position) return null;
-
-  const shares = sellableOf(position);
 
   return (
     <section
@@ -70,14 +64,7 @@ export function ListingPosition({ symbol }: { symbol: SymbolRef }) {
           </dd>
         </div>
       </dl>
-      <ButtonGroup size="sm" variant="tertiary" className="w-full [&>*]:flex-1">
-        <Button onPress={() => openSale(symbol, shares, TicketTab.Order)}>
-          {t("account.sell")}
-        </Button>
-        <Button onPress={() => openSale(symbol, shares, TicketTab.Exit)}>
-          {t("account.set-exit")}
-        </Button>
-      </ButtonGroup>
+      <PositionActions position={position} className="w-full [&>*]:flex-1" />
     </section>
   );
 }

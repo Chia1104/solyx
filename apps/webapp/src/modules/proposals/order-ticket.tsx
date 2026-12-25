@@ -169,7 +169,7 @@ function ListingTicket({
   const tab = useTicketStore((state) => state.tab);
   const setTab = useTicketStore((state) => state.setTab);
   const sources = useMarketSources();
-  const ready = sources.data?.[symbol.market]?.ready === true;
+  const ready = sources.data?.[symbol.market].ready === true;
   const lookup = useQuery({ ...listingQuery(symbol), enabled: ready });
   const listing = lookup.data ?? null;
   const depth = useDepth(listing && inView ? symbol : null);
@@ -419,16 +419,12 @@ function useTicketRequest(
 }
 
 /** The shares `quantity` makes in `unit`. */
-function sharesIn(unit: TicketUnit | undefined, quantity: number) {
+function sharesIn(unit: TicketUnit, quantity: number) {
   return unit === TicketUnit.Lots ? quantity * TW_BOARD_LOT : quantity;
 }
 
 /** How many of `sellable` shares a sale in `unit` can take: whole board lots, or the odd shares a Taiwan account has left over. */
-function sellableIn(
-  unit: TicketUnit | undefined,
-  sellable: number,
-  taiwan: boolean
-) {
+function sellableIn(unit: TicketUnit, sellable: number, taiwan: boolean) {
   if (unit === TicketUnit.Lots) return Math.floor(sellable / TW_BOARD_LOT);
 
   return taiwan ? sellable % TW_BOARD_LOT : sellable;
@@ -440,7 +436,7 @@ function sellableIn(
  * the account could sell in the unit.
  */
 function orderFigures(
-  { side, unit, type, price, quantity }: Partial<OrderTicketValues>,
+  { side, unit, type, price, quantity }: OrderTicketValues,
   band: PriceBand | null | undefined,
   sellable: number,
   symbol: SymbolRef
@@ -448,13 +444,8 @@ function orderFigures(
   const taiwan = symbol.market === Market.TW;
   const marketOrder = type === OrderType.Market;
 
-  const priced =
-    price !== undefined && !Number.isNaN(price) && price > 0 ? price : null;
-
-  const shares =
-    quantity === undefined || Number.isNaN(quantity)
-      ? null
-      : sharesIn(unit, quantity);
+  const priced = !Number.isNaN(price) && price > 0 ? price : null;
+  const shares = Number.isNaN(quantity) ? null : sharesIn(unit, quantity);
 
   // A market order is sized at the session's limit, the furthest it could fill.
   const sizedAt = marketOrder
@@ -471,7 +462,7 @@ function orderFigures(
     priced,
     value,
     costs:
-      value !== null && taiwan && side
+      value !== null && taiwan
         ? twTradeCosts(value, side, symbol.symbol)
         : null,
     all: sellableIn(unit, sellable, taiwan),
@@ -632,9 +623,8 @@ function OrderPanel({
     },
   });
 
-  const values = useWatch({ control: form.control });
-  const side = values.side ?? Side.Buy;
-  const unit = values.unit ?? TicketUnit.Shares;
+  const values = form.watch();
+  const { side, unit, quantity } = values;
   const quoted = depth ? (depth.last ?? depth.reference) : null;
 
   useEffect(() => {
@@ -685,16 +675,13 @@ function OrderPanel({
     propose.mutate({ order: toOrder(symbol, submitted), rationale: "" });
   });
 
-  const { quantity } = values;
-
   const sentence = t(
     marketOrder ? "order-form.draft-market" : "order-form.draft",
     {
       side: t(`side.${side}`),
-      quantity:
-        quantity === undefined || Number.isNaN(quantity)
-          ? "–"
-          : t(`order-form.count.${unit}`, { count: quantity }),
+      quantity: Number.isNaN(quantity)
+        ? "–"
+        : t(`order-form.count.${unit}`, { count: quantity }),
       name,
       price: priced === null ? "–" : format.quotePrice.format(priced),
     }
@@ -848,10 +835,7 @@ function toOrder(symbol: SymbolRef, values: OrderTicketValues): OrderRequest {
   const order = {
     instrument: symbol,
     side: values.side,
-    quantity:
-      values.unit === TicketUnit.Lots
-        ? values.quantity * TW_BOARD_LOT
-        : values.quantity,
+    quantity: sharesIn(values.unit, values.quantity),
   };
 
   return values.type === OrderType.Limit
@@ -951,7 +935,10 @@ function ExitPanel({ symbol }: { symbol: SymbolRef }) {
     },
   });
 
-  const { quantity, stop, target, days } = useWatch({ control: form.control });
+  const [quantity, stop, target, days] = useWatch({
+    control: form.control,
+    name: ["quantity", "stop", "target", "days"],
+  });
 
   // The account may answer after the panel opens.
   useEffect(() => {
@@ -981,13 +968,10 @@ function ExitPanel({ symbol }: { symbol: SymbolRef }) {
     });
   });
 
-  const priceOf = (value: number | undefined) =>
-    value === undefined || Number.isNaN(value)
-      ? "–"
-      : format.quotePrice.format(value);
+  const priceOf = (value: number) =>
+    Number.isNaN(value) ? "–" : format.quotePrice.format(value);
 
-  const priceStep = (value: number | undefined) =>
-    tickSize(symbol, value !== undefined && value > 0 ? value : 1);
+  const priceStep = (value: number) => tickSize(symbol, value > 0 ? value : 1);
 
   return (
     <Form
@@ -1026,14 +1010,13 @@ function ExitPanel({ symbol }: { symbol: SymbolRef }) {
       </div>
       <Draft
         sentence={t("exit-form.draft", {
-          quantity:
-            quantity === undefined || Number.isNaN(quantity)
-              ? "–"
-              : format.amount.format(quantity),
+          quantity: Number.isNaN(quantity)
+            ? "–"
+            : format.amount.format(quantity),
           name,
           stop: priceOf(stop),
           target: priceOf(target),
-          days: days === undefined || Number.isNaN(days) ? "–" : days,
+          days: Number.isNaN(days) ? "–" : days,
         })}>
         <p className="text-xs text-muted">{t("exit-form.legs-hint")}</p>
       </Draft>

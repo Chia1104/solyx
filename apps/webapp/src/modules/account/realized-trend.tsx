@@ -25,6 +25,7 @@ export function RealizedTrend({
   trips,
   market,
 }: {
+  /** Oldest first, by when each closed. */
   trips: readonly RoundTrip[];
   market: Market;
 }) {
@@ -34,19 +35,16 @@ export function RealizedTrend({
 
   if (trips.length < 2) return null;
 
-  const closed = trips.toSorted((a, b) => a.closedAt - b.closedAt);
-
   // The running total from zero, by when each trip closed.
-  const points = [{ time: closed[0].openedAt, value: 0 }];
+  let total = 0;
+  const points = [{ time: trips[0].openedAt, value: total }];
 
-  for (const trip of closed) {
-    points.push({
-      time: trip.closedAt,
-      value: (points.at(-1)?.value ?? 0) + trip.realized,
-    });
+  for (const { closedAt, realized } of trips) {
+    total += realized;
+    points.push({ time: closedAt, value: total });
   }
 
-  const shown = closed.slice(-COLUMNS);
+  const shown = trips.slice(-COLUMNS);
   const largest = Math.max(...shown.map(({ realized }) => Math.abs(realized)));
 
   const describe = (trip: RoundTrip) =>
@@ -62,8 +60,8 @@ export function RealizedTrend({
       className="flex flex-col gap-1">
       <Sparkline
         points={points}
-        from={closed[0].openedAt}
-        to={closed.at(-1)?.closedAt ?? closed[0].closedAt}
+        from={trips[0].openedAt}
+        to={trips[trips.length - 1].closedAt}
         baseline={0}
         color="var(--accent)"
         className="h-12 w-full"
