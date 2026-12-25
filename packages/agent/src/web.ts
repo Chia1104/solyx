@@ -103,7 +103,6 @@ export function createWebTools(options: WebToolsOptions) {
           `${kind} results for "${query}" over the last ${days} days, as_of ${asOf}`,
           ...(lines.length > 0 ? lines : ["Nothing found."]),
         ].join("\n"),
-        details: { results: results.length },
       };
     },
   });
@@ -126,7 +125,6 @@ export function createWebTools(options: WebToolsOptions) {
         text: [page.title ? `# ${page.title}` : null, url, "", text]
           .filter((line) => line !== null)
           .join("\n"),
-        details: { url },
       };
     },
   });

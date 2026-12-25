@@ -41,21 +41,24 @@ const MEMORY_LIMIT_BYTES = 256 * 1024 * 1024;
 // What a script printed, and how it ended, each reach the model whole up to here.
 const MAX_OUTPUT_CHARS = 20_000;
 
-/** A function scripts call, whose arguments are parsed since a script may pass anything. */
+/**
+ * A function scripts call, whose arguments are parsed since a script may pass anything. `output` is
+ * left out where a `signature` already declares what it returns.
+ */
 export function scriptFunction<
   Input extends z.ZodType,
   Output extends z.ZodType,
 >(
   spec: Pick<CodemodeTool, "name" | "description" | "spread" | "signature"> & {
     input: Input;
-    output: Output;
+    output?: Output;
     run(input: z.infer<Input>): Promise<z.input<Output>> | z.input<Output>;
   }
 ): CodemodeTool {
   return {
     ...omit(spec, ["input", "output", "run"]),
     inputSchema: z.toJSONSchema(spec.input, { io: "input" }),
-    outputSchema: z.toJSONSchema(spec.output),
+    outputSchema: spec.output && z.toJSONSchema(spec.output),
     async execute(args) {
       const parsed = spec.input.safeParse(args ?? {});
 

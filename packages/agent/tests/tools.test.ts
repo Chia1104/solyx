@@ -1301,7 +1301,7 @@ test("the calendar lists the followed listings' events and their markets' releas
     },
   ]);
 
-  const { text, details } = await run(AgentToolName.GetCalendar, { days: 30 });
+  const { text } = await run(AgentToolName.GetCalendar, { days: 30 });
 
   expect(calendar).toHaveBeenCalledWith(
     [{ market: Market.TW, symbol: "6669" }, TSMC],
@@ -1331,12 +1331,6 @@ test("the calendar lists the followed listings' events and their markets' releas
     "2026-10-09 TW closed (國慶日)",
     "Could not read the fundamentals of TW 6669 this time, so dates may be missing.",
   ]);
-  expect(details).toEqual({
-    symbols: [{ market: Market.TW, symbol: "6669" }, TSMC],
-    days: 30,
-    events: 10,
-    releases: 4,
-  });
 });
 
 test("the calendar names a market whose figures cannot be read, and lists its releases without any", async () => {
@@ -1434,7 +1428,7 @@ test("news reads newest first, leaving out stories that only name the listing", 
     ])
   );
 
-  const { text, details } = await getNews(ports, { symbol: TSMC, days: 3 });
+  const { text } = await getNews(ports, { symbol: TSMC, days: 3 });
 
   expect(news.collect).toHaveBeenCalledWith(
     TSMC,
@@ -1455,7 +1449,6 @@ test("news reads newest first, leaving out stories that only name the listing", 
     "  法說前瞻 snippet",
     `  ${newsItem("法說前瞻", 30).url}`,
   ]);
-  expect(details).toEqual({ symbol: TSMC, stories: 3 });
 });
 
 test("a sentiment resting on too little recent news reads as stale, with its newest story", async () => {

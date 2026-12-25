@@ -178,12 +178,10 @@ export function createFlowTools(
       }),
       async execute({ symbol }) {
         const market = symbol?.market ?? Market.TW;
-        const details = { market, symbol: symbol ?? null };
 
         if (market !== Market.TW) {
           return {
             text: `No flows for ${market}: only Taiwan's exchanges report who trades each session.`,
-            details,
           };
         }
 
@@ -198,7 +196,6 @@ export function createFlowTools(
             ...(symbol && listing ? listingText(symbol, listing) : []),
             ...marketText(market, whole),
           ].join("\n"),
-          details,
         };
       },
     }),

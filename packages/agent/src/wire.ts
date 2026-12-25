@@ -259,10 +259,6 @@ export const allowStrategyArgumentsSchema = getStrategyArgumentsSchema.extend({
     .describe("The version get_strategy gave, which the files must still be"),
 });
 
-export type AllowStrategyArguments = z.infer<
-  typeof allowStrategyArgumentsSchema
->;
-
 export const saveStrategyArgumentsSchema = strategyChangeSchema.extend({
   name: strategyNameSchema.describe(
     "The strategy's name, its folder's: lowercase letters, digits and single hyphens"
@@ -290,13 +286,6 @@ export const proposeOrderDetailsSchema = z.object({
 });
 
 export type ProposeOrderDetails = z.infer<typeof proposeOrderDetailsSchema>;
-
-export const reviseReportDetailsSchema = z.object({
-  symbol: symbolRefSchema,
-  revision: z.number(),
-});
-
-export type ReviseReportDetails = z.infer<typeof reviseReportDetailsSchema>;
 
 /** What a forecast's call left: the forecast, unless the call was refused. */
 export const submitForecastDetailsSchema = z.object({
@@ -462,7 +451,7 @@ export function taskSchedule({
   changeKinds,
   listings,
   themes,
-}: Omit<SaveTaskArguments, "id" | "name" | "prompt" | "approval" | "enabled">) {
+}: SaveTaskArguments) {
   switch (when) {
     case ScheduleKind.Interval:
       return { kind: when, everyMinutes };
