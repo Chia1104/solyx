@@ -216,7 +216,6 @@ export interface OrderDeskOptions {
   /** Called after every change to a proposal or the account the desk hears of, so whoever shows them can refresh. */
   onChange?: () => void;
   now?: () => number;
-  createId?: () => string;
 }
 
 /** The desk as an agent may use it: proposing and reading, never confirming, dismissing or cancelling. */
@@ -592,7 +591,7 @@ export class OrderDesk {
    * instead of a second one.
    */
   async propose({
-    id,
+    id = crypto.randomUUID(),
     ...input
   }: {
     id?: string;
@@ -602,20 +601,12 @@ export class OrderDesk {
     | { order: OrderRequest }
     | { exit: ExitRequest }
   )): Promise<TradeProposal> {
-    const {
-      store,
-      basis,
-      now = Date.now,
-      createId = () => crypto.randomUUID(),
-    } = this.#options;
-
-    const made = id === undefined ? undefined : store.get(id);
+    const { store, basis, now = Date.now } = this.#options;
+    const made = store.get(id);
 
     if (made) return made;
 
-    if ("exit" in input) {
-      return this.#proposeExit(id ?? createId(), input);
-    }
+    if ("exit" in input) return this.#proposeExit(id, input);
 
     const [{ violations, session, band }, price] = await Promise.all([
       this.#checked(input.order),
@@ -624,7 +615,6 @@ export class OrderDesk {
 
     const passed = violations.length === 0;
     const fromAgent = passed && input.source === ProposalSource.Agent;
-    const proposalId = id ?? createId();
 
     // Nothing is awaited from here until the proposal is kept, so one made meanwhile counts in its day.
     const placed =
@@ -635,13 +625,13 @@ export class OrderDesk {
     const createdAt = now();
 
     const proposal: TradeProposal = {
-      id: proposalId,
+      id,
       broker: this.#options.broker.id,
       ...input,
       basis: basis?.(input.order.instrument) ?? null,
       premise: { session, price, band },
       mandate: fromAgent
-        ? this.#verdict(proposalId, input.order, createdAt, placed)
+        ? this.#verdict(id, input.order, createdAt, placed)
         : null,
       createdAt,
       status: passed
