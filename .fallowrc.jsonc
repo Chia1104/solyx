@@ -1,10 +1,10 @@
 {
   "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
-  // Run by hand, spawned by a test, or read by Void and the shaders CLI, so nothing imports them.
+  // Run by hand, spawned by a test, or read by Void, so nothing imports them.
   "entry": [
     "packages/*/scripts/*.ts",
     "packages/*/tests/fixtures/*.mjs",
-    "apps/website/{shaders,void}.config.ts",
+    "apps/website/void.config.ts",
   ],
   // fumadocs-mdx's macro loads the docs by directory.
   "dynamicallyLoaded": ["apps/website/content/**/*.mdx"],

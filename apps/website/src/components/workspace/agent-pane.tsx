@@ -139,12 +139,12 @@ export function AgentPane({
                         className={`flex items-center gap-2 ${ENTER}`}>
                         {index < stepsDone ? (
                           <Check
-                            aria-label={t("demo.done")}
+                            aria-label={app("agent.tool-status.ok")}
                             className="text-muted-foreground size-3.5"
                           />
                         ) : (
                           <LoaderCircle
-                            aria-label={t("demo.running")}
+                            aria-label={app("agent.tool-status.running")}
                             className="text-muted-foreground size-3.5 animate-spin motion-reduce:animate-none"
                           />
                         )}
@@ -251,6 +251,7 @@ function Reply({ turn, listing }: { turn: Turn; listing: Listing }) {
 
 function ForecastCard({ forecast }: { forecast: Forecast }) {
   const { t } = useTranslation();
+  const { t: app } = useTranslation("desktop");
 
   const label = (scenario: Scenario) =>
     scenario.band === Band.Below
@@ -268,7 +269,7 @@ function ForecastCard({ forecast }: { forecast: Forecast }) {
             from: price(forecast.from),
           })}
         </span>
-        <span>{t("demo.forecast.open")}</span>
+        <span>{app("research.forecast.open")}</span>
       </header>
       <ul className="mt-3 flex flex-col gap-3">
         {forecast.scenarios.map((scenario) => (
@@ -280,7 +281,7 @@ function ForecastCard({ forecast }: { forecast: Forecast }) {
                   {Math.round(scenario.probability * 100)}%
                 </span>{" "}
                 <span className="text-muted-foreground text-xs">
-                  {t("demo.forecast.history", {
+                  {app("research.forecast.history", {
                     share: `${Math.round(scenario.history * 100)}%`,
                   })}
                 </span>

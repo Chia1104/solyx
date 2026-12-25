@@ -11,7 +11,7 @@ export function useInView(ref: RefObject<Element | null>): boolean {
     if (!element) return;
 
     const observer = new IntersectionObserver(([entry]) =>
-      setInView(entry?.isIntersecting ?? false)
+      setInView(entry.isIntersecting)
     );
 
     observer.observe(element);

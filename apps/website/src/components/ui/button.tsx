@@ -56,4 +56,11 @@ function Button({
   );
 }
 
-export { Button, buttonVariants };
+/** The site's own button, a pill, as classes for the link or button that wears it. */
+const pill = (variant: VariantProps<typeof buttonVariants>["variant"]) =>
+  cn(
+    buttonVariants({ variant, size: "lg" }),
+    "h-12 rounded-full px-6 text-base"
+  );
+
+export { Button, buttonVariants, pill };

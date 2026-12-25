@@ -14,7 +14,7 @@
     "footer": "頁尾"
   },
   "banner": {
-    "app": "Solyx 仍在開發中。目前只有每晚建置版，下單都送到模擬帳戶。",
+    "app": "Solyx 仍在開發中。目前只有每晚建置版，一開始都使用模擬帳戶。",
     "docs": "文件仍在撰寫中，Solyx 有些功能還沒寫進來。"
   },
   "hero": {
@@ -23,19 +23,16 @@
     "lede": "Solyx 是交易台股與美股的桌面 App。Agent 解讀市場、提出委託建議，除非你確認，或它落在你設定的授權範圍內，任何委託都不會送到券商。",
     "download": "下載 macOS 或 Windows 版",
     "docs": "閱讀文件",
-    "note": "免費且開源。每晚建置版都在模擬帳戶上交易。"
+    "note": "免費且開源。每晚建置版從模擬帳戶開始。"
   },
   "demo": {
     "title": "把提案從鉛筆變成墨水",
     "lede": "這個工作區在你的瀏覽器裡執行，價格都是虛構的。挑一檔股票、問問 Agent，再親手確認它提出的委託。",
     "market-closed": "台股休市",
-    "paper-trading": "模擬交易",
     "market": "台股",
     "daily": "日線，虛構價格",
     "no-proposals": "目前沒有等你確認的提案。Agent 起草的提案會出現在這裡。",
     "composer": "這個示範只回答上面的問題",
-    "done": "完成",
-    "running": "執行中",
     "paper": "模擬",
     "ask": {
       "forecast": "{{code}} 十個交易日後可能收在哪裡？",
@@ -48,8 +45,6 @@
     },
     "forecast": {
       "header": "預測：{{sessions}} 個交易日，起點 {{from}}",
-      "open": "進行中",
-      "history": "歷史 {{share}}",
       "below": "跌破支撐，低於 {{price}}",
       "range": "守在區間內",
       "above": "突破 {{price}}"
@@ -79,8 +74,6 @@
     "ink-title": "墨水是你簽下的",
     "ink-body": "你確認之後，委託才會變成墨水。確認是 Solyx 唯一用墨水填滿的按鈕，沒有任何設定能讓 Agent 替你按下。",
     "drafts-label": "草稿",
-    "signed": "買進 1,000 股 2454 @ 4,520",
-    "submitted": "已送出",
     "status": {
       "awaiting": "待確認",
       "dismissed": "已取消",
@@ -113,7 +106,7 @@
       },
       "confirm": {
         "title": "你確認",
-        "detail": "只有你在 App 裡按下，才能通過這一步。"
+        "detail": "只有你，或你自己設定的交易授權，才能通過這一步。"
       },
       "recheck": {
         "title": "再檢查一次",
@@ -170,7 +163,7 @@
         },
         "notes": {
           "limit": "沒有 token 時每小時 300 次；免費 token 提高到 600 次，FinMind 的付費方案還能更多。",
-          "cache": "個股財報保留半天，籌碼則保留到 FinMind 下次更新，也就是台北時間 15:00、18:00 或 21:00。"
+          "cache": "個股財報保留半天，籌碼則保留到 FinMind 下次更新，也就是台北時間 15:30、18:30 或 21:30。"
         }
       },
       "exchanges": {
@@ -263,7 +256,7 @@
     },
     "coming-soon": {
       "title": "即將推出",
-      "lede": "Solyx 還沒有正式版。在那之前，可以先試用 Solyx Nightly，它在模擬帳戶上交易。",
+      "lede": "Solyx 還沒有正式版。在那之前，可以先試用 Solyx Nightly，它從模擬帳戶開始。",
       "action": "取得每晚建置版"
     },
     "system": {

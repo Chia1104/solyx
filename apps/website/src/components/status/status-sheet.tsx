@@ -10,9 +10,6 @@ import { SiteFooter } from "../landing/site-footer.tsx";
 import { IsometricMark } from "./isometric-mark.tsx";
 import type { Glyph } from "./isometric-mark.tsx";
 
-/** The site's pill, for the way out a status page offers. */
-export const PILL = "h-12 rounded-full px-6 text-base";
-
 export interface StatusSheetProps {
   glyphs: readonly Glyph[];
   title: string;
