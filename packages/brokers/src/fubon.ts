@@ -1329,11 +1329,9 @@ export function createFubonBroker({
   async function fills(from: string) {
     const id = picked();
 
-    return (await (await session()).fills(id, from)).flatMap((fill) => {
-      const read = fubonFill(fill);
-
-      return read ? [read] : [];
-    });
+    return (await (await session()).fills(id, from)).flatMap(
+      (fill) => fubonFill(fill) ?? []
+    );
   }
 
   // History older than Fubon's span is not read, so `since` reaches back that far at most.
