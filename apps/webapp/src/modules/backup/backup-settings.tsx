@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 
-import { Alert, AlertDialog, Button } from "@heroui/react";
+import { Alert, Button } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import * as z from "zod";
@@ -18,6 +18,7 @@ import { formatBytes } from "@solyx/utils/format";
 
 import { useClock } from "../../app/clock.ts";
 import { client, orpc } from "../../app/rpc.ts";
+import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
 import { ErrorAlert } from "../../components/error-alert.tsx";
 import {
   LoadError,
@@ -293,48 +294,25 @@ function RestoreButton({
   });
 
   return (
-    <AlertDialog isOpen={confirming} onOpenChange={setConfirming}>
-      <Button size="sm" variant="secondary" isDisabled={isDisabled}>
-        {t("settings.backup.restore.action")}
-      </Button>
-      <AlertDialog.Backdrop>
-        <AlertDialog.Container>
-          <AlertDialog.Dialog className="sm:max-w-100">
-            <AlertDialog.Header>
-              <AlertDialog.Heading>
-                {t("settings.backup.restore.confirm-title", {
-                  time: clock.time(backup.createdAt),
-                })}
-              </AlertDialog.Heading>
-            </AlertDialog.Header>
-            <AlertDialog.Body className="flex flex-col gap-3">
-              <p>{t("settings.backup.restore.confirm-body")}</p>
-              {restore.error ? (
-                <ErrorAlert
-                  title={t("settings.backup.restore.failed")}
-                  description={restore.error.message}
-                />
-              ) : null}
-            </AlertDialog.Body>
-            <AlertDialog.Footer>
-              <Button
-                slot="close"
-                variant="tertiary"
-                isDisabled={restore.isPending}>
-                {t("common.cancel")}
-              </Button>
-              {/* Still pending once it succeeds, since the app is restarting. */}
-              <Button
-                variant="danger"
-                isPending={restore.isPending || restore.isSuccess}
-                onPress={() => restore.mutate()}>
-                {t("settings.backup.restore.confirm")}
-              </Button>
-            </AlertDialog.Footer>
-          </AlertDialog.Dialog>
-        </AlertDialog.Container>
-      </AlertDialog.Backdrop>
-    </AlertDialog>
+    <ConfirmDialog
+      trigger={
+        <Button size="sm" variant="secondary" isDisabled={isDisabled}>
+          {t("settings.backup.restore.action")}
+        </Button>
+      }
+      isOpen={confirming}
+      onOpenChange={setConfirming}
+      title={t("settings.backup.restore.confirm-title", {
+        time: clock.time(backup.createdAt),
+      })}
+      confirmLabel={t("settings.backup.restore.confirm")}
+      // Still pending once it succeeds, since the app is restarting.
+      isPending={restore.isPending || restore.isSuccess}
+      error={restore.error}
+      errorTitle={t("settings.backup.restore.failed")}
+      onConfirm={() => restore.mutate()}>
+      <p>{t("settings.backup.restore.confirm-body")}</p>
+    </ConfirmDialog>
   );
 }
 

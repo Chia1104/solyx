@@ -1,7 +1,6 @@
 import { useId, useMemo, useState } from "react";
 
 import {
-  AlertDialog,
   Button,
   ColorArea,
   ColorField,
@@ -28,8 +27,8 @@ import type { Appearance } from "@solyx/api/settings";
 
 import { client, orpc } from "../../app/rpc.ts";
 import { useColorScheme } from "../../app/theme.ts";
+import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
 import { EnumToggle } from "../../components/enum-toggle.tsx";
-import { ErrorAlert } from "../../components/error-alert.tsx";
 
 import { usePaletteName } from "./palette-name.ts";
 import { SaveError } from "./settings-list.tsx";
@@ -279,42 +278,22 @@ function DeletePalette({
   });
 
   return (
-    <AlertDialog isOpen={confirming} onOpenChange={setConfirming}>
-      <Button size="sm" variant="danger-soft">
-        {t("settings.palette-editor.delete")}
-      </Button>
-      <AlertDialog.Backdrop>
-        <AlertDialog.Container>
-          <AlertDialog.Dialog className="sm:max-w-100">
-            <AlertDialog.Header>
-              <AlertDialog.Heading>
-                {t("settings.palette-editor.delete-title", { name })}
-              </AlertDialog.Heading>
-            </AlertDialog.Header>
-            <AlertDialog.Body className="flex flex-col gap-3">
-              <p>{t("settings.palette-editor.delete-body", { base })}</p>
-              {remove.error ? (
-                <ErrorAlert
-                  title={t("settings.save-failed")}
-                  description={remove.error.message}
-                />
-              ) : null}
-            </AlertDialog.Body>
-            <AlertDialog.Footer>
-              <Button slot="close" variant="tertiary">
-                {t("common.cancel")}
-              </Button>
-              <Button
-                variant="danger"
-                isPending={remove.isPending}
-                onPress={() => remove.mutate()}>
-                {t("settings.palette-editor.delete-confirm")}
-              </Button>
-            </AlertDialog.Footer>
-          </AlertDialog.Dialog>
-        </AlertDialog.Container>
-      </AlertDialog.Backdrop>
-    </AlertDialog>
+    <ConfirmDialog
+      trigger={
+        <Button size="sm" variant="danger-soft">
+          {t("settings.palette-editor.delete")}
+        </Button>
+      }
+      isOpen={confirming}
+      onOpenChange={setConfirming}
+      title={t("settings.palette-editor.delete-title", { name })}
+      confirmLabel={t("settings.palette-editor.delete-confirm")}
+      isPending={remove.isPending}
+      error={remove.error}
+      errorTitle={t("settings.save-failed")}
+      onConfirm={() => remove.mutate()}>
+      <p>{t("settings.palette-editor.delete-body", { base })}</p>
+    </ConfirmDialog>
   );
 }
 
