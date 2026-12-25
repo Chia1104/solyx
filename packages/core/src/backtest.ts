@@ -882,9 +882,10 @@ function cashGoneExOn(dividends: readonly Dividend[]) {
 
 /**
  * What the kernel reads of each bar's prices: its open and close as traded and as a holding
- * carries over them, what a holding's shares are carried over by at it, and what a buy and a sale
- * fill at on its open. Tax is withheld from no more cash than the session's reference made up for,
- * so a source whose references miss a payout withholds nothing from it.
+ * carries over them, what a holding's shares are carried over by at it, as though what went ex
+ * bought more then, and what a buy and a sale fill at on its open. Tax is withheld from no more
+ * cash than the session's reference made up for, so a source whose references miss a payout
+ * withholds nothing from it.
  */
 function priceColumns(
   symbol: SymbolRef,
@@ -1123,18 +1124,9 @@ function prepare(
 
 /**
  * Runs a long-only strategy over a listing's bars, oldest first, on `kernel`. Each rule is read at a
- * bar's close from that bar and the ones before it, and acted on at the next bar's open, so no
- * decision sees a price it could not have; a session's first bar fills after the gap from the close
- * before. A buy spends what the account holds on whole shares; a sale sells them all. A Taiwan bar
- * locked at its limit fills nothing on that side: a daily one that traded at one price away from its
- * reference, a shorter one that traded at one price, its session's limit. Each stretch's timing is
- * tested against `BACKTEST_PERMUTATIONS` orderings of its bars.
- *
- * Indicators read prices adjusted from the bars' references, so a split or what went ex reads as no
- * move, each bar's on its own terms so no later one changes it, while orders fill at prices as
- * traded. A holding carries over a split or what went ex at the session's reference, as though what
- * went ex bought more shares then, less the tax the costs withhold from its cash; stops and buying
- * and holding read prices carried over the same way.
+ * bar's close and acted on at the next bar's open. A buy spends what the account holds on whole
+ * shares; a sale sells them all. Each stretch's timing is tested against `BACKTEST_PERMUTATIONS`
+ * orderings of its bars.
  */
 export async function backtest(
   kernel: BacktestKernel,

@@ -158,8 +158,7 @@ function RouteError(props: ErrorComponentProps) {
   );
 }
 
-/** Builds load from file://, so routes live in the hash to survive reloads and open in new windows. */
-/** A path's first segment names its kind of page: the overview, a listing, the strategies, settings or onboarding. */
+/** A path's first segment names its kind of page. */
 const pageOf = (pathname: string) => pathname.split("/")[1];
 
 export const router = createRouter({
@@ -171,6 +170,7 @@ export const router = createRouter({
     settingsRoute,
     onboardingRoute,
   ]),
+  // Builds load from file://, so routes live in the hash to survive reloads and open in new windows.
   history: createHashHistory(),
   defaultErrorComponent: RouteError,
   defaultNotFoundComponent: NotFound,

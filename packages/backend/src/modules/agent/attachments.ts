@@ -52,7 +52,6 @@ function unique(name: string, taken: ReadonlySet<string>) {
   return candidate;
 }
 
-/** A file as its message carries it, before it has a place in the conversation's folder. */
 type Carried = Exclude<ReadAttachment, { kind: typeof AttachmentKind.Pdf }> & {
   pages?: number;
 };
@@ -84,12 +83,8 @@ async function carried(
 
 /**
  * Reads the files a message carries, throwing as `readAttachment` does for one that cannot ride
- * with it and for a PDF whose text cannot be read, and keeps of each only what the agent reads, so
- * nothing of it is kept twice: an image only as its message carries it, scaled for the model, and
- * a text file as attached and a PDF's text in a folder of the message's own under its
- * conversation's, where `read_attachment` and the shell's commands find them. That folder goes
- * into backups with the conversation and away with it. `remove` takes it away again for a message
- * that was not sent.
+ * with it and for a PDF whose text cannot be read, and keeps of each only what the agent reads.
+ * `remove` takes what it kept away again, for a message that was not sent.
  */
 export async function keepAttachments(
   workspace: string,
@@ -121,10 +116,10 @@ export async function keepAttachments(
     }
 
     // A PDF keeps the text read of it, which the shell then reads as text.
-    const pdfText = original.kind === AttachmentKind.Pdf;
+    const isPdf = original.kind === AttachmentKind.Pdf;
 
     const name = unique(
-      pdfText ? `${attachment.name}.txt` : attachment.name,
+      isPdf ? `${attachment.name}.txt` : attachment.name,
       taken
     );
 
@@ -133,7 +128,7 @@ export async function keepAttachments(
     // The model reads the path from where its commands start, which is the same on every system.
     return {
       attachment: { ...attachment, path: `${ATTACHMENTS}/${at}/${name}` },
-      file: { name, data: pdfText ? attachment.text : bytes },
+      file: { name, data: isPdf ? attachment.text : bytes },
     };
   });
 

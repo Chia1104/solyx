@@ -92,9 +92,9 @@ import {
   webSearchProviderSchema,
 } from "@solyx/web-search/provider";
 
-// Text that is empty or of the wrong shape reads as missing.
 const unitModelSchema = agentModelRefSchema.nullable().catch(null);
 
+// Text that is empty or of the wrong shape reads as missing.
 const textSchema = z.string().trim().min(1).optional().catch(undefined);
 
 // One that does not parse reads as nothing left to lose, so buys are refused until it is mended.
@@ -696,7 +696,7 @@ function edit(
 }
 
 /**
- * Settings the main process reads, kept as JSON for a person to edit beside the JSON Schema that
+ * Settings the app reads, kept as JSON for a person to edit beside the JSON Schema that
  * documents them. Every read parses the file, so saved edits apply to the next request; a file
  * with syntax errors reads as defaults and is never overwritten.
  */

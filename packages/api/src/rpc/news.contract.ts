@@ -12,7 +12,7 @@ import { deviceOc } from "./access.ts";
 const daysSchema = z.number().int().min(1).max(90);
 
 export const newsContract = {
-  /** A listing's stories, gauge and daily stance over the last `days` days, grouped in the main process. */
+  /** A listing's stories, gauge and daily stance over the last `days` days. */
   reading: deviceOc
     .input(z.object({ symbol: symbolRefSchema, days: daysSchema }))
     .output(type<NewsReading>()),

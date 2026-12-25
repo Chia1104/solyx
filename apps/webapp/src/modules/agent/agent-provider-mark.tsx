@@ -70,7 +70,6 @@ const MARKS: Partial<Record<AgentProvider, Logo>> = {
   "zai-coding-cn": { src: zai, colored: false },
 };
 
-/** The provider's logo, beside its models and wherever it is switched on. */
 export function ProviderMark({
   provider,
   className,

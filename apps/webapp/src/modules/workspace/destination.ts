@@ -9,8 +9,8 @@ import { showConversation } from "../agent/agent-draft.ts";
 import { AgentTab, useAgentStore } from "../agent/agent-store.ts";
 
 /**
- * Shows a place in the workspace, as one the main process asks for. It is handed `navigate`
- * rather than importing the router, whose routes import the pages that show places.
+ * Shows a place in the workspace, as one the backend asks for. It is handed `navigate` rather
+ * than importing the router, whose routes import the pages that show places.
  */
 export function showDestination(
   destination: Destination,
@@ -32,7 +32,7 @@ export function showDestination(
   }
 }
 
-/** Shows each place the main process asks for, such as the one a row of the tray's menu names. */
+/** Shows each place the backend asks for, such as the one a row of the tray's menu names. */
 export function followDestinations(navigate: NavigateFn) {
   const take = async () => {
     const destination = await client.workspace.takeDestination();

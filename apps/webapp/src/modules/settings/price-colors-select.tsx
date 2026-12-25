@@ -18,7 +18,6 @@ export function PriceColorsSelect() {
   const descriptionId = useId();
   const { data } = useQuery(appearanceQuery());
 
-  // The main process pushes the saved appearance, which the query takes.
   const save = useMutation(orpc.settings.setPriceColors.mutationOptions());
 
   return (

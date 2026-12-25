@@ -101,7 +101,7 @@ export type AuditedClaim = Audited<Claim>;
 /**
  * Reads whether a claim's quote states its fact, never an argument's point. It sees the quote the agent gave and never the source,
  * so it catches a claim that says more than its quote, not a quote that was made up. One
- * implementation per decisions model (`@solyx/decisions/*`); it runs only in the main process.
+ * implementation per decisions model (`@solyx/decisions/*`).
  */
 export interface ClaimAuditor {
   audit(claim: Claim): Promise<ClaimSupport>;
@@ -370,10 +370,7 @@ export function reviseReport(
   };
 }
 
-/**
- * The report's events whose day is behind `today`, an exchange-local day: no longer ahead, so the
- * report owes what came of each.
- */
+/** The report's events whose day is behind `today`, an exchange-local day. */
 export function passedEvents(
   { events }: Pick<Report, "events">,
   today: string

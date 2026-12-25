@@ -2,7 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { client, forEachEvent, orpc } from "../../app/rpc.ts";
 
-/** Never stale: the main process says when what waits changes, an exchange's day turning among it. */
+/** Never stale: the backend says when what waits changes, an exchange's day turning among it. */
 export const inboxQuery = () =>
   orpc.inbox.list.queryOptions({ staleTime: Infinity });
 

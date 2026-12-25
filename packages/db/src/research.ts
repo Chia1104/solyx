@@ -338,9 +338,7 @@ function researchStore(db: NodeSQLiteDatabase): ResearchStore {
 
 /**
  * The agent's research: every revision of each listing's report, and every forecast with how it
- * came out. Neither can be made again, so like the user's database it is never deleted, and a
- * file its migrations cannot open is an error. `migrationsFolder` is `migrations/research`
- * wherever the host ships it.
+ * came out.
  */
 export function openResearch(path: string, migrationsFolder: string) {
   const { client, db } = connect(path, migrationsFolder);

@@ -23,9 +23,9 @@ const fromSchema = z.iso.date();
 
 const historySchema = z.object({ account: accountSchema, from: fromSchema });
 
-/** What the main process asks of the Fubon process, which holds one session for its lifetime. */
+/** What the backend asks of the Fubon process, which holds one session for its lifetime. */
 export const fubonContract = {
-  /** Signs in with the decrypted credentials, which only the main process sends. */
+  /** Signs in with the decrypted credentials, which only the backend sends. */
   open: oc.input(type<FubonSessionOptions>()).output(type<FubonAccount[]>()),
   /** Exchanges the session for a market data token. */
   realtime: oc.output(type<FubonRealtime>()),

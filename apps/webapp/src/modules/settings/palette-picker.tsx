@@ -63,7 +63,6 @@ export function PalettePicker({ editable = true }: { editable?: boolean }) {
   const { data } = useQuery(appearanceQuery());
   const [editing, setEditing] = useState<string | null>(null);
 
-  // The main process pushes the saved appearance, which the query takes.
   const save = useMutation(orpc.settings.setPalette.mutationOptions());
 
   const copy = useMutation({

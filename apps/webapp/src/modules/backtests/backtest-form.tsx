@@ -67,7 +67,7 @@ import type { GridNumbers } from "./grid-fields.tsx";
 /** A number's bounds, as a field snaps to them. */
 type Bounds = Omit<TemplateParam, "initial">;
 
-// What the costs' fields take: a fraction for the commission, whole ticks for the slippage.
+// What the commission's field takes, as a fraction.
 const COMMISSION: Bounds = { min: 0, max: 0.01, step: 0.000001 };
 
 const WHOLE_PERCENT: Intl.NumberFormatOptions = {
@@ -628,7 +628,6 @@ function pickStrategyOf(
   } else if (template) {
     const shown = runSetup(symbol, current).strategy;
 
-    // Written out from the template shown, so editing it starts from what it ran.
     if (!("name" in shown)) form.setValue("rules", writtenOut(shown));
   }
 
@@ -647,11 +646,8 @@ const strandedInGrid = (
     (strategy === StrategyChoice.Own && owned.ready && !owned.own));
 
 /**
- * Sets a backtest up for `symbol`: a template with its numbers or rules written out, the interval
- * and years of bars it reads, where its out-of-sample stretch starts and what trades cost, in a
- * scan or a walk forward the grid of the template's numbers it runs, and for rolling windows how
- * long each runs and how far apart they start. It starts from what the panel ran last, and follows
- * it as it changes elsewhere.
+ * Sets a backtest up for `symbol`, starting from what the panel ran last and following it as it
+ * changes elsewhere.
  */
 export function BacktestForm({
   symbol,

@@ -99,8 +99,8 @@ const digest = (data: string | Buffer) =>
   createHash("sha256").update(data).digest("hex");
 
 /**
- * Every file under `folder`, each by its path from it and what it holds, oldest path first. A link
- * is refused, since what it points to could change while the version stays.
+ * Every file under `folder`, each by its path from it and what it holds, each folder's names
+ * sorted. A link is refused, since what it points to could change while the version stays.
  */
 async function folderFiles(folder: string) {
   const files: CodeFile[] = [];

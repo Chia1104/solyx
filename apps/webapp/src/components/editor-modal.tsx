@@ -45,10 +45,7 @@ export function EditorModal({
   );
 }
 
-/**
- * A form's actions at the foot of its modal: removing what it edits, where it can, apart from
- * the rest, then cancelling and saving.
- */
+/** A form's actions at the foot of its modal. */
 export function EditorFooter({
   saving,
   onCancel,

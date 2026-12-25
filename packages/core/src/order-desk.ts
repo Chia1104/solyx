@@ -54,7 +54,7 @@ export type ProposalSource =
 
 export const ProposalStatus = {
   AwaitingConfirmation: "awaiting-confirmation",
-  /** The user confirmed it, and the desk checks it again before it reaches the broker. */
+  /** Claimed for sending, by the user or the mandate, and being checked again. */
   Confirming: "confirming",
   /** It may have reached the broker. */
   Submitting: "submitting",
@@ -268,8 +268,8 @@ export function mayBeHeld({ status, failure }: TradeProposal): boolean {
 }
 
 /**
- * The only road from an idea to a real order: propose → risk check → human confirm → broker.
- * Agents get a `ProposingDesk`; `confirm` must stay behind a user action in the UI.
+ * The only road to an order: `propose`, its checks, then the user's `confirm` or a mandate that
+ * covers it. Agents get a `ProposingDesk`; `confirm` must stay behind a user action in the UI.
  */
 export class OrderDesk {
   readonly #options: OrderDeskOptions;
@@ -607,12 +607,12 @@ export class OrderDesk {
     const passed = violations.length === 0;
     const fromAgent = passed && input.source === ProposalSource.Agent;
 
-    // Nothing is awaited from here until the proposal is kept, so one made meanwhile counts in its day.
     const placed =
       fromAgent && this.#options.mandate()
         ? await this.#placedThatDay(input.order.instrument.market)
         : [];
 
+    // Nothing is awaited from here until the proposal is kept, so one made meanwhile counts in its day.
     const createdAt = now();
 
     const proposal: TradeProposal = {

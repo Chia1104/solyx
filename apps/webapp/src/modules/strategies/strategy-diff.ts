@@ -37,8 +37,8 @@ function fileParts(
 }
 
 /**
- * Each file whose content differs between `previous` and `current`, oldest path first, with the
- * runs of lines it kept, added and removed. A file is shown as text whenever it is text now, every
+ * Each file whose content differs between `previous` and `current`, in the order of their paths, with
+ * the runs of lines it kept, added and removed. A file is shown as text whenever it is text now, every
  * line added where it was not text before, so a script never hides behind what it replaced; one
  * that is not text now is named as changed. With no `previous`, every file is added.
  */

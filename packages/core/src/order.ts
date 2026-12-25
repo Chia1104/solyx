@@ -153,11 +153,8 @@ export function realizedIn(
 
 /** A position marked at a price. */
 export interface PositionValue {
-  /** What it is worth at that price. */
   value: number;
-  /** What it cost, at its average price. */
   cost: number;
-  /** Its worth less its cost. */
   gain: number;
   /** The gain as a fraction of the cost; `null` for a position that cost nothing. */
   gainPercent: number | null;

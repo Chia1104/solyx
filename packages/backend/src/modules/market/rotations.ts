@@ -137,16 +137,9 @@ interface RotationsOptions {
 }
 
 /**
- * Every rotation the app reads, on daily bars through the candle cache: the sectors against the
- * TAIEX, listings against their market's index or any benchmark, each over every interval and
- * period, as readings as of the newest session or any of the last `PLAYBACK_SESSIONS`, or as the
- * paths across those sessions a graph plays back, over the newest year first where the years
- * before it must come from the source. Listings' bars are adjusted for splits and what went ex; an
- * index's need no adjusting. A listing's or index's session is its own intraday bars, but for the
- * sector indices read together, whose sessions are the quotes the overview's map reads anyway, so
- * the sectors cost the plan's intraday budget no request of their own. Every listing's and index's
- * bars are kept in memory while the session they were read in lasts, since every path is worked
- * out from them afresh and a change of benchmark should cost no request.
+ * Every rotation the app reads, on daily bars: the sectors, and listings, each against its market's
+ * index or any benchmark, as readings as of a session or as the paths a graph plays back. The bars
+ * are kept in memory, since every path is worked out from them afresh.
  */
 export function createRotations({
   candlesBetween,
@@ -255,7 +248,11 @@ export function createRotations({
     candlesBetween(symbol, from, today(symbol.market))
   );
 
-  /** The sector indices' bars as the sectors are read together: the sessions closed, then each one's quote. */
+  /**
+   * The sector indices' bars as the sectors are read together: the sessions closed, then each one's
+   * quote, which the overview's map reads anyway, so the sectors cost the plan's intraday budget no
+   * request of their own.
+   */
   const sectorBars = spanReaders(
     "market:rotation-sector-bars",
     async (symbol, from) => {

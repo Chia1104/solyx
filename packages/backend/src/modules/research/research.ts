@@ -22,7 +22,7 @@ const WATCHED_MS = 7 * DAY_MS;
 const CLOCK_CHECK_MS = MINUTE_MS;
 
 /**
- * The agent's research as the main process shares it: the one `ResearchDesk` over the research
+ * The agent's research as the backend shares it: the one `ResearchDesk` over the research
  * database, which tells `onChange` after every revision, reading of falsifiers against the news,
  * forecast and settlement, as an exchange's day turns or its regular session ends, and after
  * clearing it all, so every window reads it again.

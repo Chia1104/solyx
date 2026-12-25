@@ -83,8 +83,7 @@ const costsSchema = z
 
 /**
  * A file's rows by the names its first line gives, each dropped unless it parses, as is one with
- * more or fewer fields than those names. A file none of whose rows parse fails, since that is
- * SITCA writing it another way, not a market with no funds.
+ * more or fewer fields than those names.
  */
 async function rows<Row>(
   api: KyInstance,
@@ -120,11 +119,8 @@ export interface SitcaOptions {
 
 /**
  * What Taiwan's listed funds report to the Securities Investment Trust & Consulting Association
- * (SITCA), from the files it publishes as government open data, which need no key: each fund's
- * newest net asset value and what it paid out of its assets over the newest month. Each file
- * holds every domestic fund, listed on either exchange or not, so one request answers for a
- * whole market. A fund listed abroad and offered here, or a futures fund, reports elsewhere and
- * has neither.
+ * (SITCA), from the files it publishes as government open data, which need no key. A fund listed
+ * abroad and offered here, or a futures fund, reports elsewhere and is in none of them.
  */
 export function createSitca(options: SitcaOptions = {}): FundReportsProvider {
   const api = ky.create({

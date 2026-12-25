@@ -109,7 +109,6 @@ interface AgentServiceOptions extends AgentModelsOptions {
   workspaces: string;
   /** The app's one sandbox, which shell commands run in while the user keeps it on; none on Windows. */
   sandbox: Sandbox | undefined;
-  /** What the decisions model makes of a shell command, for conversations set to auto. */
   judgeCommand: ShellOptions["judge"];
   /** The user's strategies, which the agent writes, backtests and asks to run. */
   strategies: StrategiesPort;
@@ -135,7 +134,7 @@ interface AgentServiceOptions extends AgentModelsOptions {
   desk: ProposingDesk;
   mcp: McpServers;
   memory: MemoryStore;
-  /** Embeds memories to search them and tell one said again; only a model on this computer. */
+  /** Embeds memories to search them and tell one said again; only a model the user runs on Ollama. */
   localEmbedder: () => Embedder | undefined;
   research: ResearchDesk;
   themes: ThemeDesk;
@@ -145,7 +144,6 @@ interface AgentServiceOptions extends AgentModelsOptions {
   tasks: TaskPort;
   fundamentals: Fundamentals;
   flows: Flows;
-  /** Each market's indicators' figures, for the agent's own read of them. */
   macro: Pick<Macro, "series" | "exchangeRate" | "yields">;
   /** The sectors' and listings' rotation, as the overview's chart reads it. */
   rotations: Pick<Rotations, "sectors" | "listings">;
@@ -161,7 +159,7 @@ interface AgentServiceOptions extends AgentModelsOptions {
   onStoreFailed: () => void;
 }
 
-// `vp pack` ships QuickJS beside the main bundle and builds the scripts' worker next to it.
+// `vp pack` ships QuickJS beside the backend's bundle and builds the scripts' worker next to it.
 const SCRIPT_FILES = {
   wasm: join(import.meta.dirname, "quickjs.wasm"),
   worker: pathToFileURL(join(import.meta.dirname, "../worker/script.mjs")),

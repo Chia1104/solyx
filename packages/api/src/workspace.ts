@@ -10,7 +10,7 @@ export const DestinationKind = {
 export type DestinationKind =
   (typeof DestinationKind)[keyof typeof DestinationKind];
 
-/** A place in the workspace the main process may ask a window to show, as a row of the tray's menu does. */
+/** A place in the workspace the backend may ask a window to show, as a row of the tray's menu does. */
 export type Destination =
   | { kind: typeof DestinationKind.Proposals }
   | { kind: typeof DestinationKind.Conversation; sessionId: string }

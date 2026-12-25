@@ -60,13 +60,8 @@ interface ListAsk<Source> {
 }
 
 /**
- * Every market's fundamentals from the provider that covers it, each listing's answer kept for
- * half a day, since research asks for the newest quarter far more often than one comes out, and
- * what its exchanges list of it from the source of their lists, a market's kept whole: its funds
- * and shareholders' meetings for half a day, and the lists an exchange draws up each day for an hour.
- * A fund's net asset value and costs come from the source of what funds report, a market's kept
- * whole too: the values for an hour, since one is struck after each session, and the costs of a
- * month for half a day.
+ * Every market's fundamentals from the provider that covers it, each listing's answer kept on its
+ * own, and what the market's exchanges list and its funds report, each list kept whole.
  */
 export function createFundamentals({
   providers,

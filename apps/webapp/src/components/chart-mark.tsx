@@ -6,11 +6,9 @@ import { Focusable, Pressable } from "react-aria-components";
 const TOOLTIP_DELAY = 150;
 
 /**
- * One mark of a chart, such as a column or a dot: an image named `label` that names itself again
- * in a tooltip, or says `tooltip` where given, as the pointer rests on it or focus reaches it, as
- * the heat map's tiles do. Given `onPress`, it is a toggle button instead, `pressed` its state. It
- * fills its positioned box unless `className` places it, and shades that box while it is pointed
- * at, so a column's band lights up behind it.
+ * One mark of a chart: an image named `label`, whose tooltip says `tooltip`, or the label where
+ * none is given. Given `onPress`, it is a toggle button instead, `pressed` its state. It fills its
+ * positioned box unless `className` places it.
  */
 export function ChartMark({
   label,

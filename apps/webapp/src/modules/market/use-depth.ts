@@ -9,7 +9,7 @@ import { client, forEachEvent } from "../../app/rpc.ts";
 import { useSourceChanges } from "./use-source-changes.ts";
 
 /**
- * `symbol`'s depth as the main process pushes it, following nothing while `symbol` is `null`:
+ * `symbol`'s depth as the backend pushes it, following nothing while `symbol` is `null`:
  * `undefined` until the first push and `null` where no source keeps a book for it. Follows again
  * whenever the sources change.
  */

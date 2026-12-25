@@ -10,7 +10,7 @@ const wasm = createRequire(
   import.meta.resolve("@earendil-works/pi-durable/images")
 ).resolve("@silvia-odwyer/photon/photon_rs_bg.wasm");
 
-// The thread's own entry, which the app builds into a file beside the main bundle.
+// The thread's own entry, which the app builds into a file beside the backend's bundle.
 const images = createImageThreads({
   worker: new URL("../src/worker/images.ts", import.meta.url),
   wasm,

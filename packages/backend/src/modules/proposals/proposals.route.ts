@@ -9,7 +9,7 @@ export const proposalsRouter = contractOS.proposals.router({
   propose: contractOS.proposals.propose.handler(({ context, input }) =>
     context.desk.propose({ ...input, source: ProposalSource.User })
   ),
-  // The single road to broker.placeOrder. Never hand confirm to an agent as a tool.
+  // Only the user confirms: never hand this to an agent as a tool.
   confirm: contractOS.proposals.confirm.handler(({ context, input }) =>
     context.desk.confirm(input)
   ),

@@ -2,7 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { client, forEachEvent, orpc } from "../../app/rpc.ts";
 
-/** Never stale: the main process says when any proposal changes. */
+/** Never stale: the backend says when any proposal changes. */
 export const proposalsQuery = () =>
   orpc.proposals.list.queryOptions({ staleTime: Infinity });
 

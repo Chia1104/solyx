@@ -28,8 +28,8 @@ export interface MentionableListing {
 }
 
 /**
- * The listings `@` may name, as the main process resolves them: the one on screen, then those
- * held, then those watched, each once.
+ * The listings `@` may name: the one on screen, then those held, then those watched, each
+ * once.
  */
 export function useMentionableListings(
   focus: SymbolRef | null

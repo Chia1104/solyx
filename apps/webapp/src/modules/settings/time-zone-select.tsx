@@ -43,7 +43,6 @@ export function TimeZoneSelect() {
   const { t } = useTranslation();
   const { timeZone: preference } = useSuspenseQuery(appearanceQuery()).data;
 
-  // The main process pushes the saved appearance, which the query takes.
   const save = useMutation(orpc.settings.setTimeZone.mutationOptions());
 
   const options = useMemo<TimeZoneOption[]>(() => {

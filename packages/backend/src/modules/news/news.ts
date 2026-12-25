@@ -50,7 +50,7 @@ export interface NewsOptions {
   scorer: () => Promise<SentimentScorer | undefined>;
   /** `undefined` while news groups by titles alone. */
   embedder: () => Promise<Embedder | undefined>;
-  /** Embeds what the agent searches for; only a model on this computer, since a query is the user's own. */
+  /** Embeds what the agent searches for; only a model the user runs on Ollama, since a query is their own. */
   localEmbedder: () => Embedder | undefined;
   marketData: Pick<MarketData, "listing">;
   /** Called once per collection of a listing's news, even one that failed partway. */
@@ -59,7 +59,7 @@ export interface NewsOptions {
   now?: () => Date;
 }
 
-/** A story as windows get it: vectors stay in the main process. */
+/** A story as windows get it: vectors stay in the backend. */
 const shown = (story: NewsStory): NewsStory => ({
   ...story,
   lead: omit(story.lead, ["embedding"]),
@@ -323,8 +323,8 @@ export function createNews(options: NewsOptions) {
     },
 
     /**
-     * What is stored, by words and, where a model on this computer embeds the query in the space
-     * the items were embedded in, by meaning as well.
+     * What is stored, by words and, where a model the user runs on Ollama embeds the query in the
+     * space the items were embedded in, by meaning as well.
      */
     async search(
       query: string,

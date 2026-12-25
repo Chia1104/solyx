@@ -6,7 +6,7 @@ import { client, forEachEvent, orpc } from "../../app/rpc.ts";
 export const backupSettingsQuery = () =>
   orpc.backup.settings.queryOptions({ staleTime: Infinity });
 
-/** Never stale: the main process says whenever a backup or a restore moves on or its setup changes. */
+/** Never stale: the backend says whenever a backup or a restore moves on or its setup changes. */
 export const backupStatusQuery = () =>
   orpc.backup.status.queryOptions({ staleTime: Infinity });
 

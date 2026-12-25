@@ -2,7 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { client, forEachEvent, orpc } from "../../app/rpc.ts";
 
-/** Never stale: the main process says whenever a check or download moves on. */
+/** Never stale: the backend says whenever a check or download moves on. */
 export const updateStateQuery = () =>
   orpc.updates.state.queryOptions({ staleTime: Infinity });
 

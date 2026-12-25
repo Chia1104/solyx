@@ -59,6 +59,7 @@ const MarkdownLink: Components["a"] = ({ children, className, href }) => {
 // Streamdown memoizes on these by identity, so they live outside the component.
 const controls = { table: false, mermaid: false };
 
+// Keeps emphasis working next to Chinese punctuation.
 const plugins = { cjk };
 
 // Chinese puts no spaces between words, so a reply fades in by the character.
@@ -156,7 +157,6 @@ const components: Components = {
   },
 };
 
-/** The CJK plugin keeps emphasis working next to Chinese punctuation. */
 export function AgentMarkdown({
   text,
   streaming,

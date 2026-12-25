@@ -2,7 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { client, forEachEvent, orpc } from "../../app/rpc.ts";
 
-/** Never stale: the main process says when a theme, or what was found for one, changes. */
+/** Never stale: the backend says when a theme, or what was found for one, changes. */
 export const themesQuery = () =>
   orpc.themes.list.queryOptions({ staleTime: Infinity });
 

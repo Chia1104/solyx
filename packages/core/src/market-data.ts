@@ -78,7 +78,7 @@ export interface Depth {
   trial: boolean;
 }
 
-/** One implementation per data provider (`@solyx/market-data/*`); it runs only in the main process. */
+/** One implementation per data provider (`@solyx/market-data/*`). */
 export interface MarketDataProvider {
   readonly id: string;
   readonly markets: readonly Market[];
@@ -129,8 +129,8 @@ export interface MinuteListener {
 }
 
 /**
- * Live minute bars and depth from a provider's stream; one implementation per provider, main
- * process only. A symbol's bars and its depth are a subscription each.
+ * Live minute bars and depth from a provider's stream; one implementation per provider. A
+ * symbol's bars and its depth are a subscription each.
  */
 export interface MarketDataStream {
   readonly markets: readonly Market[];

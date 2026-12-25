@@ -58,7 +58,7 @@ export function BacktestOn({ strategy }: { strategy: StrategyEntry }) {
 
         const code = typed.trim().toUpperCase();
 
-        // Typed codes are Taiwan's, as the workspace's search reads them.
+        // A typed code is taken as Taiwan's.
         if (code) run({ market: Market.TW, symbol: code });
       }}>
       <span className="text-xs text-muted">
@@ -129,7 +129,7 @@ export function RevealStrategy({ name }: { name: string | null }) {
   );
 }
 
-/** Takes back every version of `name` allowed so far; this computer's windows only. */
+/** Takes back every version of `strategy` allowed so far; this computer's windows only. */
 export function RevokeStrategy({ strategy }: { strategy: StrategyEntry }) {
   const { t } = useTranslation();
   const revoke = useMutation(orpc.strategies.revoke.mutationOptions());

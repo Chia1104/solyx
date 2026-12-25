@@ -1,4 +1,3 @@
-// The workspace, for a window and for a paired browser.
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 

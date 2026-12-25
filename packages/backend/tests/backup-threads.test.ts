@@ -25,7 +25,7 @@ const MIGRATIONS = fileURLToPath(
   new URL("../../db/migrations", import.meta.url)
 );
 
-// The thread's own entry, which the app builds into a file beside the main bundle.
+// The thread's own entry, which the app builds into a file beside the backend's bundle.
 const threads = createBackupThreads(
   new URL("../src/worker/backup.ts", import.meta.url)
 );

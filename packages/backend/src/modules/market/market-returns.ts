@@ -30,7 +30,7 @@ export interface MarketReturnsOptions {
 
 /**
  * Each market's index on total return over the daily bars' lookback, from the provider that
- * covers it, each answer kept twelve hours.
+ * covers it.
  */
 export function createMarketReturns({
   providers,

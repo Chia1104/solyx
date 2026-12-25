@@ -34,7 +34,7 @@ export const transcriptQuery = (id: string | null) =>
   });
 
 /**
- * Whether the conversations' store failed. The main process says when it does (see
+ * Whether the conversations' store failed. The backend says when it does (see
  * `followAgentEvents`), and only a restart undoes it, so it never goes stale on its own.
  */
 export const agentStoreFailedQuery = () =>

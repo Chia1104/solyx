@@ -2,7 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { client, forEachEvent, orpc } from "../../app/rpc.ts";
 
-/** Never stale: the main process says when any memory changes. */
+/** Never stale: the backend says when any memory changes. */
 export const memoryQuery = () =>
   orpc.memory.list.queryOptions({ staleTime: Infinity });
 

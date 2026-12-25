@@ -263,10 +263,7 @@ function newerFinancials(report: Report, newest: string | null) {
 /**
  * A listing's research: the report, which holds a view over quarters and is revised, and the
  * forecasts made under it, each frozen once made and scored against what the price then did. The
- * desk stamps what a forecast is measured from itself, its anchor and its report revision, so a
- * forecast cannot choose them, and a report with the newest quarter public when it was revised, so
- * a forecast is refused once a newer one is out. Nothing here decides an order: a proposal only
- * keeps what `basis` reads of its listing.
+ * desk stamps a forecast's anchor and report revision, and a report's newest quarter, itself.
  */
 export class ResearchDesk {
   readonly #options: ResearchDeskOptions;

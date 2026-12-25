@@ -12,7 +12,7 @@ export function createLiveStream(
   let stream: MarketDataStream | undefined;
   let opening: Promise<MarketDataStream | undefined> | undefined;
 
-  /** The open stream, opening it on first use; `undefined` while no source's key is saved. */
+  /** The open stream, opening it on first use; `undefined` while no source covers a market. */
   function ensure(): Promise<MarketDataStream | undefined> {
     if (stream) return Promise.resolve(stream);
 

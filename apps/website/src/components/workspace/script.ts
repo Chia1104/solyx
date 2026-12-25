@@ -93,7 +93,6 @@ export interface Turn {
   proposal?: Proposal;
 }
 
-/** Support and resistance as the demo reads them: the month's low and the fortnight's high. */
 function levels(listing: Listing, candles: readonly Candle[]) {
   const symbol = { market: Market.TW, symbol: listing.code };
   const month = candles.slice(-20);

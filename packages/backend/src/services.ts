@@ -257,7 +257,7 @@ export function createServices(config: ConfigFile, host: Host) {
 
   const cache = openCache(
     join(userDataDir, "cache.sqlite"),
-    // vp pack copies the migrations next to the bundle; see vite.config.ts.
+    // vp pack copies the migrations next to the bundle; see apps/desktop/vite.config.ts.
     join(import.meta.dirname, "migrations", "cache")
   );
 
@@ -454,7 +454,6 @@ export function createServices(config: ConfigFile, host: Host) {
     answers: cache.answers,
   });
 
-  // Every window hears every change to the agent's research, whoever made it.
   const researchData = openResearch(
     join(userDataDir, "research.sqlite"),
     join(import.meta.dirname, "migrations", "research")
@@ -469,6 +468,7 @@ export function createServices(config: ConfigFile, host: Host) {
     answers: cache.answers,
   });
 
+  // Every window hears every change to the agent's research, whoever made it.
   const research = createResearch(
     researchData,
     {
@@ -540,7 +540,7 @@ export function createServices(config: ConfigFile, host: Host) {
     onChange: () => void windowEvents.publish("themes:changed", {}),
   });
 
-  // What the main process writes itself is in the language and on the clock the windows show.
+  // What the app writes itself is in the language and on the clock the windows show.
   const userLocale = () =>
     resolveLocale(appearance.read().language, host.locale);
 
@@ -635,12 +635,12 @@ export function createServices(config: ConfigFile, host: Host) {
   const backups = createBackups({
     config,
     secrets,
-    // `vp pack` builds the backups' worker next to the main bundle.
+    // `vp pack` builds the backups' worker next to the backend's bundle.
     engine: createBackupThreads(
       pathToFileURL(join(import.meta.dirname, "../worker/backup.mjs"))
     ),
     folders,
-    // vp pack copies the migrations next to the bundle; see vite.config.ts.
+    // vp pack copies the migrations next to the bundle; see apps/desktop/vite.config.ts.
     migrations: join(import.meta.dirname, "migrations"),
     app: kebabCase(host.name),
     version: host.version,

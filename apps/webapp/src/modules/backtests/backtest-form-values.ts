@@ -353,7 +353,6 @@ function templateSetup(values: TemplateValues): TemplateSetup | null {
 
   return {
     template: strategy,
-    // Only the numbers its template takes, whichever it was switched from.
     params: Object.fromEntries(
       Object.keys(STRATEGY_TEMPLATES[strategy].params).map((name) => [
         name,

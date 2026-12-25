@@ -54,7 +54,7 @@ export function useFileDescription() {
     `${TYPE_LABELS.get(mimeType) ?? t("agent.attachments.text")} · ${formatBytes(size, i18n.language)}`;
 }
 
-// Shown the image itself, or a page for a PDF or a text file.
+// The image itself, or an icon for a PDF or a text file.
 export function FileMedia({
   kind,
   blob,

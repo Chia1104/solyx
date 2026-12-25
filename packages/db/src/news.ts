@@ -61,7 +61,6 @@ function toItem(item: ItemRow): NewsItem {
   };
 }
 
-/** Text as a reader sees it, whatever its spacing. */
 /** What `news_terms` holds of an item: the words of its title and snippet. */
 function itemTerms(item: Pick<NewsItem, "title" | "snippet">) {
   return indexedTerms([item.title, item.snippet]);
@@ -465,11 +464,7 @@ function newsStore(db: NodeSQLiteDatabase): NewsStore {
   };
 }
 
-/**
- * What news sources found for each listing and how it was scored. Sources reach back only days,
- * so like the user's database it is never deleted, and a file its migrations cannot open is an
- * error. `migrationsFolder` is `migrations/news` wherever the host ships it.
- */
+/** What news sources found for each listing and how it was scored. */
 export function openNews(path: string, migrationsFolder: string) {
   const { client, db } = connect(path, migrationsFolder);
 

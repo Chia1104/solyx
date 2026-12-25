@@ -5,11 +5,7 @@ import { UpdateAction } from "../modules/updates/update-action.tsx";
 
 import { inWindow } from "./device.ts";
 
-/**
- * The window's bottom row, under every column, for what holds wherever the user is: each
- * market's session, and at its end an update waiting and whether orders are paper or real and
- * locked.
- */
+/** The window's bottom row, under every column, for what holds wherever the user is. */
 export function StatusBar() {
   return (
     <footer className="flex h-8 shrink-0 items-center gap-4 border-t border-separator px-3">

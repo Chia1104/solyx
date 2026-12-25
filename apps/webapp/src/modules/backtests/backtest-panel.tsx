@@ -278,13 +278,7 @@ function ModeView({
   );
 }
 
-/**
- * Backtests a listing without the agent: one setup, a grid of a template's numbers, that grid
- * picked from as it walks forward, or one setup over windows that start month after month, set up
- * on one side and the last run of the mode shown on the other, and the runs kept beside a
- * comparison of those picked. The chart above marks the single run's trades. Nothing it runs
- * reaches a model.
- */
+/** Backtests a listing without the agent, so nothing it runs reaches a model. */
 export function BacktestPanel({
   symbol,
   heading,

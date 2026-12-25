@@ -2,7 +2,7 @@ import { meanBy, uniq } from "es-toolkit";
 
 /**
  * Turns texts into vectors whose cosine tells how alike they read. One implementation per kind of
- * endpoint (`@solyx/embeddings/*`); it runs only in the main process.
+ * endpoint (`@solyx/embeddings/*`).
  */
 export interface Embedder {
   /**
