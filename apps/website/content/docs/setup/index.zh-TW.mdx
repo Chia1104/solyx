@@ -17,7 +17,7 @@ description: Solyx 讀取哪些資料、從哪裡讀，以及各自需要你準�
 | Agent 的模型                     | 你選擇的模型供應商                            | API 金鑰，或登入 ChatGPT、GitHub Copilot、xAI 或 Meta | [模型](/zh-TW/docs/setup/models)                     |
 | 網路搜尋與新聞來源               | Firecrawl、Exa 或 Tavily                      | API 金鑰                                              | [網路搜尋](/zh-TW/docs/setup/web-search)             |
 | 判讀主張、新聞與指令（決策模型） | TypeSafe、Cloudflare Workers AI 或 OpenAI     | API 金鑰                                              | [決策模型](/zh-TW/docs/setup/decisions)              |
-| 語意搜尋與新聞分群（嵌入模型）   | OpenAI，或你電腦上的模型（Ollama、LM Studio） | API 金鑰，或不需要                                    | [嵌入模型](/zh-TW/docs/setup/embeddings)             |
+| 語意搜尋與新聞合併（嵌入模型）   | OpenAI，或你電腦上的模型（Ollama、LM Studio） | API 金鑰，或不需要                                    | [嵌入模型](/zh-TW/docs/setup/embeddings)             |
 | 備份                             | 任何相容 S3 的 bucket                         | 存取金鑰與密語                                        | [備份](/zh-TW/docs/setup/backup)                     |
 | 追蹤與日誌                       | 任何 OTLP 端點                                | 端點位址與 headers                                    | [可觀測性](/zh-TW/docs/setup/observability)          |
 
@@ -53,7 +53,7 @@ Solyx 第一次開啟時，會一步步帶你設定它需要的東西。每一�
 
 ## 金鑰怎麼保存 [#how-keys-are-kept]
 
-金鑰與登入資料由作業系統的機密儲存區加密，存好後就不會再顯示：金鑰那一列只提供 **取代** 與 **移除**。它們絕不會進入設定檔、日誌、錯誤回報或備份。
+金鑰與登入資料由作業系統的機密儲存區加密，存好後就不會再顯示：金鑰那一列只提供 **取代** 與 **移除**。它們絕不會進入設定檔、日誌、當機報告或備份。
 
 <Callout type="warn" title="Linux 需要金鑰圈">
   在 Linux 上，要先安裝並解鎖 GNOME Keyring 或 KWallet，Solyx
