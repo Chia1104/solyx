@@ -18,6 +18,7 @@ import {
   createSandbox,
   sandboxProblems,
 } from "@solyx/agent/sandbox";
+import { STRATEGY_APPROVALS_SECRET } from "@solyx/api/settings";
 import { backtest } from "@solyx/core/backtest";
 import type { Candle } from "@solyx/core/candles";
 import { Market } from "@solyx/core/market";
@@ -277,7 +278,7 @@ describe("an approval", () => {
   });
 
   test("is sealed with the secrets, and a strategy keeps its newest versions", async () => {
-    const { approvals } = setup();
+    const { approvals, secrets } = setup();
 
     for (let index = 0; index <= KEPT_VERSIONS; index++) {
       await approvals.approve({
@@ -301,6 +302,9 @@ describe("an approval", () => {
         (_, index) => `crossing@v${KEPT_VERSIONS - index}`
       ),
     ]);
+    expect(
+      JSON.parse((await secrets.get(STRATEGY_APPROVALS_SECRET)) ?? "")
+    ).toEqual(kept);
 
     await approvals.revoke("crossing");
 
@@ -718,21 +722,26 @@ describe("a strategy's place", () => {
     await writeStrategy();
 
     const { strategies } = setup();
-    const [{ version, approvals }] = (await strategies.catalog()).strategies;
+    const [first] = (await strategies.catalog()).strategies;
 
-    expect(approvals).toEqual([]);
+    expect(first.approvals).toEqual([]);
 
-    await strategies.approve("crossing", version, StrategyApprover.User);
+    await strategies.approve("crossing", first.version, StrategyApprover.User);
+    await writeStrategy("crossing", `${CROSSING}// edited\n`);
 
-    expect((await strategies.catalog()).strategies[0].approvals).toEqual([
-      {
+    const [second] = (await strategies.catalog()).strategies;
+
+    await strategies.approve("crossing", second.version, StrategyApprover.User);
+
+    expect((await strategies.catalog()).strategies[0].approvals).toEqual(
+      [second, first].map(({ version }) => ({
         name: "crossing",
         version,
         by: StrategyApprover.User,
         outside: true,
         at: Date.parse("2026-10-26T02:00:00Z"),
-      },
-    ]);
+      }))
+    );
   });
 
   test("goes to the trash with every version taken back, a folder that does not read too", async () => {

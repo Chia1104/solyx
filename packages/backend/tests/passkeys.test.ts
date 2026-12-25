@@ -130,7 +130,7 @@ test("a signature made on another page, or by another key, is refused", async ()
         "http://localhost:9999"
       )
     )
-  ).rejects.toThrow();
+  ).rejects.toThrow(/Unexpected response origin/);
 
   await expect(
     passkeys.verifyAction(
@@ -138,7 +138,7 @@ test("a signature made on another page, or by another key, is refused", async ()
       action,
       softwarePasskey(ORIGIN).sign(await passkeys.actionOptions(phone, action))
     )
-  ).rejects.toThrow();
+  ).rejects.toThrow("The passkey's signature did not check");
 });
 
 test("a signature not sent within minutes of being asked for is refused", async () => {
@@ -180,9 +180,9 @@ test("what a browser signed is not taken once it is unpaired", async () => {
 
   await registry.remove(phone.device);
 
-  await expect(
-    passkeys.verifyAction(phone, action, signature)
-  ).rejects.toThrow();
+  await expect(passkeys.verifyAction(phone, action, signature)).rejects.toThrow(
+    "Sign this with the browser's passkey first"
+  );
   expect(registry.list()).toEqual([]);
 });
 
