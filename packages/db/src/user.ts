@@ -452,11 +452,7 @@ function backtestRunStore(db: NodeSQLiteDatabase) {
 
 export type BacktestRunStore = ReturnType<typeof backtestRunStore>;
 
-/**
- * The user's database, holding what cannot be fetched again. It is never deleted, so a
- * file its migrations cannot open is an error. `migrationsFolder` is `migrations/user`
- * wherever the host ships it.
- */
+/** The user's database, holding what cannot be fetched again. */
 export function openUserData(path: string, migrationsFolder: string) {
   // A proposal is marked as sending before its order goes out, and the order desk trusts that mark
   // to never send it again, so a power loss must not take the mark back.

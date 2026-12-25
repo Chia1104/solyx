@@ -118,11 +118,7 @@ function memoryStore(db: NodeSQLiteDatabase): MemoryStore {
   };
 }
 
-/**
- * What the agent keeps across conversations, which the user reads and edits. Like the
- * user's database it is never deleted, so a file its migrations cannot open is an error.
- * `migrationsFolder` is `migrations/memory` wherever the host ships it.
- */
+/** What the agent keeps across conversations, which the user reads and edits. */
 export function openMemory(path: string, migrationsFolder: string) {
   const { client, db } = connect(path, migrationsFolder);
 

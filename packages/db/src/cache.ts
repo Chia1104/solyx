@@ -24,7 +24,7 @@ import { databaseBytes, removeDatabase } from "./database-file.ts";
 // SQLite caps bound parameters per statement; nine columns per bar stays well under it.
 const INSERT_BATCH = 1000;
 
-// Every reader's answers go stale within a day, so one this old is never read again.
+// Past this age a reader that falls back on its last answer when an ask fails goes without one.
 const ANSWER_RETENTION_MS = 7 * DAY_MS;
 
 export interface CandleSeriesKey {
@@ -203,7 +203,7 @@ function answerStores(db: NodeSQLiteDatabase): AnswerStores {
 /**
  * The cache database, holding only what can be fetched again. A file that is corrupt, or
  * holds a schema these migrations do not know, is deleted and rebuilt; a second failure is
- * a real error. `migrationsFolder` is `migrations/cache` wherever the host ships it.
+ * a real error.
  */
 export function openCache(path: string, migrationsFolder: string) {
   let connection: ReturnType<typeof connect>;
