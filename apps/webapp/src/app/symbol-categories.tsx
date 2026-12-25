@@ -35,8 +35,6 @@ import { Watchlist } from "../modules/watchlist/watchlist.tsx";
 
 import { CategoryIcon, useLayoutStore } from "./layout-store.ts";
 
-const TOOLTIP_DELAY = 600;
-
 // How far a sideways swipe over the lists travels before it moves to the next category.
 const SWIPE_DISTANCE = 60;
 
@@ -277,7 +275,7 @@ export function CategoryDots() {
                 event.preventDefault();
                 setMenu({ category, anchor: event.currentTarget });
               }}>
-              <Tooltip delay={TOOLTIP_DELAY}>
+              <Tooltip>
                 <ToggleButton
                   isIconOnly
                   variant="ghost"

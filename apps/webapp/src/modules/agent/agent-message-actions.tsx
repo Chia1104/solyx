@@ -13,8 +13,6 @@ import { Icon } from "../../components/icon.tsx";
 
 import { useAgentStore } from "./agent-store.ts";
 
-const TOOLTIP_DELAY = 600;
-
 // How long a copied message shows a check.
 const COPIED_MS = 1500;
 
@@ -28,7 +26,7 @@ function MessageAction({
   children: ReactNode;
 }) {
   return (
-    <Tooltip delay={TOOLTIP_DELAY}>
+    <Tooltip>
       <Button
         isIconOnly
         size="sm"

@@ -8,14 +8,12 @@ import { Icon } from "../components/icon.tsx";
 import { inWindow } from "./device.ts";
 import { CategoryDots } from "./symbol-categories.tsx";
 
-const TOOLTIP_DELAY = 600;
-
 function SettingsButton() {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
   return (
-    <Tooltip delay={TOOLTIP_DELAY}>
+    <Tooltip>
       <Button
         isIconOnly
         size="sm"

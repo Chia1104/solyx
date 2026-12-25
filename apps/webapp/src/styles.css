@@ -45,6 +45,9 @@
   );
   --chrome-start: calc(var(--window-start) + 4rem);
   --chrome-end: calc(var(--window-end) + 2rem);
+
+  /* HeroUI's tooltips wait this long; one over a figure to read sets a shorter delay of its own. */
+  --tooltip-delay: 600ms;
 }
 
 .dark,

@@ -62,8 +62,6 @@ const CHART_MIN_HEIGHT = 160;
 /** Widening the book stops before the chart gets narrower than this. */
 const CHART_MIN_WIDTH = 320;
 
-const TOOLTIP_DELAY = 600;
-
 /** The switches beside the chart: picking a price on it, and the book. */
 const ChartTool = {
   PickPrice: "pick-price",
@@ -203,7 +201,7 @@ export function SymbolPage() {
               setPickingOnChart(keys.has(ChartTool.PickPrice));
               setTradeRail(keys.has(ChartTool.Book));
             }}>
-            <Tooltip delay={TOOLTIP_DELAY}>
+            <Tooltip>
               <ToggleButton
                 isIconOnly
                 id={ChartTool.PickPrice}
@@ -215,7 +213,7 @@ export function SymbolPage() {
                 <p className="text-xs">{t("order-form.pick-on-chart-hint")}</p>
               </Tooltip.Content>
             </Tooltip>
-            <Tooltip delay={TOOLTIP_DELAY}>
+            <Tooltip>
               <ToggleButton
                 isIconOnly
                 id={ChartTool.Book}
