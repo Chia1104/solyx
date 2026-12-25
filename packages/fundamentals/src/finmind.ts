@@ -1,4 +1,4 @@
-import { groupBy, sumBy } from "es-toolkit";
+import { groupBy, memoize, sumBy } from "es-toolkit";
 import ky from "ky";
 import * as z from "zod";
 
@@ -256,19 +256,9 @@ export function createFinMind(
   });
 
   // Each limit is FinMind's own, counted per hour, so each is kept apart.
-  const budgets = new Map<number, ReturnType<typeof createRateLimiter>>();
-
-  const budget = (limit: number) => {
-    const held = budgets.get(limit);
-
-    if (held) return held;
-
-    const created = createRateLimiter({ limit, windowMs: HOUR_MS });
-
-    budgets.set(limit, created);
-
-    return created;
-  };
+  const budget = memoize((limit: number) =>
+    createRateLimiter({ limit, windowMs: HOUR_MS })
+  );
 
   /** The user's token, or none, with the requests an hour it allows. */
   async function access() {
