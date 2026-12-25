@@ -217,6 +217,22 @@ test("once the day's loss reaches the user's limit, buys are refused and sales s
   ).toEqual([]);
 });
 
+test("a limit of 0 refuses every buy, even on a day that gained", () => {
+  const nothingToLose = { ...open, dailyLoss: { realized: 50_000, max: 0 } };
+
+  expect(checkOrder(buyLimit(1000, 980), limits, nothingToLose)).toEqual([
+    {
+      code: RiskViolationCode.DailyLossReached,
+      loss: 0,
+      max: 0,
+      currency: "TWD",
+    },
+  ]);
+  expect(
+    codes({ ...buyLimit(1000, 980), side: Side.Sell }, nothingToLose)
+  ).toEqual([]);
+});
+
 test("orders over the notional cap are rejected", () => {
   expect(codes(buyLimit(2000, 980))).toEqual([RiskViolationCode.OrderTooLarge]);
 });

@@ -97,7 +97,44 @@ const unitModelSchema = agentModelRefSchema.nullable().catch(null);
 
 const textSchema = z.string().trim().min(1).optional().catch(undefined);
 
-const lossLimitSchema = z.number().positive().optional().catch(undefined);
+// One that does not parse reads as nothing left to lose, so buys are refused until it is mended.
+const lossLimitSchema = z
+  .number()
+  .positive()
+  .optional()
+  .catch(0)
+  .meta({ default: undefined });
+
+// What stops orders fails closed: an entry that is missing reads as its default, but one that does
+// not parse as locked, or as nothing left to lose. `meta` names the default, since the JSON Schema
+// would take the value caught for it.
+const tradingSchema = z.looseObject({
+  broker: tradingBrokerSchema.catch(TradingBroker.Paper).meta({
+    description:
+      "The broker orders go to: the paper account, or Fubon once its sign-in is set up in Brokers. Only you can switch it, and it takes effect when Solyx starts again.",
+  }),
+  account: z.string().min(1).nullable().catch(null).meta({
+    description:
+      "The broker's account orders go to, as `<branch>-<account>` for one of Fubon's stock accounts; none for the paper account. A Fubon account must be picked before anything goes to it.",
+  }),
+  locked: z.boolean().default(false).catch(true).meta({
+    default: false,
+    description:
+      "Refuses every order: proposals are refused, and none waiting can be sent, until it is switched off. Only you can switch it; the agent cannot. A value other than true or false locks orders.",
+  }),
+  maxDailyLoss: z
+    .looseObject({
+      [Currency.TWD]: lossLimitSchema,
+      [Currency.USD]: lossLimitSchema,
+    })
+    .default({})
+    .catch({ [Currency.TWD]: 0, [Currency.USD]: 0 })
+    .meta({
+      default: {},
+      description:
+        "The most the account's sales may lose in a market's day, per currency. Once the day's loss reaches it, buys in that currency are refused, while sales still go. Unset has no limit, and a value that is not a positive number refuses every buy.",
+    }),
+});
 
 const paletteIdSchema = z.string().min(1).catch(Palette.Blueprint);
 
@@ -124,8 +161,8 @@ function section<T extends z.ZodType>(schema: T) {
   return schema.catch(() => schema.parse({}));
 }
 
-// An entry that no longer parses reads as its default, so one bad edit leaves the rest of the file
-// in force. Loose objects keep keys this build does not know, so saving never drops someone's edits.
+// Any other entry that no longer parses reads as its default, so one bad edit leaves the rest of the
+// file in force. Loose objects keep keys this build does not know, so saving never drops someone's edits.
 // Descriptions document each entry in the JSON Schema an editor checks the file against.
 const configSchema = section(
   z.looseObject({
@@ -179,31 +216,10 @@ const configSchema = section(
           };
         })
     ),
-    trading: section(
-      z.looseObject({
-        broker: tradingBrokerSchema.catch(TradingBroker.Paper).meta({
-          description:
-            "The broker orders go to: the paper account, or Fubon once its sign-in is set up in Brokers. Only you can switch it, and it takes effect when Solyx starts again.",
-        }),
-        account: z.string().min(1).nullable().catch(null).meta({
-          description:
-            "The broker's account orders go to, as `<branch>-<account>` for one of Fubon's stock accounts; none for the paper account. A Fubon account must be picked before anything goes to it.",
-        }),
-        locked: z.boolean().catch(false).meta({
-          description:
-            "Refuses every order: proposals are refused, and none waiting can be sent, until it is switched off. Only you can switch it; the agent cannot.",
-        }),
-        maxDailyLoss: section(
-          z.looseObject({
-            [Currency.TWD]: lossLimitSchema,
-            [Currency.USD]: lossLimitSchema,
-          })
-        ).meta({
-          description:
-            "The most the account's sales may lose in a market's day, per currency. Once the day's loss reaches it, buys in that currency are refused, while sales still go. Unset has no limit.",
-        }),
-      })
-    ),
+    trading: tradingSchema
+      .default(() => tradingSchema.parse({}))
+      .catch(() => tradingSchema.parse({ locked: true }))
+      .meta({ default: tradingSchema.parse({}) }),
     remote: section(
       z.looseObject({
         enabled: z.boolean().catch(false).meta({

@@ -113,7 +113,8 @@ export interface RiskContext {
   locked?: boolean;
   /**
    * What the account's sales in the order's currency gained over its market's day so far, a loss
-   * below zero, against the most the user lets it lose in a day; unset where they set no limit.
+   * below zero, against the most the user lets it lose in a day, where 0 refuses every buy; unset
+   * where they set no limit.
    */
   dailyLoss?: { realized: number | null; max: number };
   /**
@@ -333,13 +334,17 @@ export function checkOrder(
         max,
         currency,
       });
-    } else if (-realized >= max) {
-      violations.push({
-        code: RiskViolationCode.DailyLossReached,
-        loss: -realized,
-        max,
-        currency,
-      });
+    } else {
+      const loss = Math.max(0, -realized);
+
+      if (loss >= max) {
+        violations.push({
+          code: RiskViolationCode.DailyLossReached,
+          loss,
+          max,
+          currency,
+        });
+      }
     }
   }
 
