@@ -5,21 +5,13 @@ import {
   MotokoError,
   motokoClient,
 } from "@chia1104/motoko-client";
-import type { MotokoErrorCode, MotokoTransport } from "@chia1104/motoko-client";
+import type { MotokoTransport } from "@chia1104/motoko-client";
 import { emptySessionView } from "@chia1104/motoko-wire";
 import type { MotokoSessionView } from "@chia1104/motoko-wire";
 import { ORPCError } from "@orpc/client";
 import { delay, noop } from "es-toolkit";
 
 import { client } from "../../app/rpc.ts";
-
-/** What Motoko calls the refusals the backend answers a follow with. */
-const CODES = new Map<string, MotokoErrorCode>([
-  ["BAD_REQUEST", "invalid_request"],
-  ["UNAUTHORIZED", "forbidden"],
-  ["FORBIDDEN", "forbidden"],
-  ["NOT_FOUND", "session_not_found"],
-]);
 
 /** How long a follow waits before it opens again, `retries` drops in: doubling, with jitter, as Motoko's own transport waits. */
 const backoff = (retries: number) =>
@@ -102,9 +94,7 @@ const transport: MotokoTransport = {
       } catch (error) {
         if (error instanceof ORPCError && !signal.aborted) {
           batch.flush();
-          listener.ended(
-            new MotokoError(CODES.get(error.code) ?? "internal", error.message)
-          );
+          listener.ended(new MotokoError("internal", error.message));
 
           return FollowOutcome.Ended;
         }

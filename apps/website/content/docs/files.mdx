@@ -41,7 +41,7 @@ A nightly and a development build keep folders of their own, so neither touches 
     <File name="research.sqlite" />
     <File name="memory.sqlite" />
     <File name="news.sqlite" />
-    <File name="agent.sqlite" />
+    <File name="conversations.sqlite" />
     <File name="cache.sqlite" />
     <File name="secrets.json" />
     <Folder name="agent-workspaces" />
@@ -52,20 +52,20 @@ A nightly and a development build keep folders of their own, so neither touches 
   </Folder>
 </Files>
 
-| File                 | Holds                                                                                                                          |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `user.sqlite`        | The watchlist, proposals, the paper account and its fills, exits, scheduled tasks, themes and the backtest panel's history     |
-| `research.sqlite`    | Reports and forecasts                                                                                                          |
-| `memory.sqlite`      | The agent's memories                                                                                                           |
-| `news.sqlite`        | Collected news and its readings                                                                                                |
-| `agent.sqlite`       | Conversations                                                                                                                  |
-| `cache.sqlite`       | Candles and providers' answers kept for a while; safe to clear                                                                 |
-| `secrets.json`       | Keys, sign-ins, the trading mandate, the strategy versions you allowed and paired browsers, encrypted by your operating system |
-| `agent-workspaces/`  | Each conversation's folder: the text files and PDFs' text its messages carried, and where its shell commands run               |
-| `strategy-runs/`     | Each strategy run's copy of its code, its input and its lines, removed as it ends                                              |
-| `strategy-versions/` | The files of the strategy versions allowed, so the panel shows what changed since                                              |
-| `fubon/`             | Fubon's SDK logs                                                                                                               |
-| `restore/`           | A restore waiting for the next start, and the files it replaced                                                                |
+| File                   | Holds                                                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `user.sqlite`          | The watchlist, proposals, the paper account and its fills, exits, scheduled tasks, themes and the backtest panel's history     |
+| `research.sqlite`      | Reports and forecasts                                                                                                          |
+| `memory.sqlite`        | The agent's memories                                                                                                           |
+| `news.sqlite`          | Collected news and its readings                                                                                                |
+| `conversations.sqlite` | Conversations                                                                                                                  |
+| `cache.sqlite`         | Candles and providers' answers kept for a while; safe to clear                                                                 |
+| `secrets.json`         | Keys, sign-ins, the trading mandate, the strategy versions you allowed and paired browsers, encrypted by your operating system |
+| `agent-workspaces/`    | Each conversation's folder: the text files and PDFs' text its messages carried, and where its shell commands run               |
+| `strategy-runs/`       | Each strategy run's copy of its code, its input and its lines, removed as it ends                                              |
+| `strategy-versions/`   | The files of the strategy versions allowed, so the panel shows what changed since                                              |
+| `fubon/`               | Fubon's SDK logs                                                                                                               |
+| `restore/`             | A restore waiting for the next start, and the files it replaced                                                                |
 
 **Settings → Storage** shows how much each store holds and clears the candle cache, conversations, memory, news, research or the watchlist.
 
