@@ -7,6 +7,7 @@ import { SANDBOX_SUPPORTED } from "@solyx/agent/sandbox";
 import type { SetupArea, SetupPort, SetupSetting } from "@solyx/agent/setup";
 import { SkillSource } from "@solyx/agent/skill-source";
 import type { SkillCatalog } from "@solyx/agent/skills";
+import { whenText } from "@solyx/agent/tasks";
 import type { SettingChange } from "@solyx/agent/wire";
 import { RETENTION_DAYS } from "@solyx/api/news";
 import { ColorScheme, Palette } from "@solyx/api/palette";
@@ -34,7 +35,7 @@ import { Currency, Market, symbolLabel } from "@solyx/core/market";
 import type { MemoryStore } from "@solyx/core/memory";
 import { NewsVoice } from "@solyx/core/news";
 import { CollectionJob, ScheduleKind } from "@solyx/core/schedule";
-import type { Schedule, ScheduleStore } from "@solyx/core/schedule";
+import type { ScheduleStore } from "@solyx/core/schedule";
 import type { ThemeStore } from "@solyx/core/theme";
 import { DecisionsProvider } from "@solyx/decisions/provider";
 import { EmbeddingsProvider } from "@solyx/embeddings/provider";
@@ -629,18 +630,6 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
     };
   }
 
-  /** When a scheduled task runs, in words. */
-  function when(schedule: Schedule, timeZone: string): string {
-    switch (schedule.kind) {
-      case ScheduleKind.Interval:
-        return `every ${schedule.everyMinutes} minutes`;
-      case ScheduleKind.FixedTime:
-        return `at ${schedule.time} ${timeZone}${schedule.tradingDaysOf === null ? "" : ` on days ${schedule.tradingDaysOf} trades`}`;
-      case ScheduleKind.OnChange:
-        return `when something the app watches changed, at most every ${schedule.atMostEveryMinutes} minutes`;
-    }
-  }
-
   function schedules(): SetupArea {
     const tasks = options.schedules.list();
     const plans = config.read().collection;
@@ -653,7 +642,7 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
         ...Object.values(CollectionJob).map((job) =>
           entry(
             ["collection", job],
-            `${when(plans[job].schedule, plans[job].timeZone)}, ${onOff(plans[job].enabled)}`
+            `${whenText(plans[job].schedule, plans[job].timeZone)}, ${onOff(plans[job].enabled)}`
           )
         ),
         ...(tasks.length === 0
@@ -661,7 +650,7 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
           : tasks.map(({ name, schedule, timeZone, approval, enabled }) => ({
               name: `task "${name}"`,
               value: [
-                when(schedule, timeZone),
+                whenText(schedule, timeZone),
                 onOff(enabled),
                 `calls that must ask: ${approval}`,
               ].join(", "),

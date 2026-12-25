@@ -499,7 +499,7 @@ test("the scheduled tasks the user wrote read with when each runs and how its ca
     {
       name: 'task "Morning brief"',
       value:
-        "at 08:30 Asia/Taipei on days TW trades, on, calls that must ask: auto",
+        "at 08:30 Asia/Taipei, on days TW trades, on, calls that must ask: auto",
     },
     {
       name: 'task "Hourly check"',
@@ -508,7 +508,7 @@ test("the scheduled tasks the user wrote read with when each runs and how its ca
     {
       name: 'task "Upkeep"',
       value:
-        "when something the app watches changed, at most every 120 minutes, off, calls that must ask: ask",
+        "once news may state a report's falsifier or a report's event passed or news may state a theme's signpost, of reports of every listing the user holds and watches and every theme, at most every 120 minutes, off, calls that must ask: ask",
     },
   ]);
 });

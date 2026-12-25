@@ -156,7 +156,8 @@ function scopeText(scope: ChangeScope): string {
   return `once ${kinds.map((kind) => KIND_TEXT[kind]).join(" or ")}, of ${of.join(" and ")}`;
 }
 
-function whenText(schedule: Schedule, timeZone: string): string {
+/** When a scheduled task or collection runs, in words. */
+export function whenText(schedule: Schedule, timeZone: string): string {
   switch (schedule.kind) {
     case ScheduleKind.Interval:
       return `every ${schedule.everyMinutes} minutes`;
