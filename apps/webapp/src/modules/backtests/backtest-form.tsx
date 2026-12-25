@@ -449,7 +449,7 @@ function useOwnStrategy(form: BacktestFormApi, gridded: boolean) {
     const [down, across] = numbers.names;
 
     form.setValue("own", name);
-    form.setValue("params", strategyParams(picked));
+    form.setValue("params", strategyParams(picked, {}));
 
     if (down !== undefined && across !== undefined) {
       form.setValue("rows", numbers.axis(down));

@@ -38,7 +38,7 @@ export function BacktestOn({ strategy }: { strategy: StrategyEntry }) {
       mode: BacktestMode.Run,
       setup: ownRun(symbol, {
         name: strategy.name,
-        params: strategyParams(strategy),
+        params: strategyParams(strategy, {}),
       }),
     });
 
