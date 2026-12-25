@@ -25,6 +25,7 @@ import {
   alignedCloses,
   barTime,
   intervalSchema,
+  isCalendarInterval,
   isIntraday,
 } from "@solyx/core/candles";
 import type { Candle, IntradayInterval } from "@solyx/core/candles";
@@ -701,8 +702,14 @@ function createTradingTools(
   const sessionOf = async (market: Market) =>
     getSession(market, now(), (await readTradingDays(ports, market)).trades);
 
+  /** Why the latest bar may still change. */
+  const lastBarText = (interval: Interval) =>
+    isCalendarInterval(interval)
+      ? "the latest bar covers its week or month so far, and is dated by its first session"
+      : "the latest bar is still forming while its session is open";
+
   const heading = async (symbol: SymbolRef, interval: Interval, last: Candle) =>
-    `${symbolLabel(symbol)}, ${interval} bars, as_of ${barTime(symbol.market, interval, last.time)} (session ${await sessionOf(symbol.market)}; the latest bar is still forming while its session is open)`;
+    `${symbolLabel(symbol)}, ${interval} bars, as_of ${barTime(symbol.market, interval, last.time)} (session ${await sessionOf(symbol.market)}; ${lastBarText(interval)})`;
 
   return [
     defineTool({

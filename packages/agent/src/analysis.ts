@@ -762,7 +762,7 @@ function dataFunctions(
   return [
     scriptFunction({
       name: "candles",
-      description: `Every OHLCV bar the app has for a listing, oldest first: about two years of daily bars, three of weekly and five of monthly. since reaches further back on those three intervals, up to ${HISTORY_YEARS} years, an earlier one reading from there, for at most ${HISTORY_LISTINGS} listings a script, since each year costs the source a request the first time. Prices are as traded, so a split or what goes ex reads as a fall; close / reference - 1 is a session's move without it, indicators.adjustment carries bars over it, and backtest.rules makes up for it from the references itself. The latest bar is still forming while its session is open.`,
+      description: `Every OHLCV bar the app has for a listing, oldest first: about two years of daily bars, three of weekly and five of monthly. since reaches further back on those three intervals, up to ${HISTORY_YEARS} years, an earlier one reading from there, for at most ${HISTORY_LISTINGS} listings a script, since each year costs the source a request the first time. Prices are as traded, so a split or what goes ex reads as a fall; close / reference - 1 is a session's move without it, indicators.adjustment carries bars over it, and backtest.rules makes up for it from the references itself. The latest bar is still forming while its session is open, and a weekly or monthly one covers its week or month so far, dated by its first session.`,
       input: z.object({
         symbol: symbolRefSchema,
         interval: intervalSchema,

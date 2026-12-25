@@ -353,6 +353,22 @@ test("candles come oldest first on the exchange's clock, capped to the count", a
   ]);
 });
 
+test("a day's bar is said to form while its session is open, and a week's to cover the week so far", async () => {
+  const { run } = setup();
+
+  const heading = async (interval: Interval) =>
+    (
+      await run(AgentToolName.GetCandles, { symbol: TSMC, interval })
+    ).text.split("\n")[0];
+
+  expect(await heading(Interval.OneDay)).toContain(
+    "the latest bar is still forming while its session is open"
+  );
+  expect(await heading(Interval.OneWeek)).toContain(
+    "the latest bar covers its week or month so far, and is dated by its first session"
+  );
+});
+
 test("indicators report the latest and previous values", async () => {
   const { run } = setup();
 
