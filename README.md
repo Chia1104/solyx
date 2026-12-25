@@ -4,13 +4,13 @@
 
 <h1 align="center">Solyx</h1>
 
-A personal desktop app for trading Taiwan and US stocks. An agent analyzes the market and proposes trades; nothing is sent to a broker until you confirm it yourself.
+A personal desktop app for trading Taiwan and US stocks. An agent analyzes the market and proposes trades; nothing is sent to a broker unless you confirm it yourself or it falls within a trading mandate you set.
 
 <p align="center">
   <img src="./.github/public/solyx-demo.png" alt="The Solyx workspace: the watchlist, a daily chart with support zones and a forecast's scenarios, a listing's research, and the agent's conversation with a MAGI vote" />
 </p>
 
-> Solyx is in early development and ships as nightly builds. Trading runs on a paper account, since no live broker places orders yet, and market data covers Taiwan listings only. See [Status](#status).
+> Solyx is in early development and ships as nightly builds. Orders go to a paper account until you turn live trading on. See [Status](#status).
 
 ## Features
 
@@ -67,10 +67,11 @@ Every key is yours and is saved encrypted on your computer. Market data and a mo
 | For                                               | Source                                                  | You bring                                 |
 | ------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------- |
 | Taiwan quotes and candles                         | Fugle, or Fubon                                         | A Fugle API key, or Fubon's SDK and login |
-| Fundamentals, dividends and investor flows        | FinMind                                                 | Nothing; a token raises the limit         |
+| US quotes, fundamentals, news and economic data   | Longbridge                                              | A Longbridge sign-in                      |
+| Taiwan fundamentals, dividends and investor flows | FinMind                                                 | Nothing; a token raises the limit         |
 | Exchange lists, filings and insider transfers     | TWSE's and TPEx's open data                             | Nothing                                   |
 | Funds' net asset values and costs                 | SITCA's open data                                       | Nothing                                   |
-| Economic releases and their figures               | Taiwan's statistics portal and DGBAS                    | Nothing                                   |
+| Taiwan's economic releases and their figures      | Taiwan's statistics portal and DGBAS                    | Nothing                                   |
 | The agent's model                                 | A model provider of your choice                         | An API key, or a ChatGPT sign-in          |
 | Web search and news outlets                       | Firecrawl, Exa or Tavily                                | An API key                                |
 | Reading claims, news and commands (decisions)     | TypeSafe, Cloudflare Workers AI or OpenAI               | An API key                                |
@@ -88,7 +89,6 @@ SITCA's data is used under the [Open Government Data License, version 1.0](https
 ## Status
 
 - **One live broker.** Besides the paper account, Solyx trades only a Fubon Securities account, and buys there need a settlement account at Taipei Fubon Bank or LINE Bank.
-- **Taiwan market data only.** The app follows the US session and its rules, but no US data source is wired up.
 
 ## Install
 

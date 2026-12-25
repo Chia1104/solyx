@@ -189,7 +189,6 @@ export function StrategyList() {
         <ul className="flex max-w-prose list-disc flex-col gap-1 pl-5 text-sm">
           <li>{t("strategies.page.empty-lines")}</li>
           <li>{t("strategies.page.empty-engine")}</li>
-          <li>{t("strategies.page.empty-allowed")}</li>
         </ul>
         <div className="flex flex-wrap gap-1.5">
           <WriteWithAgent />

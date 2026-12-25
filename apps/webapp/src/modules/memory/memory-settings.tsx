@@ -223,7 +223,7 @@ export function MemorySettings() {
 
   return (
     <Section
-      title={t("settings.memory.title")}
+      title={t("settings.sections.memory")}
       description={t("settings.memory.description-text")}>
       <div className="flex flex-col gap-3">
         <SettingsList>

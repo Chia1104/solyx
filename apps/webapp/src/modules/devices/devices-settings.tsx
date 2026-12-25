@@ -29,7 +29,7 @@ export function DevicesSettings() {
   if (!access) return null;
 
   return (
-    <Section title={t("settings.devices.title")}>
+    <Section title={t("settings.sections.devices")}>
       <SettingsList>
         <SettingsRow
           label={t("settings.devices.enabled")}

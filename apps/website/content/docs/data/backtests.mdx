@@ -144,14 +144,14 @@ Rolling windows run one strategy from many starts. With windows of $$M$$ months 
 
 What the windows came to together:
 
-| Figure                   | Meaning                                                                                                                           |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| Starts that beat holding | The share of windows whose return, after costs, beat buying and holding through them, before costs                                |
-| Starts that gained       | The share of windows whose return was above zero                                                                                  |
-| Spread                   | The 10th percentile, median and 90th percentile of the windows' returns, holding's and the first less the second, by nearest rank |
-| Deepest fall in a window | The deepest drawdown any window took                                                                                              |
-| Thin windows             | Windows that closed fewer than 20 trades                                                                                          |
-| Periods apart            | How many windows fit end to end over the months they span                                                                         |
+| Figure                   | Meaning                                                                                                                                           |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Starts that beat holding | The share of windows whose return, after costs, beat buying and holding through them, before costs                                                |
+| Starts that gained       | The share of windows whose return was above zero                                                                                                  |
+| Spread                   | The 10th percentile, median and 90th percentile of the windows' returns, holding's and the first less the second; the percentiles by nearest rank |
+| Deepest fall in a window | The deepest drawdown any window took                                                                                                              |
+| Thin windows             | Windows that closed fewer than 20 trades                                                                                                          |
+| Periods apart            | How many windows fit end to end over the months they span                                                                                         |
 
 $$
 \text{apart} = \left\lfloor \frac{\text{last start} - \text{first start} + M}{M} \right\rfloor
@@ -161,4 +161,4 @@ with the starts counted in months. Windows that overlap share their bars, so the
 
 ## Limits
 
-Daily and longer bars reach back 10 years, shorter ones 3. A run reads at most 300,000 bars. Rolling windows run up to 60 months in the panel and 120 in the agent's scripts, and start 1 to 12 months apart. A rule nests `all` and `any` at most 3 deep, each holding at most 8 conditions; a strategy's entry and exit make at most 64 comparisons and read at most 32 series between them. A strategy's own lines hold at most 4,000,000 values a run between them, every line's bars added up, apart from those series. The agent's scripts reach further back than the app's own history for at most 5 listings a script.
+Daily and longer bars reach back 10 years, shorter ones 3; a US listing has only the latest 1,000 bars of an interval, about four years of days. A run reads at most 300,000 bars. Rolling windows run up to 60 months in the panel and 120 in the agent's scripts, and start 1 to 12 months apart. A rule nests `all` and `any` at most 3 deep, each holding at most 8 conditions; a strategy's entry and exit make at most 64 comparisons and read at most 32 series between them. A strategy's own lines hold at most 4,000,000 values a run between them, every line's bars added up, apart from those series. The agent's scripts reach further back than the app's own history for at most 5 listings a script.

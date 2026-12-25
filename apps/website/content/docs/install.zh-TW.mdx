@@ -41,7 +41,7 @@ Solyx 還沒有付費的簽章憑證。macOS App 使用 ad-hoc 簽章，Windows 
   </Tab>
 </Tabs>
 
-每晚建置版會以 Solyx Nightly 的名稱安裝，並保有自己的資料，所以不會動到正式版的設定、金鑰或資料庫。第一次開啟時，Solyx 會一步步帶你設定它需要的東西。[金鑰與來源](/zh-TW/docs/setup)。
+每晚建置版會以 Solyx Nightly 的名稱安裝，並保有自己的資料，所以不會動到正式版的設定、金鑰或資料庫。[所有檔案](/zh-TW/docs/files)。第一次開啟時，Solyx 會一步步帶你設定它需要的東西。[金鑰與來源](/zh-TW/docs/setup)。
 
 ## 更新 [#updates]
 
@@ -59,14 +59,6 @@ Solyx 在啟動一分鐘後、之後每六小時，以及你在 **設定 → 關
 </Tabs>
 
 開發版與 Linux 版都不會檢查更新。
-
-## Solyx 把東西放在哪裡 [#where-solyx-keeps-things]
-
-- **設定**存在 `~/.solyx/config.json`。你可以手動編輯；Solyx 會在不重新啟動的情況下套用存檔的變更，且絕不會覆寫有語法錯誤的檔案。
-- **金鑰與登入**用系統的機密儲存區加密保存，絕不會出現在設定檔、日誌或備份裡。
-- **你給 Agent 的指示**放在設定檔旁邊：`skills/`、`AGENTS.md` 與 `mcp.json`。
-
-[每個檔案，以及 config.json 存了什麼](/zh-TW/docs/files)。
 
 ## 自己建置 [#build-it-yourself]
 

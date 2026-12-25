@@ -223,16 +223,7 @@ export function createTray({
         index === 0 ? group : [null, ...group]
       ),
       waiting,
-      hint:
-        waiting > 0
-          ? fill(
-              plural(locale(), waiting, {
-                one: copy.hint_one,
-                other: copy.hint_other,
-              }),
-              { count: waiting }
-            )
-          : undefined,
+      hint: waiting > 0 ? fill(copy.hint, { count: waiting }) : undefined,
     };
   }
 

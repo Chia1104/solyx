@@ -75,87 +75,21 @@ Solyx writes no log file of its own; only Fubon's SDK keeps logs, in `fubon/`. S
 
 Every entry is optional; one left out takes its default. Keys never appear here.
 
-<TypeTable
-  type={{
-    appearance: {
-      description:
-        "The theme, the palette for light and dark, your own palettes, price colours, language and time zone.",
-      type: "object",
-    },
-    trading: {
-      description:
-        "The broker and account orders go to, the lock, and each currency's daily loss limit.",
-      type: "object",
-      default: '{ broker: "paper" }',
-    },
-    remote: {
-      description:
-        "Whether the workspace is served to paired browsers, and on which port.",
-      type: "object",
-      default: "{ enabled: false, port: 18321 }",
-    },
-    tray: {
-      description:
-        "Whether Solyx stays in the menu bar, and whether it leaves the Dock with no window open.",
-      type: "object",
-    },
-    marketData: {
-      description: "The source of each market's quotes and candles.",
-      type: "object",
-      default: '{ TW: "fugle" }',
-    },
-    providers: {
-      description:
-        "Fugle's and FinMind's plans, and the paths of Fubon's SDK and certificate.",
-      type: "object",
-    },
-    agent: {
-      description:
-        "The providers switched on, the default provider, model and thinking level, endpoints, shared skills, the shell, the decision mode and the MAGI's models, memory and MCP tools' policies.",
-      type: "object",
-    },
-    collection: {
-      description: "How often news and themes are collected.",
-      type: "object",
-    },
-    news: {
-      description: "How long press news and crowd posts are kept.",
-      type: "object",
-    },
-    updates: {
-      description: "Whether Solyx checks for updates.",
-      type: "object",
-    },
-    otlp: {
-      description: "The OTLP endpoint for traces and logs.",
-      type: "object",
-    },
-    backup: {
-      description:
-        "The bucket's server, region, name and folder, and how often to back up.",
-      type: "object",
-    },
-    crashReports: {
-      description: "Whether crash reports are sent.",
-      type: "object",
-      default: "{ send: false }",
-    },
-    webSearch: {
-      description: "The web search vendor in use.",
-      type: "object",
-      default: '{ provider: "firecrawl" }',
-    },
-    decisions: {
-      description:
-        "The decisions model in use, and each provider's model, endpoint and Cloudflare's account ID.",
-      type: "object",
-      default: '{ provider: "typesafe" }',
-    },
-    embeddings: {
-      description:
-        "Whether news is grouped by meaning, and the embedder's provider, model and endpoint.",
-      type: "object",
-      default: "{ enabled: false }",
-    },
-  }}
-/>
+| Section        | Holds                                                                                                                                                                                                                                                                                                  | Default                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| `appearance`   | The theme, the palette for light and dark, your own palettes, price colours, language and time zone                                                                                                                                                                                                    | The computer's theme, language and time zone              |
+| `trading`      | The broker and account orders go to, the lock, and each currency's daily loss limit                                                                                                                                                                                                                    | `broker: "paper"`, unlocked, no limit                     |
+| `remote`       | Whether the workspace is served to paired browsers, and on which port                                                                                                                                                                                                                                  | Off, port 18321                                           |
+| `tray`         | Whether Solyx stays in the menu bar, and whether it leaves the Dock with no window open                                                                                                                                                                                                                | In the menu bar and the Dock                              |
+| `marketData`   | The source of Taiwan's quotes and candles                                                                                                                                                                                                                                                              | `TW: "fugle"`                                             |
+| `providers`    | Fugle's and FinMind's plans, and the paths of Fubon's SDK and certificate                                                                                                                                                                                                                              | The free plans                                            |
+| `agent`        | The providers switched on, whether each runs on its key or a subscription, and their endpoints; the default provider, model and thinking level; the model that names conversations; shared skills, the shell and its sandbox; the decision mode and the MAGI's models; memory; and MCP tools' policies | Shell off, sandbox and memory on, the agent alone decides |
+| `collection`   | How often news and themes are collected                                                                                                                                                                                                                                                                | Every 72 and 24 hours                                     |
+| `news`         | How long press news and crowd posts are kept                                                                                                                                                                                                                                                           | 90 and 30 days                                            |
+| `updates`      | Whether Solyx checks for updates                                                                                                                                                                                                                                                                       | On                                                        |
+| `otlp`         | The OTLP endpoint for traces and logs                                                                                                                                                                                                                                                                  | None                                                      |
+| `backup`       | The bucket's server, region, name and folder, whether backups are made on their own, and how often                                                                                                                                                                                                     | Every hour once a bucket is set up                        |
+| `crashReports` | Whether crash reports are sent                                                                                                                                                                                                                                                                         | Off                                                       |
+| `webSearch`    | The web search vendor in use                                                                                                                                                                                                                                                                           | Firecrawl                                                 |
+| `decisions`    | The decisions model in use, and each provider's model, endpoint and Cloudflare's account ID                                                                                                                                                                                                            | TypeSafe                                                  |
+| `embeddings`   | Whether news is grouped by meaning, and the embedder's provider, model and endpoint                                                                                                                                                                                                                    | Off, on Ollama                                            |

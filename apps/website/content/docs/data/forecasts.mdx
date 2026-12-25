@@ -144,7 +144,7 @@ The decisions model then reads each claim beside its quote and answers whether t
 
 ### Falsifier watch
 
-With a local embedder and a decisions model, Solyx watches each report's falsifiers, what would prove the view wrong. After each news collection it takes the three stories of the past week nearest each falsifier in meaning and has the decisions model read each pair once. A falsifier counts as met at support 0.6 or more.
+With a local embedder and a decisions model, Solyx watches each report's falsifiers, what would prove the view wrong. After each news collection it takes up to three stories of the past week near enough to each falsifier in meaning, and has the decisions model read each pair once. How near is enough is measured only for `qwen3-embedding:0.6b`, so with another local model nothing is watched. A falsifier counts as met at support 0.6 or more.
 
 ## The MAGI's vote
 
