@@ -718,42 +718,25 @@ export function createAgentService(options: AgentServiceOptions) {
      * behind.
      */
     async runScheduled(
-      {
-        id,
-        name,
-        prompt,
-        approval,
-        maxTurns,
-        locale,
-        timeZone,
-      }: Pick<
-        ScheduledTask,
-        | "id"
-        | "name"
-        | "prompt"
-        | "approval"
-        | "maxTurns"
-        | "locale"
-        | "timeZone"
-      >,
-      changes: readonly Change[] = []
+      task: ScheduledTask,
+      changes: readonly Change[]
     ): Promise<AgentSession> {
       const session = await runtime.create(
         {
           model: null,
           thinking: null,
-          approvalMode: UNATTENDED_MODE[approval],
+          approvalMode: UNATTENDED_MODE[task.approval],
         },
-        { id, name },
-        maxTurns
+        { id: task.id, name: task.name },
+        task.maxTurns
       );
 
       try {
-        await send(session.id, prompt, {
+        await send(session.id, task.prompt, {
           screen: null,
-          locale,
-          timeZone,
-          scheduled: name,
+          locale: task.locale,
+          timeZone: task.timeZone,
+          scheduled: task.name,
           changes,
           asksEveryCall: false,
         });
