@@ -1,5 +1,7 @@
 import type { Candle } from "@solyx/core/candles";
-import { twTickSize } from "@solyx/core/rules/tw";
+import { Market } from "@solyx/core/market";
+import { nearestTick } from "@solyx/core/risk";
+import { DAY_MS, HOUR_MS } from "@solyx/utils/date";
 
 /** A made-up Taiwan listing the demo workspace shows; none of its prices are real. */
 export interface Listing {
@@ -62,10 +64,8 @@ const SESSIONS = 120;
 // The demo's last session; the path is anchored here so every render draws the same bars.
 const LAST_SESSION = Date.UTC(2026, 9, 13);
 
-const DAY_MS = 86_400_000;
-
 // Taipei is UTC+8 all year, and a daily bar opens at its midnight.
-const TAIPEI_OFFSET_MS = 8 * 3_600_000;
+const TAIPEI_OFFSET_MS = 8 * HOUR_MS;
 
 /** Seeded so the server and the browser draw the same bars. */
 function seededRandom(seed: number): () => number {
@@ -86,24 +86,6 @@ function normal(random: () => number): number {
   const v = random();
 
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
-}
-
-/** Decimal places a price at this level is quoted in. */
-function tickDecimals(price: number, code: string): number {
-  return Math.max(0, -Math.floor(Math.log10(twTickSize(price, code))));
-}
-
-/** `price` on its tick: the nearest by default, or `Math.ceil` and `Math.floor` to stay inside a bound. */
-export function roundToTick(
-  price: number,
-  code: string,
-  round: (value: number) => number = Math.round
-): number {
-  const tick = twTickSize(price, code);
-
-  return Number(
-    (round(price / tick) * tick).toFixed(tickDecimals(price, code))
-  );
 }
 
 /** The last session's move from the close before it. */
@@ -131,6 +113,7 @@ function weekdaysEndingAt(last: number, count: number): number[] {
  * reverts toward it, scaled so the last two closes land where the listing says.
  */
 export function candlesFor(listing: Listing): Candle[] {
+  const symbol = { market: Market.TW, symbol: listing.code };
   const random = seededRandom(Number(listing.code) + 7);
   const days = weekdaysEndingAt(LAST_SESSION, SESSIONS);
   const phase = random() * Math.PI * 2;
@@ -164,10 +147,10 @@ export function candlesFor(listing: Listing): Candle[] {
 
     return {
       time: (day - TAIPEI_OFFSET_MS) / 1000,
-      open: roundToTick(open, listing.code),
-      high: roundToTick(high, listing.code),
-      low: roundToTick(low, listing.code),
-      close: roundToTick(close, listing.code),
+      open: nearestTick(symbol, open),
+      high: nearestTick(symbol, high),
+      low: nearestTick(symbol, low),
+      close: nearestTick(symbol, close),
       volume: Math.round(8_000_000 + 6_000_000 * random()),
     };
   });
