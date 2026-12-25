@@ -457,13 +457,15 @@ function ProposalActions({ proposal }: { proposal: TradeProposal }) {
 }
 
 export function ProposalItem({ proposal }: { proposal: TradeProposal }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { order, failure, exit } = proposal;
 
   const summary = exit ? (
     <ExitSummary quantity={order.quantity} exit={exit} />
   ) : (
-    <p className="text-sm tabular-nums">{orderSummary(t, order)}</p>
+    <p className="text-sm tabular-nums">
+      {orderSummary(t, order, i18n.language)}
+    </p>
   );
 
   return (

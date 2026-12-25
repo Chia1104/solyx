@@ -60,7 +60,7 @@ function Listing({ symbol }: { symbol: SymbolRef }) {
 }
 
 function ProposalRow({ proposal: { order } }: { proposal: TradeProposal }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
 
   return (
@@ -72,7 +72,7 @@ function ProposalRow({ proposal: { order } }: { proposal: TradeProposal }) {
       }>
       <span className="tabular-nums">
         {t("inbox.proposal", {
-          summary: orderSummary(t, order),
+          summary: orderSummary(t, order, i18n.language),
         })}
       </span>
     </InboxRow>

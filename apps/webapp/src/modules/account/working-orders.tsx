@@ -57,11 +57,11 @@ function CancelButton({ id }: { id: string }) {
   );
 }
 
-/** The order as one line, its limit grouped as the account's other figures are. */
+/** The order as one line, a component so that a cached table row follows the language. */
 function OrderSummary({ working: { order } }: { working: BrokerOrder }) {
   const { t, i18n } = useTranslation();
 
-  return orderSummary(t, order, numberFormats(i18n.language).price.format);
+  return orderSummary(t, order, i18n.language);
 }
 
 /**
