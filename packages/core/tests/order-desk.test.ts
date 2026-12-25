@@ -175,6 +175,14 @@ function proposeFromAgent(desk: OrderDesk) {
   });
 }
 
+function proposeFromUser(desk: OrderDesk) {
+  return desk.propose({
+    order,
+    source: ProposalSource.User,
+    rationale: "",
+  });
+}
+
 test("proposing never reaches the broker", async () => {
   const { desk, placeOrder } = setup();
   const proposal = await proposeFromAgent(desk);
@@ -221,11 +229,7 @@ test("a proposal keeps what research held of its listing as it was made, whoever
 
   const agent = await proposeFromAgent(desk);
 
-  const user = await desk.propose({
-    order,
-    source: ProposalSource.User,
-    rationale: "",
-  });
+  const user = await proposeFromUser(desk);
 
   expect(basis).toHaveBeenCalledWith(order.instrument);
   expect(agent.basis).toEqual(held);
@@ -297,11 +301,7 @@ test("a broker error leaves the outcome unknown, and is terminal", async () => {
   const { desk, placeOrder } = setup();
   placeOrder.mockRejectedValueOnce(new Error("timeout"));
 
-  const { id } = await desk.propose({
-    order,
-    source: ProposalSource.User,
-    rationale: "test",
-  });
+  const { id } = await proposeFromUser(desk);
 
   expect(await desk.confirm(id)).toMatchObject({
     status: ProposalStatus.Failed,
@@ -1045,9 +1045,7 @@ test("in shadow the mandate only marks what it would send", async () => {
 test("the user's own proposal waits for them, and none the checks refused is put to the mandate", async () => {
   const { desk, placeOrder } = setup(undefined, { mandate: () => covering() });
 
-  expect(
-    await desk.propose({ order, source: ProposalSource.User, rationale: "" })
-  ).toMatchObject({
+  expect(await proposeFromUser(desk)).toMatchObject({
     status: ProposalStatus.AwaitingConfirmation,
     mandate: null,
   });
@@ -1122,11 +1120,7 @@ test("the mandate counts the day's orders of proposals it never covered, so a pr
     mandate: () => covering({ maxDayOrders: 1 }),
   });
 
-  const own = await desk.propose({
-    order,
-    source: ProposalSource.User,
-    rationale: "",
-  });
+  const own = await proposeFromUser(desk);
 
   expect(await desk.confirm(own.id)).toMatchObject({
     status: ProposalStatus.Submitted,
@@ -1245,11 +1239,7 @@ test("an order sent under the mandate that went unanswered locks orders", async 
   expect(lockOrders).toHaveBeenCalledTimes(1);
 
   // One the user confirmed is theirs to look into.
-  const { id } = await desk.propose({
-    order,
-    source: ProposalSource.User,
-    rationale: "",
-  });
+  const { id } = await proposeFromUser(desk);
 
   placeOrder.mockRejectedValueOnce(new Error("timeout"));
   await desk.confirm(id);
@@ -1319,11 +1309,7 @@ test("an order the mandate was sending when the app exited locks orders as the d
   // One the user confirmed is theirs to look into.
   const user = setup();
 
-  const { id } = await user.desk.propose({
-    order,
-    source: ProposalSource.User,
-    rationale: "",
-  });
+  const { id } = await proposeFromUser(user.desk);
 
   user.placeOrder.mockReturnValueOnce(new Promise(noop));
   void user.desk.confirm(id);
@@ -1380,11 +1366,7 @@ test("a mandate revoked while its order waited for the one before leaves the ord
   let mandate: Mandate | null = covering();
   const { desk, placeOrder } = setup(undefined, { mandate: () => mandate });
 
-  const { id } = await desk.propose({
-    order,
-    source: ProposalSource.User,
-    rationale: "",
-  });
+  const { id } = await proposeFromUser(desk);
 
   let answer: (placed: { orderId: string }) => void = noop;
 
