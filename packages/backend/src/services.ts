@@ -2,7 +2,7 @@ import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { MemoryPublisher } from "@orpc/publisher/memory";
-import { debounce, kebabCase, omit, uniqBy } from "es-toolkit";
+import { debounce, kebabCase, omit } from "es-toolkit";
 
 import { SANDBOX_SUPPORTED, createSandbox } from "@solyx/agent/sandbox";
 import type { Approval } from "@solyx/api/inbox";
@@ -27,6 +27,7 @@ import {
   symbolLabel,
 } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
+import { heldThenWatched } from "@solyx/core/order";
 import { OrderDesk, ProposalStatus } from "@solyx/core/order-desk";
 import type { RiskLimits } from "@solyx/core/risk";
 import { CollectionJob } from "@solyx/core/schedule";
@@ -653,16 +654,12 @@ export function createServices(config: ConfigFile, host: Host) {
 
   /** What the user holds, then what they watch, each once; a broker that cannot be read leaves the watchlist. */
   async function followedListings(): Promise<SymbolRef[]> {
-    const held = await desk.account().then(
-      ({ positions }) =>
-        positions.map(({ instrument: { market, symbol } }) => ({
-          market,
-          symbol,
-        })),
+    const positions = await desk.account().then(
+      (account) => account.positions,
       () => []
     );
 
-    return uniqBy([...held, ...watchlist.list()], symbolKey);
+    return heldThenWatched(positions, watchlist.list());
   }
 
   const inbox = createInbox({
