@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ClientOnly } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -19,16 +19,15 @@ const STEP_MS = 650;
 
 const SUBMIT_MS = 900;
 
+const listings = LISTINGS.map((listing) => ({
+  listing,
+  candles: candlesFor(listing),
+}));
+
 /** The app's workspace on made-up prices: a watchlist, a daily chart and the agent. */
 export function WorkspaceDemo() {
   const { t } = useTranslation();
   const { t: app } = useTranslation("desktop");
-
-  const listings = useMemo(
-    () =>
-      LISTINGS.map((listing) => ({ listing, candles: candlesFor(listing) })),
-    []
-  );
 
   const [code, setCode] = useState(listings[0].listing.code);
   const [turn, setTurn] = useState<Turn | null>(null);
@@ -38,10 +37,9 @@ export function WorkspaceDemo() {
     ProposalStatus.AwaitingConfirmation
   );
 
-  const current =
+  const { listing, candles } =
     listings.find((entry) => entry.listing.code === code) ?? listings[0];
 
-  const { listing, candles } = current;
   const replied = turn !== null && stepsDone >= turn.steps.length;
 
   // Each tool call finishes in turn, then the reply arrives; reduced motion shows them at once.
@@ -90,7 +88,7 @@ export function WorkspaceDemo() {
     reset();
   };
 
-  const proposal = replied ? turn?.proposal : undefined;
+  const proposal = replied ? turn.proposal : undefined;
 
   const limit =
     proposal && status !== ProposalStatus.Dismissed
@@ -144,7 +142,7 @@ export function WorkspaceDemo() {
               className="h-80 lg:h-auto lg:min-h-0 lg:flex-1"
               candles={candles}
               tick={twTickSize(listing.last, listing.code)}
-              forecast={replied ? turn?.forecast : undefined}
+              forecast={replied ? turn.forecast : undefined}
               limit={limit}
             />
           </ClientOnly>
