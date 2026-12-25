@@ -1,37 +1,17 @@
 import { Button } from "@heroui/react";
-import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import type { RanBacktest } from "@solyx/agent/wire";
 import { BacktestMode } from "@solyx/api/backtests";
-import type { BacktestSetup } from "@solyx/api/backtests";
 import { symbolLabel } from "@solyx/core/market";
 
-import { LowerView } from "../market/lower-view.ts";
-
-import { useBacktestStore } from "./backtest-store.ts";
+import { useOpenBacktest } from "./backtest-history.tsx";
 import { panelSetup } from "./ran-backtest.ts";
-
-/** Opens a backtest on its listing's backtest panel and runs it there. */
-function useOpenInPanel() {
-  const navigate = useNavigate();
-  const ask = useBacktestStore((state) => state.ask);
-
-  return (setup: BacktestSetup) => {
-    ask({ mode: BacktestMode.Run, setup });
-
-    void navigate({
-      to: "/symbol/$market/$symbol",
-      params: setup.symbol,
-      search: { interval: setup.interval, view: LowerView.Backtest },
-    });
-  };
-}
 
 /** The single backtests a script ran, each opened in the backtest panel to work on further. */
 export function RanBacktests({ backtests }: { backtests: RanBacktest[] }) {
   const { t } = useTranslation();
-  const open = useOpenInPanel();
+  const open = useOpenBacktest();
 
   return (
     <div className="flex flex-col items-start gap-1">
@@ -43,7 +23,9 @@ export function RanBacktests({ backtests }: { backtests: RanBacktest[] }) {
             key={JSON.stringify(ran)}
             size="sm"
             variant="tertiary"
-            onPress={() => open(panelSetup(ran))}>
+            onPress={() =>
+              open({ mode: BacktestMode.Run, setup: panelSetup(ran) })
+            }>
             {t("backtests.bridge.open", {
               symbol: symbolLabel(ran.symbol),
               index: index + 1,

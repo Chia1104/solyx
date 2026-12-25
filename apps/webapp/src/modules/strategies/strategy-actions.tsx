@@ -1,16 +1,15 @@
 import { useState } from "react";
 
 import { Button, Input, TextField } from "@heroui/react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { uniqBy } from "es-toolkit";
 import { useTranslation } from "react-i18next";
 
 import { BacktestMode } from "@solyx/api/backtests";
 import type { StrategyEntry } from "@solyx/api/strategies";
-import { Interval } from "@solyx/core/candles";
 import { Market, symbolKey } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
+import { strategyParams } from "@solyx/core/strategy";
 
 import { inWindow } from "../../app/device.ts";
 import { orpc } from "../../app/rpc.ts";
@@ -18,28 +17,11 @@ import { ArmedButton } from "../../components/armed-button.tsx";
 import { ErrorAlert } from "../../components/error-alert.tsx";
 import { DraftButton } from "../agent/draft-button.tsx";
 import { ownRun } from "../backtests/backtest-form-values.ts";
-import { useBacktestStore } from "../backtests/backtest-store.ts";
-import { LowerView } from "../market/lower-view.ts";
-import { watchlistQuery } from "../watchlist/watchlist-query.ts";
+import { useOpenBacktest } from "../backtests/backtest-history.tsx";
+import { useFollowed } from "../watchlist/use-followed.ts";
 
 // The listings offered as one press each, the rest typed.
 const OFFERED_LISTINGS = 6;
-
-/** What the user holds and watches, held first and each once. */
-function useFollowed(): SymbolRef[] {
-  const account = useQuery(orpc.account.summary.queryOptions());
-  const watchlist = useQuery(watchlistQuery());
-
-  return uniqBy(
-    [
-      ...(account.data?.positions ?? []).map(
-        ({ instrument: { market, symbol } }) => ({ market, symbol })
-      ),
-      ...(watchlist.data ?? []),
-    ],
-    symbolKey
-  );
-}
 
 /**
  * Runs an allowed strategy once at its initial numbers, on a listing the user holds or watches or
@@ -47,30 +29,18 @@ function useFollowed(): SymbolRef[] {
  */
 export function BacktestOn({ strategy }: { strategy: StrategyEntry }) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const ask = useBacktestStore((state) => state.ask);
-  const followed = useFollowed().slice(0, OFFERED_LISTINGS);
+  const open = useOpenBacktest();
+  const followed = useFollowed(null).symbols.slice(0, OFFERED_LISTINGS);
   const [typed, setTyped] = useState("");
 
-  function run(symbol: SymbolRef) {
-    const params = Object.fromEntries(
-      Object.entries(strategy.params).map(([name, { initial }]) => [
-        name,
-        initial,
-      ])
-    );
-
-    ask({
+  const run = (symbol: SymbolRef) =>
+    open({
       mode: BacktestMode.Run,
-      setup: ownRun(symbol, { name: strategy.name, params }),
+      setup: ownRun(symbol, {
+        name: strategy.name,
+        params: strategyParams(strategy),
+      }),
     });
-
-    void navigate({
-      to: "/symbol/$market/$symbol",
-      params: symbol,
-      search: { interval: Interval.OneDay, view: LowerView.Backtest },
-    });
-  }
 
   if (!strategy.allowed) {
     return (

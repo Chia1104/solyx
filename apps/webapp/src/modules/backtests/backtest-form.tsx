@@ -25,6 +25,7 @@ import { MAX_SCAN_SERIES } from "@solyx/core/backtest";
 import { Interval } from "@solyx/core/candles";
 import { symbolLabel } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
+import { strategyParams } from "@solyx/core/strategy";
 import {
   EXIT_PARAMS,
   ExitParam,
@@ -485,15 +486,7 @@ function useOwnStrategy(form: BacktestFormApi, gridded: boolean) {
     const [down, across] = numbers.names;
 
     form.setValue("own", name);
-    form.setValue(
-      "params",
-      Object.fromEntries(
-        Object.entries(picked.params).map(([param, { initial }]) => [
-          param,
-          initial,
-        ])
-      )
-    );
+    form.setValue("params", strategyParams(picked));
 
     if (down !== undefined && across !== undefined) {
       form.setValue("rows", numbers.axis(down));

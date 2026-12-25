@@ -6,7 +6,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { BacktestMode, MAX_COMPARED } from "@solyx/api/backtests";
-import type { BacktestRecord } from "@solyx/api/backtests";
+import type { BacktestRecord, BacktestRequest } from "@solyx/api/backtests";
 import { symbolKey, symbolLabel } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
 
@@ -126,12 +126,12 @@ export function useRecordWords() {
   };
 }
 
-/** Opens a kept run in its mode on its listing's panel, going to that listing's page where it is another's. */
-export function useOpenRecord(onListing?: SymbolRef) {
+/** Runs a backtest in its mode on its listing's panel, going to that listing's page unless it is `onListing`'s. */
+export function useOpenBacktest(onListing?: SymbolRef) {
   const navigate = useNavigate();
   const ask = useBacktestStore((state) => state.ask);
 
-  return ({ request }: BacktestRecord) => {
+  return (request: BacktestRequest) => {
     const listing = request.setup.symbol;
 
     ask(request);
@@ -165,7 +165,7 @@ function HistoryRow({
   const { t } = useTranslation();
   const clock = useClock();
   const recordWords = useRecordWords();
-  const open = useOpenRecord(symbol);
+  const open = useOpenBacktest(symbol);
   const remove = useMutation(orpc.backtests.remove.mutationOptions());
   const listing = record.request.setup.symbol;
 
@@ -200,7 +200,10 @@ function HistoryRow({
         </span>
       </div>
       <div className="flex shrink-0 gap-1">
-        <Button size="sm" variant="tertiary" onPress={() => open(record)}>
+        <Button
+          size="sm"
+          variant="tertiary"
+          onPress={() => open(record.request)}>
           {t("backtests.history.open")}
         </Button>
         <Button
