@@ -535,7 +535,6 @@ export function createLongbridgeStream({
   });
 
   return {
-    id: "longbridge",
     markets: [Market.US],
 
     watchMinutes(symbol, listener) {

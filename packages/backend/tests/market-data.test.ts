@@ -38,7 +38,6 @@ function fakeStream(room = Infinity) {
   let closed = false;
 
   const stream: MarketDataStream = {
-    id: "fake",
     markets: [Market.TW],
     watchMinutes(symbol) {
       if (watched.size >= room) return undefined;

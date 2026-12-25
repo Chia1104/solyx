@@ -110,7 +110,6 @@ function eachMarket(streams: readonly MarketDataStream[]): MarketDataStream {
     streams.find((stream) => stream.markets.includes(symbol.market));
 
   return {
-    id: streams.map((stream) => stream.id).join("+"),
     markets: streams.flatMap((stream) => stream.markets),
     watchMinutes: (symbol, listener) =>
       covering(symbol)?.watchMinutes(symbol, listener),

@@ -650,7 +650,6 @@ export function createFugleApiStream(
   }
 
   return {
-    id: access.id,
     markets: [Market.TW],
 
     watchMinutes: (symbol, listener) =>
