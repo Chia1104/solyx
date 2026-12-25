@@ -14,7 +14,7 @@ approved_by: auto-approve
 
 # Scheduled work in Solyx: the shared main-process clock (PR #32) and the keepFresh kept-answers helper over cache.sqlite (PR #33) landed 2026-10-08; user-defined scheduled agent runs are the next planned step
 
-Modelled on t3code's `apps/server/src/scheduling/Scheduler.ts` and `scheduledTasks/ScheduledTaskService.ts`.
+Modelled on t3code's `apps/server/src/scheduling/Scheduler.ts` and `scheduledTasks/ScheduledTaskService.ts`. Work due at a time is the app's own layer, since pi-durable's `TaskScheduler` only runs pending durable tasks and has no run-at-time primitive.
 
 **Rule agreed 2026-10-08:** periodic work is one of two kinds, chosen by who needs the result.
 

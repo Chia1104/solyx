@@ -18,7 +18,7 @@ On 2026-10-18 the user approved the 12-item roadmap in [[solyx-shioaji-reference
 
 Their decisions:
 
-1. Market orders: allowed (sized against the session's limit-up price as the worst case). This lifts the 2026-10-07 deferral in [[solyx-deepen-modules-refactor]].
+1. Market orders: allowed (sized against the session's limit-up price as the worst case). This lifts the deferral of 2026-10-07, when the user chose to give `OrderDesk` no quote feed yet and market orders were refused for want of a reference price.
 2. Conditional orders / brackets / auto trading: "設 auto 可以不用，除非是 ask" — under an `auto` approval setting an order needs no per-order confirm; under `ask` it does. This changes trading invariant 1 in the root AGENTS.md, so its scope (paper vs live, which approval setting, grants) still needs confirming before it is built; it is not one of the 12 items. (Settled 2026-10-19 as the user's trading mandate, built in #233; see [[solyx-live-trading-plan]].)
 3. shioaji-data research layer: not now.
 

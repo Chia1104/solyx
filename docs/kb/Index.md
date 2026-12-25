@@ -14,7 +14,7 @@ Open work is tracked in Linear, project P-CHI-2; a note names its issue as "(Lin
 ## Architecture
 
 - Runtime: [[solyx-backend-split]] (backend process, edge, paired browsers), [[solyx-orpc-migration]], [[solyx-rust-napi-evaluation]] (the kernel), [[solyx-sandbox-evaluation]], [[solyx-scheduled-work]]
-- Shape of the code: [[solyx-deepen-modules-refactor]], [[solyx-utils-centralization]]
+- Shape of the code: [[solyx-utils-centralization]]
 - Operations: [[solyx-release-pipeline]], [[solyx-observability]], [[solyx-nightly-crash-diagnosis]], [[solyx-s3-backup]]
 - Website: [[solyx-website-void]], [[solyx-website-redesign]], [[solyx-website-docs-guides]], [[solyx-legal-pages]]
 
@@ -30,7 +30,6 @@ Open work is tracked in Linear, project P-CHI-2; a note names its issue as "(Lin
 - Charts: [[solyx-chart-candidates]], [[solyx-chart-d3-tooltips]], [[solyx-sector-rotation]], [[solyx-trend-layers]]
 - Layout: [[solyx-card-redesign]], [[solyx-layout-hairline-headers]], [[solyx-settings-nav-groups]], [[solyx-menu-bar]]
 - Security: [[solyx-security-scan]]
-- Superseded: [[solyx-scheduling-discussion]], by [[solyx-scheduled-work]]
 
 ## Conventions & gotchas
 
