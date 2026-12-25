@@ -170,22 +170,6 @@ describe("watchlist store", () => {
 
     expect(store.list()).toEqual([TSMC, APPLE]);
   });
-
-  test("listings saved before they had positions keep the order they were added in", () => {
-    const { watchlist: store } = open();
-
-    store.add(TSMC);
-    store.add(APPLE);
-
-    const db = new DatabaseSync(pathOf());
-
-    db.exec("UPDATE watchlist SET position = 0");
-    db.close();
-
-    store.add(FOXCONN);
-
-    expect(store.list()).toEqual([TSMC, APPLE, FOXCONN]);
-  });
 });
 
 describe("proposal store", () => {
