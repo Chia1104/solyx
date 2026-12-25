@@ -590,7 +590,7 @@ export function describeProposal(proposal: TradeProposal): string {
   const parts = [
     proposal.id,
     exchangeTime(order.instrument.market, new Date(proposal.createdAt)),
-    `${symbolLabel(order.instrument)}`,
+    symbolLabel(order.instrument),
     exit
       ? exitText(proposal, exit)
       : `${order.side} ${order.quantity} @ ${price}`,
@@ -832,7 +832,7 @@ function createTradingTools(
           text:
             listings.length === 0
               ? "The watchlist is empty."
-              : listings.map((ref) => `${symbolLabel(ref)}`).join("\n"),
+              : listings.map(symbolLabel).join("\n"),
         };
       },
     }),
@@ -932,15 +932,11 @@ function createTradingTools(
           (_, index) => figures[index]?.status === "rejected"
         );
 
-        const named = listings
-          .map(({ market, symbol }) => `${market} ${symbol}`)
-          .join(", ");
+        const named = listings.map(symbolLabel).join(", ");
 
         const missing = [
           ...(unread.length > 0
-            ? [
-                `the fundamentals of ${unread.map(({ market, symbol }) => `${market} ${symbol}`).join(", ")}`,
-              ]
+            ? [`the fundamentals of ${unread.map(symbolLabel).join(", ")}`]
             : []),
           ...(unreadMarkets.length > 0
             ? [`the releases or closures of ${unreadMarkets.join(", ")}`]

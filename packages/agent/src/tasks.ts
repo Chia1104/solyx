@@ -14,6 +14,7 @@ import {
   watchesThemes,
 } from "@solyx/core/changes";
 import type { ChangeScope } from "@solyx/core/changes";
+import { symbolLabel } from "@solyx/core/market";
 import { ScheduleKind, scheduledTaskDraftSchema } from "@solyx/core/schedule";
 import type {
   Schedule,
@@ -144,7 +145,7 @@ function scopeText(scope: ChangeScope): string {
       ? [
           listings === null
             ? "reports of every listing the user holds and watches"
-            : `reports of ${listings.map(({ market, symbol }) => `${market} ${symbol}`).join(", ")}`,
+            : `reports of ${listings.map(symbolLabel).join(", ")}`,
         ]
       : []),
     ...(watchesThemes(scope)
