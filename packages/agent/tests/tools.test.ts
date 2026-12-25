@@ -25,11 +25,7 @@ import type {
 } from "@solyx/core/news";
 import { OrderType, Side } from "@solyx/core/order";
 import { ProposalSource, ProposalStatus } from "@solyx/core/order-desk";
-import type {
-  OrderDesk,
-  ProposalBasis,
-  TradeProposal,
-} from "@solyx/core/order-desk";
+import type { OrderDesk, TradeProposal } from "@solyx/core/order-desk";
 import { ReportStance } from "@solyx/core/report";
 import { RiskViolationCode } from "@solyx/core/risk";
 import {
@@ -56,8 +52,6 @@ import { runDelegate } from "./fixtures/delegate.ts";
 import { LINKS } from "./fixtures/links.ts";
 import { callTool } from "./fixtures/tool.ts";
 import type { ToolArguments } from "./fixtures/tool.ts";
-
-/** What pi hands a tool after checking it against the JSON Schema. */
 
 // 2026-09-30 10:00 in Taipei, during the regular session.
 const NOW = new Date("2026-09-30T02:00:00Z");
@@ -101,36 +95,37 @@ function collection(
   };
 }
 
+/** An order the agent proposed, waiting for the user. */
+const proposal = (overrides: Partial<TradeProposal> = {}): TradeProposal => ({
+  id: "p1",
+  broker: "paper",
+  mandate: null,
+  order: {
+    instrument: TSMC,
+    side: Side.Buy,
+    quantity: 1000,
+    type: OrderType.Limit,
+    limitPrice: 1000,
+  },
+  source: ProposalSource.Agent,
+  rationale: "breakout",
+  basis: null,
+  premise: null,
+  createdAt: NOW.getTime(),
+  status: ProposalStatus.AwaitingConfirmation,
+  violations: [],
+  ...overrides,
+});
+
 function setup(candles: Candle[] = dailyBars(80)) {
   const marketData = {
     candles: vi.fn<MarketData["candles"]>(async () => candles),
     listing: vi.fn<MarketData["listing"]>(async () => null),
   };
 
-  const proposal = (overrides: Partial<TradeProposal>): TradeProposal => ({
-    id: "p1",
-    broker: "paper",
-    mandate: null,
-    order: {
-      instrument: TSMC,
-      side: Side.Buy,
-      quantity: 1000,
-      type: OrderType.Limit,
-      limitPrice: 1000,
-    },
-    source: ProposalSource.Agent,
-    rationale: "breakout",
-    basis: null,
-    premise: null,
-    createdAt: NOW.getTime(),
-    status: ProposalStatus.AwaitingConfirmation,
-    violations: [],
-    ...overrides,
-  });
-
   const desk = {
     check: vi.fn<OrderDesk["check"]>(async () => []),
-    propose: vi.fn<OrderDesk["propose"]>(async () => proposal({})),
+    propose: vi.fn<OrderDesk["propose"]>(async () => proposal()),
     list: vi.fn<OrderDesk["list"]>(() => []),
     account: vi.fn<OrderDesk["account"]>(async () => ({
       cash: { TWD: 1_000_000 },
@@ -203,7 +198,6 @@ function setup(candles: Candle[] = dailyBars(80)) {
   return {
     run,
     desk,
-    proposal,
     ports,
     marketData,
     news,
@@ -436,7 +430,6 @@ test("a limit order needs its price", async () => {
 
 test("the account tells how its closed round trips went by the stance they were opened under", async () => {
   const { run, desk } = setup();
-  const tsmc = { market: Market.TW, symbol: "2330" };
 
   const fill = (
     orderId: string,
@@ -445,7 +438,7 @@ test("the account tells how its closed round trips went by the stance they were 
     realized: number | null
   ) => ({
     orderId,
-    instrument: tsmc,
+    instrument: TSMC,
     side,
     quantity: 1000,
     price: 1000,
@@ -464,29 +457,14 @@ test("the account tells how its closed round trips went by the stance they were 
   ]);
 
   desk.list.mockReturnValue([
-    {
-      id: "p1",
-      broker: "paper",
-      mandate: null,
-      order: {
-        instrument: tsmc,
-        side: Side.Buy,
-        quantity: 1000,
-        type: OrderType.Limit,
-        limitPrice: 1000,
-      },
-      source: ProposalSource.Agent,
-      rationale: "breakout",
+    proposal({
       basis: {
         report: { revision: 1, revisedAt: 0, stance: ReportStance.Bullish },
         forecast: null,
       },
-      premise: null,
-      createdAt: 0,
       status: ProposalStatus.Submitted,
-      violations: [],
       brokerOrderId: "B-1",
-    },
+    }),
   ]);
 
   const { text } = await run(AgentToolName.GetAccount, {});
@@ -592,26 +570,6 @@ test("checking reports each violation", async () => {
 });
 
 test("a proposal names the research it was made under, as the desk kept it", () => {
-  const made = (basis: ProposalBasis | null): TradeProposal => ({
-    id: "p1",
-    broker: "paper",
-    mandate: null,
-    order: {
-      instrument: TSMC,
-      side: Side.Buy,
-      quantity: 1000,
-      type: OrderType.Limit,
-      limitPrice: 1000,
-    },
-    source: ProposalSource.User,
-    rationale: "",
-    basis,
-    premise: null,
-    createdAt: NOW.getTime(),
-    status: ProposalStatus.AwaitingConfirmation,
-    violations: [],
-  });
-
   const report = {
     revision: 3,
     revisedAt: Date.parse("2026-09-28T09:00:00+08:00"),
@@ -620,26 +578,28 @@ test("a proposal names the research it was made under, as the desk kept it", () 
 
   expect(
     describeProposal(
-      made({
-        report,
-        forecast: {
-          id: "f-1",
-          createdAt: Date.parse("2026-09-29T14:00:00+08:00"),
-          direction: ForecastDirection.Long,
-          horizon: 5,
+      proposal({
+        basis: {
+          report,
+          forecast: {
+            id: "f-1",
+            createdAt: Date.parse("2026-09-29T14:00:00+08:00"),
+            direction: ForecastDirection.Long,
+            horizon: 5,
+          },
         },
       })
     )
   ).toMatch(
     / \| made under report revision 3 \(bullish, revised 2026-09-28\) and its forecast f-1 \(long over 5 sessions, made 2026-09-29\)$/
   );
-  expect(describeProposal(made({ report, forecast: null }))).toMatch(
-    /revised 2026-09-28\), with no forecast under it$/
-  );
-  expect(describeProposal(made({ report: null, forecast: null }))).toMatch(
-    / \| made with no report on the listing$/
-  );
-  expect(describeProposal(made(null))).not.toContain("made ");
+  expect(
+    describeProposal(proposal({ basis: { report, forecast: null } }))
+  ).toMatch(/revised 2026-09-28\), with no forecast under it$/);
+  expect(
+    describeProposal(proposal({ basis: { report: null, forecast: null } }))
+  ).toMatch(/ \| made with no report on the listing$/);
+  expect(describeProposal(proposal())).not.toContain("made ");
 });
 
 test("proposing goes through the desk as the agent, once per run", async () => {
@@ -702,7 +662,7 @@ test("proposing goes through the desk as the agent, once per run", async () => {
 });
 
 test("an exit goes through the desk as the agent's proposal, and shares the reply's one proposal with an order", async () => {
-  const { desk, ports, proposal } = setup();
+  const { desk, ports } = setup();
   const { faux, runtime, ended, calls } = agentOn(ports);
   const { id } = await runtime.create();
 
@@ -773,8 +733,6 @@ test("an exit goes through the desk as the agent's proposal, and shares the repl
 });
 
 test("an exit reads as its sale and prices, and whether the broker still watches it", () => {
-  const { proposal } = setup();
-
   const exit = proposal({
     order: {
       instrument: TSMC,
@@ -796,8 +754,6 @@ test("an exit reads as its sale and prices, and whether the broker still watches
 });
 
 test("a proposal says what the user's mandate made of it", () => {
-  const { proposal } = setup();
-
   expect(
     describeProposal(
       proposal({
@@ -1511,9 +1467,9 @@ test("without a decisions model, news is listed unscored", async () => {
 });
 
 test("search_listings lists what the app's search finds, with each name once", async () => {
-  const { run, ports } = setup();
+  const { run, searchListings } = setup();
 
-  vi.mocked(ports.searchListings).mockResolvedValue({
+  searchListings.mockResolvedValue({
     matches: [
       {
         symbol: { market: Market.US, symbol: "AAPL" },
@@ -1537,9 +1493,9 @@ test("search_listings lists what the app's search finds, with each name once", a
   expect((await run(AgentToolName.SearchListings, { query: "a" })).text).toBe(
     "US AAPL 蘋果 Apple Inc.\nTW 2330 台積電\nUS RKLB Rocket Lab"
   );
-  expect(ports.searchListings).toHaveBeenCalledWith("a", null);
+  expect(searchListings).toHaveBeenCalledWith("a", null);
 
-  vi.mocked(ports.searchListings).mockResolvedValue({
+  searchListings.mockResolvedValue({
     matches: [],
     unread: [],
   });
@@ -1554,7 +1510,7 @@ test("search_listings lists what the app's search finds, with each name once", a
   ).toContain('No listing matches "Apple"');
 
   // A market it could not read is said, so its missing matches are not taken for none.
-  vi.mocked(ports.searchListings).mockResolvedValue({
+  searchListings.mockResolvedValue({
     matches: [],
     unread: [Market.TW],
   });

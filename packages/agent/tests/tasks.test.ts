@@ -523,16 +523,7 @@ test("runs that cannot be read say why", async () => {
     "No task has the id gone"
   );
 
-  save("brief", {
-    name: "Morning brief",
-    prompt: "/watchlist-upkeep",
-    schedule: { kind: ScheduleKind.Interval, everyMinutes: 60 },
-    timeZone: "Asia/Taipei",
-    locale: "zh-TW",
-    approval: ScheduleApproval.Auto,
-    maxTurns: 50,
-    enabled: true,
-  });
+  save("brief", DRAFT);
 
   expect((await run(AgentToolName.GetTaskRuns, { id: "brief" })).text).toBe(
     'Task "Morning brief" (id brief) has no run to read: none has started, or the user deleted their conversations.'
