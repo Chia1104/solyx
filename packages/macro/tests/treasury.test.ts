@@ -25,20 +25,22 @@ const FILES = new Map([
   ],
 ]);
 
-function setup(files = FILES) {
+function setup(files = FILES, now = "2026-10-29T12:00:00Z") {
   const fetch = vi.fn<typeof globalThis.fetch>(async (input) => {
     const url = new URL(new Request(input).url);
+    const file = files.get(url.searchParams.get("field_tdr_date_value") ?? "");
 
-    return new Response(
-      files.get(url.searchParams.get("field_tdr_date_value") ?? "") ?? HEADER
-    );
+    // As the Treasury answers for a year it has no curve of.
+    return file === undefined
+      ? new Response("<!DOCTYPE html>", { status: 404 })
+      : new Response(file);
   });
 
   return {
     fetch,
     treasury: createTreasury({
       fetch,
-      now: () => new Date("2026-10-29T12:00:00Z"),
+      now: () => new Date(now),
     }),
   };
 }
@@ -70,5 +72,24 @@ test("a file without a followed tenor's column fails rather than reading another
 
   await expect(treasury.curves("2026-10-01")).rejects.toThrow(
     "The Treasury's yield curve of 2026 no longer has 30 Yr"
+  );
+});
+
+test("a new year without a curve yet leaves the years before it read", async () => {
+  const { treasury } = setup(FILES, "2027-01-01T12:00:00Z");
+
+  const curves = await treasury.curves("2026-10-01");
+
+  expect(curves.map(({ date }) => date)).toEqual(["2026-10-27", "2026-10-28"]);
+});
+
+test("a missing file fails where it is the only year asked for, or an earlier one", async () => {
+  const { treasury } = setup(FILES, "2027-01-04T12:00:00Z");
+
+  await expect(treasury.curves("2027-01-01")).rejects.toThrow(
+    "The Treasury answered 404"
+  );
+  await expect(treasury.curves("2024-12-01")).rejects.toThrow(
+    "The Treasury answered 404"
   );
 });

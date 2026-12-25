@@ -130,7 +130,24 @@ export function createTreasury(
       const last = now().getUTCFullYear();
 
       const years = await Promise.all(
-        range(first, last + 1).map((each) => year(each))
+        range(first, last + 1).map(async (each) => {
+          try {
+            return await year(each);
+          } catch (error) {
+            // A new year has no file until its first curve is out. Asked for alone it still fails, so
+            // a moved address never reads as a year without curves.
+            if (
+              each === last &&
+              first < last &&
+              isHTTPError(error) &&
+              error.response.status === 404
+            ) {
+              return [];
+            }
+
+            throw error;
+          }
+        })
       );
 
       return sortBy(
