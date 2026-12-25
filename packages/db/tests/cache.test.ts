@@ -1,17 +1,18 @@
-import { cp, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { cp, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 
-import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
+import { describe, expect, test } from "vite-plus/test";
 
 import { Interval } from "@solyx/core/candles";
 import { Market } from "@solyx/core/market";
 import { shiftDate, DAY_MS } from "@solyx/utils/date";
 
 import { openCache } from "../src/cache.ts";
-import type { Cache, CandleSeriesKey } from "../src/cache.ts";
+import type { CandleSeriesKey } from "../src/cache.ts";
+
+import { testDatabase } from "./database.ts";
 
 const MIGRATIONS = fileURLToPath(
   new URL("../migrations/cache", import.meta.url)
@@ -38,44 +39,19 @@ function session(date: string, close = 100) {
   };
 }
 
-let directory: string;
-
-let opened: Cache[];
-
-beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), "solyx-cache-"));
-  opened = [];
-});
-
-afterEach(async () => {
-  for (const cache of opened) cache.close();
-  await rm(directory, { recursive: true, force: true });
-});
-
-function open(file = "cache.sqlite") {
-  const cache = openCache(join(directory, file), MIGRATIONS);
-
-  opened.push(cache);
-
-  return cache;
-}
-
-function reopen(cache: Cache, file = "cache.sqlite") {
-  cache.close();
-  opened = opened.filter((other) => other !== cache);
-
-  return open(file);
-}
+const { pathOf, open, close, reopen } = testDatabase("cache", (path) =>
+  openCache(path, MIGRATIONS)
+);
 
 describe("openCache", () => {
   test("a file holding a schema the migrations do not know is rebuilt", () => {
-    const file = join(directory, "stale.sqlite");
+    const file = pathOf();
     const stale = new DatabaseSync(file);
 
     stale.exec("CREATE TABLE candle_series (id INTEGER, leftover TEXT);");
     stale.close();
-    open("stale.sqlite").close();
-    opened = [];
+    open();
+    close();
 
     const reopened = new DatabaseSync(file);
 
@@ -91,9 +67,9 @@ describe("openCache", () => {
   });
 
   test("a file that is not a database is replaced", async () => {
-    await writeFile(join(directory, "garbage.sqlite"), "not a database");
+    await writeFile(pathOf(), "not a database");
 
-    const { candles: store } = open("garbage.sqlite");
+    const { candles: store } = open();
 
     store.store(DAILY, [session("2026-09-24")], {
       from: "2026-09-24",
@@ -105,7 +81,7 @@ describe("openCache", () => {
 
   test("daily bars stored without references are dropped, to be fetched again with them", async () => {
     // The migrations up to the one that added the reference.
-    const before = join(directory, "migrations");
+    const before = pathOf("migrations");
     const names = (await readdir(MIGRATIONS)).toSorted();
 
     for (const name of names.slice(
@@ -115,10 +91,10 @@ describe("openCache", () => {
       await cp(join(MIGRATIONS, name), join(before, name), { recursive: true });
     }
 
-    openCache(join(directory, "cache.sqlite"), before).close();
+    openCache(pathOf(), before).close();
 
     // Written as SQL, since the repository writes the reference those migrations lack.
-    const client = new DatabaseSync(join(directory, "cache.sqlite"));
+    const client = new DatabaseSync(pathOf());
     const minutes = { ...DAILY, interval: Interval.OneMinute };
     const { time } = session("2026-09-24").candle;
 
@@ -157,7 +133,7 @@ describe("openCache", () => {
       to: "2026-09-24",
     });
 
-    const second = reopen(first);
+    const second = reopen();
 
     expect(second.candles.coverage(DAILY)).toEqual({
       from: "2026-09-01",
@@ -316,7 +292,7 @@ describe("kept answers", () => {
       answer: ["2026-10-07"],
     });
 
-    expect(reopen(cache).answers<string[]>("days").read("TW")).toEqual({
+    expect(reopen().answers<string[]>("days").read("TW")).toEqual({
       askedAt,
       answer: ["2026-10-07"],
     });
@@ -355,7 +331,7 @@ describe("kept answers", () => {
       answer: 2,
     });
 
-    const reopened = reopen(cache);
+    const reopened = reopen();
 
     expect(reopened.answers<number>("a").read("old")).toBeUndefined();
     expect(reopened.answers<number>("a").read("recent")?.answer).toBe(2);

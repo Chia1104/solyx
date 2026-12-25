@@ -1,10 +1,9 @@
-import { cp, mkdtemp, readdir, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { cp, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 
-import { afterEach, beforeEach, expect, test } from "vite-plus/test";
+import { expect, test } from "vite-plus/test";
 
 import { ForecastDirection } from "@solyx/core/forecast";
 import type { Forecast, ForecastOutcome } from "@solyx/core/forecast";
@@ -15,7 +14,8 @@ import type { Report } from "@solyx/core/report";
 import type { FalsifierCheck } from "@solyx/core/research";
 
 import { openResearch } from "../src/research.ts";
-import type { ResearchData } from "../src/research.ts";
+
+import { testDatabase } from "./database.ts";
 
 const MIGRATIONS = fileURLToPath(
   new URL("../migrations/research", import.meta.url)
@@ -89,27 +89,9 @@ const OUTCOME: ForecastOutcome = {
   plan: null,
 };
 
-let directory: string;
-
-let opened: ResearchData[];
-
-beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), "solyx-research-"));
-  opened = [];
-});
-
-afterEach(async () => {
-  for (const research of opened) research.close();
-  await rm(directory, { recursive: true, force: true });
-});
-
-function open() {
-  const research = openResearch(join(directory, "research.sqlite"), MIGRATIONS);
-
-  opened.push(research);
-
-  return research;
-}
+const { pathOf, open, close, reopen } = testDatabase("research", (path) =>
+  openResearch(path, MIGRATIONS)
+);
 
 test("a listing's newest revision is its report, across opens", () => {
   const first = open();
@@ -117,10 +99,8 @@ test("a listing's newest revision is its report, across opens", () => {
   first.store.addReport(report(1));
   first.store.addReport(report(2, { stance: ReportStance.Neutral }));
   first.store.addReport(report(1, { symbol: MEDIATEK }));
-  first.close();
-  opened = [];
 
-  const { store } = open();
+  const { store } = reopen();
 
   expect(store.report(TSMC)).toEqual(
     report(2, { stance: ReportStance.Neutral })
@@ -273,10 +253,9 @@ test("research kept before its search existed is found once the file opens", () 
 
   first.store.addReport(report(1, { thesis: "Dividend grows every year." }));
   first.store.addForecast(forecast("a", { rationale: "Dividend day ahead." }));
-  first.close();
-  opened = [];
+  close();
 
-  const db = new DatabaseSync(join(directory, "research.sqlite"));
+  const db = new DatabaseSync(pathOf());
 
   db.exec(
     "INSERT INTO report_terms (report_terms) VALUES ('delete-all'); INSERT INTO forecast_terms (forecast_terms) VALUES ('delete-all');"
@@ -295,7 +274,7 @@ test("research kept before its search existed is found once the file opens", () 
 
 test("a forecast kept before base rates, distributions, a vote on each scenario and a reading of its facts reads with none of them", async () => {
   // The file as it stood before those four migrations, and so before outcomes kept adjusted closes.
-  const before = join(directory, "migrations-before");
+  const before = pathOf("migrations-before");
 
   for (const folder of await readdir(MIGRATIONS)) {
     if (
@@ -309,7 +288,7 @@ test("a forecast kept before base rates, distributions, a vote on each scenario 
     }
   }
 
-  const file = join(directory, "research.sqlite");
+  const file = pathOf();
 
   openResearch(file, before).close();
 
@@ -356,7 +335,7 @@ test("a forecast kept before base rates, distributions, a vote on each scenario 
 });
 
 test("an outcome kept with the cash gone ex added back reads as judged at its close plus that cash", async () => {
-  const before = join(directory, "migrations-before");
+  const before = pathOf("migrations-before");
 
   for (const folder of await readdir(MIGRATIONS)) {
     if (!folder.endsWith("forecast_adjusted_close")) {
@@ -366,7 +345,7 @@ test("an outcome kept with the cash gone ex added back reads as judged at its cl
     }
   }
 
-  const file = join(directory, "research.sqlite");
+  const file = pathOf();
 
   openResearch(file, before).close();
 

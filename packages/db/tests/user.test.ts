@@ -1,10 +1,9 @@
-import { cp, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { cp, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 
-import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
+import { describe, expect, test } from "vite-plus/test";
 
 import { ChangeKind, EVERY_CHANGE } from "@solyx/core/changes";
 import { Market } from "@solyx/core/market";
@@ -23,7 +22,8 @@ import type { ScheduledTask } from "@solyx/core/schedule";
 import type { Theme, ThemeItem } from "@solyx/core/theme";
 
 import { openUserData } from "../src/user.ts";
-import type { UserData } from "../src/user.ts";
+
+import { testDatabase } from "./database.ts";
 
 const MIGRATIONS = fileURLToPath(
   new URL("../migrations/user", import.meta.url)
@@ -58,31 +58,13 @@ function proposal(id: string, patch: Partial<TradeProposal> = {}) {
   } satisfies TradeProposal;
 }
 
-let directory: string;
-
-let opened: UserData[];
-
-beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), "solyx-user-"));
-  opened = [];
-});
-
-afterEach(async () => {
-  for (const userData of opened) userData.close();
-  await rm(directory, { recursive: true, force: true });
-});
-
-function open(file = "user.sqlite") {
-  const userData = openUserData(join(directory, file), MIGRATIONS);
-
-  opened.push(userData);
-
-  return userData;
-}
+const { pathOf, open, reopen } = testDatabase("user", (path) =>
+  openUserData(path, MIGRATIONS)
+);
 
 describe("openUserData", () => {
   test("a file that is not a database is kept and reported", async () => {
-    const file = join(directory, "garbage.sqlite");
+    const file = pathOf();
 
     await writeFile(file, "not a database");
 
@@ -98,10 +80,8 @@ describe("openUserData", () => {
     const first = open();
 
     first.watchlist.add(TSMC);
-    first.close();
-    opened = [];
 
-    expect(open().watchlist.list()).toEqual([TSMC]);
+    expect(reopen().watchlist.list()).toEqual([TSMC]);
   });
 });
 
@@ -166,10 +146,8 @@ describe("watchlist store", () => {
     first.watchlist.add(FOXCONN);
     first.watchlist.move(FOXCONN, 0);
     first.watchlist.move(TSMC, 99);
-    first.close();
-    opened = [];
 
-    expect(open().watchlist.list()).toEqual([FOXCONN, APPLE, TSMC]);
+    expect(reopen().watchlist.list()).toEqual([FOXCONN, APPLE, TSMC]);
   });
 
   test("a listing added after a move goes last", () => {
@@ -199,7 +177,7 @@ describe("watchlist store", () => {
     store.add(TSMC);
     store.add(APPLE);
 
-    const db = new DatabaseSync(join(directory, "user.sqlite"));
+    const db = new DatabaseSync(pathOf());
 
     db.exec("UPDATE watchlist SET position = 0");
     db.close();
@@ -396,10 +374,8 @@ describe("proposal store", () => {
     });
 
     first.proposals.add(submitted);
-    first.close();
-    opened = [];
 
-    expect(open().proposals.list()).toStrictEqual([submitted]);
+    expect(reopen().proposals.list()).toStrictEqual([submitted]);
   });
 });
 
@@ -462,7 +438,7 @@ describe("schedule store", () => {
 
   test("a task kept before scopes and changes were kept runs for every change, and its run says it ran for none", async () => {
     // The file as it stood before that migration.
-    const before = join(directory, "migrations-before");
+    const before = pathOf("migrations-before");
 
     for (const folder of await readdir(MIGRATIONS)) {
       if (!folder.endsWith("_change_scope")) {
@@ -472,7 +448,7 @@ describe("schedule store", () => {
       }
     }
 
-    const file = join(directory, "user.sqlite");
+    const file = pathOf();
 
     openUserData(file, before).close();
 
@@ -516,10 +492,8 @@ describe("schedule store", () => {
     first.schedules.save(brief);
     first.schedules.save(hourly);
     first.schedules.remove("brief");
-    first.close();
-    opened = [];
 
-    expect(open().schedules.list()).toStrictEqual([hourly]);
+    expect(reopen().schedules.list()).toStrictEqual([hourly]);
   });
 });
 
@@ -635,11 +609,11 @@ describe("theme store", () => {
 });
 
 describe("backtest run store", () => {
-  const run = (id: string, ranAt: number, headline = null) => ({
+  const run = (id: string, ranAt: number) => ({
     id,
     ranAt,
     request: { mode: "run", setup: { years: ranAt } },
-    headline,
+    headline: null,
   });
 
   test("a request run again keeps its row and takes the newer time", () => {

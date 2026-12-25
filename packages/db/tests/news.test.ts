@@ -1,10 +1,7 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 
-import { afterEach, beforeEach, expect, test } from "vite-plus/test";
+import { expect, test } from "vite-plus/test";
 
 import { Market } from "@solyx/core/market";
 import { NewsChannel, TimePrecision } from "@solyx/core/news";
@@ -18,7 +15,8 @@ import {
 import type { SentimentScore } from "@solyx/core/sentiment";
 
 import { openNews } from "../src/news.ts";
-import type { NewsData } from "../src/news.ts";
+
+import { testDatabase } from "./database.ts";
 
 const MIGRATIONS = fileURLToPath(
   new URL("../migrations/news", import.meta.url)
@@ -83,27 +81,9 @@ const SCORE: SentimentScore = {
   },
 };
 
-let directory: string;
-
-let opened: NewsData[];
-
-beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), "solyx-news-"));
-  opened = [];
-});
-
-afterEach(async () => {
-  for (const news of opened) news.close();
-  await rm(directory, { recursive: true, force: true });
-});
-
-function open() {
-  const news = openNews(join(directory, "news.sqlite"), MIGRATIONS);
-
-  opened.push(news);
-
-  return news;
-}
+const { pathOf, open, close, reopen } = testDatabase("news", (path) =>
+  openNews(path, MIGRATIONS)
+);
 
 test("a listing's records come newest first, undated ones by when they were found", () => {
   const { store } = open();
@@ -240,7 +220,7 @@ test("a score that misses who speaks reads as no score, so the story is scored a
   store.save(TSMC, NEWS, [item("a", "2026-10-02T00:00:00Z")], FOUND);
   store.saveScore(TSMC, store.list(TSMC, since)[0], SCORE);
 
-  const db = new DatabaseSync(join(directory, "news.sqlite"));
+  const db = new DatabaseSync(pathOf());
 
   db.exec("UPDATE listing_news SET speaker = NULL");
   db.close();
@@ -252,11 +232,9 @@ test("records outlive the connection", () => {
   const first = open();
 
   first.store.save(TSMC, PTT, [item("kept", "2026-10-02T00:00:00Z")], FOUND);
-  first.close();
-  opened = [];
 
   expect(
-    open().store.list(TSMC, new Date("2026-09-26T00:00:00Z"))
+    reopen().store.list(TSMC, new Date("2026-09-26T00:00:00Z"))
   ).toHaveLength(1);
 });
 
@@ -408,7 +386,7 @@ test("pruning deletes each channel's items from before its day, with their score
       .toSorted()
   ).toEqual(["ancient", "recent", "undated"]);
 
-  const db = new DatabaseSync(join(directory, "news.sqlite"));
+  const db = new DatabaseSync(pathOf());
 
   const rows = (table: string) =>
     db.prepare(`SELECT count(*) AS n FROM ${table}`).get()?.n;
@@ -506,10 +484,9 @@ test("items kept before their search existed are found once the file opens", () 
     [{ ...item("a", null), title: "Dividend raised" }],
     FOUND
   );
-  first.close();
-  opened = [];
+  close();
 
-  const db = new DatabaseSync(join(directory, "news.sqlite"));
+  const db = new DatabaseSync(pathOf());
 
   db.exec("INSERT INTO news_terms (news_terms) VALUES ('delete-all')");
   db.close();
