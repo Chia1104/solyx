@@ -33,6 +33,7 @@ import { quoteQuery } from "../market/quote-query.ts";
 import { mandateViolationMessage } from "../settings/mandate-message.ts";
 import { tradingSettingsQuery } from "../settings/settings-query.ts";
 
+import { orderSummary } from "./order-summary.ts";
 import { ProposalRationale } from "./proposal-rationale.tsx";
 import { violationMessage } from "./violation-message.ts";
 
@@ -335,24 +336,6 @@ function ProposalHeader({ proposal }: { proposal: TradeProposal }) {
   );
 }
 
-/** The order's side, size and price. */
-function OrderSummary({ order }: { order: OrderRequest }) {
-  const { t } = useTranslation();
-
-  return (
-    <p className="text-sm tabular-nums">
-      {t("proposals.summary", {
-        side: t(`side.${order.side}`),
-        quantity: order.quantity,
-        price:
-          order.type === OrderType.Limit
-            ? order.limitPrice
-            : t("proposals.market-price"),
-      })}
-    </p>
-  );
-}
-
 /** What the user weighs before confirming: the market then and now, and what the order or exit does. */
 function AwaitingLines({ proposal }: { proposal: TradeProposal }) {
   const { t } = useTranslation();
@@ -486,7 +469,7 @@ export function ProposalItem({ proposal }: { proposal: TradeProposal }) {
   const summary = exit ? (
     <ExitSummary quantity={order.quantity} exit={exit} />
   ) : (
-    <OrderSummary order={order} />
+    <p className="text-sm tabular-nums">{orderSummary(t, order)}</p>
   );
 
   return (
