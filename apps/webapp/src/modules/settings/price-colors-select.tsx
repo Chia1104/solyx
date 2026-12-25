@@ -1,13 +1,13 @@
 import { useId } from "react";
 
-import { Description, ToggleButton, ToggleButtonGroup } from "@heroui/react";
+import { Description } from "@heroui/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { PriceColors } from "@solyx/api/settings";
-import { isEnumValue } from "@solyx/utils/is";
 
 import { orpc } from "../../app/rpc.ts";
+import { EnumToggle } from "../../components/enum-toggle.tsx";
 
 import { SaveError } from "./settings-list.tsx";
 import { appearanceQuery } from "./settings-query.ts";
@@ -26,26 +26,17 @@ export function PriceColorsSelect() {
       <span id={labelId} className="text-sm font-medium">
         {t("settings.price-colors")}
       </span>
-      <ToggleButtonGroup
+      <EnumToggle
         aria-labelledby={labelId}
         aria-describedby={descriptionId}
-        selectionMode="single"
-        disallowEmptySelection
-        size="sm"
         isDisabled={!data || save.isPending}
-        selectedKeys={data ? [data.priceColors] : []}
-        onSelectionChange={(keys) => {
-          const [next] = keys;
-
-          if (next !== undefined && isEnumValue(PriceColors, next))
-            save.mutate(next);
-        }}>
-        {Object.values(PriceColors).map((priceColors) => (
-          <ToggleButton key={priceColors} id={priceColors}>
-            {t(`settings.price-colors-options.${priceColors}`)}
-          </ToggleButton>
-        ))}
-      </ToggleButtonGroup>
+        options={Object.values(PriceColors)}
+        value={data?.priceColors}
+        labelOf={(priceColors) =>
+          t(`settings.price-colors-options.${priceColors}`)
+        }
+        onChange={(next) => save.mutate(next)}
+      />
       <Description id={descriptionId}>
         {t("settings.price-colors-description")}
       </Description>

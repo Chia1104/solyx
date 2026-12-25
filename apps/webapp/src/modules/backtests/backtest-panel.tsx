@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 
-import { Switch, ToggleButton, ToggleButtonGroup } from "@heroui/react";
+import { Switch } from "@heroui/react";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { isEqual } from "es-toolkit";
@@ -11,8 +11,8 @@ import { BacktestMode } from "@solyx/api/backtests";
 import type { BacktestRequest, BacktestSetup } from "@solyx/api/backtests";
 import { symbolKey } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
-import { isEnumValue } from "@solyx/utils/is";
 
+import { EnumToggle } from "../../components/enum-toggle.tsx";
 import { LoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 
@@ -159,26 +159,18 @@ function ViewSwitch({
   const { t } = useTranslation();
 
   return (
-    <ToggleButtonGroup
+    <EnumToggle
       aria-label={t("backtests.modes.label")}
-      selectionMode="single"
-      disallowEmptySelection
-      size="sm"
-      className="w-full [&>*]:flex-1"
-      selectedKeys={[view]}
-      onSelectionChange={(keys) => {
-        const [next] = keys;
-
-        if (isEnumValue(PanelView, next)) onChange(next);
-      }}>
-      {Object.values(PanelView).map((each) => (
-        <ToggleButton key={each} id={each}>
-          {each === PanelView.History
-            ? t("backtests.history.title")
-            : t(`backtests.modes.${each}.label`)}
-        </ToggleButton>
-      ))}
-    </ToggleButtonGroup>
+      className="w-full"
+      options={Object.values(PanelView)}
+      value={view}
+      labelOf={(each) =>
+        each === PanelView.History
+          ? t("backtests.history.title")
+          : t(`backtests.modes.${each}.label`)
+      }
+      onChange={onChange}
+    />
   );
 }
 

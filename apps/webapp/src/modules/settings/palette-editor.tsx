@@ -13,8 +13,6 @@ import {
   Input,
   Label,
   TextField,
-  ToggleButton,
-  ToggleButtonGroup,
   parseColor,
 } from "@heroui/react";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -27,10 +25,10 @@ import * as z from "zod";
 import { ColorScheme, PALETTES, PaletteToken } from "@solyx/api/palette";
 import type { CustomPalette, PaletteColors } from "@solyx/api/palette";
 import type { Appearance } from "@solyx/api/settings";
-import { isEnumValue } from "@solyx/utils/is";
 
 import { client, orpc } from "../../app/rpc.ts";
 import { useColorScheme } from "../../app/theme.ts";
+import { EnumToggle } from "../../components/enum-toggle.tsx";
 import { ErrorAlert } from "../../components/error-alert.tsx";
 
 import { usePaletteName } from "./palette-name.ts";
@@ -399,24 +397,13 @@ export function PaletteEditor({
         <span id={schemeLabelId} className="text-sm font-medium">
           {t("settings.palette-editor.scheme")}
         </span>
-        <ToggleButtonGroup
+        <EnumToggle
           aria-labelledby={schemeLabelId}
-          selectionMode="single"
-          disallowEmptySelection
-          size="sm"
-          selectedKeys={[scheme]}
-          onSelectionChange={(keys) => {
-            const [next] = keys;
-
-            if (next !== undefined && isEnumValue(ColorScheme, next))
-              setScheme(next);
-          }}>
-          {Object.values(ColorScheme).map((option) => (
-            <ToggleButton key={option} id={option}>
-              {t(`settings.themes.${option}`)}
-            </ToggleButton>
-          ))}
-        </ToggleButtonGroup>
+          options={Object.values(ColorScheme)}
+          value={scheme}
+          labelOf={(option) => t(`settings.themes.${option}`)}
+          onChange={setScheme}
+        />
       </div>
       <PalettePreview colors={colors} />
       {Object.values(TokenGroup).map((group) => (

@@ -10,8 +10,6 @@ import {
   Label,
   NumberField,
   TextField,
-  ToggleButton,
-  ToggleButtonGroup,
   cn,
 } from "@heroui/react";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -30,10 +28,10 @@ import { ProposalStatus } from "@solyx/core/order-desk";
 import { tickSize } from "@solyx/core/risk";
 import type { PriceBand } from "@solyx/core/risk";
 import { TW_BOARD_LOT, twTradeCosts } from "@solyx/core/rules/tw";
-import { isEnumValue } from "@solyx/utils/is";
 
 import { Pane, useLayoutStore } from "../../app/layout-store.ts";
 import { orpc } from "../../app/rpc.ts";
+import { EnumToggle } from "../../components/enum-toggle.tsx";
 import { ErrorAlert } from "../../components/error-alert.tsx";
 import { LoadError } from "../../components/load-error.tsx";
 import { sellableOf } from "../account/positions-table.tsx";
@@ -138,27 +136,17 @@ function SymbolInput({ symbol }: { symbol: SymbolRef | null }) {
           }}
         />
       </TextField>
-      <ToggleButtonGroup
+      <EnumToggle
         aria-label={t("order-form.market")}
-        selectionMode="single"
-        disallowEmptySelection
-        size="sm"
         className="shrink-0"
-        selectedKeys={[market]}
-        onSelectionChange={(keys) => {
-          const [next] = keys;
-
-          if (isEnumValue(Market, next)) {
-            setMarket(next);
-            commit(next);
-          }
-        }}>
-        {Object.values(Market).map((option) => (
-          <ToggleButton key={option} id={option}>
-            {t(`market.${option}`)}
-          </ToggleButton>
-        ))}
-      </ToggleButtonGroup>
+        options={Object.values(Market)}
+        value={market}
+        labelOf={(option) => t(`market.${option}`)}
+        onChange={(next) => {
+          setMarket(next);
+          commit(next);
+        }}
+      />
     </div>
   );
 }
@@ -212,25 +200,14 @@ function ListingTicket({
           !listing && "opacity-50"
         )}>
         {/* A mode of the one panel rather than tabs, which the pane's own already are. */}
-        <ToggleButtonGroup
+        <EnumToggle
           aria-label={t("order-form.title")}
-          selectionMode="single"
-          disallowEmptySelection
-          size="sm"
-          fullWidth
-          selectedKeys={[tab]}
-          onSelectionChange={(keys) => {
-            const [next] = keys;
-
-            if (isEnumValue(TicketTab, next)) setTab(next);
-          }}>
-          {Object.values(TicketTab).map((option, index) => (
-            <ToggleButton key={option} id={option} className="flex-1">
-              {index > 0 ? <ToggleButtonGroup.Separator /> : null}
-              {t(`order-form.tabs.${option}`)}
-            </ToggleButton>
-          ))}
-        </ToggleButtonGroup>
+          className="w-full"
+          options={Object.values(TicketTab)}
+          value={tab}
+          labelOf={(option) => t(`order-form.tabs.${option}`)}
+          onChange={setTab}
+        />
         {/* Both stay mounted, so moving between them keeps each one's draft. */}
         <div hidden={tab !== TicketTab.Order}>
           <OrderPanel symbol={symbol} depth={depth} />
@@ -407,45 +384,6 @@ function Draft({
       <p className="text-sm font-medium tabular-nums">{sentence}</p>
       {children}
     </div>
-  );
-}
-
-/** One of an enum's values, as a row of toggles. */
-function EnumToggle<T extends string>({
-  options,
-  value,
-  label,
-  labelOf,
-  className,
-  onChange,
-}: {
-  options: readonly T[];
-  value: T;
-  label: string;
-  labelOf: (option: T) => string;
-  className: string;
-  onChange: (option: T) => void;
-}) {
-  return (
-    <ToggleButtonGroup
-      aria-label={label}
-      selectionMode="single"
-      disallowEmptySelection
-      size="sm"
-      className={className}
-      selectedKeys={[value]}
-      onSelectionChange={(keys) => {
-        const [key] = keys;
-        const next = options.find((option) => option === key);
-
-        if (next !== undefined) onChange(next);
-      }}>
-      {options.map((option) => (
-        <ToggleButton key={option} id={option} className="flex-1">
-          {labelOf(option)}
-        </ToggleButton>
-      ))}
-    </ToggleButtonGroup>
   );
 }
 
@@ -773,7 +711,7 @@ function OrderPanel({
           name="side"
           render={({ field }) => (
             <EnumToggle
-              label={t("order-form.side")}
+              aria-label={t("order-form.side")}
               options={Object.values(Side)}
               value={field.value}
               labelOf={(option) => t(`side.${option}`)}
@@ -790,7 +728,7 @@ function OrderPanel({
           name="type"
           render={({ field }) => (
             <EnumToggle
-              label={t("order-form.type")}
+              aria-label={t("order-form.type")}
               options={Object.values(OrderType)}
               value={field.value}
               labelOf={(option) => t(`order-type.${option}`)}
@@ -840,7 +778,7 @@ function OrderPanel({
             name="unit"
             render={({ field }) => (
               <EnumToggle
-                label={t("order-form.unit")}
+                aria-label={t("order-form.unit")}
                 options={Object.values(TicketUnit)}
                 value={field.value}
                 labelOf={(option) => t(`order-form.units.${option}`)}
