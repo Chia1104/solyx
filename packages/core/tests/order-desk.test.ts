@@ -1558,6 +1558,156 @@ test("an exit holds for the session it was proposed for and while the price stay
   expect(exits.place).not.toHaveBeenCalled();
 });
 
+test("a lock refuses a new exit, and one set as an exit is checked again still stops it", async () => {
+  let locked = false;
+  let locking = false;
+
+  const { desk, proposeExit, exits } = exitSetup({
+    // Once `locking`, the user locks orders just after the check has read that they are not.
+    locked() {
+      const read = locked;
+
+      locked = locking;
+
+      return read;
+    },
+  });
+
+  const { id } = await proposeExit();
+
+  locking = true;
+
+  expect(await desk.confirm(id)).toMatchObject({
+    status: ProposalStatus.Rejected,
+    violations: [{ code: RiskViolationCode.OrdersLocked }],
+  });
+  expect((await proposeExit()).violations).toEqual([
+    { code: RiskViolationCode.OrdersLocked },
+  ]);
+  expect(exits.place).not.toHaveBeenCalled();
+});
+
+test("an exit that kept no premise is refused", async () => {
+  const { desk, proposeExit, store, exits } = exitSetup();
+  const kept = await proposeExit();
+
+  store.update({ ...kept, premise: null });
+
+  expect(await desk.confirm(kept.id)).toMatchObject({
+    status: ProposalStatus.Rejected,
+    violations: [{ code: RiskViolationCode.PremiseStale, proposedFor: null }],
+  });
+  expect(exits.place).not.toHaveBeenCalled();
+});
+
+test("an exit whose check fails is not placed and waits for the user again", async () => {
+  const { desk, proposeExit, exits, getAccount } = exitSetup();
+  const { id } = await proposeExit();
+
+  getAccount.mockRejectedValueOnce(new Error("account unreadable"));
+
+  await expect(desk.confirm(id)).rejects.toThrow("account unreadable");
+  expect(exits.place).not.toHaveBeenCalled();
+  expect(desk.list()).toMatchObject([
+    { id, status: ProposalStatus.AwaitingConfirmation },
+  ]);
+
+  expect(await desk.confirm(id)).toMatchObject({
+    status: ProposalStatus.Submitted,
+  });
+});
+
+test("confirming an exit places it once, and tells of its checks, its placing and the broker's answer", async () => {
+  const { desk, proposeExit, exits, onChange } = exitSetup();
+  const { id } = await proposeExit();
+
+  onChange.mockClear();
+
+  const [first, second] = await Promise.allSettled([
+    desk.confirm(id),
+    desk.confirm(id),
+  ]);
+
+  expect(first).toMatchObject({
+    status: "fulfilled",
+    value: { status: ProposalStatus.Submitted },
+  });
+  expect(second.status).toBe("rejected");
+  expect(exits.place).toHaveBeenCalledTimes(1);
+  expect(onChange).toHaveBeenCalledTimes(3);
+});
+
+test("an exit is checked against the one confirmed before it, once the broker has answered", async () => {
+  const { desk, proposeExit, exits } = exitSetup();
+  const first = await proposeExit();
+  const second = await proposeExit();
+
+  const [placed, refused] = await Promise.all([
+    desk.confirm(first.id),
+    desk.confirm(second.id),
+  ]);
+
+  expect(placed.status).toBe(ProposalStatus.Submitted);
+  expect(refused).toMatchObject({
+    status: ProposalStatus.Rejected,
+    violations: [{ code: RiskViolationCode.InsufficientShares }],
+  });
+  expect(exits.place).toHaveBeenCalledTimes(1);
+});
+
+test("an exit the app quit while placing fails as it opens again and is never placed twice", async () => {
+  const { desk, proposeExit, exits, store } = exitSetup();
+  const { id } = await proposeExit();
+
+  // Nothing settles the broker call, as if the app quit while it was out.
+  exits.place.mockReturnValueOnce(new Promise(noop));
+  void desk.confirm(id);
+  await vi.waitFor(() => expect(exits.place).toHaveBeenCalledOnce());
+
+  const reopened = setup(store, { exits });
+
+  expect(reopened.desk.list()).toMatchObject([
+    {
+      id,
+      status: ProposalStatus.Failed,
+      failure: { code: SubmissionFailureCode.Interrupted },
+    },
+  ]);
+  await expect(reopened.desk.confirm(id)).rejects.toThrow();
+  expect(exits.place).toHaveBeenCalledOnce();
+});
+
+test("an exit the broker left unanswered or refused is never placed again, and only the unanswered is looked for", async () => {
+  const { desk, proposeExit, exits, lockOrders } = exitSetup();
+  const refused = await proposeExit();
+
+  exits.place.mockRejectedValueOnce(new OrderRefusedError("no such listing"));
+
+  expect(await desk.confirm(refused.id)).toMatchObject({
+    status: ProposalStatus.Failed,
+    failure: {
+      code: SubmissionFailureCode.Refused,
+      message: "no such listing",
+    },
+  });
+  await expect(desk.confirm(refused.id)).rejects.toThrow();
+  expect(exits.watching).not.toHaveBeenCalled();
+
+  const unanswered = await proposeExit();
+
+  exits.place.mockRejectedValueOnce(new Error("timeout"));
+
+  expect(await desk.confirm(unanswered.id)).toMatchObject({
+    status: ProposalStatus.Failed,
+    failure: { code: SubmissionFailureCode.Unknown, message: "timeout" },
+  });
+  await expect(desk.confirm(unanswered.id)).rejects.toThrow();
+  await vi.waitFor(() => expect(exits.watching).toHaveBeenCalled());
+  expect(exits.place).toHaveBeenCalledTimes(2);
+  // The user confirmed it, so it is theirs to look into.
+  expect(lockOrders).not.toHaveBeenCalled();
+});
+
 test("the user cancels an exit's legs, and an exit no longer watched cannot be cancelled", async () => {
   const { desk, proposeExit, exits } = exitSetup();
   const { id } = await proposeExit();
