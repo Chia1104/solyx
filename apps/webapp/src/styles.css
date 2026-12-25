@@ -17,13 +17,9 @@
 [data-theme="light"],
 .dark,
 [data-theme="dark"] {
-  --surface-foreground: var(--foreground);
-  --overlay-foreground: var(--foreground);
   --field-foreground: var(--foreground);
-  --field-placeholder: var(--muted);
   --segment-foreground: var(--foreground);
   --default-foreground: var(--foreground);
-  --focus: var(--accent);
 
   --hatch: color-mix(in oklab, var(--muted) 40%, transparent);
   --sheet-edge: color-mix(in oklab, var(--foreground) 8%, transparent);
@@ -46,7 +42,7 @@
   --chrome-start: calc(var(--window-start) + 4rem);
   --chrome-end: calc(var(--window-end) + 2rem);
 
-  /* HeroUI's tooltips wait this long; one over a figure to read sets a shorter delay of its own. */
+  /* HeroUI's tooltips wait this long, unless one sets a delay of its own. */
   --tooltip-delay: 600ms;
 }
 
@@ -92,7 +88,6 @@ html:not([data-palette]) body {
 }
 
 @theme inline {
-  --color-hatch: var(--hatch);
   --color-quote-red: var(--quote-red);
   --color-quote-green: var(--quote-green);
 }
@@ -283,11 +278,6 @@ html[data-pane-resizing="horizontal"] {
   .button--sm,
   .toggle-button--sm {
     @apply h-7 px-2.5 text-[0.8125rem];
-  }
-
-  .button--lg,
-  .toggle-button--lg {
-    @apply h-9;
   }
 
   .button--icon-only,
