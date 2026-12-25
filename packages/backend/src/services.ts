@@ -578,7 +578,6 @@ export function createServices(config: ConfigFile, host: Host) {
       searchListings(input, marketDirectories({ fundamentals, marketData })),
     watchlist,
     news,
-    headlines: (symbols, since, limit) => news.headlines(symbols, since, limit),
     tradingDays,
     marketDays,
     calendar,
@@ -599,13 +598,7 @@ export function createServices(config: ConfigFile, host: Host) {
     fundamentals,
     flows,
     macro,
-    sectors: (market) => marketData.sectors(market),
-    rotations: (through, benchmark) => rotations.sectors(through, benchmark),
-    listingRotations: (symbols, options) =>
-      rotations.listings(symbols, options),
-    quote: (symbol) => marketData.quote(symbol),
-    candlesSince: (symbol, interval, since) =>
-      marketData.candlesSince(symbol, interval, since),
+    rotations,
     kernel,
     setup: {
       appearance,
