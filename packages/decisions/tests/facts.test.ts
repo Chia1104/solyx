@@ -3,12 +3,10 @@ import * as z from "zod";
 
 import { Stance } from "@solyx/core/sentiment";
 
-import {
-  TYPESAFE_DEFAULT_MODEL,
-  createTypeSafeFactReader,
-} from "../src/typesafe.ts";
+import { TYPESAFE_DEFAULT_MODEL, createTypeSafe } from "../src/typesafe.ts";
 
 import { readSent } from "./fixtures/sent.ts";
+import { fakeTypeSafe } from "./fixtures/system-one.ts";
 
 const BASE_URL = "https://decisions.test";
 
@@ -31,32 +29,22 @@ const sentSchema = z.object({
 });
 
 test("asks how the fact bears on the share price and reads its five levels from bad to good", async () => {
-  const requests: Request[] = [];
+  const { fetch, requests } = fakeTypeSafe({
+    stance: {
+      type: "score",
+      score: 3.4,
+      probabilities: { 0: 0.01, 1: 0.04, 2: 0.1, 3: 0.25, 4: 0.6 },
+    },
+  });
 
-  const fetch = async (input: string, init?: RequestInit) => {
-    requests.push(new Request(input, init));
-
-    return Response.json({
-      model: "jev-1.13.0",
-      answers: {
-        stance: {
-          type: "score",
-          score: 3.4,
-          probabilities: { 0: 0.01, 1: 0.04, 2: 0.1, 3: 0.25, 4: 0.6 },
-        },
-      },
-      usage: { input_tokens: 160, output_tokens: 10 },
-    });
-  };
-
-  const reader = createTypeSafeFactReader({
+  const { factReader } = createTypeSafe({
     apiKey: "test-key",
     model: TYPESAFE_DEFAULT_MODEL,
     baseURL: BASE_URL,
     fetch,
   });
 
-  expect(await reader.read(FACT)).toEqual({
+  expect(await factReader.read(FACT)).toEqual({
     model: "jev-1.13.0",
     stance: {
       [Stance.Negative]: 0.01,

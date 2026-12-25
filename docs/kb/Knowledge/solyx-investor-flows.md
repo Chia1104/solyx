@@ -25,6 +25,4 @@ On 2026-10-09 the user found the TW macro calendar of little use (it lists only 
 
 **Why:** the user agreed that 籌碼 are read daily and cost little (free FinMind), while macro values are monthly, mostly priced in by monthly revenue, and fragile to source.
 
-**How to apply:** Not built yet: net buying as a share of volume; the CBC board-meeting dates (not on stat.gov.tw; Linear CHI-33). Macro values were revisited and built on 2026-10-12 (#114). Related: [[solyx-calendar-sources]], [[solyx-scheduled-work]], [[solyx-commit-to-main]].
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-investor-flows.md`, type `project`).
+**How to apply:** Not built yet: net buying as a share of volume; the CBC board-meeting dates (not on stat.gov.tw; Linear CHI-33). Macro values were revisited and built on 2026-10-12 (#114). Related: [[solyx-calendar-sources]], [[solyx-scheduled-work]].

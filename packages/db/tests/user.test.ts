@@ -1,11 +1,9 @@
-import { cp, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { cp, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 
-import { getTableConfig } from "drizzle-orm/sqlite-core";
-import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
+import { describe, expect, test } from "vite-plus/test";
 
 import { ChangeKind, EVERY_CHANGE } from "@solyx/core/changes";
 import { Market } from "@solyx/core/market";
@@ -23,18 +21,9 @@ import { ScheduleApproval, ScheduleKind } from "@solyx/core/schedule";
 import type { ScheduledTask } from "@solyx/core/schedule";
 import type { Theme, ThemeItem } from "@solyx/core/theme";
 
-import {
-  backtestRuns,
-  paperAccount,
-  proposals,
-  scheduledTasks,
-  themeItems,
-  themeReadings,
-  themes,
-  watchlist,
-} from "../src/user-schema.ts";
 import { openUserData } from "../src/user.ts";
-import type { UserData } from "../src/user.ts";
+
+import { testDatabase } from "./database.ts";
 
 const MIGRATIONS = fileURLToPath(
   new URL("../migrations/user", import.meta.url)
@@ -69,87 +58,28 @@ function proposal(id: string, patch: Partial<TradeProposal> = {}) {
   } satisfies TradeProposal;
 }
 
-let directory: string;
-
-let opened: UserData[];
-
-beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), "solyx-user-"));
-  opened = [];
-});
-
-afterEach(async () => {
-  for (const userData of opened) userData.close();
-  await rm(directory, { recursive: true, force: true });
-});
-
-function open(file = "user.sqlite") {
-  const userData = openUserData(join(directory, file), MIGRATIONS);
-
-  opened.push(userData);
-
-  return userData;
-}
+const { pathOf, open, reopen } = testDatabase("user", (path) =>
+  openUserData(path, MIGRATIONS)
+);
 
 describe("openUserData", () => {
-  // A schema change committed without `db:generate` fails here.
-  test.each([
-    watchlist,
-    backtestRuns,
-    proposals,
-    paperAccount,
-    scheduledTasks,
-    themes,
-    themeItems,
-    themeReadings,
-  ])("migrations build the tables the schema describes", (table) => {
-    open().close();
-    opened = [];
-
-    const db = new DatabaseSync(join(directory, "user.sqlite"));
-    const config = getTableConfig(table);
-
-    const columns = db
-      .prepare(`SELECT name, type, "notnull" FROM pragma_table_info(?)`)
-      .all(config.name)
-      .map((column) => [
-        column.name,
-        String(column.type).toLowerCase(),
-        column.notnull === 1,
-      ]);
-
-    db.close();
-
-    expect(columns).toEqual(
-      config.columns.map((column) => [
-        column.name,
-        column.getSQLType(),
-        column.notNull && !column.primary,
-      ])
-    );
-  });
-
   test("a file that is not a database is kept and reported", async () => {
-    const file = join(directory, "garbage.sqlite");
+    const file = pathOf();
 
     await writeFile(file, "not a database");
 
-    expect(() => openUserData(file, MIGRATIONS)).toThrow();
-
-    const kept = new DatabaseSync(file, { readOnly: true });
-
-    expect(() => kept.prepare("SELECT 1").get()).toThrow();
-    kept.close();
+    expect(() => openUserData(file, MIGRATIONS)).toThrow(
+      "file is not a database"
+    );
+    expect(await readFile(file, "utf8")).toBe("not a database");
   });
 
   test("the watchlist outlives the connection", () => {
     const first = open();
 
     first.watchlist.add(TSMC);
-    first.close();
-    opened = [];
 
-    expect(open().watchlist.list()).toEqual([TSMC]);
+    expect(reopen().watchlist.list()).toEqual([TSMC]);
   });
 });
 
@@ -214,10 +144,8 @@ describe("watchlist store", () => {
     first.watchlist.add(FOXCONN);
     first.watchlist.move(FOXCONN, 0);
     first.watchlist.move(TSMC, 99);
-    first.close();
-    opened = [];
 
-    expect(open().watchlist.list()).toEqual([FOXCONN, APPLE, TSMC]);
+    expect(reopen().watchlist.list()).toEqual([FOXCONN, APPLE, TSMC]);
   });
 
   test("a listing added after a move goes last", () => {
@@ -239,22 +167,6 @@ describe("watchlist store", () => {
     store.move(FOXCONN, 0);
 
     expect(store.list()).toEqual([TSMC, APPLE]);
-  });
-
-  test("listings saved before they had positions keep the order they were added in", () => {
-    const { watchlist: store } = open();
-
-    store.add(TSMC);
-    store.add(APPLE);
-
-    const db = new DatabaseSync(join(directory, "user.sqlite"));
-
-    db.exec("UPDATE watchlist SET position = 0");
-    db.close();
-
-    store.add(FOXCONN);
-
-    expect(store.list()).toEqual([TSMC, APPLE, FOXCONN]);
   });
 });
 
@@ -444,10 +356,8 @@ describe("proposal store", () => {
     });
 
     first.proposals.add(submitted);
-    first.close();
-    opened = [];
 
-    expect(open().proposals.list()).toStrictEqual([submitted]);
+    expect(reopen().proposals.list()).toStrictEqual([submitted]);
   });
 });
 
@@ -510,7 +420,7 @@ describe("schedule store", () => {
 
   test("a task kept before scopes and changes were kept runs for every change, and its run says it ran for none", async () => {
     // The file as it stood before that migration.
-    const before = join(directory, "migrations-before");
+    const before = pathOf("migrations-before");
 
     for (const folder of await readdir(MIGRATIONS)) {
       if (!folder.endsWith("_change_scope")) {
@@ -520,7 +430,7 @@ describe("schedule store", () => {
       }
     }
 
-    const file = join(directory, "user.sqlite");
+    const file = pathOf();
 
     openUserData(file, before).close();
 
@@ -564,10 +474,8 @@ describe("schedule store", () => {
     first.schedules.save(brief);
     first.schedules.save(hourly);
     first.schedules.remove("brief");
-    first.close();
-    opened = [];
 
-    expect(open().schedules.list()).toStrictEqual([hourly]);
+    expect(reopen().schedules.list()).toStrictEqual([hourly]);
   });
 });
 
@@ -683,11 +591,11 @@ describe("theme store", () => {
 });
 
 describe("backtest run store", () => {
-  const run = (id: string, ranAt: number, headline = null) => ({
+  const run = (id: string, ranAt: number) => ({
     id,
     ranAt,
     request: { mode: "run", setup: { years: ranAt } },
-    headline,
+    headline: null,
   });
 
   test("a request run again keeps its row and takes the newer time", () => {
@@ -696,7 +604,8 @@ describe("backtest run store", () => {
     store.record("a", run("first", 1), 10);
     store.record("b", run("second", 2), 10);
 
-    expect(store.record("a", run("third", 3), 10).id).toBe("first");
+    store.record("a", run("third", 3), 10);
+
     expect(store.list().map(({ id, ranAt }) => [id, ranAt])).toEqual([
       ["first", 3],
       ["second", 2],

@@ -125,13 +125,7 @@ jobs:
           SHA: ${{ needs.resolve.outputs.sha }}
           VERSION: ${{ needs.resolve.outputs.version }}
         run: |
-          node -e '
-            const fs = require("node:fs");
-            const path = "apps/desktop/package.json";
-            const manifest = JSON.parse(fs.readFileSync(path, "utf8"));
-            manifest.version = process.env.VERSION;
-            fs.writeFileSync(path, `${JSON.stringify(manifest, null, 2)}\n`);
-          '
+          (cd apps/desktop && npm pkg set "version=$VERSION")
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "chore(release): prepare v$VERSION"

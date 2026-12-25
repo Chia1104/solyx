@@ -24,18 +24,16 @@ import {
   watchesThemes,
 } from "@solyx/core/changes";
 import { Market, marketSchema, symbolRefSchema } from "@solyx/core/market";
-import { ScheduleKind } from "@solyx/core/schedule";
+import { ScheduleKind, timeOfDaySchema } from "@solyx/core/schedule";
 import type { Schedule } from "@solyx/core/schedule";
 import { HOUR_MINUTES, DAY_MINUTES } from "@solyx/utils/date";
 
 import { useClock } from "../../app/clock.ts";
 import { Icon } from "../../components/icon.tsx";
 import { OptionSelect } from "../../components/option-select.tsx";
+import { matching } from "../settings/matching.ts";
 
 const EVERY_DAY = "every-day";
-
-// A time of day as a schedule keeps it: `HH:MM` on a 24-hour clock.
-const TIME_OF_DAY = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 const twoDigits = (value: number) => String(value).padStart(2, "0");
 
@@ -97,9 +95,7 @@ export function scheduleText(
 export const timingFieldSchemas = (t: TFunction) => ({
   kind: z.enum(ScheduleKind),
   everyMinutes: z.number(),
-  time: z.string().regex(TIME_OF_DAY, {
-    error: t("settings.schedules.time-required"),
-  }),
+  time: matching(timeOfDaySchema, t("settings.schedules.time-required")),
   days: z.union([z.literal(EVERY_DAY), marketSchema]),
   changeKinds: z.array(z.enum(ChangeKind)),
   everyListing: z.boolean(),
@@ -290,7 +286,9 @@ export function TimingFields({
                 name={field.name}
                 isInvalid={fieldState.invalid}
                 defaultValue={
-                  TIME_OF_DAY.test(field.value) ? parseTime(field.value) : null
+                  timeOfDaySchema.safeParse(field.value).success
+                    ? parseTime(field.value)
+                    : null
                 }
                 onBlur={field.onBlur}>
                 <ShownTime />

@@ -25,5 +25,3 @@ Set up 2026-10-24 as PR #299 (branch `chore/fallow-setup`), merged since; four c
 
 **Why:** The user's choices and why the generated hook/guide/MCP forms were rejected are not visible from the files alone.
 **How to apply:** On a fallow upgrade bump the `lint` catalog pin and the global install together, then re-run `fallow agent install` with the three `--without` flags. Related: [[solyx-test-run-quirks]].
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-fallow-setup.md`, type `project`).

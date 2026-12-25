@@ -27,6 +27,4 @@ The design choices were mine, and the user has not reviewed them:
 
 Not built: a separate card for the backtest run that rides along with the screen. File upload did not exist yet (it followed in #350–#354, see [[solyx-chat-file-upload]]). With only one attachment that day, overflow was checked by cloning cards in the DOM.
 
-Related: [[solyx-card-redesign]], [[solyx-agent-work-steps]], [[solyx-isolated-smoke-run]]
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-composer-attachments.md`, type `project`).
+Related: [[solyx-card-redesign]], [[solyx-agent-work-steps]]

@@ -85,7 +85,7 @@ function FileChange({ path, parts }: { path: string; parts: Part[] }) {
 }
 
 /** Each file's lines added and removed between a review's two versions, or every file where none was before. */
-function ChangeList({ current, previous }: Omit<StrategyReview, "name">) {
+function ChangeList({ current, previous }: StrategyReview) {
   const { t } = useTranslation();
   const changes = changedFiles(previous, current);
 

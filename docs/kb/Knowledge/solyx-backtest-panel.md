@@ -21,7 +21,7 @@ The user's decisions:
 1. Build all seven templates: MA cross, RSI rebound, Bollinger breakout and reversion, MACD cross, KD cross, channel breakout. Each may add a stop loss and a take profit.
 2. The scan heat map hides out-of-sample by default; it shows only for the picked cell, behind a switch.
 3. Keep a history list of runs and allow comparing them.
-4. Paired browsers may run backtests (`forDevices(true)`).
+4. Paired browsers may run backtests (`deviceOc`).
 
 The stack was built the same day. Each PR was stacked on the one before, and all are merged into develop since:
 
@@ -35,6 +35,4 @@ Commands: keep the single `/backtest` skill. Add no `/scan` or `/walk-forward` s
 
 Not done: the backtest eval was not rerun after #314's prompt rule (Linear CHI-26). Ask before running it, since it spends tokens. Smoke runs used faked Fugle bars and a fake Anthropic endpoint, and never a real model or real data.
 
-Related: [[solyx-rust-napi-evaluation]], [[solyx-backtest-evaluation]], [[solyx-composer-commands]], [[solyx-isolated-smoke-run]].
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-backtest-panel.md`, type `project`).
+Related: [[solyx-rust-napi-evaluation]], [[solyx-composer-commands]].

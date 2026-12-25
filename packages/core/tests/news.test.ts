@@ -12,12 +12,7 @@ import {
   retellings,
   storyText,
 } from "../src/news.ts";
-import type {
-  ListingNews,
-  NewsItem,
-  NewsRecord,
-  NewsSubject,
-} from "../src/news.ts";
+import type { ListingNews, NewsRecord, NewsSubject } from "../src/news.ts";
 import { Stance, TextKind, TextSpeaker, TextTopic } from "../src/sentiment.ts";
 import type { SentimentScore } from "../src/sentiment.ts";
 
@@ -28,21 +23,6 @@ const UNNAMED: NewsSubject = {
   symbol: { market: Market.TW, symbol: "2330" },
   listing: null,
 };
-
-function item(id: string, day: number): NewsItem {
-  return {
-    id,
-    url: `https://news.test/${id}`,
-    title: id,
-    snippet: "",
-    site: "news.test",
-    published: {
-      at: new Date(Date.UTC(2026, 8, day)),
-      precision: TimePrecision.Minute,
-    },
-    votes: null,
-  };
-}
 
 const SCORE: SentimentScore = {
   model: "jev-1.13.0",
@@ -106,7 +86,12 @@ function record(
     source: "news",
     channel: NewsChannel.Article,
     item: {
-      ...item(hour, 1),
+      id: hour,
+      url: `https://news.test/${hour}`,
+      title: hour,
+      snippet: "",
+      site: "news.test",
+      votes: null,
       published:
         publishedAt === null
           ? null

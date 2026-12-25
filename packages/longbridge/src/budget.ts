@@ -28,12 +28,10 @@ export interface BudgetOptions {
   /** Requests that may wait for their answer at once. */
   concurrency: number;
   windowMs: number;
-  /** @default Date.now */
-  now?: () => number;
 }
 
 interface Waiting {
-  lane: Lane | null;
+  lane: Lane;
   start: () => void;
 }
 
@@ -44,12 +42,7 @@ interface Waiting {
  * the requests of other lanes behind it go first, and it counts against both paces as it goes out
  * rather than as it waits.
  */
-export function createBudget({
-  limit,
-  concurrency,
-  windowMs,
-  now = Date.now,
-}: BudgetOptions) {
+export function createBudget({ limit, concurrency, windowMs }: BudgetOptions) {
   const starts: number[] = [];
   const waiting: Waiting[] = [];
   let running = 0;
@@ -60,7 +53,7 @@ export function createBudget({
   };
 
   function pump() {
-    const at = now();
+    const at = Date.now();
 
     forget(starts, at);
 
@@ -69,16 +62,16 @@ export function createBudget({
 
       const { lane, start } = waiting[index];
 
-      if (lane) forget(lane.starts, at);
+      forget(lane.starts, at);
 
-      if (lane && laneFree(lane, at, windowMs) > at) {
+      if (laneFree(lane, at, windowMs) > at) {
         index += 1;
         continue;
       }
 
       waiting.splice(index, 1);
       starts.push(at);
-      lane?.starts.push(at);
+      lane.starts.push(at);
       running += 1;
       start();
     }
@@ -92,15 +85,9 @@ export function createBudget({
     const next =
       starts.length >= limit
         ? starts[0] + windowMs
-        : Math.min(
-            ...waiting.flatMap(({ lane }) =>
-              lane ? [laneFree(lane, at, windowMs)] : []
-            )
-          );
+        : Math.min(...waiting.map(({ lane }) => laneFree(lane, at, windowMs)));
 
-    if (Number.isFinite(next)) {
-      timer = setTimeout(pump, Math.max(0, next - at));
-    }
+    timer = setTimeout(pump, Math.max(0, next - at));
   }
 
   return {
@@ -117,12 +104,12 @@ export function createBudget({
 
     /** Holds every request of `lane` back for `ms`, as a server asks after refusing one. */
     pause(lane: Lane, ms: number) {
-      lane.pausedUntil = Math.max(lane.pausedUntil, now() + ms);
+      lane.pausedUntil = Math.max(lane.pausedUntil, Date.now() + ms);
       pump();
     },
 
     /** Runs `task` once the budget and `lane` let it go out, holding its slot until it settles. */
-    run<T>(lane: Lane | null, task: () => Promise<T>): Promise<T> {
+    run<T>(lane: Lane, task: () => Promise<T>): Promise<T> {
       return new Promise<T>((resolve, reject) => {
         waiting.push({
           lane,

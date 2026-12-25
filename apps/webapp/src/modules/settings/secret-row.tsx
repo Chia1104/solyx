@@ -17,7 +17,7 @@ import { useTranslation } from "react-i18next";
 import * as z from "zod";
 
 import { SecretState } from "@solyx/api/settings";
-import type { EnteredSecret } from "@solyx/api/settings";
+import type { Secret } from "@solyx/api/settings";
 
 import { client } from "../../app/rpc.ts";
 import { ErrorAlert } from "../../components/error-alert.tsx";
@@ -194,7 +194,7 @@ export function AppSecretRow({
   available,
   optional = false,
 }: {
-  secret: EnteredSecret;
+  secret: Secret;
   state: SecretState;
   available: boolean;
   optional?: boolean;

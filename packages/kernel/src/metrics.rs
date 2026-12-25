@@ -65,7 +65,7 @@ fn mean_over_deviation(values: impl Iterator<Item = f64> + Clone) -> Option<f64>
     (variance > 0.0).then(|| mean / variance.sqrt())
 }
 
-fn average(values: impl Iterator<Item = f64>) -> Option<f64> {
+pub(crate) fn average(values: impl Iterator<Item = f64>) -> Option<f64> {
     let (sum, count) = values.fold((0.0, 0usize), |(sum, count), value| (sum + value, count + 1));
 
     (count > 0).then(|| sum / count as f64)

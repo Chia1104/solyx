@@ -78,14 +78,14 @@ export function createEmbeddings({
   function ollamaEmbedder(options: OpenAICompatibleOptions): Embedder {
     return {
       space: createOpenAICompatibleEmbedder(options).space,
-      async embed(texts, embedOptions) {
+      async embed(texts) {
         const apiKey = await ollamaKey();
 
         return createOpenAICompatibleEmbedder({
           ...options,
           apiKey,
           fetch,
-        }).embed(texts, embedOptions);
+        }).embed(texts);
       },
     };
   }

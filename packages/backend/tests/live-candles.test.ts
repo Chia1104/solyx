@@ -41,7 +41,6 @@ function fakeStream() {
   let closed = false;
 
   const stream: MarketDataStream = {
-    id: "fake",
     markets: [Market.TW],
     watchMinutes(symbol, listener) {
       if (symbol.market !== Market.TW) return undefined;

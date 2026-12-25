@@ -133,7 +133,6 @@ export interface MinuteListener {
  * process only. A symbol's bars and its depth are a subscription each.
  */
 export interface MarketDataStream {
-  readonly id: string;
   readonly markets: readonly Market[];
   /** Starts watching `symbol`'s bars; returns a function that stops, or `undefined` when the stream cannot take another subscription. */
   watchMinutes(

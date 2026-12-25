@@ -5,6 +5,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { partition } from "es-toolkit";
 import { useTranslation } from "react-i18next";
 
+import { SkillSource } from "@solyx/agent/skill-source";
 import { AppLocation } from "@solyx/api/settings";
 import type { AgentSkillInfo } from "@solyx/api/settings";
 import { isEnumValue } from "@solyx/utils/is";
@@ -52,12 +53,12 @@ function SkillRow({
         </span>
       }
       value={
-        skill.switchable
+        skill.source === SkillSource.Shared
           ? undefined
           : t(`settings.skills.sources.${skill.source}`)
       }
       actions={
-        skill.switchable ? (
+        skill.source === SkillSource.Shared ? (
           <RowSwitch
             label={t("settings.skills.offer", { name: skill.name })}
             isSelected={skill.offered}
@@ -92,7 +93,10 @@ export function AgentSkills() {
 
   if (!data) return <LoadingState />;
 
-  const [shared, always] = partition(data.skills, (skill) => skill.switchable);
+  const [shared, always] = partition(
+    data.skills,
+    (skill) => skill.source === SkillSource.Shared
+  );
 
   // A filter searches every skill, so a match never hides behind the other scope.
   const filtering = filter.trim() !== "";
