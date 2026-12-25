@@ -1,7 +1,9 @@
-import { foldEvents } from "@chia1104/motoko-wire";
-import type { ToolItem } from "@chia1104/motoko-wire";
-import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
-import type { FauxResponseFactory } from "@earendil-works/pi-ai";
+import {
+  contentText,
+  fauxAssistantMessage,
+  fauxToolCall,
+} from "@earendil-works/pi-ai";
+import type { ToolCall } from "@earendil-works/pi-ai";
 import {
   getCurrentSystemPrompt,
   getCurrentTools,
@@ -93,10 +95,6 @@ function setup({
       const now = versions.get(name) ?? null;
       const version = drafted(name, change, now);
 
-      if (now === null && basedOn !== undefined) {
-        throw new Error(`No strategy is named ${name}`);
-      }
-
       if (now !== null && version !== now && basedOn !== now) {
         throw new Error(`${name}'s files changed since that version`);
       }
@@ -148,95 +146,40 @@ function setup({
 
   const tools = createStrategyTools(port);
 
-  const { runtime, faux, events, ended } = agentFixture({
+  const { runtime, faux, calls, start, ended } = agentFixture({
     tools: tools.tools,
     withheld: async () =>
       listed ? [] : tools.ofWritten.map(({ name }) => name),
     autoChecks: tools.autoChecks,
     extensions: async () => [{ extension: tools.extension }],
+    last(context) {
+      prompts.push(getCurrentSystemPrompt(context.messages));
+      offered.push(getCurrentTools(context.messages).map(({ name }) => name));
+
+      for (const message of context.messages) {
+        if (message.role === "toolResult") {
+          results.push(contentText(message.content));
+        }
+      }
+
+      return fauxAssistantMessage("Done.");
+    },
   });
 
   closers.push(() => runtime.close());
 
-  const done: FauxResponseFactory = (context) => {
-    prompts.push(getCurrentSystemPrompt(context.messages));
-    offered.push(getCurrentTools(context.messages).map(({ name }) => name));
-    results.splice(
-      0,
-      results.length,
-      ...context.messages.flatMap((message) =>
-        message.role === "toolResult"
-          ? [
-              message.content
-                .map((part) => (part.type === "text" ? part.text : ""))
-                .join(""),
-            ]
-          : []
-      )
-    );
-
-    return fauxAssistantMessage("Done.");
-  };
-
-  const calls = () =>
-    foldEvents(events).items.filter(
-      (item): item is ToolItem => item.kind === "tool"
-    );
-
   const call = () => calls().at(0);
 
-  /** Starts a run whose reply allows `version` of the strategy, in a conversation set to `mode`. */
-  async function allow(
-    mode: ApprovalMode = ApprovalMode.Ask,
-    version = VERSION
-  ) {
-    const { id } = await runtime.create({
-      model: null,
-      thinking: null,
-      approvalMode: mode,
-    });
+  /** Starts a run that allows `version` of the strategy, in a conversation set to `mode`. */
+  const allow = (mode: ApprovalMode = ApprovalMode.Ask, version = VERSION) =>
+    start(mode, [AgentToolName.AllowStrategy, { name: "crossing", version }]);
 
-    faux.setResponses([
-      fauxAssistantMessage(
-        fauxToolCall(AgentToolName.AllowStrategy, {
-          name: "crossing",
-          version,
-        }),
-        { stopReason: "toolUse" }
-      ),
-      done,
-    ]);
-
-    await runtime.send(id, { text: "Allow it", context: "" });
-
-    return id;
-  }
-
-  /** Starts a run whose reply makes `calls` of `tool` one after another, in a conversation set to `mode`. */
-  async function run(
+  /** Starts a run that makes a call of `tool` with each of `args` in turn, in a conversation set to `mode`. */
+  const run = (
     mode: ApprovalMode,
     tool: AgentToolName,
-    ...args: Parameters<typeof fauxToolCall>[1][]
-  ) {
-    const { id } = await runtime.create({
-      model: null,
-      thinking: null,
-      approvalMode: mode,
-    });
-
-    faux.setResponses([
-      ...args.map((each) =>
-        fauxAssistantMessage(fauxToolCall(tool, each), {
-          stopReason: "toolUse",
-        })
-      ),
-      done,
-    ]);
-
-    await runtime.send(id, { text: "Write it", context: "" });
-
-    return id;
-  }
+    ...args: ToolCall["arguments"][]
+  ) => start(mode, ...args.map((each) => [tool, each] as const));
 
   return {
     runtime,
@@ -248,7 +191,6 @@ function setup({
     run,
     approve,
     judge,
-    draft,
     save,
     prompts,
     offered,

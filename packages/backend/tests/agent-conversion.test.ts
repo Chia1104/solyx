@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createModels, fauxAssistantMessage } from "@earendil-works/pi-ai";
@@ -23,13 +24,18 @@ import {
 import { createAgentRuntime } from "@solyx/agent/runtime";
 import { Market } from "@solyx/core/market";
 import { ScheduleApproval, ScheduleKind } from "@solyx/core/schedule";
-import type { ScheduleStore, ScheduledTask } from "@solyx/core/schedule";
+import type { ScheduledTask } from "@solyx/core/schedule";
 import { openAgentStore } from "@solyx/db/agent";
+import { openUserData } from "@solyx/db/user";
 
 import {
   convertConversations,
   startConversion,
 } from "../src/modules/agent/conversion.ts";
+
+const MIGRATIONS = fileURLToPath(
+  new URL("../../db/migrations/user", import.meta.url)
+);
 
 let directory: string;
 
@@ -38,17 +44,6 @@ beforeEach(async () => {
 });
 
 afterEach(() => rm(directory, { recursive: true, force: true }));
-
-function memoryStore(): ScheduleStore {
-  const tasks = new Map<string, ScheduledTask>();
-
-  return {
-    list: () => [...tasks.values()].map((task) => structuredClone(task)),
-    get: (id) => structuredClone(tasks.get(id)),
-    save: (task) => void tasks.set(task.id, structuredClone(task)),
-    remove: (id) => void tasks.delete(id),
-  };
-}
 
 const task = (id: string, sessionId: string | null): ScheduledTask => ({
   id,
@@ -118,7 +113,11 @@ function setup() {
   // The next test's runtime writes the same instance, which only one may hold.
   onTestFinished(() => runtime.close());
 
-  const schedules = memoryStore();
+  const user = openUserData(":memory:", MIGRATIONS);
+
+  onTestFinished(() => user.close());
+
+  const { schedules } = user;
   const workspaces = join(directory, "agent-workspaces");
   const progress = join(directory, "agent-conversion.json");
 

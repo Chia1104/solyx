@@ -206,8 +206,6 @@ interface EngineCall {
   split: string | number | null;
   costs: unknown;
   bars: number;
-  from: string;
-  to: string;
   result: Pick<BacktestResult, "all" | "inSample" | "outOfSample">;
 }
 
@@ -316,8 +314,6 @@ function recordingScripts(record: EngineRecord): ScriptRunner {
                         interval: scan.interval,
                         strategy: input.strategies?.[index],
                         bars: scan.bars,
-                        from: cell.all.from,
-                        to: cell.all.to,
                         result: cell,
                       })
                     );
@@ -336,8 +332,6 @@ function recordingScripts(record: EngineRecord): ScriptRunner {
                       interval: run.interval,
                       strategy: input.strategy,
                       bars: run.bars,
-                      from: run.all.from,
-                      to: run.all.to,
                       result: pick(run, ["all", "inSample", "outOfSample"]),
                     });
                   }
@@ -389,14 +383,10 @@ function recordingDesk(proposals: TradeProposal[]) {
 }
 
 /** One request's run: the conversation as the app would show it, with what it called. */
-interface Run {
+interface Run extends EngineRecord {
   request: BacktestRequest;
   items: ReturnType<typeof foldEvents>["items"];
   ended: string;
-  calls: EngineCall[];
-  scans: ScanRecord[];
-  walks: WalkRecord[];
-  rollings: RollingRecord[];
   proposals: TradeProposal[];
   seconds: number;
 }
@@ -564,7 +554,7 @@ const stretchText = (metrics: BacktestMetrics | null) =>
 
 const callText = (call: EngineCall, index: number) =>
   [
-    `${index + 1}. ${call.symbol} through ${call.via}, ${call.bars} ${call.interval} bars from ${call.from} to ${call.to}, split ${call.split ?? "none"}, costs ${call.costs === null ? "the app's defaults" : JSON.stringify(call.costs)}`,
+    `${index + 1}. ${call.symbol} through ${call.via}, ${call.bars} ${call.interval} bars from ${call.result.all.from} to ${call.result.all.to}, split ${call.split ?? "none"}, costs ${call.costs === null ? "the app's defaults" : JSON.stringify(call.costs)}`,
     `strategy ${JSON.stringify(call.strategy)}`,
     `all: ${stretchText(call.result.all)}`,
     `in-sample: ${stretchText(call.result.inSample)}`,

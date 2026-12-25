@@ -1,24 +1,19 @@
+import { existsSync } from "node:fs";
 import {
-  access,
   mkdir,
   mkdtemp,
+  realpath,
   rm,
   rmdir,
   symlink,
   writeFile,
 } from "node:fs/promises";
-import { realpath } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { foldEvents } from "@chia1104/motoko-wire";
-import {
-  contentText,
-  fauxAssistantMessage,
-  fauxToolCall,
-} from "@earendil-works/pi-ai";
+import { contentText, fauxAssistantMessage } from "@earendil-works/pi-ai";
 import type { FauxResponseFactory } from "@earendil-works/pi-ai";
 import {
   getCurrentSystemPrompt,
@@ -122,12 +117,6 @@ function setup({
 
   if (box) closers.push(box.close);
 
-  const { runtime, faux, events, ended } = agentFixture({
-    autoChecks: shell.autoChecks,
-    extensions: async () => (on() ? [shell.extension] : []),
-    env: shell.env,
-  });
-
   // Answers "Done.", noting which tools the request offered and what the command printed.
   const done: FauxResponseFactory = (context) => {
     offered.push(getCurrentTools(context.messages).map((tool) => tool.name));
@@ -140,64 +129,37 @@ function setup({
     return fauxAssistantMessage("Done.");
   };
 
-  const call = () =>
-    foldEvents(events).items.find((item) => item.kind === "tool");
+  const fixture = agentFixture({
+    autoChecks: shell.autoChecks,
+    extensions: async () => (on() ? [shell.extension] : []),
+    env: shell.env,
+    last: done,
+  });
+
+  const call = () => fixture.calls().at(0);
 
   /** Starts a run whose reply runs `command`, in a conversation set to `mode`. */
-  async function start(command: string, mode: ApprovalMode = ApprovalMode.Ask) {
-    const { id } = await runtime.create({
-      model: null,
-      thinking: null,
-      approvalMode: mode,
-    });
-
-    faux.setResponses([
-      fauxAssistantMessage(fauxToolCall(AgentToolName.Bash, { command }), {
-        stopReason: "toolUse",
-      }),
-      done,
-    ]);
-
-    await runtime.send(id, { text: "Run it", context: "" });
-
-    return id;
-  }
+  const start = (command: string, mode: ApprovalMode = ApprovalMode.Ask) =>
+    fixture.start(mode, [AgentToolName.Bash, { command }]);
 
   /** Starts such a run, resolving once its command waits for the user. */
   async function ask(command: string, mode?: ApprovalMode) {
     const id = await start(command, mode);
 
-    await vi.waitFor(() =>
-      expect(call()).toMatchObject({ status: "awaiting_approval" })
-    );
-
-    const waiting = call();
-
-    if (waiting?.kind !== "tool") throw new Error("No call");
-
-    return { id, toolCallId: waiting.toolCallId };
+    return { id, toolCallId: await fixture.asked(id) };
   }
 
   return {
-    faux,
-    runtime,
-    events,
+    ...fixture,
     offered,
     prompts,
     done,
     call,
     output: () => output,
-    ended,
     start,
     ask,
   };
 }
-
-const exists = (path: string) =>
-  access(path).then(
-    () => true,
-    () => false
-  );
 
 posix(
   "a command waits for the user, then runs in its conversation's folder without the app's environment",
@@ -209,14 +171,14 @@ posix(
     );
 
     // Nothing of the command has happened while it waits.
-    expect(await exists(join(directory, id))).toBe(false);
+    expect(existsSync(join(directory, id))).toBe(false);
 
     await runtime.approve(id, toolCallId, true);
     await ended();
 
     expect(call()).toMatchObject({ status: "ok" });
     expect(output()).toMatch(new RegExp(`/${id}\\|\\|$`));
-    expect(await exists(join(directory, id, "made"))).toBe(true);
+    expect(existsSync(join(directory, id, "made"))).toBe(true);
 
     await runtime.close();
   }
@@ -230,7 +192,7 @@ posix("a command the user refuses never runs", async () => {
   await ended();
 
   expect(call()).toMatchObject({ status: "error" });
-  expect(await exists(join(directory, id, "made"))).toBe(false);
+  expect(existsSync(join(directory, id, "made"))).toBe(false);
 
   await runtime.close();
 });
@@ -333,8 +295,8 @@ sandboxed(
     expect(output()).toMatch(/^skill-body/);
     expect(output()).not.toMatch(/secret/);
     expect(output().match(/Operation not permitted/g)).toHaveLength(4);
-    expect(await exists(join(places.home, "made"))).toBe(false);
-    expect(await exists(join(directory, id, "made"))).toBe(true);
+    expect(existsSync(join(places.home, "made"))).toBe(false);
+    expect(existsSync(join(directory, id, "made"))).toBe(true);
 
     await runtime.close();
   }
@@ -468,7 +430,7 @@ sandboxed(
     await ended();
 
     expect(call()).toMatchObject({ status: "error" });
-    expect(await exists("/tmp/claude/solyx-shell-test")).toBe(false);
+    expect(existsSync("/tmp/claude/solyx-shell-test")).toBe(false);
 
     await runtime.close();
   }
@@ -477,7 +439,7 @@ sandboxed(
 sandboxed(
   "a sandboxed command reads nothing another embedder left in sandbox-runtime's shared temporary folder",
   async () => {
-    const made = !(await exists("/tmp/claude"));
+    const made = !existsSync("/tmp/claude");
     const left = join("/tmp/claude", `solyx-shell-${process.pid}.txt`);
 
     onTestFinished(async () => {

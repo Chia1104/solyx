@@ -6,8 +6,6 @@ import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai";
 import type {
   AssistantMessage,
-  Context,
-  FauxResponseFactory,
   ToolCall,
   ToolResultMessage,
   UserMessage,
@@ -291,19 +289,6 @@ async function cutOffConversation(tx: Tx) {
   return id;
 }
 
-/** The text of every user message of each request the model was sent. */
-function recording(reply: AssistantMessage) {
-  const requests: Context[] = [];
-
-  const respond: FauxResponseFactory = (context) => {
-    requests.push(context);
-
-    return reply;
-  };
-
-  return { requests, respond };
-}
-
 test("old conversations become sessions that show and carry on as they did", async () => {
   const path = await oldFile(async (tx) => {
     await scheduledConversation(tx);
@@ -398,11 +383,17 @@ test("old conversations become sessions that show and carry on as they did", asy
   );
 
   // The model reads the summary and what it kept, the context and files after each message.
-  const { requests, respond } = recording(
-    fauxAssistantMessage("Tomorrow, too.")
-  );
+  let said: string[] = [];
 
-  faux.setResponses([respond]);
+  faux.setResponses([
+    ({ messages }) => {
+      said = messages.flatMap((message) =>
+        message.role === "user" ? [JSON.stringify(message.content)] : []
+      );
+
+      return fauxAssistantMessage("Tomorrow, too.");
+    },
+  ]);
   await runtime.send(scheduled, { text: "Thanks", context: "now: 11:00" });
   await expect
     .poll(() => view(scheduled).items.at(-1))
@@ -410,12 +401,6 @@ test("old conversations become sessions that show and carry on as they did", asy
       kind: "assistant",
       text: "Tomorrow, too.",
     });
-
-  const [request] = requests;
-
-  const said = (request?.messages ?? []).flatMap((message) =>
-    message.role === "user" ? [JSON.stringify(message.content)] : []
-  );
 
   // The summary stands for what came before it; the reply that failed is not read again.
   expect(said).toEqual([

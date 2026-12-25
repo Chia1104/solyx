@@ -89,7 +89,7 @@ test("a conversation deleted while it answers is erased, and the others carry on
   await runtime.send(kept.id, { text: "Hi", context: "" });
   await ended(2);
 
-  const bytes = store.bytes();
+  expect(store.bytes()).toBeGreaterThan(0);
 
   await runtime.send(gone.id, { text: "Tell me more", context: "" });
   await runtime.delete(gone.id);
@@ -105,7 +105,6 @@ test("a conversation deleted while it answers is erased, and the others carry on
   );
 
   expect(reported).not.toHaveBeenCalled();
-  expect(bytes).toBeGreaterThan(0);
 
   await runtime.close();
 

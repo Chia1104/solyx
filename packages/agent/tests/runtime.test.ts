@@ -69,7 +69,7 @@ const callThen = (
   fauxAssistantMessage("Done."),
 ];
 
-/** The user messages of every request the model was sent, as their text. */
+/** Keeps the context of every request the model is sent. */
 function recording() {
   const requests: Context[] = [];
 
