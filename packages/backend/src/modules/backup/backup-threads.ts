@@ -1,5 +1,4 @@
-import { Worker } from "node:worker_threads";
-
+import { runOnce } from "../../one-shot-thread.ts";
 import { BackupJob } from "../../worker/backup-protocol.ts";
 import type {
   BackupAnswers,
@@ -17,32 +16,15 @@ import { fromJobFailure } from "./backup-jobs.ts";
  * answer.
  */
 export function createBackupThreads(entry: URL): BackupEngine {
-  function run<Job extends BackupJob>(
+  async function run<Job extends BackupJob>(
     request: Extract<BackupRequest, { job: Job }>
   ): Promise<BackupAnswers[Job]> {
-    return new Promise((resolve, reject) => {
-      const thread = new Worker(entry, { workerData: request });
+    const reply = await runOnce<BackupReply>(entry, request, { job: "backup" });
 
-      thread.once("message", (reply: BackupReply) => {
-        if ("failure" in reply) {
-          reject(fromJobFailure(reply.failure));
+    if ("failure" in reply) throw fromJobFailure(reply.failure);
 
-          return;
-        }
-
-        // SAFETY: a thread answers the job it was started for with that job's own answer.
-        resolve(reply.answer as BackupAnswers[Job]);
-      });
-      thread.once("error", reject);
-      // Too late to matter once the thread has answered, since a promise settles once.
-      thread.once("exit", (code) =>
-        reject(
-          new Error(
-            `The backup thread ended with code ${code} before it answered`
-          )
-        )
-      );
-    });
+    // SAFETY: a thread answers the job it was started for with that job's own answer.
+    return reply.answer as BackupAnswers[Job];
   }
 
   return {

@@ -1,6 +1,5 @@
+import { runOnce } from "../../one-shot-thread.ts";
 import type { PdfReply, PdfRequest } from "../../worker/pdf-protocol.ts";
-
-import { runOnce } from "./one-shot-thread.ts";
 
 /** How long a PDF may take to read before its thread is ended. */
 const PDF_TIMEOUT_MS = 60_000;
@@ -27,7 +26,7 @@ export function createPdfThreads(files: {
     async pages(bytes, name) {
       const request: PdfRequest = { cmaps: files.cmaps, bytes };
 
-      const reply = await runOnce<PdfRequest, PdfReply>(files.worker, request, {
+      const reply = await runOnce<PdfReply>(files.worker, request, {
         job: `reading of ${name}`,
         timeoutMs: PDF_TIMEOUT_MS,
         resourceLimits: { maxOldGenerationSizeMb: PDF_HEAP_MB },
