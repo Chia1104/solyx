@@ -9,6 +9,8 @@ import { Market } from "@solyx/core/market";
 import { usePaletteColors } from "../../app/theme.ts";
 import { appearanceQuery } from "../settings/settings-query.ts";
 
+import { faded } from "./chart-palette.ts";
+
 interface PriceColor {
   solid: string;
   faded: string;
@@ -28,13 +30,10 @@ const RISES_RED: Record<PriceColors, Record<Market, boolean>> = {
   [PriceColors.GreenUp]: { [Market.TW]: false, [Market.US]: false },
 };
 
-// 45% opaque, as the alpha of an 8-digit hex colour.
-const FADED_ALPHA = "73";
-
 const selectPriceColors = (appearance: Appearance) => appearance.priceColors;
 
 function priceColor(solid: string, text: string): PriceColor {
-  return { solid, faded: `${solid}${FADED_ALPHA}`, text };
+  return { solid, faded: faded(solid, 0.45), text };
 }
 
 /** The colours of a rise and a fall in `market`, as the user prefers them in the current scheme. */
