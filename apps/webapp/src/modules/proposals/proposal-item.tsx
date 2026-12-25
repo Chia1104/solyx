@@ -14,9 +14,9 @@ import { OrderType, exitLegs, orderImpact } from "@solyx/core/order";
 import type { Exit, OrderRequest } from "@solyx/core/order";
 import {
   ProposalStatus,
-  SubmissionFailureCode,
   exitWatched,
   mandateSending,
+  mayBeHeld,
 } from "@solyx/core/order-desk";
 import type { ProposalBasis, TradeProposal } from "@solyx/core/order-desk";
 import type { OrderPremise } from "@solyx/core/risk";
@@ -405,14 +405,8 @@ function ProposalActions({ proposal }: { proposal: TradeProposal }) {
   const dismiss = useMutation(orpc.proposals.dismiss.mutationOptions());
   const reconcile = useMutation(orpc.proposals.reconcile.mutationOptions());
 
-  const { failure } = proposal;
   const actionError = confirm.error ?? dismiss.error ?? reconcile.error;
   const awaiting = proposal.status === ProposalStatus.AwaitingConfirmation;
-
-  // Only a failure the broker did not answer leaves an order it may hold to look for.
-  const unanswered =
-    failure?.code === SubmissionFailureCode.Unknown ||
-    failure?.code === SubmissionFailureCode.Interrupted;
 
   return (
     <>
@@ -422,7 +416,7 @@ function ProposalActions({ proposal }: { proposal: TradeProposal }) {
           description={actionError.message}
         />
       ) : null}
-      {unanswered ? (
+      {mayBeHeld(proposal) ? (
         <div className="flex gap-2 pt-1">
           <Button
             size="sm"
