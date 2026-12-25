@@ -181,7 +181,7 @@ function ListingTicket({
   const tab = useTicketStore((state) => state.tab);
   const setTab = useTicketStore((state) => state.setTab);
   const sources = useMarketSources();
-  const ready = sources.data?.[symbol.market]?.ready === true;
+  const ready = sources.data?.[symbol.market].ready === true;
   const lookup = useQuery({ ...listingQuery(symbol), enabled: ready });
   const listing = lookup.data ?? null;
   const depth = useDepth(listing && inView ? symbol : null);
