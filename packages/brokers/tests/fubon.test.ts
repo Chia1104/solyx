@@ -569,14 +569,9 @@ test("the account holds its cash shares and spends the bank's balance with every
     realized: null,
   };
 
-  const working = fubonOrder(
-    orderResult({ quantity: 2000, filledQty: 1000 }),
-    "2026-10-19"
-  );
-
   const account = fubonAccount(
     holdings,
-    working ? [working] : [],
+    [orderResult({ quantity: 2000, filledQty: 1000 })],
     [bought],
     "2026-10-19"
   );
@@ -596,6 +591,25 @@ test("the account holds its cash shares and spends the bank's balance with every
   expect(
     fubonAccount({ ...holdings, bank: null }, [], [bought], "2026-10-19").cash
   ).toEqual({ TWD: null });
+});
+
+test("a buy Fubon has yet to number holds its cash back, and one it failed does not", () => {
+  const cash = (order: Partial<FubonOrder>) =>
+    fubonAccount(
+      {
+        inventories: [],
+        unrealized: [],
+        bank: { availableBalance: 1_000_000 },
+        settlements: [],
+      },
+      [orderResult({ orderNo: " ", quantity: 1000, ...order })],
+      [],
+      "2026-10-19"
+    ).cash.TWD;
+
+  // 1,000 shares at 66 and 94.05 commission.
+  expect(cash({ status: 4 })).toBeCloseTo(1_000_000 - 66_094.05);
+  expect(cash({ status: 90 })).toBe(1_000_000);
 });
 
 test("signs in to the test environment with a password, at its endpoint", async () => {

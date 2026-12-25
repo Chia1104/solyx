@@ -1064,29 +1064,15 @@ const FUBON_STATUS = new Map<number, BrokerOrderStatus>([
   [FUBON_FAILED, BrokerOrderStatus.Refused],
 ]);
 
-/**
- * An order as the app reads one, or `null` for one it cannot say, such as a margin order or one
- * Fubon has yet to number. An order of an earlier day still on the book was left at its close.
- */
-export function fubonOrder(
-  result: FubonOrder,
-  today: string
-): BrokerOrder | null {
+/** What an order asks for, or `null` for one the app cannot say, such as a margin order. */
+function fubonRequest(result: FubonOrder): OrderRequest | null {
   const side = FUBON_SIDE.get(result.buySell ?? "");
-  // Fubon lists an order it has yet to number with a blank number.
-  const orderNo = result.orderNo?.trim();
   const { stockNo } = result;
   // What the order stands for now, so one cut down reads at its new size; one nothing of which
   // stands, as once cancelled, at what it asked for.
   const quantity = result.afterQty || result.quantity;
 
-  if (
-    !side ||
-    !orderNo ||
-    !stockNo ||
-    !quantity ||
-    result.orderType !== CASH_ORDER
-  ) {
+  if (!side || !stockNo || !quantity || result.orderType !== CASH_ORDER) {
     return null;
   }
 
@@ -1094,12 +1080,24 @@ export function fubonOrder(
   // A price Fubon set itself, as for limit-up, is what the order works at.
   const limitPrice = result.afterPrice ?? result.price;
 
-  const order: OrderRequest =
-    result.priceType === "Market" ||
+  return result.priceType === "Market" ||
     limitPrice === null ||
     limitPrice === undefined
-      ? { instrument, side, quantity, type: OrderType.Market }
-      : { instrument, side, quantity, type: OrderType.Limit, limitPrice };
+    ? { instrument, side, quantity, type: OrderType.Market }
+    : { instrument, side, quantity, type: OrderType.Limit, limitPrice };
+}
+
+/**
+ * An order as it stands at Fubon, numbered or not, or `null` for one the app cannot say. An order
+ * of an earlier day still on the book was left at its close.
+ */
+function fubonOrderState(
+  result: FubonOrder,
+  today: string
+): Omit<BrokerOrder, "id"> | null {
+  const order = fubonRequest(result);
+
+  if (!order) return null;
 
   const reported =
     FUBON_STATUS.get(result.status ?? -1) ?? BrokerOrderStatus.Pending;
@@ -1109,13 +1107,12 @@ export function fubonOrder(
     reported === BrokerOrderStatus.Working;
 
   return {
-    id: fubonOrderId(result.date, orderNo),
     tag: result.userDef?.trim() || null,
     order,
     // Fubon's history leaves out what filled, so an order it lists as filled filled whole.
     filled:
       result.filledQty ??
-      (reported === BrokerOrderStatus.Filled ? quantity : 0),
+      (reported === BrokerOrderStatus.Filled ? order.quantity : 0),
     status:
       open && isoDay(result.date) < today
         ? BrokerOrderStatus.Cancelled
@@ -1125,6 +1122,20 @@ export function fubonOrder(
       result.details?.[0]?.modifiedTime ?? result.lastTime
     ),
   };
+}
+
+/** An order as the app reads one, or `null` for one it cannot say or Fubon has yet to number. */
+export function fubonOrder(
+  result: FubonOrder,
+  today: string
+): BrokerOrder | null {
+  // Fubon lists an order it has yet to number with a blank number.
+  const orderNo = result.orderNo?.trim();
+  const state = fubonOrderState(result, today);
+
+  return orderNo && state
+    ? { id: fubonOrderId(result.date, orderNo), ...state }
+    : null;
 }
 
 /** A fill as the app reads one, or `null` for one of an order it cannot say. */
@@ -1149,10 +1160,11 @@ export function fubonFill(fill: FubonFill): Fill | null {
  * can spend on buys, its settlement bank's balance with every trade not yet settled against it
  * (`twSpendable`), unknown where Fubon cannot read the bank. On a settlement day the bank may or
  * may not have taken that day's trades yet, so only what they take out is counted, which errs low.
+ * A buy counts from when Fubon lists it, before it has a number.
  */
 export function fubonAccount(
   { inventories, unrealized, bank, settlements }: FubonHoldings,
-  orders: readonly BrokerOrder[],
+  orders: readonly FubonOrder[],
   fills: readonly Fill[],
   today: string
 ): AccountSnapshot {
@@ -1202,21 +1214,27 @@ export function fubonAccount(
     }));
 
   // What a buy still on the book may yet spend; a market order's price is not known.
-  const booked: TwTrade[] = orders.flatMap(({ order, filled, status }) =>
-    order.side === Side.Buy &&
-    order.type === OrderType.Limit &&
-    (status === BrokerOrderStatus.Pending ||
-      status === BrokerOrderStatus.Working)
-      ? [
-          {
-            symbol: order.instrument.symbol,
-            side: Side.Buy,
-            quantity: order.quantity - filled,
-            price: order.limitPrice,
-          },
-        ]
-      : []
-  );
+  const booked = orders.flatMap((result): TwTrade[] => {
+    const state = fubonOrderState(result, today);
+
+    if (
+      state?.order.side !== Side.Buy ||
+      state.order.type !== OrderType.Limit ||
+      (state.status !== BrokerOrderStatus.Pending &&
+        state.status !== BrokerOrderStatus.Working)
+    ) {
+      return [];
+    }
+
+    return [
+      {
+        symbol: state.order.instrument.symbol,
+        side: Side.Buy,
+        quantity: state.order.quantity - state.filled,
+        price: state.order.limitPrice,
+      },
+    ];
+  });
 
   return {
     cash: {
@@ -1308,17 +1326,6 @@ export function createFubonBroker({
     return account;
   }
 
-  async function orders(from: string) {
-    const day = today();
-    const id = picked();
-
-    return (await (await session()).orders(id, from)).flatMap((result) => {
-      const order = fubonOrder(result, day);
-
-      return order ? [order] : [];
-    });
-  }
-
   async function fills(from: string) {
     const id = picked();
 
@@ -1352,7 +1359,7 @@ export function createFubonBroker({
 
       const [holdings, booked, filled] = await Promise.all([
         (await session()).holdings(id),
-        orders(day),
+        (await session()).orders(id, day),
         fills(day),
       ]);
 
@@ -1366,9 +1373,15 @@ export function createFubonBroker({
     },
 
     async getOrders(since) {
-      return (await orders(dayOf(since))).filter(
-        ({ placedAt }) => placedAt >= since
-      );
+      const day = today();
+      const id = picked();
+      const placed = await (await session()).orders(id, dayOf(since));
+
+      return placed.flatMap((result) => {
+        const order = fubonOrder(result, day);
+
+        return order && order.placedAt >= since ? [order] : [];
+      });
     },
 
     async placeOrder(order, tag) {

@@ -114,7 +114,7 @@ try {
 
   if (holdings) {
     step("the account as the app reads it", () =>
-      fubonAccount(holdings, read.orders, read.fills, today)
+      fubonAccount(holdings, orders, read.fills, today)
     );
   }
 
