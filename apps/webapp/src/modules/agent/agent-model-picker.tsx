@@ -300,6 +300,7 @@ export function AgentModelPicker({
     visible,
   } = pickerOptions(settings, pick, fallback, rail, query);
 
+  const name = current?.name ?? chosen.id;
   const thinking = dragged ?? pick.thinking ?? settings.thinking;
 
   const defaultLabel =
@@ -325,7 +326,7 @@ export function AgentModelPicker({
       <Button
         size="sm"
         variant="ghost"
-        aria-label={label}
+        aria-label={`${label}: ${follows ?? name}`}
         isDisabled={isDisabled}
         className={cn(
           "h-7 min-w-0 gap-1.5 px-2 text-xs text-muted",
@@ -334,7 +335,7 @@ export function AgentModelPicker({
         <TriggerLabel
           follows={follows}
           chosen={chosen}
-          name={current?.name ?? chosen.id}
+          name={name}
           runs={runs}
           thinking={reasoning ? thinking : null}
           open={open}
