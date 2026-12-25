@@ -1955,7 +1955,7 @@
       },
       "subscription": {
         "label": "{{provider}} account",
-        "hint": "Signs in through your browser, on {{provider}}'s own page; this row updates once it is done.",
+        "hint": "Signs in through your browser, on {{provider}}'s own page.",
         "sign-in": "Sign in with {{plan}}",
         "sign-in-failed": "Couldn't sign in with {{plan}}"
       },
@@ -2776,7 +2776,6 @@
       "trash-failed": "Couldn't move it to the Trash",
       "empty-lines": "A strategy is code you write, in any language your computer runs, that works out lines from a listing's bars.",
       "empty-engine": "Solyx's engine trades on its rules over those lines, filling and costing every trade as it does for a template.",
-      "empty-allowed": "Its code runs in the sandbox where the computer has one, and each version runs only once you allow it.",
       "problems": "Folders that don't read",
       "problems-description": "These folders in strategies hold no strategy Solyx can run, for the reason given.",
       "runtimes": "What its code runs on",

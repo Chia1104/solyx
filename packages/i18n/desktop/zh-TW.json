@@ -1955,7 +1955,7 @@
       },
       "subscription": {
         "label": "{{provider}} 帳號",
-        "hint": "透過瀏覽器在 {{provider}} 自己的頁面登入，完成後這一列會自動更新。",
+        "hint": "透過瀏覽器在 {{provider}} 自己的頁面登入。",
         "sign-in": "使用 {{plan}} 登入",
         "sign-in-failed": "無法使用 {{plan}} 登入"
       },
@@ -2776,7 +2776,6 @@
       "trash-failed": "無法移到垃圾桶",
       "empty-lines": "策略是你寫的程式，用個股的 K 線算出幾條線，任何你電腦能跑的語言都可以。",
       "empty-engine": "Solyx 的引擎照它對這些線定的規則交易，和範本一樣由引擎成交並計算成本。",
-      "empty-allowed": "電腦有沙箱時，程式就在沙箱裡執行，每個版本都要你允許後才會跑。",
       "problems": "讀不了的資料夾",
       "problems-description": "strategies 裡的這些資料夾，沒有 Solyx 能執行的策略，原因如下。",
       "runtimes": "執行環境",
