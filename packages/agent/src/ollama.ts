@@ -1,6 +1,4 @@
 import {
-  calculateCost,
-  clampThinkingLevel,
   collapseSystemMessages,
   contentText,
   createAssistantMessageEventStream,
@@ -452,7 +450,7 @@ function chat(
 
         if (chunk.done) {
           close();
-          output.usage = usage(model, chunk);
+          output.usage = usage(chunk);
           reason = output.content.some((part) => part.type === "toolCall")
             ? "toolUse"
             : chunk.done_reason === "length"
@@ -482,19 +480,16 @@ function chat(
 }
 
 /** The counts on a reply's last line, in pi-ai's terms: Ollama counts the cached prompt in with the rest. */
-function usage(
-  model: Model<Api>,
-  {
-    prompt_eval_count = 0,
-    prompt_eval_cached_count = 0,
-    eval_count = 0,
-  }: {
-    prompt_eval_count?: number;
-    prompt_eval_cached_count?: number;
-    eval_count?: number;
-  }
-): Usage {
-  const counted: Usage = {
+function usage({
+  prompt_eval_count = 0,
+  prompt_eval_cached_count = 0,
+  eval_count = 0,
+}: {
+  prompt_eval_count?: number;
+  prompt_eval_cached_count?: number;
+  eval_count?: number;
+}): Usage {
+  return {
     input: Math.max(0, prompt_eval_count - prompt_eval_cached_count),
     output: eval_count,
     cacheRead: prompt_eval_cached_count,
@@ -502,8 +497,6 @@ function usage(
     totalTokens: prompt_eval_count + eval_count,
     cost: NO_COST,
   };
-
-  return { ...counted, cost: calculateCost(model, counted) };
 }
 
 export interface OllamaProviderOptions {
@@ -561,20 +554,14 @@ export function createOllamaProvider({
       stream: (model, context, options) =>
         chat(fetch, model, context, options, undefined),
 
-      streamSimple(model, context, options?: SimpleStreamOptions) {
-        const level =
-          model.reasoning && options?.reasoning
-            ? clampThinkingLevel(model, options.reasoning)
-            : undefined;
-
-        return chat(
+      streamSimple: (model, context, options?: SimpleStreamOptions) =>
+        chat(
           fetch,
           model,
           context,
           options,
-          model.reasoning ? level !== undefined && level !== "off" : undefined
-        );
-      },
+          model.reasoning ? options?.reasoning !== undefined : undefined
+        ),
     },
   });
 }
