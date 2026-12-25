@@ -353,6 +353,22 @@ test("candles come oldest first on the exchange's clock, capped to the count", a
   ]);
 });
 
+test("a day's bar is said to form while its session is open, and a week's to cover the week so far", async () => {
+  const { run } = setup();
+
+  const heading = async (interval: Interval) =>
+    (
+      await run(AgentToolName.GetCandles, { symbol: TSMC, interval })
+    ).text.split("\n")[0];
+
+  expect(await heading(Interval.OneDay)).toContain(
+    "the latest bar is still forming while its session is open"
+  );
+  expect(await heading(Interval.OneWeek)).toContain(
+    "the latest bar covers its week or month so far, and is dated by its first session"
+  );
+});
+
 test("indicators report the latest and previous values", async () => {
   const { run } = setup();
 
@@ -566,6 +582,22 @@ test("an account holding US dollars gives the rate and its cash in all at it, an
   await run(AgentToolName.GetAccount, {});
 
   expect(exchangeRate).not.toHaveBeenCalled();
+});
+
+test("the account's cash and average prices read without the digits arithmetic leaves, and cash the broker cannot read as unknown", async () => {
+  const { run, desk } = setup();
+
+  desk.account.mockResolvedValueOnce({
+    cash: { TWD: 0.1 + 0.2, USD: null },
+    positions: [{ instrument: TSMC, quantity: 3000, avgPrice: 7200.5 / 3 }],
+  });
+
+  const { text } = await run(AgentToolName.GetAccount, {});
+
+  expect(text).toContain(
+    "cash: TWD 0.3, USD unknown: the broker cannot read it, so buys in it are refused"
+  );
+  expect(text).toContain("TW 2330: 3000 shares @ 2400.1667");
 });
 
 test("the account names each order of the day that may still fill", async () => {
