@@ -42,16 +42,12 @@ export function StrategyDetail({ name }: { name: string }) {
   const strategy = data.strategies.find((each) => each.name === name);
 
   if (!strategy) {
-    const problem = data.problems.find(
-      (each) =>
-        each.includes(`${name}/STRATEGY.md:`) ||
-        each.includes(`${name}\\STRATEGY.md:`)
-    );
+    const problem = data.problems.find((each) => each.folder === name);
 
     return (
       <Section title={t("strategies.page.missing", { name })}>
         <p className="text-sm whitespace-pre-wrap text-muted">
-          {problem ?? t("strategies.page.missing-description")}
+          {problem?.message ?? t("strategies.page.missing-description")}
         </p>
         <Link
           to="/strategies"

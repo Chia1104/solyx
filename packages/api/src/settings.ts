@@ -633,7 +633,7 @@ export interface McpServerSetting {
 export interface McpSettings {
   /** Shown with the home folder as `~`. */
   path: string;
-  /** Why mcp.json does not parse; the servers already running keep going. */
+  /** Why mcp.json could not be read; the servers already running keep going. */
   error?: string;
   servers: McpServerSetting[];
 }
