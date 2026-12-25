@@ -3,6 +3,7 @@ import { clamp } from "es-toolkit";
 import { useTranslation } from "react-i18next";
 
 import { AgentThinking } from "@solyx/agent/providers";
+import { cssPercent } from "@solyx/utils/format";
 
 const LEVELS = Object.values(AgentThinking);
 
@@ -59,7 +60,7 @@ export function ThinkingSlider({
                 "pointer-events-none absolute top-1/2 size-1 -translate-x-1/2 -translate-y-1/2 rounded-full",
                 stop <= index ? "bg-accent-foreground/70" : "bg-muted/60"
               )}
-              style={{ left: `${(stop / LAST) * 100}%` }}
+              style={{ left: cssPercent(stop / LAST) }}
             />
           ))}
           <Slider.Thumb className="w-5 border-accent after:h-2.5 after:w-4" />
