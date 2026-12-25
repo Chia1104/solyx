@@ -1,3 +1,4 @@
+import { noop } from "es-toolkit";
 import {
   afterEach,
   beforeEach,
@@ -17,10 +18,6 @@ import type {
 } from "@solyx/core/market-data";
 
 import { createLiveCandles } from "../src/modules/market/live-candles.ts";
-import type {
-  LiveCandle,
-  LiveSender,
-} from "../src/modules/market/live-candles.ts";
 import { createLiveStream } from "../src/modules/market/live-stream.ts";
 
 const TSMC = { market: Market.TW, symbol: "2330" };
@@ -67,19 +64,31 @@ function fakeStream() {
   return { stream, listeners, listener, isClosed: () => closed };
 }
 
-function fakeSender() {
-  const received: LiveCandle[][] = [];
+/** Follows TSMC as a window does, once covered, and gathers each batch after the empty first one. */
+async function openWindow(
+  live: ReturnType<typeof createLiveCandles>,
+  interval: Interval
+) {
+  const window = new AbortController();
+  const following = live.follow(TSMC, interval, window.signal);
+  const received: Candle[][] = [];
 
-  const sender: LiveSender = {
-    send(updates) {
-      received.push(updates);
-    },
-  };
+  expect((await following.next()).value).toEqual([]);
 
-  const bars = () => received.flat().map((update) => update.candle);
+  const reading = (async () => {
+    for await (const bars of following) received.push(bars);
+  })();
 
-  return { sender, received, bars };
+  async function close() {
+    window.abort();
+    await reading.catch(noop);
+  }
+
+  return { received, bars: () => received.flat(), close };
 }
+
+/** As long as bars wait to go out together. */
+const settle = () => vi.advanceTimersByTimeAsync(250);
 
 function setup(today = "2026-09-29") {
   const streams = [fakeStream()];
@@ -117,16 +126,12 @@ afterEach(() => {
 describe("createLiveCandles", () => {
   test("pushes the watched interval's bars, coalescing a minute's updates", async () => {
     const { live, stream } = setup();
-    const window = fakeSender();
-
-    expect(await live.watch(window.sender, TSMC, Interval.FiveMinutes)).toBe(
-      true
-    );
+    const window = await openWindow(live, Interval.FiveMinutes);
 
     stream()
       .listener()
       .onSession([minute("09:00", 10), minute("09:01", 12)]);
-    vi.advanceTimersByTime(250);
+    await settle();
 
     expect(window.bars()).toEqual([
       { ...minute("09:00", 10), high: 12, close: 12, volume: 2000 },
@@ -136,14 +141,12 @@ describe("createLiveCandles", () => {
     stream().listener().onMinute(minute("09:04", 13));
     stream().listener().onMinute(minute("09:04", 14));
     stream().listener().onMinute(minute("09:05", 15));
-    vi.advanceTimersByTime(250);
+    await settle();
 
     // The first push after a quiet spell goes out at once; the burst after it is one batch
     // holding the 09:00 bar's final state, then the new 09:05 bar.
     expect(window.received).toHaveLength(2);
-    expect(
-      window.received[1].map(({ candle }) => [candle.time, candle.close])
-    ).toEqual([
+    expect(window.received[1].map(({ time, close }) => [time, close])).toEqual([
       [minute("09:00", 0).time, 14],
       [minute("09:05", 0).time, 15],
     ]);
@@ -151,15 +154,13 @@ describe("createLiveCandles", () => {
 
   test("each window gets the interval it watches", async () => {
     const { live, stream } = setup();
-    const intraday = fakeSender();
-    const daily = fakeSender();
+    const intraday = await openWindow(live, Interval.OneMinute);
+    const daily = await openWindow(live, Interval.OneDay);
 
-    await live.watch(intraday.sender, TSMC, Interval.OneMinute);
-    await live.watch(daily.sender, TSMC, Interval.OneDay);
     stream()
       .listener()
       .onSession([minute("09:00", 10), minute("09:01", 12)]);
-    vi.advanceTimersByTime(250);
+    await settle();
 
     expect(intraday.bars()).toHaveLength(2);
     expect(daily.bars()).toEqual([
@@ -176,16 +177,16 @@ describe("createLiveCandles", () => {
 
   test("a new watch gets the whole session without resending it to the others", async () => {
     const { live, stream } = setup();
-    const first = fakeSender();
-    const second = fakeSender();
+    const first = await openWindow(live, Interval.OneMinute);
 
-    await live.watch(first.sender, TSMC, Interval.OneMinute);
     stream()
       .listener()
       .onSession([minute("09:00", 10), minute("09:01", 12)]);
-    vi.advanceTimersByTime(250);
-    await live.watch(second.sender, TSMC, Interval.OneMinute);
-    vi.advanceTimersByTime(250);
+    await settle();
+
+    const second = await openWindow(live, Interval.OneMinute);
+
+    await settle();
 
     expect(first.bars()).toHaveLength(2);
     expect(second.bars()).toHaveLength(2);
@@ -193,26 +194,24 @@ describe("createLiveCandles", () => {
 
   test("an earlier session is not pushed, since history already holds it", async () => {
     const { live, stream } = setup("2026-09-30");
-    const window = fakeSender();
+    const window = await openWindow(live, Interval.OneMinute);
 
-    await live.watch(window.sender, TSMC, Interval.OneMinute);
     stream()
       .listener()
       .onSession([minute("13:30", 10, "2026-09-29")]);
-    vi.advanceTimersByTime(250);
+    await settle();
 
     expect(window.received).toEqual([]);
   });
 
   test("weekly bars start from the week's closed sessions", async () => {
     const { live, stream, dailyRequests } = setup();
-    const window = fakeSender();
+    const window = await openWindow(live, Interval.OneWeek);
 
-    await live.watch(window.sender, TSMC, Interval.OneWeek);
     stream()
       .listener()
       .onSession([minute("09:00", 10)]);
-    await vi.advanceTimersByTimeAsync(250);
+    await settle();
 
     expect(dailyRequests).toEqual([
       {
@@ -232,16 +231,14 @@ describe("createLiveCandles", () => {
 
   test("a symbol stays live until its last watch ends", async () => {
     const { live, stream } = setup();
-    const first = fakeSender();
-    const second = fakeSender();
+    const first = await openWindow(live, Interval.OneMinute);
+    const second = await openWindow(live, Interval.OneDay);
 
-    await live.watch(first.sender, TSMC, Interval.OneMinute);
-    await live.watch(second.sender, TSMC, Interval.OneDay);
-    live.unwatch(first.sender, TSMC);
+    await first.close();
 
     expect(stream().listeners.has("2330")).toBe(true);
 
-    live.unwatch(second.sender, TSMC);
+    await second.close();
 
     expect(stream().listeners.has("2330")).toBe(false);
   });
@@ -258,7 +255,7 @@ describe("createLiveCandles", () => {
     stream()
       .listener()
       .onSession([minute("09:00", 10)]);
-    vi.advanceTimersByTime(250);
+    await settle();
 
     await expect(following.next()).resolves.toEqual({
       done: false,
@@ -280,27 +277,15 @@ describe("createLiveCandles", () => {
     ).resolves.toEqual({ done: true, value: undefined });
   });
 
-  test("symbols the stream cannot take are not live", async () => {
-    const { live } = setup();
-
-    expect(
-      await live.watch(
-        fakeSender().sender,
-        { market: Market.US, symbol: "AAPL" },
-        Interval.OneMinute
-      )
-    ).toBe(false);
-  });
-
   test("without a stream nothing is live", async () => {
     const live = createLiveCandles({
       stream: createLiveStream(async () => undefined),
       dailyCandles: async () => [],
     });
 
-    expect(
-      await live.watch(fakeSender().sender, TSMC, Interval.OneMinute)
-    ).toBe(false);
+    expect((await live.follow(TSMC, Interval.OneMinute).next()).done).toBe(
+      true
+    );
   });
 
   test("a restart while the stream opens closes the stale stream and watches on the new one", async () => {
@@ -320,12 +305,12 @@ describe("createLiveCandles", () => {
     });
 
     const live = createLiveCandles({ stream, dailyCandles: async () => [] });
-    const watching = live.watch(fakeSender().sender, TSMC, Interval.OneMinute);
+    const watching = live.follow(TSMC, Interval.OneMinute).next();
 
     await stream.restart();
     answer(stale.stream);
 
-    expect(await watching).toBe(true);
+    expect((await watching).value).toEqual([]);
     expect(stale.isClosed()).toBe(true);
     expect(stale.listeners.size).toBe(0);
     expect(current.listeners.has("2330")).toBe(true);
@@ -346,12 +331,12 @@ describe("createLiveCandles", () => {
       dailyCandles: async () => [],
     });
 
-    await expect(
-      live.watch(fakeSender().sender, TSMC, Interval.OneMinute)
-    ).rejects.toThrow("offline");
-    expect(
-      await live.watch(fakeSender().sender, TSMC, Interval.OneMinute)
-    ).toBe(true);
+    await expect(live.follow(TSMC, Interval.OneMinute).next()).rejects.toThrow(
+      "offline"
+    );
+    expect((await live.follow(TSMC, Interval.OneMinute).next()).value).toEqual(
+      []
+    );
   });
 
   test("a symbol the restarted stream refuses ends the watches that followed it", async () => {
@@ -375,7 +360,7 @@ describe("createLiveCandles", () => {
   test("a restart watches every symbol again on a new stream", async () => {
     const { live, restart, streams } = setup();
 
-    await live.watch(fakeSender().sender, TSMC, Interval.OneMinute);
+    await openWindow(live, Interval.OneMinute);
     streams.push(fakeStream());
     await restart();
 
