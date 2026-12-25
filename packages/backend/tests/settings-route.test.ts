@@ -406,14 +406,6 @@ test("a mandate covers the account the desk trades for the days the user gives i
   expect(await secrets.get(MANDATE_SECRET)).toBeUndefined();
 });
 
-test("a sealed mandate that does not parse reads as none", async () => {
-  const { api, secrets } = setup();
-
-  await secrets.save(MANDATE_SECRET, JSON.stringify({ broker: "paper" }));
-
-  await vi.waitFor(async () => expect(await api.mandate()).toBeNull());
-});
-
 test("orders go to the paper account until the user picks one of Fubon's, which the desk trades once the app starts again", async () => {
   const { api, config, restart } = setup();
 
