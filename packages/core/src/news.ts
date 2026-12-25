@@ -73,7 +73,7 @@ export interface NewsQuery extends NewsSubject {
   limit: number;
 }
 
-/** Finds items about a listing; one implementation per source (`@solyx/news/*`), main process only. */
+/** Finds items about a listing; one implementation per source (`@solyx/news/*`). */
 export interface NewsSource {
   readonly id: string;
   readonly channel: NewsChannel;

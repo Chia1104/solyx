@@ -77,7 +77,7 @@ export interface MarketFlows {
   futures: FuturesPosition[];
 }
 
-/** One implementation per provider; it runs only in the main process. */
+/** One implementation per provider. */
 export interface FlowsProvider {
   readonly id: string;
   readonly markets: readonly Market[];

@@ -41,7 +41,7 @@ export interface WebResult {
 
 /**
  * Searches the web through one vendor on the user's key; one implementation per vendor
- * (`@solyx/web-search/*`), main process only.
+ * (`@solyx/web-search/*`).
  */
 export interface WebSearch {
   /**
@@ -60,7 +60,7 @@ export interface WebPage {
   text: string;
 }
 
-/** Reads a page through one vendor on the user's key; main process only. */
+/** Reads a page through one vendor on the user's key. */
 export interface WebReader {
   /** Rejects with a message naming the vendor when it cannot read the page. */
   read(url: string): Promise<WebPage>;

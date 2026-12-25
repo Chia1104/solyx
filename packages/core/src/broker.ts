@@ -132,11 +132,7 @@ export interface BrokerExits {
   cancel(ref: string): Promise<void>;
 }
 
-/**
- * One implementation per broker (`@solyx/brokers/*`). Only the `OrderDesk` holds one, nothing
- * outside `OrderDesk.confirm` may call `placeOrder` or `exits.place`, and nothing outside
- * `OrderDesk.cancel` and `OrderDesk.cancelExit` may call `cancelOrder` or `exits.cancel`.
- */
+/** One implementation per broker (`@solyx/brokers/*`). Only the `OrderDesk` holds one and calls it. */
 export interface BrokerAdapter {
   readonly id: string;
   readonly mode: BrokerMode;

@@ -204,7 +204,7 @@ export interface MarketClosure {
   name: string;
 }
 
-/** Where the weekdays an exchange has set its market closed come from; it runs only in the main process. */
+/** Where the weekdays an exchange has set its market closed come from. */
 export interface ClosuresProvider {
   readonly id: string;
   readonly markets: readonly Market[];

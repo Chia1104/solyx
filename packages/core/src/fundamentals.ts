@@ -114,7 +114,7 @@ export interface TradingRestriction {
   note: string | null;
 }
 
-/** One implementation per provider (`@solyx/fundamentals/*`); it runs only in the main process. */
+/** One implementation per provider (`@solyx/fundamentals/*`). */
 export interface FundamentalsProvider {
   readonly id: string;
   readonly markets: readonly Market[];
@@ -293,9 +293,9 @@ export type Listed<Row> = Row & {
 };
 
 /**
- * One implementation per source of the exchanges' own lists (`@solyx/fundamentals/*`); it runs only
- * in the main process. Each list is a market's whole as its exchanges publish it today, and empty
- * for a market the source does not cover.
+ * One implementation per source of the exchanges' own lists (`@solyx/fundamentals/*`). Each list
+ * is a market's whole as its exchanges publish it today, and empty for a market the source does
+ * not cover.
  */
 export interface ExchangeListsProvider {
   readonly id: string;
@@ -324,8 +324,8 @@ export interface ExchangeListsProvider {
 
 /**
  * One implementation per source of what listed funds report of themselves
- * (`@solyx/fundamentals/*`); it runs only in the main process. Each list is a market's whole as
- * the source holds it now, and empty for a market the source does not cover.
+ * (`@solyx/fundamentals/*`). Each list is a market's whole as the source holds it now, and empty
+ * for a market the source does not cover.
  */
 export interface FundReportsProvider {
   readonly id: string;
@@ -346,7 +346,7 @@ export interface Fundamentals {
   balanceSheets(symbol: SymbolRef): Promise<BalanceSheet[]>;
   cashFlows(symbol: SymbolRef): Promise<CashFlow[]>;
   monthlyRevenue(symbol: SymbolRef): Promise<MonthlyRevenue[]>;
-  /** As many years of distributions as of quarters. */
+  /** As many years of distributions as of daily bars, further back than the statements go. */
   dividends(symbol: SymbolRef): Promise<Dividend[]>;
   /** The days its source expects its coming results out, soonest first. */
   reportDates(symbol: SymbolRef): Promise<string[]>;

@@ -82,7 +82,7 @@ export interface SentimentScore {
 
 /**
  * Judges what a text says about a listing. One implementation per decisions model
- * (`@solyx/decisions/*`); it runs only in the main process.
+ * (`@solyx/decisions/*`).
  */
 export interface SentimentScorer {
   score(input: SentimentInput): Promise<SentimentScore>;

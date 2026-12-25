@@ -131,8 +131,7 @@ export interface FactReading {
 /**
  * Reads how a fact bears on the share price of the company it is about. It sees the fact and its
  * quote alone, never the forecast they were given for, so what it reads is the evidence and not
- * the forecast's own answer. One implementation per decisions model (`@solyx/decisions/*`); it
- * runs only in the main process.
+ * the forecast's own answer. One implementation per decisions model (`@solyx/decisions/*`).
  */
 export interface FactReader {
   read(claim: Claim): Promise<FactReading>;
@@ -326,7 +325,7 @@ function opposes(direction: ForecastDirection, stance: ReportStance): boolean {
 /**
  * Which side of `price` a band lies on: 1 where its every price is at or above it, -1 where its
  * every price is below it, and 0 where it has prices on both sides. A band holds its low and not
- * its high, so one that starts at `price` lies above it.
+ * its high, so of two split at `price` each takes a side.
  */
 const bandSide = (
   { low, high }: Pick<ForecastScenario, "low" | "high">,
@@ -338,12 +337,9 @@ const bandSide = (
 const NO_LEAN = 1e-9;
 
 /**
- * How far a forecast's probabilities lean from its listing's history, in shares: what they add to
- * the bands whose every price is at or above `price` less what they add to those whose every
- * price is below it, so it is positive where they move weight towards a close at or above
- * `price`. A band with prices on both sides leans neither way. A band holds its low and not its
- * high, so one that starts at `price` lies above it and one that ends there below it: bands
- * split at the last close each take a side, and a modest rise counts as a modest fall does.
+ * How far a forecast's probabilities lean from its listing's history, in shares: positive
+ * where they move weight towards a close at or above `price`. A band with prices on both sides
+ * leans neither way.
  */
 export function forecastLean(
   scenarios: readonly Pick<ForecastScenario, "probability" | "low" | "high">[],
