@@ -375,7 +375,7 @@ export function AgentSettings() {
 
   return (
     <Section
-      title={t("settings.agent.title")}
+      title={t("settings.sections.models")}
       description={t("settings.agent.description")}>
       <div className="flex flex-col gap-3">
         {available ? null : <SecretsUnavailable />}

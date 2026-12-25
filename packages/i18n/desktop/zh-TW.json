@@ -1919,7 +1919,6 @@
       "sign-in-failed": "無法登入富邦"
     },
     "agent": {
-      "title": "模型",
       "description": "啟用要使用的供應商，各自使用你的 API 金鑰或訂閱。每個對話都可以選自己的模型。",
       "providers-description": "供應商",
       "add-provider": "新增供應商",
@@ -2004,7 +2003,6 @@
       }
     },
     "web-search": {
-      "title": "網路搜尋",
       "description": "用你自己的金鑰為新聞來源搜尋新聞與貼文，也讓 Agent 能上網搜尋、讀取網頁。",
       "providers-description": "供應商",
       "provider-states": {
@@ -2031,7 +2029,6 @@
       "description": "Agent 會讀取台股重大訊息與 PTT 股票板。設定網路搜尋後，也會搜尋新聞與台股的 Threads、美股的 X 貼文，並用掉供應商額度。"
     },
     "decisions": {
-      "title": "決策模型",
       "description": "用你自己的金鑰回答結構化問題並給出機率：為新聞與貼文評分、查核 Agent 研究引用的原文，並在「自動判斷」的對話中判斷 shell 指令。設定前這些功能不會啟用。",
       "providers-description": "供應商",
       "provider-states": {
@@ -2104,7 +2101,6 @@
       }
     },
     "skills": {
-      "title": "Skills",
       "description": "Agent 遇到相關任務時讀取的操作手冊。你自己的放在 {{skills}}，優先於內建；{{shared}} 裡的要開啟後才會提供。",
       "open-folder": "打開 skills 資料夾",
       "sources": {
@@ -2137,7 +2133,6 @@
       "sandbox-unsupported": "Windows 暫不支援。指令與策略會以你的權限執行，所以除非在「自動判斷」下由決策模型判斷為無害，每次都會先等你允許；搭配實盤帳戶時，策略只有你親自允許才會執行。"
     },
     "memory": {
-      "title": "記憶",
       "description-text": "Agent 記住的關於你與你交易方式的內容，每次對話都會讀取。刪除對話不會刪掉它存下的記憶。",
       "enabled": "使用記憶",
       "enabled-description": "關閉後記憶仍會保留，只是不再使用。",
@@ -2497,7 +2492,6 @@
       "stop": "停止傳送"
     },
     "theme-watch": {
-      "title": "主題",
       "description-text": "app 替你觀察的國際時事，例如疫情、衝突或醞釀中的法規。每個主題每天搜尋一次，在新聞符合某個觀察訊號之前都保持安靜。",
       "add": "新增主題",
       "name": "觀察什麼",
@@ -2553,7 +2547,6 @@
       "hide-dock-description": "從選單列的圖示可以再開啟 Solyx。"
     },
     "devices": {
-      "title": "裝置",
       "enabled": "提供給已配對的瀏覽器",
       "enabled-description": "在這台電腦自己的位址上，把工作區提供給你配對的瀏覽器。它們可以檢視和提案，有通行金鑰才能送出委託，且不能變更設定。",
       "listen-failed": "無法開始提供",

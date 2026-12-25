@@ -1919,7 +1919,6 @@
       "sign-in-failed": "Couldn't sign in to Fubon"
     },
     "agent": {
-      "title": "Models",
       "description": "Switch on the providers you want, each on your own API key or subscription. Every conversation can pick its own model.",
       "providers-description": "Providers",
       "add-provider": "Add provider",
@@ -2004,7 +2003,6 @@
       }
     },
     "web-search": {
-      "title": "Web search",
       "description": "Finds news and posts for the news sources, and lets the agent search the web and read pages, on your own key.",
       "providers-description": "Vendors",
       "provider-states": {
@@ -2031,7 +2029,6 @@
       "description": "The agent reads Taiwan companies' material announcements and PTT's Stock board. With web search set up, it also searches news and posts on Threads in Taiwan and X in the US, using the vendor's credits."
     },
     "decisions": {
-      "title": "Decisions model",
       "description": "Answers typed questions with probabilities, on your own key: it scores news and posts, checks the quotes in the agent's research, and judges shell commands in conversations set to Allow for me. These stay off until it is set up.",
       "providers-description": "Providers",
       "provider-states": {
@@ -2104,7 +2101,6 @@
       }
     },
     "skills": {
-      "title": "Skills",
       "description": "Playbooks the agent reads when a task calls for one. Your own go in {{skills}} and come ahead of the built-ins; those in {{shared}} are offered once you switch them on.",
       "open-folder": "Open skills folder",
       "sources": {
@@ -2137,7 +2133,6 @@
       "sandbox-unsupported": "Not available on Windows yet. Commands and strategies run with your access, so each waits for you unless the decisions model judges it harmless in Allow for me; beside a live account, a strategy runs only once you allow it yourself."
     },
     "memory": {
-      "title": "Memory",
       "description-text": "What the agent remembers about you and how you trade, read in every conversation. Deleting a conversation keeps what it saved.",
       "enabled": "Use memory",
       "enabled-description": "Off, memories stay saved but go unused.",
@@ -2497,7 +2492,6 @@
       "stop": "Stop sending"
     },
     "theme-watch": {
-      "title": "Themes",
       "description-text": "Events in the world the app watches for you, such as an outbreak, a conflict or a rule in the making. Each is searched once a day and stays quiet until news matches one of its signposts.",
       "add": "Add a theme",
       "name": "What is watched",
@@ -2553,7 +2547,6 @@
       "hide-dock-description": "The icon in the menu bar opens Solyx again."
     },
     "devices": {
-      "title": "Devices",
       "enabled": "Serve to paired browsers",
       "enabled-description": "Serves the workspace on this computer's own address to browsers you pair. They can read and propose, and submit orders only with a passkey. They can't change settings.",
       "listen-failed": "Couldn't start serving",

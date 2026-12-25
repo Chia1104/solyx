@@ -133,7 +133,7 @@ export function AgentSkills() {
 
   return (
     <Section
-      title={t("settings.skills.title")}
+      title={t("settings.sections.skills")}
       description={t("settings.skills.description", {
         skills: data.paths.skills,
         shared: data.paths.shared,
