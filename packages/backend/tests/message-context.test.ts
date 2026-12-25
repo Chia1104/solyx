@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vite-plus/test";
 
-import { AppPlace } from "@solyx/agent/prompt";
 import { ScreenKind } from "@solyx/api/agent";
+import type { AgentScreen } from "@solyx/api/agent";
 import { ChartIndicator } from "@solyx/api/chart-indicator";
 import { OverviewTab } from "@solyx/api/overview-tab";
 import { SettingsSection } from "@solyx/api/settings-section";
@@ -96,48 +96,48 @@ test("a skill the user may not ask for is not named, and failing sources leave o
 // 10:00 in Taipei on 2026-10-26.
 const NOW = new Date("2026-10-26T02:00:00Z");
 
-test("the screen reaches the context as a listing with its chart, or as the page it shows", () => {
+test("the screen reaches the context in words: a listing's chart, or a page of the app", () => {
+  const viewing = (screen: AgentScreen | null) =>
+    screenContext(screen, NOW).viewing;
+
+  const chart = {
+    kind: ScreenKind.Listing,
+    symbol: listing(Market.TW, "2317"),
+    name: "鴻海",
+  };
+
   expect(
-    screenContext(
-      {
-        kind: ScreenKind.Listing,
-        symbol: listing(Market.TW, "2317"),
-        name: "鴻海",
-        interval: Interval.FiveMinutes,
-        indicators: [ChartIndicator.MovingAverage, ChartIndicator.ForeignFlow],
-      },
-      NOW
-    )
-  ).toEqual({
-    focus: { symbol: listing(Market.TW, "2317"), name: "鴻海" },
-    chart: {
+    viewing({
+      ...chart,
       interval: Interval.FiveMinutes,
-      indicators: ["short MAs", "foreign net buying"],
-    },
-  });
+      indicators: [ChartIndicator.MovingAverage, ChartIndicator.ForeignFlow],
+    })
+  ).toBe("TW 2317 (鴻海) on a 5m chart with short MAs, foreign net buying");
+  expect(viewing({ ...chart, interval: Interval.OneDay, indicators: [] })).toBe(
+    "TW 2317 (鴻海) on a 1d chart"
+  );
+  expect(viewing({ kind: ScreenKind.Overview, tab: OverviewTab.News })).toBe(
+    "the overview, the headlines"
+  );
   expect(
-    screenContext({ kind: ScreenKind.Overview, tab: OverviewTab.News }, NOW)
-  ).toEqual({ place: AppPlace.Headlines });
-  expect(
-    screenContext(
-      { kind: ScreenKind.Overview, tab: OverviewTab.News, market: Market.US },
-      NOW
-    )
-  ).toEqual({ place: AppPlace.Headlines, placeMarket: Market.US });
+    viewing({
+      kind: ScreenKind.Overview,
+      tab: OverviewTab.News,
+      market: Market.US,
+    })
+  ).toBe("the overview, the headlines, kept to US");
   // The market tab keeps to Taiwan while the address names no market.
+  expect(viewing({ kind: ScreenKind.Overview, tab: OverviewTab.Market })).toBe(
+    "the overview, the market's sectors and flows, kept to TW"
+  );
   expect(
-    screenContext({ kind: ScreenKind.Overview, tab: OverviewTab.Market }, NOW)
-  ).toEqual({ place: AppPlace.Market, placeMarket: Market.TW });
-  expect(
-    screenContext(
-      { kind: ScreenKind.Settings, section: SettingsSection.MarketData },
-      NOW
-    )
-  ).toEqual({ settings: "market data" });
-  expect(
-    screenContext({ kind: ScreenKind.Strategies, name: "close-mean" }, NOW)
-  ).toEqual({ strategies: { name: "close-mean" } });
-  expect(screenContext(null, NOW)).toEqual({});
+    viewing({ kind: ScreenKind.Settings, section: SettingsSection.MarketData })
+  ).toBe("the settings, market data");
+  expect(viewing({ kind: ScreenKind.Strategies })).toBe("the strategies page");
+  expect(viewing({ kind: ScreenKind.Strategies, name: "close-mean" })).toBe(
+    "the page of the strategy close-mean"
+  );
+  expect(viewing(null)).toBeUndefined();
 });
 
 test("the backtest the panel shows reaches the context as the call that runs it", () => {

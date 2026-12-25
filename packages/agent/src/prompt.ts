@@ -188,31 +188,15 @@ export interface ContextListing {
   name?: string;
 }
 
-/** The chart a listing is shown on: its interval and what is drawn with its bars, in the tools' words. */
-export interface ContextChart {
-  interval: Interval;
-  indicators: readonly string[];
-}
-
 export interface TurnContext {
   now: Date;
   /** The session each market is in, as the host tells it from the days the exchange trades. */
   sessions: Record<Market, Session>;
   brokerMode: BrokerMode;
-  /** The listing the user has open, if any. */
-  focus?: ContextListing;
-  /** The chart that listing is shown on. */
-  chart?: ContextChart;
-  /** The backtest the panel under that chart shows, as the call of `backtest.rules` that runs it. */
+  /** What the user has on screen, in words, if the app told of anything. */
+  viewing?: string;
+  /** The backtest the panel under the chart on screen shows, as the call of `backtest.rules` that runs it. */
   backtest?: string;
-  /** The page of the overview the user has open instead, if any. */
-  place?: AppPlace;
-  /** The market that page keeps to, where it keeps to one. */
-  placeMarket?: Market;
-  /** The settings section the user has open instead, by its name. */
-  settings?: string;
-  /** The strategies page the user has open instead, and the strategy whose page it is, where one is. */
-  strategies?: { name?: string };
   /** The listings the user named with `@`, as the app resolved them. */
   mentions?: readonly ContextListing[];
   /** The skill the user asked for by starting the message with `/name`. */
@@ -229,50 +213,11 @@ export interface TurnContext {
   changes?: readonly Change[];
 }
 
-const listingText = ({ symbol, name }: ContextListing) =>
+/** A listing as the context names it. */
+export const listingText = ({ symbol, name }: ContextListing) =>
   `${symbolLabel(symbol)}${name ? ` (${name})` : ""}`;
 
 /** What the model should know about the moment a message was written. */
-const PLACE_NAME: Record<AppPlace, string> = {
-  [AppPlace.Moves]: "today's moves",
-  [AppPlace.Headlines]: "the headlines",
-  [AppPlace.Calendar]: "the dates ahead",
-  [AppPlace.Market]: "the market's sectors and flows",
-};
-
-/** What the user has on screen, in words; `undefined` where the app told of nothing. */
-function viewingText({
-  focus,
-  chart,
-  place,
-  placeMarket,
-  settings,
-  strategies,
-}: TurnContext): string | undefined {
-  if (focus) {
-    if (!chart) return listingText(focus);
-
-    const drawn =
-      chart.indicators.length > 0 ? ` with ${chart.indicators.join(", ")}` : "";
-
-    return `${listingText(focus)} on a ${chart.interval} chart${drawn}`;
-  }
-
-  if (place) {
-    const kept = placeMarket ? `, kept to ${placeMarket}` : "";
-
-    return `the overview, ${PLACE_NAME[place]}${kept}`;
-  }
-
-  if (strategies) {
-    return strategies.name === undefined
-      ? "the strategies page"
-      : `the page of the strategy ${strategies.name}`;
-  }
-
-  return settings === undefined ? undefined : `the settings, ${settings}`;
-}
-
 export function formatContext(context: TurnContext): string {
   const at = context.now;
 
@@ -288,9 +233,7 @@ export function formatContext(context: TurnContext): string {
     lines.push(`decisions: ${context.decisionMode}`);
   }
 
-  const viewing = viewingText(context);
-
-  if (viewing !== undefined) lines.push(`viewing: ${viewing}`);
+  if (context.viewing) lines.push(`viewing: ${context.viewing}`);
 
   if (context.backtest) lines.push(`backtest panel: ${context.backtest}`);
 

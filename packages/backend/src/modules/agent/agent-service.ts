@@ -48,7 +48,7 @@ import type {
   AgentSessionSetup,
   AgentWireEvent,
 } from "@solyx/agent/wire";
-import { previewText } from "@solyx/api/agent";
+import { ScreenKind, previewText } from "@solyx/api/agent";
 import type { AgentScreen, AgentUpdate } from "@solyx/api/agent";
 import { OverviewTab, overviewLink } from "@solyx/api/overview-tab";
 import type { Locale, TimeZone } from "@solyx/api/settings";
@@ -549,7 +549,6 @@ export function createAgentService(options: AgentServiceOptions) {
     }
   ) {
     const now = new Date();
-    const shown = screenContext(screen, now);
 
     const kept = await keepAttachments(
       workspace(id),
@@ -559,7 +558,7 @@ export function createAgentService(options: AgentServiceOptions) {
     );
 
     const { mentions, skill } = await messageContext(text, {
-      focus: shown.focus ?? null,
+      focus: screen?.kind === ScreenKind.Listing ? screen : null,
       watchlist: options.watchlist.list,
       holdings: async () =>
         (await options.desk.account()).positions.map(
@@ -583,7 +582,7 @@ export function createAgentService(options: AgentServiceOptions) {
           now,
           sessions: await marketSessions(options.marketDays, now),
           brokerMode: options.desk.mode,
-          ...shown,
+          ...screenContext(screen, now),
           mentions,
           skill,
           locale,
