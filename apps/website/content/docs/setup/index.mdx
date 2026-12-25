@@ -70,7 +70,3 @@ Keys and sign-ins are encrypted by your operating system's secret store and neve
 ## Plans and limits
 
 Providers enforce the limits of your plan, so Solyx keeps one connection per key and plan and spaces its requests to match. Closed sessions are cached on your computer, so a chart does not download them twice. A plan's live subscriptions are shared: a chart's live bars take one, and the quote and order book beside it another. A book the stream has no room for is read every few seconds while the market trades. [Each plan's limits](/docs/setup/market-data).
-
-## Endpoints you choose
-
-Only you can send a model provider's requests to another endpoint, such as your own gateway, name an endpoint for the app's traces and logs, or name the bucket that receives your backups. Backups are sealed under your passphrase before they leave the computer and never hold a key.
