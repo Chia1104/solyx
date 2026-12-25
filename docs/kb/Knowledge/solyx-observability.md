@@ -1,6 +1,6 @@
 ---
 type: fact
-title: "Sentry crash reports + renderer source maps (opt-in, opened as PR #79 on 2026-10-10) and the planned Grafana OTLP traces; decisions and what is still open"
+title: "Sentry crash reports + renderer source maps (opt-in, PR #79) and OTLP traces and logs to an endpoint the user sets (PR #80), both merged 2026-10-10; decisions and what is still open"
 status: active
 author: agent:import
 confidence: medium
@@ -12,7 +12,7 @@ approved_at: 2026-11-10
 approved_by: auto-approve
 ---
 
-# Sentry crash reports + renderer source maps (opt-in, opened as PR #79 on 2026-10-10) and the planned Grafana OTLP traces; decisions and what is still open
+# Sentry crash reports + renderer source maps (opt-in, PR #79) and OTLP traces and logs to an endpoint the user sets (PR #80), both merged 2026-10-10; decisions and what is still open
 
 Decided 2026-10-10 with the user:
 

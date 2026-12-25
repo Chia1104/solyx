@@ -1,6 +1,6 @@
 ---
 type: fact
-title: "kansoku-inspired K-line trend layers — #66–#68 merged (MAs, levels, RS vs TAIEX); #70 intraday VWAP/session levels and #71 forecast anchor marker opened 2026-10-09, independent of each other"
+title: "kansoku-inspired K-line trend layers — #66–#68 (MAs, levels, RS vs TAIEX), #70 (intraday VWAP/session levels) and #71 (forecast anchor marker), all merged"
 status: active
 author: agent:import
 confidence: medium
@@ -12,7 +12,7 @@ approved_at: 2026-11-10
 approved_by: auto-approve
 ---
 
-# kansoku-inspired K-line trend layers — #66–#68 merged (MAs, levels, RS vs TAIEX); #70 intraday VWAP/session levels and #71 forecast anchor marker opened 2026-10-09, independent of each other
+# kansoku-inspired K-line trend layers — #66–#68 (MAs, levels, RS vs TAIEX), #70 (intraday VWAP/session levels) and #71 (forecast anchor marker), all merged
 
 On 2026-10-09 the user asked to bring kansoku's (`~/Documents/GitHub/kansoku`) chart annotations into solyx, and chose Taiwan conventions over Minervini's 50/150/200: MAs 5/10/20 + 60/120/240 (季/半年/年線), zones = 季線 ±2% and 半年線 ±3% (not a band between two long lines, which would be too wide), 年線 as a break marker, RS periods 20/60/120 against TAIEX `IX0001`.
 

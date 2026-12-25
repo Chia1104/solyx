@@ -1,6 +1,6 @@
 ---
 type: fact
-title: "Exchange open data in Solyx: #102–#104 merged, #106→#107→#108 stacked plus #109, #110 open 2026-10-12; TWSE's websites forbid automated downloads, so NAV comes from issuer pages via the agent"
+title: "Exchange open data in Solyx: #102–#104 and #106–#110 merged 2026-10-12; TWSE's websites forbid automated downloads, so NAV comes from SITCA's open data (#189)"
 status: active
 author: agent:import
 confidence: medium
@@ -12,7 +12,7 @@ approved_at: 2026-11-10
 approved_by: auto-approve
 ---
 
-# Exchange open data in Solyx: #102–#104 merged, #106→#107→#108 stacked plus #109, #110 open 2026-10-12; TWSE's websites forbid automated downloads, so NAV comes from issuer pages via the agent
+# Exchange open data in Solyx: #102–#104 and #106–#110 merged 2026-10-12; TWSE's websites forbid automated downloads, so NAV comes from SITCA's open data (#189)
 
 On 2026-10-12 the user asked whether `https://openapi.twse.com.tw/` could supply the ETF data the app lacks, then had it built in two rounds.
 

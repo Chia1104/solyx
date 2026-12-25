@@ -1,6 +1,6 @@
 ---
 type: fact
-title: "Agent autonomy work (2026-10-11) — #91–#95 merged (fundamentals, memory unasked in auto, save_task, change_watchlist); #98, #99 open (flaky tests); the user's decisions, what is left"
+title: "Agent autonomy work (2026-10-11) — #91–#95 merged (fundamentals, memory unasked in auto, save_task, change_watchlist); #98, #99 merged (flaky tests' causes); the user's decisions, what is left"
 status: active
 author: agent:import
 confidence: medium
@@ -12,7 +12,7 @@ approved_at: 2026-11-10
 approved_by: auto-approve
 ---
 
-# Agent autonomy work (2026-10-11) — #91–#95 merged (fundamentals, memory unasked in auto, save_task, change_watchlist); #98, #99 open (flaky tests); the user's decisions, what is left
+# Agent autonomy work (2026-10-11) — #91–#95 merged (fundamentals, memory unasked in auto, save_task, change_watchlist); #98, #99 merged (flaky tests' causes); the user's decisions, what is left
 
 On 2026-10-11 the user asked to make the Solyx agent act more on its own, with automation as the end goal. Evaluated, then built as two stacks. The user merged #91 and #92 the same day; #93 → #94 → #95 were then rebased onto `develop` and merged too, all five on `develop`:
 

@@ -1,6 +1,6 @@
 ---
 type: fact
-title: "2026-10-27 agent composer file upload — #350, #351, #353 merged (images, text, PDFs); #354 preview modal + icon-only sent files open; the oRPC multipart boundary patch"
+title: "2026-10-27 agent composer file upload — #350, #351, #353 (images, text, PDFs) and #354 (preview modal + icon-only sent files) merged; the oRPC multipart boundary patch"
 status: active
 author: agent:import
 confidence: medium
@@ -12,7 +12,7 @@ approved_at: 2026-11-10
 approved_by: auto-approve
 ---
 
-# 2026-10-27 agent composer file upload — #350, #351, #353 merged (images, text, PDFs); #354 preview modal + icon-only sent files open; the oRPC multipart boundary patch
+# 2026-10-27 agent composer file upload — #350, #351, #353 (images, text, PDFs) and #354 (preview modal + icon-only sent files) merged; the oRPC multipart boundary patch
 
 On 2026-10-27 the user approved the design for file upload in the agent composer:
 

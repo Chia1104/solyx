@@ -1,6 +1,6 @@
 ---
 type: fact
-title: "2026-10-27 webapp redesign from hairline columns to cards (table, sheet, floating), with closed side panes that peek over the page on hover (Aside-style); #344/#345 merged; divider sweep #347 open; docs shots left"
+title: "2026-10-27 webapp redesign from hairline columns to cards (table, sheet, floating), with closed side panes that peek over the page on hover (Aside-style); #344, #345 and the divider sweep #347 merged; docs shots left"
 status: active
 author: agent:import
 confidence: medium
@@ -12,7 +12,7 @@ approved_at: 2026-11-10
 approved_by: auto-approve
 ---
 
-# 2026-10-27 webapp redesign from hairline columns to cards (table, sheet, floating), with closed side panes that peek over the page on hover (Aside-style); #344/#345 merged; divider sweep #347 open; docs shots left
+# 2026-10-27 webapp redesign from hairline columns to cards (table, sheet, floating), with closed side panes that peek over the page on hover (Aside-style); #344, #345 and the divider sweep #347 merged; docs shots left
 
 On 2026-10-27 the user asked to drop the hairline-ruled layout for card blocks, and for collapsed side panes to float over the page on hover, after the Aside browser. The user picked: docked panes stay on the table, not on sheets; build steps 1 and 2 first and look before going on; open a pane both from the edge and from its toggle.
 

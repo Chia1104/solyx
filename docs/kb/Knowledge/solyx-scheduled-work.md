@@ -1,6 +1,6 @@
 ---
 type: fact
-title: "Scheduled work in Solyx: the shared main-process clock (PR #32) and the keepFresh kept-answers helper over cache.sqlite (PR #33) landed 2026-10-08; user-defined scheduled agent runs are the next planned step"
+title: "Scheduled work in Solyx: the shared main-process clock (PR #32) and the keepFresh kept-answers helper over cache.sqlite (PR #33) landed 2026-10-08; user-defined scheduled agent runs followed as PR #82"
 status: active
 author: agent:import
 confidence: medium
@@ -12,7 +12,7 @@ approved_at: 2026-11-10
 approved_by: auto-approve
 ---
 
-# Scheduled work in Solyx: the shared main-process clock (PR #32) and the keepFresh kept-answers helper over cache.sqlite (PR #33) landed 2026-10-08; user-defined scheduled agent runs are the next planned step
+# Scheduled work in Solyx: the shared main-process clock (PR #32) and the keepFresh kept-answers helper over cache.sqlite (PR #33) landed 2026-10-08; user-defined scheduled agent runs followed as PR #82
 
 Modelled on t3code's `apps/server/src/scheduling/Scheduler.ts` and `scheduledTasks/ScheduledTaskService.ts`.
 
