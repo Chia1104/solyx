@@ -1,6 +1,6 @@
 ---
 type: fact
-title: "Scheduled work in Solyx: the shared main-process clock (PR #32) and the keepFresh kept-answers helper over cache.sqlite (PR #33) landed 2026-10-08; user-defined scheduled agent runs are the next planned step"
+title: "Scheduled work in Solyx: the shared main-process clock (PR #32) and the keepFresh kept-answers helper over cache.sqlite (PR #33) landed 2026-10-08; user-defined scheduled agent runs followed as PR #82"
 status: active
 author: agent:import
 confidence: medium
@@ -12,7 +12,7 @@ approved_at: 2026-11-10
 approved_by: auto-approve
 ---
 
-# Scheduled work in Solyx: the shared main-process clock (PR #32) and the keepFresh kept-answers helper over cache.sqlite (PR #33) landed 2026-10-08; user-defined scheduled agent runs are the next planned step
+# Scheduled work in Solyx: the shared main-process clock (PR #32) and the keepFresh kept-answers helper over cache.sqlite (PR #33) landed 2026-10-08; user-defined scheduled agent runs followed as PR #82
 
 Modelled on t3code's `apps/server/src/scheduling/Scheduler.ts` and `scheduledTasks/ScheduledTaskService.ts`.
 
@@ -32,8 +32,6 @@ Modelled on t3code's `apps/server/src/scheduling/Scheduler.ts` and `scheduledTas
 - Missed fixed_time runs catch up with a wider grace than t3code's ten minutes, since a desktop app is often closed at the time.
 - No webhooks or relay (no local HTTP server), no MCP `schedule_task` tool in the first cut. Since then the backend has a local edge for paired browsers (off by default, still no webhooks or relay), and the agent has `save_task` and `run_task`.
 
-**Why:** the user wanted the shared clock first, then one way to manage this kind of work rather than ad hoc caches; scheduled agent runs come last. See [[solyx-commit-to-main]] for the PR workflow and [[solyx-calendar-sources]] for the FinMind stack.
+**Why:** the user wanted the shared clock first, then one way to manage this kind of work rather than ad hoc caches; scheduled agent runs come last. See [[solyx-calendar-sources]] for the FinMind stack.
 
 **How to apply:** when touching any of the three caches or adding periodic work, follow the push/pull rule above instead of adding timers or new maps.
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-scheduled-work.md`, type `project`).

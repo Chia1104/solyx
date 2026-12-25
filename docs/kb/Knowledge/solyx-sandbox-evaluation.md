@@ -125,5 +125,3 @@ The user said to keep srt rather than Gondolin (microVM; needs QEMU, a ~200MB im
   - The approval card shows the unsandboxed warning while its query refetches.
   - The verified srt rule: a read grant lifts a denial on that same path but keeps denials deeper inside it. So the containment check only matters for an exact match, and a test has to link to the denied path itself (a link to its parent proved nothing).
 - **3428d1a9 (Strix's third finding):** on Linux srt binds its own write path `/tmp/claude` back over a `denyRead` tmpfs, so the read denial did not hold. The fix is a credential deny, `credentials.files: [{ path, mode: "deny" }]`, which srt applies after those binds. Reproduced and verified in Docker. macOS was never affected, since Seatbelt honours the read denial.
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-sandbox-evaluation.md`, type `project`).

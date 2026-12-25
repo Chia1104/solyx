@@ -203,7 +203,7 @@ function releasedAt(text: string): Date | null {
   return Number.isNaN(at.getTime()) ? null : at;
 }
 
-/** A point's period as the app writes it, from the first day Longbridge dates it by. */
+/** A point's period as the app writes it; Longbridge dates a month or a quarter by its first day and a week by its last. */
 function periodOf(observed: string, released: Date, cycle: Cycle): string {
   const day = observed.slice(0, "YYYY-MM-DD".length);
 

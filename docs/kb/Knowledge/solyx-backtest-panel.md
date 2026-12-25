@@ -35,6 +35,4 @@ Commands: keep the single `/backtest` skill. Add no `/scan` or `/walk-forward` s
 
 Not done: the backtest eval was not rerun after #314's prompt rule (Linear CHI-26). Ask before running it, since it spends tokens. Smoke runs used faked Fugle bars and a fake Anthropic endpoint, and never a real model or real data.
 
-Related: [[solyx-rust-napi-evaluation]], [[solyx-backtest-evaluation]], [[solyx-composer-commands]], [[solyx-isolated-smoke-run]].
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-backtest-panel.md`, type `project`).
+Related: [[solyx-rust-napi-evaluation]], [[solyx-composer-commands]].
