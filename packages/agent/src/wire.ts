@@ -38,10 +38,7 @@ import type { AgentModelRef, AgentThinking } from "./providers.ts";
 export const ApprovalMode = {
   /** Each call waits for the user to allow it. */
   Ask: "ask",
-  /**
-   * A shell command the decisions model judges harmless runs, a page the conversation's own
-   * searches or news found is read, and a memory is saved; every other call still asks.
-   */
+  /** A call runs unasked where its tool's own auto check passes it; every other call asks. */
   Auto: "auto",
   /** Calls run without asking, shell commands included. */
   Bypass: "bypass",
@@ -427,7 +424,7 @@ export const saveTaskArgumentsSchema = z.object({
     .enum(ScheduleApproval)
     .default(ScheduleApproval.Auto)
     .describe(
-      "How a run nobody watches gets past a call that must ask. auto: a page its own searches found is read, a shell command judged harmless runs and a memory is saved, and the rest waits for the user. ask: every such call waits, so the run rests at the first"
+      "How a run nobody watches gets past a call that must ask. auto: a page its own searches found is read, a shell command or a strategy's code judged harmless runs, a new note is saved, and the rest waits for the user. ask: every such call waits, so the run rests at the first"
     ),
   maxTurns: scheduledTaskDraftSchema.shape.maxTurns
     .default(DEFAULT_SCHEDULE_TURNS)

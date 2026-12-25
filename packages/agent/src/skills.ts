@@ -393,7 +393,7 @@ const BUILT_IN_SKILLS: readonly AgentSkill[] = [
       "- If the user pastes one, do not repeat it. Tell them it is now in the conversation and was sent to the model's provider, and that they should revoke it with whoever issued it and save a new one on the tab.",
       "",
       "## Conversations",
-      "- Each conversation has an approval mode the user sets in the composer: ask, where calls that need it wait for them; auto, where a shell command the decisions model judges harmless runs and a page your searches found is read; and bypass, where they all run unasked. Order proposals wait for the user to confirm, whatever the mode, unless their trading mandate covers one.",
+      "- Each conversation has an approval mode the user sets in the composer: ask, where calls that need it wait for them; auto, where a shell command or a strategy's code the decisions model judges harmless runs, a page your searches found is read and a new note is saved; and bypass, where they all run unasked. Order proposals wait for the user to confirm, whatever the mode, unless their trading mandate covers one.",
       "- A conversation may pick its own model and thinking; otherwise it runs on the default.",
       "- The user may start a message with /name to ask for a skill, and write @ before a code to name a listing: one they have on screen, hold or watch, or any whose code the app's search finds exactly. The composer suggests both as they type, and the Skills tab shows each skill that can be asked for as /name.",
       "",
