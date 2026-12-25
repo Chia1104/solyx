@@ -22,7 +22,7 @@ import type {
   StrategyRuntime,
 } from "@solyx/core/strategy";
 
-import { ToolTier } from "./approval.ts";
+import { ToolTier, unlikely } from "./approval.ts";
 import type { AutoCheck, AutoChecks } from "./approval.ts";
 import {
   AgentToolName,
@@ -52,9 +52,6 @@ export interface WorkedLines {
   lines: StrategyLines[];
   lookAhead: LookAheadAt | null;
 }
-
-/** How likely a strategy's code does each thing that makes it unsafe to allow unasked, each from 0 to 1. */
-export type CodeRisks = Readonly<Record<string, number>>;
 
 /** What a strategy's code is, as the decisions model judges it. */
 export type StrategyCode = Pick<StrategyView, "name" | "run" | "files">;
@@ -88,11 +85,14 @@ export interface StrategiesPort {
     version: string,
     by: StrategyApprover
   ): Promise<StrategyApproval>;
-  /** What the decisions model makes of a strategy's code; `undefined` while the user has set up no model. */
+  /**
+   * How likely the decisions model finds a strategy's code to do each thing that makes it unsafe to
+   * allow unasked, each from 0 to 1; `undefined` while the user has set up no model.
+   */
   judge(
     strategy: StrategyCode,
     signal: AbortSignal | undefined
-  ): Promise<CodeRisks | undefined>;
+  ): Promise<Readonly<Record<string, number>> | undefined>;
   /**
    * What `change` would make of the version `basedOn` of `name`'s files, `undefined` for a strategy
    * not yet written: refused where it would not read as a strategy, or the files left that version.
@@ -399,9 +399,7 @@ export function createStrategyTools(strategies: StrategiesPort) {
 
     if (current !== null && versions[name] !== current) return false;
 
-    const risks = Object.values((await strategies.judge(draft, signal)) ?? {});
-
-    return risks.length > 0 && risks.every((risk) => risk < AUTO_THRESHOLD);
+    return unlikely(await strategies.judge(draft, signal), AUTO_THRESHOLD);
   };
 
   /** In a conversation set to auto, a version is allowed unasked only when every risk is unlikely. */
@@ -417,11 +415,7 @@ export function createStrategyTools(strategies: StrategiesPort) {
 
     if (strategy.version !== parsed.data.version) return false;
 
-    const risks = Object.values(
-      (await strategies.judge(strategy, signal)) ?? {}
-    );
-
-    return risks.length > 0 && risks.every((risk) => risk < AUTO_THRESHOLD);
+    return unlikely(await strategies.judge(strategy, signal), AUTO_THRESHOLD);
   };
 
   return {
