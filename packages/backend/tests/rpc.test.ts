@@ -80,7 +80,14 @@ function paperDesk() {
       allowedSessions: Object.values(Session),
     },
     tradingDays: async () => weekdays,
+    priceLimits: async () => null,
+    lastPrice: async () => null,
+    locked: () => false,
+    mandate: () => null,
+    lockOrders: noop,
+    maxDailyLoss: () => ({}),
     restored: false,
+    basis: () => ({ report: null, forecast: null }),
     onChange: noop,
   });
 }

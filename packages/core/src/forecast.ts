@@ -1,4 +1,4 @@
-import { countBy, meanBy, range, sortBy, sumBy } from "es-toolkit";
+import { countBy, mean, meanBy, range, sortBy, sumBy } from "es-toolkit";
 import * as z from "zod";
 
 import { sentences } from "@solyx/utils/search";
@@ -351,11 +351,9 @@ export function forecastLean(
   rates: readonly number[]
 ): number {
   return sumBy(
-    scenarios.map(({ probability, ...band }, index) => ({
-      added: probability / 100 - rates[index],
-      side: bandSide(band, price),
-    })),
-    ({ added, side }) => added * side
+    scenarios,
+    ({ probability, ...band }, index) =>
+      (probability / 100 - rates[index]) * bandSide(band, price)
   );
 }
 
@@ -669,9 +667,8 @@ export function moveQuantile(moves: readonly number[], share: number): number {
 /** The squared error of `probabilities`, as shares, against the scenario that came true. */
 const brierOf = (probabilities: readonly number[], scenario: number) =>
   sumBy(
-    probabilities.map((probability, index) => ({ probability, index })),
-    ({ probability, index }) =>
-      (probability - (index === scenario ? 1 : 0)) ** 2
+    probabilities,
+    (probability, index) => (probability - (index === scenario ? 1 : 0)) ** 2
   );
 
 /**
@@ -873,7 +870,7 @@ export function forecastRecord(forecasts: readonly Forecast[]): ForecastRecord {
       [PlanResult.HitStop]: results[PlanResult.HitStop] ?? 0,
       [PlanResult.Expired]: results[PlanResult.Expired] ?? 0,
     },
-    meanR: returns.length === 0 ? null : meanBy(returns, (r) => r),
+    meanR: returns.length === 0 ? null : mean(returns),
     calibration: range(0, 100, CALIBRATION_STEP).map((from) => {
       const scenarios = stated.filter((each) => each.bucket === from);
 

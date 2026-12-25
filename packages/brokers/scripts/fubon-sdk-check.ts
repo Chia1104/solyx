@@ -142,7 +142,7 @@ try {
   await check(
     "places a buy, lists it under its tag and cancels it",
     async () => {
-      const { down } = session.priceLimits(account, SYMBOL);
+      const down = session.lowerLimit(account, SYMBOL);
       const tag = orderTag(`fubon-sdk-check-${Date.now()}`);
       const { orderId } = await broker.placeOrder(buy(down), tag);
 
@@ -157,7 +157,7 @@ try {
   );
 
   await check("refuses a buy below the day's limit", async () => {
-    const { down } = session.priceLimits(account, SYMBOL);
+    const down = session.lowerLimit(account, SYMBOL);
 
     await assert.rejects(
       broker.placeOrder(

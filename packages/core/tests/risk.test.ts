@@ -32,6 +32,7 @@ const open: RiskContext = {
     cash: { TWD: 2_000_000, USD: 10_000 },
     positions: [{ instrument: tsmc, quantity: 1000, avgPrice: 900 }],
   },
+  locked: false,
 };
 
 const apple: SymbolRef = {
@@ -423,6 +424,7 @@ describe("an exit", () => {
   const context = {
     markets: [Market.TW],
     account: holding,
+    locked: false,
     watches: true,
     price: 1000,
     today: "2026-10-19",

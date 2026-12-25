@@ -97,7 +97,7 @@ function earlyClose(market: Market, date: string, trades: TradingDays) {
  */
 export function getSession(
   market: Market,
-  at: Date = new Date(),
+  at: Date,
   trades: TradingDays = weekdays
 ): Session {
   const date = exchangeDate(market, at);
@@ -150,8 +150,8 @@ export function nextTradingDay(
 /** The exchange-local day of the regular session under way at `at`, or else of the next one to open. */
 export function sessionDayAt(
   market: Market,
-  at: Date = new Date(),
-  trades: TradingDays = weekdays
+  at: Date,
+  trades: TradingDays
 ): string {
   const today = exchangeDate(market, at);
 

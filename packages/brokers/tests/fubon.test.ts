@@ -339,15 +339,11 @@ test("the SDK's version reads from its manifest, in the folder chosen or its pac
   expect(fubonSdkVersion(directory)).toBeNull();
 });
 
-test("a symbol's price limits read as Fubon quotes them, and one it quotes none for fails", () => {
+test("a symbol's lower limit reads as Fubon quotes it, and one it quotes none for fails", () => {
   const session = openFubonSession(options("good-key"));
 
-  expect(session.priceLimits(ACCOUNT, "2881")).toEqual({
-    reference: 46,
-    up: 50.6,
-    down: 41.4,
-  });
-  expect(() => session.priceLimits(ACCOUNT, "0000")).toThrow(
+  expect(session.lowerLimit(ACCOUNT, "2881")).toBe(41.4);
+  expect(() => session.lowerLimit(ACCOUNT, "0000")).toThrow(
     /Fubon quote query answered in a shape Solyx does not read/
   );
 });

@@ -89,7 +89,7 @@ export function currencyOf(market: Market): Currency {
 /** The exchange's wall clock at `at`. */
 export function exchangeClock(
   market: Market,
-  at: Date = new Date()
+  at: Date
 ): Temporal.ZonedDateTime {
   return Temporal.Instant.fromEpochMilliseconds(
     at.getTime()
@@ -102,7 +102,7 @@ export function exchangeDate(market: Market, at: Date = new Date()): string {
 }
 
 /** `YYYY-MM-DD HH:mm` on the exchange's clock. */
-export function exchangeTime(market: Market, at: Date = new Date()): string {
+export function exchangeTime(market: Market, at: Date): string {
   return wallTime(MARKET_TIME_ZONE[market], at);
 }
 

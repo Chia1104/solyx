@@ -112,7 +112,7 @@ export type StrategyParams = Record<string, number>;
  */
 export function strategyParams(
   manifest: StrategyManifest,
-  given: Readonly<StrategyParams> = {}
+  given: Readonly<StrategyParams>
 ): StrategyParams {
   const params = new Map(Object.entries(manifest.params));
 
@@ -366,12 +366,7 @@ export interface LookAheadAt {
 const SAME_VALUE = 1e-9;
 
 const sameValue = (left: number | null, right: number | null) => {
-  if (left === null || right === null || !Number.isFinite(left + right)) {
-    return (
-      (left === null || !Number.isFinite(left)) ===
-      (right === null || !Number.isFinite(right))
-    );
-  }
+  if (left === null || right === null) return left === right;
 
   return (
     Math.abs(left - right) <=

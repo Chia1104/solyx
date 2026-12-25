@@ -1623,7 +1623,6 @@
     "violations": {
       "expired": "授權已過期",
       "other-broker": "授權屬於另一個帳戶",
-      "not-agent": "這是你自己的提案",
       "listing": "標的不在授權內",
       "side": "買賣方向不在授權內",
       "market-order": "市價單不在授權內",

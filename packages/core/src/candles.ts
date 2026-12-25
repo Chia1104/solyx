@@ -39,11 +39,7 @@ const LOOKBACK_DAYS: Record<Interval, number> = {
 };
 
 /** The exchange-local dates, `YYYY-MM-DD`, of the history charts and the agent read for `interval`. */
-export function lookbackRange(
-  market: Market,
-  interval: Interval,
-  at: Date = new Date()
-) {
+export function lookbackRange(market: Market, interval: Interval, at: Date) {
   const to = exchangeDate(market, at);
 
   return { from: shiftDate(to, -LOOKBACK_DAYS[interval]), to };
@@ -89,11 +85,7 @@ export const historyYears = (interval: Interval) =>
   isIntraday(interval) ? INTRADAY_HISTORY_YEARS : HISTORY_YEARS;
 
 /** The exchange-local day `years` before the one `at` falls on, `YYYY-MM-DD`. */
-export const yearsBefore = (
-  market: Market,
-  years: number,
-  at: Date = new Date()
-) =>
+export const yearsBefore = (market: Market, years: number, at: Date) =>
   Temporal.PlainDate.from(exchangeDate(market, at))
     .subtract({ years })
     .toString();
