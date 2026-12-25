@@ -38,5 +38,3 @@ Third round, pushed to #382 as 7308509c:
 Unseen or left open: real Windows (only simulated; at the default 380px agent width HeroUI's tab scroller takes over; Linear CHI-28), drag regions not tested by hand, and the docs' app screenshots, which need retaking (ask before an R2 upload; Linear CHI-20).
 
 Related: [[solyx-card-redesign]], [[solyx-isolated-smoke-run]], [[solyx-website-docs-guides]]
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-layout-hairline-headers.md`, type `project`).

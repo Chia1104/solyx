@@ -34,5 +34,3 @@ Spike on the local branch `spike/composer-autocomplete` (WIP commit e7ba493, not
 - The spike always sets `spellCheck=false` on the textarea, and name matching was untested (the throwaway identity has no market data).
 
 Related: [[solyx-agent-setup-tools]], [[solyx-isolated-smoke-run]]
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-composer-commands.md`, type `project`).

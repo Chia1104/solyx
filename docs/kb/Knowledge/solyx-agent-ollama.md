@@ -25,5 +25,3 @@ Facts behind it:
 Built as PR #203 (`feat/agent-ollama` → develop, merged): `packages/agent/src/ollama.ts` (pi-ai `createProvider`, dynamic `fetchModels`), catalog `restore`/`refresh(providers)`/`servedByUser`/`listingFailure`, `fileModelsStore` → `userData/agent-models.json`, asked only once switched on. Smoke run against a fake `/api/chat` showed a full tool round trip. Not yet run against a real model (would need pulling one, e.g. `llama3.2:3b`; ask first) (Linear CHI-27).
 
 Related: [[solyx-local-embedding-model]], [[solyx-broad-provider-support]].
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-agent-ollama.md`, type `project`).

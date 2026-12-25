@@ -52,5 +52,3 @@ Related: [[solyx-website-void]], [[solyx-website-redesign]], [[solyx-legal-pages
     - MCP: the stand-in stdio server was at `/Users/Shared/research-notes-mcp/server.mjs` (deleted).
     - Device: paired through `abp` with `authenticator.mjs`.
     - Non-secret settings: written to `config.json`, keys taken from `config.schema.json`.
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-website-docs-guides.md`, type `project`).

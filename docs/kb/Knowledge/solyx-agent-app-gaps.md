@@ -29,5 +29,3 @@ On 2026-10-13 I compared what the app serves its windows (`apps/desktop/src/shar
 **Unverified against Fugle:** whether `get_candles` serves a sector index such as `IX0028`, which `get_sectors`' description promises; how far back its history answers and what a ten-year read costs. Since then the sector rotation (#262–#274, #316) reads those indices' daily history on real data (`IX0028` is in `packages/core/src/sectors.ts`); the cost of a ten-year read is still unmeasured.
 
 **How to apply:** start from this list rather than auditing again, and check each item against the code first, since some may have been built since. Related: [[solyx-agent-autonomy]], [[solyx-isolated-smoke-run]].
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-agent-app-gaps.md`, type `project`).

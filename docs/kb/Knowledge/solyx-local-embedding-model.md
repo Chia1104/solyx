@@ -23,5 +23,3 @@ Left out: a cancel button; pulling for non-Ollama servers (LM Studio gets a fail
 Follow-up the same day on branch `feat/embeddings-endpoint` (stacked on #200, merged as #201): the settings edit Ollama's endpoint and take an optional bearer key (secret `ollama-embeddings-api-key`, named apart from agent providers' `<id>-api-key`). The user decided: their own text (reports, memories, searches) may go to a host they run, with copy that names the host whenever the endpoint is not loopback; and the key is wanted for hosts behind a token-checking proxy. The provider label became plain "Ollama". The pull now goes beside `/v1` so a proxy's path prefix holds.
 
 Related: [[solyx-embedding-evaluation]].
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-local-embedding-model.md`, type `project`).

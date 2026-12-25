@@ -29,5 +29,3 @@ PR #348 (`feat/agent-work-steps`):
 Testing: the /tmp/solyx-docs2 kit's patch.mjs now accepts `scene.json` `{ "turns": [...] }`, where the reply to the request holding n tool results is `turns[n]`. A turn can carry `text`, `tool {name, input, draftMs}`, `textWait` and `firstWait`, so slow drafting can be watched. After `ab reload`, `ab eval` can read a stale page while screenshots stay right; verify from screenshots.
 
 Related: [[solyx-card-redesign]], [[solyx-isolated-smoke-run]]
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-agent-work-steps.md`, type `project`).

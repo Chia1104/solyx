@@ -25,5 +25,3 @@ On 2026-10-09 the user asked to bring kansoku's (`~/Documents/GitHub/kansoku`) c
 
 **Why:** the user wants SEPA-style trend reading on their own Taiwan data.
 **How to apply:** the original plan is fully merged; US pre/post-market shading waited for a US data source, which exists since #357 (Longbridge), and is still not built. A Lightweight Charts marker's `shape` must be written `["shape"]` because the vendored anti-slop lint bans the identifier. Related: [[solyx-research-forecast-design]].
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-trend-layers.md`, type `project`).

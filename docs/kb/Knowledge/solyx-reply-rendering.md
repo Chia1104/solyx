@@ -31,5 +31,3 @@ Still open:
 
 **Why:** the user wants richer output without weakening the renderer's no-network, no-eval boundary, and numbers a reader can trust.
 **How to apply:** new chart forms for replies go into the kit and the `canvas` playbook together (a desktop test fails when they part); figures over data the app keeps go into the panel as components. Verify in the app with [[solyx-isolated-smoke-run]].
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-reply-rendering.md`, type `project`).

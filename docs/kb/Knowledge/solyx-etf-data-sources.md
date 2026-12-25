@@ -42,5 +42,3 @@ Round two, all merged into `develop` by 2026-10-12 ("當初評估還沒做的先
 - Seen 2026-10-12: `www.stat.gov.tw` fails from Node and curl, so the macro calendar read nothing; cause and fix are in [[solyx-calendar-sources]].
 
 Related: [[solyx-agent-autonomy]], [[solyx-calendar-sources]], [[solyx-investor-flows]], [[solyx-test-run-quirks]], [[solyx-isolated-smoke-run]]
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-etf-data-sources.md`, type `project`).

@@ -51,5 +51,3 @@ Gotchas:
 - In the smoke run, the first "Create proposal" click right after filling the number fields was swallowed, and a second click worked.
 
 Related: [[solyx-isolated-smoke-run]], [[solyx-commit-to-main]].
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-orpc-migration.md`, type `project`).

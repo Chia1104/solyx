@@ -35,5 +35,3 @@ Modelled on t3code's `apps/server/src/scheduling/Scheduler.ts` and `scheduledTas
 **Why:** the user wanted the shared clock first, then one way to manage this kind of work rather than ad hoc caches; scheduled agent runs come last. See [[solyx-commit-to-main]] for the PR workflow and [[solyx-calendar-sources]] for the FinMind stack.
 
 **How to apply:** when touching any of the three caches or adding periodic work, follow the push/pull rule above instead of adding timers or new maps.
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-scheduled-work.md`, type `project`).

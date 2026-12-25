@@ -29,5 +29,3 @@ Deferred: cost display and conversation totals (Linear CHI-34; the user asked on
 
 **Why:** the user wants context use and prompt-cache records visible in the agent UI, and a way to compact by hand.
 **How to apply:** build cost or totals on `UsageDoc`. pi-durable's own `estimateContext` is not exported, so don't reach for it. See [[solyx-isolated-smoke-run]] for the stub-endpoint check, which can answer pi's summarization request separately.
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-context-usage.md`, type `project`).

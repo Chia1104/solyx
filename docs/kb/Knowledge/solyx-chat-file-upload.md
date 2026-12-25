@@ -56,5 +56,3 @@ Background facts:
 - oRPC carrying a `Blob` over the window's three MessagePort hops was not yet verified when the design was approved; the built-app check above showed it works once the multipart patch is in.
 
 Related: [[solyx-composer-attachments]], [[solyx-agent-work-steps]]
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-chat-file-upload.md`, type `project`).

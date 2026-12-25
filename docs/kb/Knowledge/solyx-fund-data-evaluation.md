@@ -32,5 +32,3 @@ On 2026-10-17 the user asked whether Solyx had data on Taiwan ETFs and mutual fu
 - Writing `\uFEFF` through the Write tool put a literal BOM in the source. Fix such files with a python replace.
 
 Related: [[solyx-etf-data-sources]], [[solyx-commit-to-main]], [[solyx-stacked-pr-merges]]
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-fund-data-evaluation.md`, type `project`).

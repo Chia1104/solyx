@@ -33,5 +33,3 @@ Built on 2026-10-10 as a stack: #88 `feat/desktop-tray` (slice 1) and #89 `feat/
 **Why:** these choices came from the user and the plan spans several sessions.
 
 **How to apply:** continue from the next unbuilt slice; follow [[solyx-commit-to-main]] and [[solyx-stacked-pr-merges]] when committing. #88 and #89 are both merged. Unverified: a conversation waiting for approval, a running task and update rows in a real run (only tests); macOS notifications and login items under the ad-hoc signature (Electron 44 says notifications need a code-signed app), close-to-tray on Windows, and tray presence on Linux desktops without an indicator host. See [[solyx-isolated-smoke-run]] for how the tray was checked.
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-menu-bar.md`, type `project`).

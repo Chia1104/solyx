@@ -45,5 +45,3 @@ Docs: PR #325 (`docs/website-rolling`) was stacked on #323, merged since.
 Not seen: real Fugle bars, since the shots and the smoke run used the docs kit's faked ones.
 
 Related: [[solyx-backtest-panel]], [[solyx-rust-napi-evaluation]], [[solyx-backtest-evaluation]], [[solyx-stacked-pr-merges]].
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-rolling-backtests.md`, type `project`).

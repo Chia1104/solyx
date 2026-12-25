@@ -58,5 +58,3 @@ On 2026-10-18 the user asked for landing polish plus new not-found and error pag
 - `useLocale` reads the path, which fixes English 404s under `/zh-TW`.
 
 Lesson: `clip-path` hides an element but still counts toward scroll overflow, so a translated sheen widened the mobile page. Add `overflow-hidden` to its container.
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-website-redesign.md`, type `project`).

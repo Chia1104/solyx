@@ -71,5 +71,3 @@ Later on 2026-10-23 the user asked for the remaining steps as one stack ("github
   - C: every browser is the owner.
   - Also asked: the statistics portal on plain fetch plus the operator's `NODE_EXTRA_CA_CERTS`. Passphrase from a TTY prompt or `--passphrase-file`.
 - 2026-10-23: the user merged #290–#297 into develop. #287 was conflicted with develop (crash-reports moved to `main/shell/`, the rule moved to `packages/backend/AGENTS.md`). I merged develop into its branch, with no force push, and the net diff is 3 code lines plus 1 sentence.
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-backend-split.md`, type `project`).

@@ -106,5 +106,3 @@ PR2 is the large-data path and PR3 is MCPT, scans and walk-forward. Electron's M
 **How to apply:** if Rust or native code comes up again, start from these numbers. Re-measure before building anything. Related: [[solyx-backtest-evaluation]], [[solyx-shioaji-roadmap-decisions]].
 
 By 2026-10-25 the user had merged #306, #307 and #308 into develop.
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-rust-napi-evaluation.md`, type `project`).
