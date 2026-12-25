@@ -585,8 +585,6 @@ export interface AgentSkillInfo {
   offered: boolean;
   /** The user may ask for it by starting a message with `/name`. */
   userInvocable: boolean;
-  /** Shared skills, which the user switches on one by one. */
-  switchable: boolean;
 }
 
 export interface AgentSkills {
