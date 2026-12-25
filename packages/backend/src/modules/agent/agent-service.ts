@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 
 import type { MotokoEventType } from "@chia1104/motoko-wire";
 import type { Tracer } from "@opentelemetry/api";
-import { omit, sum } from "es-toolkit";
+import { noop, omit, sum } from "es-toolkit";
 
 import { createAnalysis } from "@solyx/agent/analysis";
 import { createFlowTools } from "@solyx/agent/flows";
@@ -91,7 +91,7 @@ import {
   keepAttachments,
   keptText,
 } from "./attachments.ts";
-import { convertConversations } from "./conversion.ts";
+import { startConversion } from "./conversion.ts";
 import type { ConversionOptions } from "./conversion.ts";
 import { createImageThreads } from "./image-threads.ts";
 import type { McpServers } from "./mcp-servers.ts";
@@ -564,16 +564,14 @@ export function createAgentService(options: AgentServiceOptions) {
   });
 
   // Before anything makes a session, since an import takes only an instance that holds none.
-  const converted = convertConversations({
+  const converted = startConversion({
     ...options.oldConversations,
     workspaces: options.workspaces,
     importConversations: (conversations) =>
       runtime.importConversations(conversations),
-  })
-    .then((found) => {
-      if (found) options.onActivity();
-    })
-    .catch((error) => options.diagnostics.report(error, "agent.convert"));
+    onConverted: options.onActivity,
+    report: (error) => options.diagnostics.report(error, "agent.convert"),
+  });
 
   /** The conversations something may go on in: none before the app carried them on or once their store failed. */
   const underWay = async () =>
@@ -680,7 +678,8 @@ export function createAgentService(options: AgentServiceOptions) {
      * last are back, and has that server list them again meanwhile.
      */
     async resume() {
-      await converted;
+      // Where it failed nothing was carried over, so there is nothing to carry on.
+      await converted.catch(noop);
       await models.restoreServerModels();
       void models.listServerModels();
       await runtime.resume();
