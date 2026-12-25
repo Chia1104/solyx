@@ -299,8 +299,6 @@ export const collectionScheduleSchema = z.discriminatedUnion("kind", [
   fixedTimeSchema,
 ]);
 
-export type CollectionSchedule = z.infer<typeof collectionScheduleSchema>;
-
 /** When one of the app's own collections runs. */
 export const collectionPlanSchema = z.object({
   enabled: z.boolean(),
