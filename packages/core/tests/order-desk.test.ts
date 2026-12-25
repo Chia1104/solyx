@@ -77,23 +77,25 @@ function setup(
   store = memoryStore(),
   {
     restored = false,
-    basis,
-    priceLimits,
-    locked,
-    maxDailyLoss,
-    lastPrice,
-    mandate,
+    basis = () => ({ report: null, forecast: null }),
+    priceLimits = async () => null,
+    locked = () => false,
+    maxDailyLoss = () => ({}),
+    lastPrice = async () => null,
+    mandate = () => null,
     exits,
     brokerId = "fake",
-  }: Pick<
-    OrderDeskOptions,
-    | "restored"
-    | "basis"
-    | "priceLimits"
-    | "locked"
-    | "maxDailyLoss"
-    | "lastPrice"
-    | "mandate"
+  }: Partial<
+    Pick<
+      OrderDeskOptions,
+      | "restored"
+      | "basis"
+      | "priceLimits"
+      | "locked"
+      | "maxDailyLoss"
+      | "lastPrice"
+      | "mandate"
+    >
   > & { brokerId?: string; exits?: BrokerExits } = {}
 ) {
   const clock = { now: DURING_SESSION };
@@ -231,12 +233,6 @@ test("a proposal keeps what research held of its listing as it was made, whoever
   expect(agent.basis).toEqual(held);
   expect(user.basis).toEqual(held);
   expect(store.get(agent.id)?.basis).toEqual(held);
-});
-
-test("a desk given no research keeps no basis", async () => {
-  const { desk } = setup();
-
-  expect((await proposeFromAgent(desk)).basis).toBeNull();
 });
 
 test("confirming submits exactly once", async () => {
@@ -974,7 +970,7 @@ test("a lock set while the checks wait on the quote still stops the order", asyn
   const { desk, placeOrder } = setup(undefined, {
     locked: () => locked,
     lastPrice: vi
-      .fn<NonNullable<OrderDeskOptions["lastPrice"]>>()
+      .fn<OrderDeskOptions["lastPrice"]>()
       .mockResolvedValueOnce(975)
       .mockImplementationOnce(
         () =>

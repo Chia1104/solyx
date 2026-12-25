@@ -110,7 +110,7 @@ export interface RiskContext {
   /** What the account holds, which buys spend and sells draw on. */
   account: AccountSnapshot;
   /** The user locked orders, so every one is refused until they unlock them. */
-  locked?: boolean;
+  locked: boolean;
   /**
    * What the account's sales in the order's currency gained over its market's day so far, a loss
    * below zero, against the most the user lets it lose in a day, where 0 refuses every buy; unset
@@ -434,7 +434,7 @@ export interface ExitContext {
   /** What the account holds, which the exit sells from. */
   account: AccountSnapshot;
   /** The user locked orders, so no exit is placed either. */
-  locked?: boolean;
+  locked: boolean;
   /** Whether the broker watches prices itself (`BrokerAdapter.exits`). */
   watches: boolean;
   /** The listing's last price; `null` where none could be read. */
