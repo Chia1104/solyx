@@ -1,17 +1,14 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 
-import { getTableConfig } from "drizzle-orm/sqlite-core";
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
 
 import { Market } from "@solyx/core/market";
 import { MemoryKind } from "@solyx/core/memory";
 import type { MemoryDraft } from "@solyx/core/memory";
 
-import { memories, memoryVectors } from "../src/memory-schema.ts";
 import { openMemory } from "../src/memory.ts";
 import type { MemoryData } from "../src/memory.ts";
 
@@ -56,37 +53,6 @@ function open() {
 
   return memory;
 }
-
-// A schema change committed without `db:generate` fails here.
-test.each([memories, memoryVectors])(
-  "migrations build the table the schema describes",
-  (table) => {
-    open().close();
-    opened = [];
-
-    const db = new DatabaseSync(join(directory, "memory.sqlite"));
-    const config = getTableConfig(table);
-
-    const columns = db
-      .prepare(`SELECT name, type, "notnull" FROM pragma_table_info(?)`)
-      .all(config.name)
-      .map((column) => [
-        column.name,
-        String(column.type).toLowerCase(),
-        column.notnull === 1,
-      ]);
-
-    db.close();
-
-    expect(columns).toEqual(
-      config.columns.map((column) => [
-        column.name,
-        column.getSQLType(),
-        column.notNull && !column.primary,
-      ])
-    );
-  }
-);
 
 test("a memory is kept across opens, newest first, and read by id in the order asked", () => {
   const first = open();

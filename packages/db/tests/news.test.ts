@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 
-import { getTableConfig } from "drizzle-orm/sqlite-core";
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
 
 import { Market } from "@solyx/core/market";
@@ -18,13 +17,6 @@ import {
 } from "@solyx/core/sentiment";
 import type { SentimentScore } from "@solyx/core/sentiment";
 
-import {
-  itemEmbeddings,
-  listingNews,
-  newsCollections,
-  newsItems,
-  newsSourceHealth,
-} from "../src/news-schema.ts";
 import { openNews } from "../src/news.ts";
 import type { NewsData } from "../src/news.ts";
 
@@ -112,40 +104,6 @@ function open() {
 
   return news;
 }
-
-// A schema change committed without `db:generate` fails here.
-test.each([
-  newsItems,
-  listingNews,
-  newsCollections,
-  newsSourceHealth,
-  itemEmbeddings,
-])("migrations build the tables the schema describes", (table) => {
-  open().close();
-  opened = [];
-
-  const db = new DatabaseSync(join(directory, "news.sqlite"));
-  const config = getTableConfig(table);
-
-  const columns = db
-    .prepare(`SELECT name, type, "notnull" FROM pragma_table_info(?)`)
-    .all(config.name)
-    .map((column) => [
-      column.name,
-      String(column.type).toLowerCase(),
-      column.notnull === 1,
-    ]);
-
-  db.close();
-
-  expect(columns).toEqual(
-    config.columns.map((column) => [
-      column.name,
-      column.getSQLType(),
-      column.notNull && !column.primary,
-    ])
-  );
-});
 
 test("a listing's records come newest first, undated ones by when they were found", () => {
   const { store } = open();

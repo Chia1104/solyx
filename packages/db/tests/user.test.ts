@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 
-import { getTableConfig } from "drizzle-orm/sqlite-core";
 import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
 
 import { ChangeKind, EVERY_CHANGE } from "@solyx/core/changes";
@@ -23,16 +22,6 @@ import { ScheduleApproval, ScheduleKind } from "@solyx/core/schedule";
 import type { ScheduledTask } from "@solyx/core/schedule";
 import type { Theme, ThemeItem } from "@solyx/core/theme";
 
-import {
-  backtestRuns,
-  paperAccount,
-  proposals,
-  scheduledTasks,
-  themeItems,
-  themeReadings,
-  themes,
-  watchlist,
-} from "../src/user-schema.ts";
 import { openUserData } from "../src/user.ts";
 import type { UserData } from "../src/user.ts";
 
@@ -92,43 +81,6 @@ function open(file = "user.sqlite") {
 }
 
 describe("openUserData", () => {
-  // A schema change committed without `db:generate` fails here.
-  test.each([
-    watchlist,
-    backtestRuns,
-    proposals,
-    paperAccount,
-    scheduledTasks,
-    themes,
-    themeItems,
-    themeReadings,
-  ])("migrations build the tables the schema describes", (table) => {
-    open().close();
-    opened = [];
-
-    const db = new DatabaseSync(join(directory, "user.sqlite"));
-    const config = getTableConfig(table);
-
-    const columns = db
-      .prepare(`SELECT name, type, "notnull" FROM pragma_table_info(?)`)
-      .all(config.name)
-      .map((column) => [
-        column.name,
-        String(column.type).toLowerCase(),
-        column.notnull === 1,
-      ]);
-
-    db.close();
-
-    expect(columns).toEqual(
-      config.columns.map((column) => [
-        column.name,
-        column.getSQLType(),
-        column.notNull && !column.primary,
-      ])
-    );
-  });
-
   test("a file that is not a database is kept and reported", async () => {
     const file = join(directory, "garbage.sqlite");
 

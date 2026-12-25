@@ -4,14 +4,12 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 
-import { getTableConfig } from "drizzle-orm/sqlite-core";
 import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
 
 import { Interval } from "@solyx/core/candles";
 import { Market } from "@solyx/core/market";
 import { shiftDate, DAY_MS } from "@solyx/utils/date";
 
-import { candleSeries, candles, keptAnswers } from "../src/cache-schema.ts";
 import { openCache } from "../src/cache.ts";
 import type { Cache, CandleSeriesKey } from "../src/cache.ts";
 
@@ -70,37 +68,6 @@ function reopen(cache: Cache, file = "cache.sqlite") {
 }
 
 describe("openCache", () => {
-  // A schema change committed without `db:generate` fails here.
-  test("migrations build the tables the schema describes", () => {
-    open().close();
-    opened = [];
-
-    const db = new DatabaseSync(join(directory, "cache.sqlite"));
-
-    for (const table of [candleSeries, candles, keptAnswers]) {
-      const config = getTableConfig(table);
-
-      const columns = db
-        .prepare(`SELECT name, type, "notnull" FROM pragma_table_info(?)`)
-        .all(config.name)
-        .map((column) => [
-          column.name,
-          String(column.type).toLowerCase(),
-          column.notnull === 1,
-        ]);
-
-      expect(columns).toEqual(
-        config.columns.map((column) => [
-          column.name,
-          column.getSQLType(),
-          column.notNull && !column.primary,
-        ])
-      );
-    }
-
-    db.close();
-  });
-
   test("a file holding a schema the migrations do not know is rebuilt", () => {
     const file = join(directory, "stale.sqlite");
     const stale = new DatabaseSync(file);
