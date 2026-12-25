@@ -18,7 +18,6 @@ On 2026-10-27 the user asked for three things in the agent chat: an outer Disclo
 
 PR #348 (`feat/agent-work-steps`):
 
-- **Wire.** `ToolCallStatus.Drafting` and a `tool:draft` event, which the runtime's `emitDrafts` sends once a streamed `toolCall` block has an id and a name. pi-durable runs the call under the same id (slot.callId = call.id), so the drafted row turns into the running one in place. Drafts still pending are dropped at the next `AssistantStart`. `RunEnd` marks a drafting call `Aborted`.
 - **Webapp.**
   - `agent-turns.ts`: `threadTurns` keeps a turn's object while its items are unchanged, and `currentStep` puts a call waiting for approval ahead of one being written or run. A call holding a card (approval, proposal or MAGI, forecast, sector map, backtests) stays outside the fold.
   - `agent-turn.tsx`: the heading's step rises in through `step-in` on an outer span and shimmers through the `shimmer` utility on an inner span. Both on one span override each other's `animation`.

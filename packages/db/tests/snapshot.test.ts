@@ -132,7 +132,9 @@ test("a file that is not a database, or another database, is refused", async () 
   expect(() => verifySnapshot(other, MIGRATIONS)).toThrow(
     "other.sqlite is not one of Solyx's databases"
   );
-  expect(() => verifyAgentSnapshot(other)).toThrow();
+  expect(() => verifyAgentSnapshot(other)).toThrow(
+    "other.sqlite does not hold conversations"
+  );
 });
 
 test("the conversations' snapshot passes until pi-durable's schema is ahead of this build's", async () => {
