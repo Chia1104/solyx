@@ -12,6 +12,7 @@
     "./is": "./src/is.ts",
     "./json": "./src/json.ts",
     "./rate-limit": "./src/rate-limit.ts",
+    "./rows": "./src/rows.ts",
     "./search": "./src/search.ts",
     "./server": "./src/server.ts",
     "./stream": "./src/stream.ts",

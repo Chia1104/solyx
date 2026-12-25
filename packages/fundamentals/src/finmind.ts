@@ -29,8 +29,7 @@ import type { TradingCalendarProvider } from "@solyx/core/session";
 import { HOUR_MS } from "@solyx/utils/date";
 import { failuresOf } from "@solyx/utils/http";
 import { createRateLimiter } from "@solyx/utils/rate-limit";
-
-import { readRows } from "./rows.ts";
+import { readRows } from "@solyx/utils/rows";
 
 const FINMIND_API_URL = "https://api.finmindtrade.com/api/v4/";
 

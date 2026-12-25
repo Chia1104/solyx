@@ -5,6 +5,7 @@ import { Market } from "@solyx/core/market";
 import { NewsChannel, TimePrecision } from "@solyx/core/news";
 import type { NewsItem, NewsQuery, NewsSource } from "@solyx/core/news";
 import type { Longbridge } from "@solyx/longbridge/client";
+import { readRows } from "@solyx/utils/rows";
 import { normalizeSpace } from "@solyx/utils/text";
 
 const contentSchema = z.object({ items: z.array(z.unknown()) });
@@ -80,19 +81,7 @@ function feed(
       what
     );
 
-    const read = items.flatMap((item) => {
-      const parsed = entrySchema.safeParse(item);
-
-      return parsed.success ? [parsed.data] : [];
-    });
-
-    if (items.length > 0 && read.length === 0) {
-      throw new Error(
-        `Longbridge: none of the ${items.length} rows of ${what} read as expected`
-      );
-    }
-
-    return read;
+    return readRows(items, entrySchema, "Longbridge", what);
   }
 
   const item = (entry: Entry): NewsItem => ({

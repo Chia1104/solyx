@@ -24,8 +24,7 @@ import { weekdays } from "@solyx/core/session";
 import type { ClosuresProvider } from "@solyx/core/session";
 import { shiftDate } from "@solyx/utils/date";
 import { failuresOf } from "@solyx/utils/http";
-
-import { readRows } from "./rows.ts";
+import { readRows } from "@solyx/utils/rows";
 
 const TWSE_API_URL = "https://openapi.twse.com.tw/v1/";
 
