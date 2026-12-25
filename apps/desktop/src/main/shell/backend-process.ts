@@ -22,10 +22,10 @@ import { hostContract } from "../../utility/host.contract.ts";
 
 import { appChannel } from "./app-channel.ts";
 import { createAppUpdater } from "./app-updater.ts";
-import { reportError } from "./crash-reports.ts";
+import { canReportCrashes, reportError } from "./crash-reports.ts";
 import { electronCipher } from "./electron-cipher.ts";
 import type { Windows } from "./main-window.ts";
-import { settingsShell } from "./settings-shell.ts";
+import { about, chooseFubonFile } from "./settings-shell.ts";
 import { createTrayIcon } from "./tray-icon.ts";
 import { forkUtility } from "./utility-process.ts";
 
@@ -39,13 +39,13 @@ const SERVICE_NAME = "Backend";
 const REASON_WAIT_MS = 1000;
 
 /** Why the backend would not start, as a dialog says it. */
-export interface Refusal {
+interface Refusal {
   title: string;
   body: string;
 }
 
 /** How the backend's process ended. */
-export interface BackendEnding {
+interface BackendEnding {
   code: number;
   /** Electron's reason, such as `abnormal-exit` or `crashed`; `null` for a clean exit. */
   reason: Electron.Details["reason"] | null;
@@ -155,10 +155,10 @@ export function startBackend(windows: Windows, configFile: string) {
         quit: hosted.tray.quit.handler(() => app.quit()),
       },
       chooseFubonFile: hosted.chooseFubonFile.handler(({ input }) =>
-        settingsShell.chooseFubonFile(input.file, input.window)
+        chooseFubonFile(input.file, input.window)
       ),
       showItemInFolder: hosted.showItemInFolder.handler(({ input }) =>
-        settingsShell.showItemInFolder(input)
+        shell.showItemInFolder(input)
       ),
       trashItem: hosted.trashItem.handler(({ input }) =>
         shell.trashItem(input)
@@ -196,16 +196,14 @@ export function startBackend(windows: Windows, configFile: string) {
 
   const start: BackendStart = {
     configFile,
-    name: app.getName(),
-    version: app.getVersion(),
     channel: appChannel(),
     locale: app.getLocale(),
     dataDir: app.getPath("userData"),
     homeDir: app.getPath("home"),
     updater: updater && { installs: updater.installs },
-    about: settingsShell.about(),
-    canReportCrashes: settingsShell.canReportCrashes,
-    hasDock: settingsShell.hasDock,
+    about: about(),
+    canReportCrashes,
+    hasDock: process.platform === "darwin",
   };
 
   post({ kind: BackendMessageKind.Start, start }, [host.port2, own.port2]);
@@ -229,5 +227,3 @@ export function startBackend(windows: Windows, configFile: string) {
     send,
   };
 }
-
-export type Backend = ReturnType<typeof startBackend>;
