@@ -439,7 +439,7 @@ test("continue carries on a run that ended in an error", async () => {
     reason: "error",
   });
 
-  await runtime.continue(id);
+  await runtime.continue(id, false);
   await ended(2);
 
   expect(view(id).items.at(-1)).toMatchObject({
