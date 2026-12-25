@@ -161,10 +161,10 @@ test("a task takes the tool rounds its call sets, 50 unless it says, and none pa
 
   await expect(
     run(AgentToolName.SaveTask, { ...BRIEF, maxTurns: 501 })
-  ).rejects.toThrow();
+  ).rejects.toThrow("maxTurns");
   await expect(
     run(AgentToolName.SaveTask, { ...BRIEF, maxTurns: 0 })
-  ).rejects.toThrow();
+  ).rejects.toThrow("maxTurns");
   expect(asked).toHaveBeenCalledOnce();
 });
 
@@ -286,7 +286,7 @@ test("a task that cannot be kept is refused before the user is asked", async () 
       everyMinutes: 60,
       changeKinds: [],
     })
-  ).rejects.toThrow();
+  ).rejects.toThrow("changeKinds");
   await expect(
     run(AgentToolName.SaveTask, {
       ...BRIEF,
