@@ -1225,12 +1225,10 @@
       "commission": "手續費率",
       "slippage": "滑價（檔）",
       "dividend-tax": "股利預扣稅率",
-      "run": "執行回測",
       "own": "我的策略",
       "own-pick": "你的策略",
       "own-hint": "你寫在策略資料夾裡的程式；依它算出的線、照它的規則交易。",
       "own-none": "還沒有策略。可以請 Agent 一起寫，或在 App 設定資料夾的 strategies 裡加一個含 STRATEGY.md 的資料夾。",
-      "own-grid": "網格要沿策略的兩個數字跑，這個策略不到兩個。",
       "own-manage": "管理你的策略"
     },
     "params": {
@@ -1560,7 +1558,6 @@
     "days": "盯價天數",
     "stop": "停損價",
     "target": "停利價",
-    "description": "價格到了停損價或停利價就賣出持股。和其他提案一樣，要你確認才會生效。",
     "errors": {
       "whole-days": "請輸入整數天",
       "days": "1 到 {{max, number}} 天",
@@ -1667,7 +1664,6 @@
       "security": "安全",
       "data": "資料"
     },
-    "general": "一般",
     "save-failed": "無法儲存設定",
     "edit": "編輯",
     "save": "儲存",
@@ -1753,7 +1749,6 @@
       "green-up": "綠漲紅跌"
     },
     "market-data": {
-      "title": "行情",
       "source-title": "台股行情來源",
       "description": "金鑰與登入資料由作業系統加密保存，儲存後不會再顯示。",
       "source-description": "台股圖表與即時 K 線的來源。",
