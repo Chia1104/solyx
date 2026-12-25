@@ -611,19 +611,16 @@ export function openFubonSession(options: FubonSessionOptions): FubonSession {
     const { stock } = sdk;
     const yesterday = Temporal.PlainDate.from(today()).subtract({ days: 1 });
 
-    const past =
-      Temporal.PlainDate.compare(from, yesterday) <= 0
-        ? historySpans(from, yesterday.toString()).flatMap(
-            ([start, end]) =>
-              query(
-                id,
-                "order history",
-                (account) =>
-                  stock.orderHistory(account, fubonDay(start), fubonDay(end)),
-                z.array(orderResultSchema).nullable()
-              ) ?? []
-          )
-        : [];
+    const past = historySpans(from, yesterday.toString()).flatMap(
+      ([start, end]) =>
+        query(
+          id,
+          "order history",
+          (account) =>
+            stock.orderHistory(account, fubonDay(start), fubonDay(end)),
+          z.array(orderResultSchema).nullable()
+        ) ?? []
+    );
 
     return [
       ...past,

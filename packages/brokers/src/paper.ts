@@ -199,11 +199,7 @@ export function createPaperBroker(options: PaperBrokerOptions): BrokerAdapter {
 
   /** Sells the exit whose legs are `legs` whole at `price`, or ends it unsold where its shares are gone. */
   function sellExit(legs: readonly PaperExitLeg[], price: number) {
-    const [first] = legs;
-
-    if (!first) return;
-
-    const { instrument, quantity, tag } = first;
+    const [{ instrument, quantity, tag }] = legs;
     const refs = legs.map(({ ref }) => ref);
 
     try {
@@ -227,9 +223,6 @@ export function createPaperBroker(options: PaperBrokerOptions): BrokerAdapter {
 
     for (const legs of Object.values(exits)) {
       const [first] = legs;
-
-      if (!first) continue;
-
       const today = exchangeDate(first.instrument.market, new Date(now()));
 
       if (first.until < today) {
@@ -258,9 +251,7 @@ export function createPaperBroker(options: PaperBrokerOptions): BrokerAdapter {
     for (const legs of watchedExits()) {
       const [first] = legs;
 
-      if (!first || symbolKey(first.instrument) !== symbolKey(instrument)) {
-        continue;
-      }
+      if (symbolKey(first.instrument) !== symbolKey(instrument)) continue;
 
       // The minute either began in holds prices from before it.
       const from = nextMinute(Math.max(first.placedAt, followedAt));
@@ -329,7 +320,7 @@ export function createPaperBroker(options: PaperBrokerOptions): BrokerAdapter {
       const [first] = legs;
 
       // A listing followed live is settled by its bars, at no request for its price.
-      if (!first || streams.has(symbolKey(first.instrument))) continue;
+      if (streams.has(symbolKey(first.instrument))) continue;
 
       // A price that cannot be read leaves the exit watched, as a broker's would be.
       const price = await options
