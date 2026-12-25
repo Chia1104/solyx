@@ -352,8 +352,6 @@ export function createMcpHub(options: McpHubOptions) {
       started: Promise.resolve(),
     };
 
-    const isCurrent = () => connections.get(name) === connection;
-
     const fail = (message: string) => {
       status.state = McpServerState.Failed;
       status.error = message;
@@ -394,7 +392,7 @@ export function createMcpHub(options: McpHubOptions) {
         });
 
         client.onClose(() => {
-          if (isCurrent() && status.state === McpServerState.Connected) {
+          if (status.state === McpServerState.Connected) {
             fail("The server closed the connection");
           }
         });
@@ -427,10 +425,7 @@ export function createMcpHub(options: McpHubOptions) {
       }
     }
 
-    // A connection replaced before it finished is closed by whoever replaced it.
-    connection.started = run().then(() => {
-      if (!isCurrent()) void connection.client?.close();
-    });
+    connection.started = run();
 
     return connection;
   }
