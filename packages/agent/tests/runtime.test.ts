@@ -310,6 +310,41 @@ test("in a conversation set to auto, a call runs unasked once its tool's check s
   await runtime.close();
 });
 
+test("in a conversation set to auto, a call whose check fails asks the user, and the host hears why", async () => {
+  const down = new Error("The decisions provider is down");
+  const onReport = vi.fn();
+
+  const { runtime, faux, ended, asked, remove } = guarded({
+    auto: async () => {
+      throw down;
+    },
+    onReport,
+  });
+
+  const { id } = await runtime.create({
+    model: null,
+    thinking: null,
+    approvalMode: ApprovalMode.Auto,
+  });
+
+  faux.setResponses(callThen("remove"));
+  await runtime.send(id, { text: "Remove it", context: "" });
+
+  const call = await asked(id);
+
+  expect(remove.execute).not.toHaveBeenCalled();
+  expect(onReport).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ kind: "auto_approve_failed", error: down })
+  );
+
+  await runtime.approve(id, call, true);
+  await ended();
+
+  expect(remove.execute).toHaveBeenCalledOnce();
+
+  await runtime.close();
+});
+
 test("in a conversation set to auto, a message that asks every call asks whatever the check says", async () => {
   const harmless = vi.fn(async () => true);
 
@@ -439,7 +474,7 @@ test("continue carries on a run that ended in an error", async () => {
     reason: "error",
   });
 
-  await runtime.continue(id);
+  await runtime.continue(id, false);
   await ended(2);
 
   expect(view(id).items.at(-1)).toMatchObject({

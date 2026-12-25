@@ -69,7 +69,7 @@ export interface AgentRuntimeOptions {
   /** Which guarded calls run unasked in a conversation set to auto, by their tools' names. */
   autoChecks?: AutoChecks;
   /**
-   * The host's pi-durable extensions, built again as the agent opens and on `refreshTools`, so runs
+   * The host's pi-durable extensions, built as the agent opens and again before each run, so runs
    * see the servers, policies and switches of the moment. Each says the `ToolTier` of its tools.
    */
   extensions(): Promise<readonly AppExtension[]>;
@@ -491,13 +491,7 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
       schedule: SessionSchedule | null = null,
       maxTurns?: number
     ): Promise<AgentSession> {
-      const kept: SessionMetadata = {
-        approvalMode: setup.approvalMode,
-        model: setup.model,
-        thinking: setup.thinking,
-        schedule,
-        named: false,
-      };
+      const kept: SessionMetadata = { ...setup, schedule, named: false };
 
       const rule = ruleOf(setup.approvalMode);
 
@@ -537,9 +531,7 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
         exportedAt: Date.now(),
         sessions: conversations.map((conversation) => {
           const kept: SessionMetadata = {
-            approvalMode: conversation.setup.approvalMode,
-            model: conversation.setup.model,
-            thinking: conversation.setup.thinking,
+            ...conversation.setup,
             schedule: conversation.schedule,
             named: conversation.title !== undefined,
           };
@@ -575,11 +567,8 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     },
 
     /** Sets what the conversation runs on from its next run: a model of its own, or the default. */
-    async setModel(sessionId: string, pick: AgentModelPick) {
-      await changeMetadata(sessionId, {
-        model: pick.model,
-        thinking: pick.thinking,
-      });
+    async setModel(sessionId: string, { model, thinking }: AgentModelPick) {
+      await changeMetadata(sessionId, { model, thinking });
     },
 
     /** Sets how the conversation's calls that must ask get past the gate, from its next call on. */
@@ -661,7 +650,7 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
      * model is not set up. A conversation whose last reply answered has nothing to carry on from,
      * so its run ends at once, saying so.
      */
-    async continue(sessionId: string, asksEveryCall = false): Promise<void> {
+    async continue(sessionId: string, asksEveryCall: boolean): Promise<void> {
       const { change } = await nextRun(sessionId);
 
       try {
@@ -726,5 +715,3 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     },
   };
 }
-
-export type AgentRuntime = ReturnType<typeof createAgentRuntime>;

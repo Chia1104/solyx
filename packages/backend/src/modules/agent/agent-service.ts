@@ -116,7 +116,7 @@ interface AgentServiceOptions extends AgentModelsOptions {
   conversations: AgentStore;
   /** The conversations the app kept before it ran on Motoko, which become sessions as it opens. */
   oldConversations: Pick<ConversionOptions, "file" | "progress" | "schedules">;
-  diagnostics: Pick<Diagnostics, "report">;
+  diagnostics: Diagnostics;
   /** The market data, with what the overview reads of a listing or a market. */
   marketData: MarketData &
     Pick<MarketDataModule, "quote" | "sectors" | "candlesSince">;
@@ -529,7 +529,10 @@ export function createAgentService(options: AgentServiceOptions) {
         const { kind } = instanceReport;
         const error = "error" in instanceReport ? instanceReport.error : kind;
 
-        options.diagnostics.report(error, "agent.runtime", { report: kind });
+        // The user is asked instead, and a decisions provider that is down is not the app's fault.
+        const outcome = kind === "auto_approve_failed" ? "recovered" : "report";
+
+        options.diagnostics[outcome](error, "agent.runtime", { report: kind });
 
         return;
       }

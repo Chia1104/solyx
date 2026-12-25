@@ -283,24 +283,6 @@ export interface SignInOptions {
   onCode: (code: SignInCode) => void;
 }
 
-/** A provider the user can switch on, by pi-ai's id and name for it. */
-export interface AgentProviderInfo {
-  id: AgentProvider;
-  name: string;
-}
-
-/** A model the user can pick. */
-export interface AgentModelOption {
-  provider: AgentProvider;
-  id: string;
-  name: string;
-  reasoning: boolean;
-  /** Tokens a request may hold, prompt and answer together. */
-  contextWindow: number;
-  /** Whether it reads the images a message carries. */
-  images: boolean;
-}
-
 /**
  * The providers' model catalogs and their sign-ins. A request on an API key carries it explicitly;
  * one on a subscription resolves and refreshes its sign-in through `credentials`. OpenAI signs in
@@ -432,8 +414,7 @@ export function createModelCatalog({
     models,
 
     /** The providers the user can switch on, by name. */
-    providers: (): AgentProviderInfo[] =>
-      offered.map(({ id, name }) => ({ id, name })),
+    providers: () => offered.map(({ id, name }) => ({ id, name })),
 
     offers: (provider: AgentProvider) => ids.has(provider),
 
@@ -489,7 +470,7 @@ export function createModelCatalog({
     },
 
     /** The provider's chat models the user may run, in its catalog's order. */
-    async options(provider: AgentProvider): Promise<AgentModelOption[]> {
+    async options(provider: AgentProvider) {
       const listed = await available(provider);
 
       return listed.map(({ id, name, reasoning, contextWindow, input }) => ({
@@ -586,5 +567,3 @@ export function createModelCatalog({
     signOut: (provider: AgentProvider) => models.logout(provider),
   };
 }
-
-export type ModelCatalog = ReturnType<typeof createModelCatalog>;

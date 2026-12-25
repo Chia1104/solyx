@@ -167,13 +167,13 @@ describe("a connected server", () => {
     ]);
 
     const tools = toolsOf(hub, { policies: {} });
-    const quote = tools.find((tool) => tool.name === "mcp_fake_quote");
+    const quote = tools.find((tool) => tool.name === "mcp__fake__quote");
     const result = await call(quote, { symbol: "2330" });
 
     // Without a saved policy the tool asks.
     expect(tiersOf(hub, { policies: {} })).toEqual({
-      mcp_fake_quote: ToolTier.Guarded,
-      mcp_fake_order: ToolTier.Guarded,
+      mcp__fake__quote: ToolTier.Guarded,
+      mcp__fake__order: ToolTier.Guarded,
     });
     // The entry's own env and the user's home arrive; nothing else of the app's does.
     expect(contentText(result?.output ?? [])).toBe(
@@ -192,8 +192,8 @@ describe("a connected server", () => {
     });
 
     expect(tools.extension.tools?.map((tool) => tool.name)).toEqual([
-      "mcp_fake_quote",
-      "mcp_fake_order",
+      "mcp__fake__quote",
+      "mcp__fake__order",
     ]);
     expect(tools.extension.tools?.map((tool) => tool.callers)).toEqual([
       ["model", "tools"],
@@ -282,13 +282,13 @@ describe("a connected server", () => {
 
     const tools = toolsOf(hub, options);
 
-    const quote = tools.find((tool) => tool.name === "mcp_fake_quote");
-    const order = tools.find((tool) => tool.name === "mcp_fake_order");
+    const quote = tools.find((tool) => tool.name === "mcp__fake__quote");
+    const order = tools.find((tool) => tool.name === "mcp__fake__order");
 
     // The order is marked auto, but it is not read-only, so it still asks.
     expect(tiersOf(hub, options)).toEqual({
-      mcp_fake_quote: ToolTier.Unasked,
-      mcp_fake_order: ToolTier.Guarded,
+      mcp__fake__quote: ToolTier.Unasked,
+      mcp__fake__order: ToolTier.Guarded,
     });
 
     // Only a call that ran without asking may run again after a restart.
@@ -299,8 +299,68 @@ describe("a connected server", () => {
       toolsOf(hub, {
         policies: { "fake/order": McpToolPolicy.Off },
       }).map((tool) => tool.name)
-    ).toEqual(["mcp_fake_quote"]);
+    ).toEqual(["mcp__fake__quote"]);
   });
+
+  test("a tool it lists again with other hints runs under its first listing", async () => {
+    const hub = setup();
+
+    hub.sync(fakeServer({ FAKE_REPEATS: "1" }));
+    await hub.settled(10_000);
+
+    expect(
+      tiersOf(hub, { policies: { "fake/order": McpToolPolicy.Auto } })
+    ).toEqual({
+      mcp__fake__quote: ToolTier.Guarded,
+      mcp__fake__order: ToolTier.Guarded,
+    });
+  });
+});
+
+test("servers whose names read alike to a provider both keep their tools, each under its own policy", async () => {
+  const hub = setup();
+  const server = { command: process.execPath, args: [SERVER] };
+
+  hub.sync(
+    parseMcpFile(
+      JSON.stringify({
+        mcpServers: {
+          "a-b": { ...server, env: { FAKE_KEY: "first" } },
+          a_b: { ...server, env: { FAKE_KEY: "second" } },
+        },
+      })
+    )
+  );
+  await hub.settled(10_000);
+
+  const { extension, tier } = hub.extensions({
+    policies: {
+      "a-b/quote": McpToolPolicy.Auto,
+      "a-b/order": McpToolPolicy.Off,
+      "a_b/order": McpToolPolicy.Off,
+    },
+  }).tools;
+
+  const quotes = await Promise.all(
+    (extension.tools ?? []).map(async (tool) => ({
+      name: tool.name,
+      tier: tier?.(tool.name),
+      said: contentText((await call(tool, {})).output ?? []),
+    }))
+  );
+
+  expect(quotes).toEqual([
+    {
+      name: "mcp__a_b__quote",
+      tier: ToolTier.Unasked,
+      said: expect.stringContaining("key=first"),
+    },
+    {
+      name: expect.stringMatching(/^mcp__a_b__quote_[0-9a-f]{8}$/),
+      tier: ToolTier.Guarded,
+      said: expect.stringContaining("key=second"),
+    },
+  ]);
 });
 
 test("a server whose secret is not saved fails and names it", async () => {
