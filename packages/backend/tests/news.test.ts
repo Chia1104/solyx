@@ -1,6 +1,3 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
@@ -74,19 +71,13 @@ const SCORE: SentimentScore = {
   },
 };
 
-let directory: string;
-
 let data: NewsData;
 
-beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), "solyx-news-"));
-  data = openNews(join(directory, "news.sqlite"), MIGRATIONS);
+beforeEach(() => {
+  data = openNews(":memory:", MIGRATIONS);
 });
 
-afterEach(async () => {
-  data.close();
-  await rm(directory, { recursive: true, force: true });
-});
+afterEach(() => data.close());
 
 function item(id: string, day: number): NewsItem {
   return {
