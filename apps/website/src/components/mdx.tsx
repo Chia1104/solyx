@@ -8,20 +8,17 @@ import type { MDXComponents } from "mdx/types";
 
 import { Screenshot } from "./screenshot.tsx";
 
-export function useMDXComponents(components?: MDXComponents) {
-  return {
-    ...defaultMdxComponents,
-    Accordion,
-    Accordions,
-    File,
-    Files,
-    Folder,
-    Screenshot,
-    Step,
-    Steps,
-    Tab,
-    Tabs,
-    TypeTable,
-    ...components,
-  } satisfies MDXComponents;
-}
+export const mdxComponents = {
+  ...defaultMdxComponents,
+  Accordion,
+  Accordions,
+  File,
+  Files,
+  Folder,
+  Screenshot,
+  Step,
+  Steps,
+  Tab,
+  Tabs,
+  TypeTable,
+} satisfies MDXComponents;

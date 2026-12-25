@@ -12,7 +12,7 @@ import {
 } from "fumadocs-ui/layouts/spacious/page";
 import { useTranslation } from "react-i18next";
 
-import { useMDXComponents } from "../../../components/mdx.tsx";
+import { mdxComponents } from "../../../components/mdx.tsx";
 import { PencilBanner } from "../../../components/pencil-banner.tsx";
 import { Locale, localeOf, translators, useLocale } from "../../../lib/i18n.ts";
 import { baseOptions } from "../../../lib/layout.tsx";
@@ -75,7 +75,7 @@ function Content({ path }: { path: string }) {
       <DocsTitle>{page.title}</DocsTitle>
       <DocsDescription>{page.description}</DocsDescription>
       <DocsBody>
-        <MDX components={useMDXComponents()} />
+        <MDX components={mdxComponents} />
       </DocsBody>
     </DocsPage>
   );
