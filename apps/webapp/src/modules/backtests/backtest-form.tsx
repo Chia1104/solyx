@@ -40,6 +40,7 @@ import { isEnumValue } from "@solyx/utils/is";
 
 import { OptionSelect } from "../../components/option-select.tsx";
 import { DraftButton } from "../agent/draft-button.tsx";
+import { numberFormats } from "../market/number-formats.ts";
 import { strategiesQuery } from "../strategies/strategies-query.ts";
 import { StrategyAllow } from "../strategies/strategy-allow.tsx";
 
@@ -372,11 +373,7 @@ function StretchFields({
   mode: BacktestMode;
 }) {
   const { t, i18n } = useTranslation();
-
-  const percent = new Intl.NumberFormat(i18n.language, {
-    style: "percent",
-    maximumFractionDigits: 0,
-  });
+  const { percent } = numberFormats(i18n.language);
 
   if (mode === BacktestMode.Rolling) return <RollingFields control={control} />;
 
