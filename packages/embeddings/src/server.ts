@@ -1,6 +1,8 @@
-import ky, { isHTTPError } from "ky";
+import ky from "ky";
 import type { KyInstance, Options } from "ky";
 import * as z from "zod";
+
+import { failuresOf } from "@solyx/utils/http";
 
 // OpenAI says what went wrong in `error.message`, Ollama in `error`.
 const failureSchema = z.union([
@@ -29,22 +31,6 @@ export function serverHttp(
     ...options,
     prefix,
     headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
-    hooks: {
-      beforeError: [
-        ({ error }) => {
-          if (!isHTTPError(error)) {
-            error.message = `${host}: ${error.message}`;
-
-            return error;
-          }
-
-          const reason = failureSchema.safeParse(error.data).data;
-
-          error.message = `${host} answered ${error.response.status}${reason ? `: ${reason}` : ""}`;
-
-          return error;
-        },
-      ],
-    },
+    hooks: failuresOf(host, failureSchema),
   });
 }

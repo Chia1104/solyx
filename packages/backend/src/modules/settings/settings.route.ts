@@ -29,6 +29,7 @@ import type { AgentService } from "../agent/agent-service.ts";
 import type { McpServers } from "../agent/mcp-servers.ts";
 import type { Decisions } from "../decisions/decisions.ts";
 import type { Embeddings } from "../embeddings/embeddings.ts";
+import type { LongbridgeAccess } from "../market/longbridge-access.ts";
 import type { MarketDataModule } from "../market/market-data.ts";
 import { parseOtlpHeaders } from "../telemetry/otlp-headers.ts";
 import type { WebSearchModule } from "../web-search/web-search.ts";
@@ -59,14 +60,8 @@ export interface SettingsContext {
   config: ConfigFile;
   secrets: SecretStore;
   appearance: AppearanceSettings;
-  marketData: Pick<
-    MarketDataModule,
-    | "status"
-    | "signInFubon"
-    | "signInLongbridge"
-    | "cancelLongbridgeSignIn"
-    | "signOutLongbridge"
-  >;
+  marketData: Pick<MarketDataModule, "status" | "signInFubon">;
+  longbridge: Pick<LongbridgeAccess, "signIn" | "cancelSignIn" | "signOut">;
   agent: Pick<AgentService, "models" | "skills" | "instructions">;
   mcp: Pick<
     McpServers,
@@ -185,13 +180,13 @@ export const settingsRouter = settings.router({
     context.marketData.signInFubon()
   ),
   signInLongbridge: settings.signInLongbridge.handler(({ context, input }) =>
-    context.marketData.signInLongbridge(input.locale)
+    context.longbridge.signIn(input.locale)
   ),
   cancelLongbridgeSignIn: settings.cancelLongbridgeSignIn.handler(
-    ({ context }) => context.marketData.cancelLongbridgeSignIn()
+    ({ context }) => context.longbridge.cancelSignIn()
   ),
   signOutLongbridge: settings.signOutLongbridge.handler(({ context }) =>
-    context.marketData.signOutLongbridge()
+    context.longbridge.signOut()
   ),
 
   agent: settings.agent.handler(({ context }) =>

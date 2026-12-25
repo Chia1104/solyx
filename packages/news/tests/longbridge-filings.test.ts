@@ -144,5 +144,7 @@ test("a refusal names Longbridge and its reason, and an answer none of whose fil
 
   await expect(
     garbled.filings.search({ ...APPLE, since: new Date(0), limit: 10 })
-  ).rejects.toThrow("none of the 1 filings of AAPL read as expected");
+  ).rejects.toThrow(
+    "none of the 1 rows of the filings of AAPL read as expected"
+  );
 });

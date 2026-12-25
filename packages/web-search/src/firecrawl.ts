@@ -59,7 +59,7 @@ const AGE_UNITS = new Map([
   ["minute", { ms: MINUTE_MS, precision: TimePrecision.Minute }],
   ["hour", { ms: HOUR_MS, precision: TimePrecision.Hour }],
   ["day", { ms: DAY_MS, precision: TimePrecision.Day }],
-  ["week", { ms: 604_800_000, precision: TimePrecision.Day }],
+  ["week", { ms: 7 * DAY_MS, precision: TimePrecision.Day }],
 ]);
 
 // Google starts a dated web result's description with its date: `22 hours ago · …`.
