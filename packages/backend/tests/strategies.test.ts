@@ -38,6 +38,7 @@ import {
   strategyFiles,
 } from "../src/modules/strategies/strategy-folder.ts";
 import { createStrategyRunner } from "../src/modules/strategies/strategy-runner.ts";
+import type { StrategyRunnerOptions } from "../src/modules/strategies/strategy-runner.ts";
 import { createStrategySnapshots } from "../src/modules/strategies/strategy-snapshots.ts";
 
 import { fakeCipher } from "./fake-cipher.ts";
@@ -130,6 +131,16 @@ async function writeStrategy(
   await writeFile(join(folder, name, "strategy.mjs"), code);
 }
 
+/** Runs strategies outside a sandbox, on this process's PATH, unless `overrides` say otherwise. */
+const runner = (overrides: Partial<StrategyRunnerOptions> = {}) =>
+  createStrategyRunner({
+    runs: join(directory, "runs"),
+    sandbox: undefined,
+    sandboxed: () => false,
+    path: async () => process.env.PATH,
+    ...overrides,
+  });
+
 function setup(reach: StrategyReach = { sandboxed: false, live: false }) {
   const secrets = createSecretStore(
     join(directory, "secrets.json"),
@@ -143,12 +154,7 @@ function setup(reach: StrategyReach = { sandboxed: false, live: false }) {
 
   const strategies = createStrategies({
     folder,
-    runner: createStrategyRunner({
-      runs: join(directory, "runs"),
-      sandbox: undefined,
-      sandboxed: () => false,
-      path: async () => process.env.PATH,
-    }),
+    runner: runner(),
     approvals,
     snapshots: createStrategySnapshots(join(directory, "versions")),
     reach: () => reach,
@@ -161,7 +167,7 @@ function setup(reach: StrategyReach = { sandboxed: false, live: false }) {
     now: () => new Date("2026-10-26T02:00:00Z"),
   });
 
-  return { strategies, approvals, secrets, changes, reach, shown, trashed };
+  return { strategies, approvals, secrets, changes, shown, trashed };
 }
 
 describe("a strategy's folder", () => {
@@ -804,15 +810,6 @@ describe("a strategy's run", () => {
     jobs: [{ id: "run0", params: {}, bars: 1 }],
   };
 
-  const runner = (timeoutMs?: number) =>
-    createStrategyRunner({
-      runs: join(directory, "runs"),
-      sandbox: undefined,
-      sandboxed: () => false,
-      path: async () => process.env.PATH,
-      timeoutMs,
-    });
-
   posix(
     "fails with the end of what the code printed, and leaves nothing of its folder behind",
     async () => {
@@ -850,7 +847,10 @@ describe("a strategy's run", () => {
         "ended without writing its lines"
       );
       await expect(
-        runner(300).run(await strategy("setInterval(() => {}, 1000);"), input)
+        runner({ timeoutMs: 300 }).run(
+          await strategy("setInterval(() => {}, 1000);"),
+          input
+        )
       ).rejects.toThrow("The strategy's code ran past 0.3 seconds");
     }
   );
@@ -882,14 +882,9 @@ console.error([diary, own, network].join(" "));
 process.exit(diary === "refused" && own === "read" && network === "refused" ? 0 : 9);
 `;
 
-        const run = createStrategyRunner({
-          runs: join(directory, "runs"),
-          sandbox: box,
-          sandboxed: () => true,
-          path: async () => process.env.PATH,
-        });
+        const boxed = runner({ sandbox: box, sandboxed: () => true });
 
-        await expect(run.run(await strategy(code), input)).resolves.toEqual([
+        await expect(boxed.run(await strategy(code), input)).resolves.toEqual([
           {},
         ]);
       } finally {
@@ -928,12 +923,7 @@ process.exit(diary === "refused" && own === "read" && network === "refused" ? 0 
     async () => {
       const path = await interpreters();
 
-      const runtimes = await createStrategyRunner({
-        runs: join(directory, "runs"),
-        sandbox: undefined,
-        sandboxed: () => false,
-        path: async () => path,
-      }).probe();
+      const runtimes = await runner({ path: async () => path }).probe();
 
       // The system's own folders on the PATH may hold other interpreters.
       expect(
@@ -952,12 +942,7 @@ process.exit(diary === "refused" && own === "read" && network === "refused" ? 0 
       });
 
       const probe = (sandboxed: boolean) =>
-        createStrategyRunner({
-          runs: join(directory, "runs"),
-          sandbox: box,
-          sandboxed: () => sandboxed,
-          path: async () => process.env.PATH,
-        }).probe();
+        runner({ sandbox: box, sandboxed: () => sandboxed }).probe();
 
       try {
         const outside = (await probe(false)).map((each) => each.command);
