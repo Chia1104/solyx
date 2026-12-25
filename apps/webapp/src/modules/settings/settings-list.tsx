@@ -1,9 +1,10 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { Switch } from "@heroui/react";
 import { useTranslation } from "react-i18next";
 
 import { ErrorAlert } from "../../components/error-alert.tsx";
+import { OptionSelect } from "../../components/option-select.tsx";
 
 /** Settings as rows, which space alone parts, since the section's sheet holds them together. */
 export function SettingsList({ children }: { children: ReactNode }) {
@@ -72,6 +73,30 @@ export function RowSwitch({
         <span className="sr-only">{label}</span>
       </Switch.Content>
     </Switch>
+  );
+}
+
+/** A setting picked from a fixed list, the select named by its row; `children` opens below it. */
+export function SelectRow<Id extends string>({
+  label,
+  description,
+  children,
+  ...select
+}: Omit<
+  ComponentProps<typeof OptionSelect<Id>>,
+  "label" | "description" | "errorMessage" | "aria-label"
+> & {
+  label: string;
+  description?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <SettingsRow
+      label={label}
+      description={description}
+      actions={<OptionSelect aria-label={label} {...select} />}>
+      {children}
+    </SettingsRow>
   );
 }
 

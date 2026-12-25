@@ -7,11 +7,10 @@ import type { MarketDataStatus } from "@solyx/api/settings";
 import { orpc } from "../../app/rpc.ts";
 import { LoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
-import { OptionSelect } from "../../components/option-select.tsx";
 
 import { PlanLimits } from "./plan-limits.tsx";
 import { AppSecretRow, SecretsUnavailable } from "./secret-row.tsx";
-import { SaveError, SettingsList, SettingsRow } from "./settings-list.tsx";
+import { SaveError, SelectRow, SettingsList } from "./settings-list.tsx";
 import { secretsQuery } from "./settings-query.ts";
 
 /** The Fugle key and the plan it belongs to, which sets how hard Solyx may use it. */
@@ -32,7 +31,6 @@ export function FugleSettings({ status }: { status: MarketDataStatus }) {
   const { available, states } = secrets.data;
   const { plan, plans } = status.fugle;
   const selected = plans.find((option) => option.id === plan);
-  const planLabel = t("settings.fugle.plan");
 
   return (
     <div className="flex flex-col gap-3">
@@ -43,22 +41,17 @@ export function FugleSettings({ status }: { status: MarketDataStatus }) {
           state={states[Secret.FugleApiKey]}
           available={available}
         />
-        <SettingsRow
-          label={planLabel}
+        <SelectRow
+          label={t("settings.fugle.plan")}
           description={selected ? <PlanLimits plan={selected} /> : null}
-          actions={
-            <OptionSelect
-              aria-label={planLabel}
-              className="w-44"
-              value={plan}
-              isDisabled={save.isPending}
-              options={plans.map((option) => ({
-                id: option.id,
-                label: t(`settings.fugle.plans.${option.id}`),
-              }))}
-              onChange={(next) => save.mutate(next)}
-            />
-          }
+          className="w-44"
+          value={plan}
+          isDisabled={save.isPending}
+          options={plans.map((option) => ({
+            id: option.id,
+            label: t(`settings.fugle.plans.${option.id}`),
+          }))}
+          onChange={(next) => save.mutate(next)}
         />
       </SettingsList>
       <SaveError error={save.error} />

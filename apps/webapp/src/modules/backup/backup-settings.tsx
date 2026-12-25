@@ -21,13 +21,13 @@ import { client, orpc } from "../../app/rpc.ts";
 import { ErrorAlert } from "../../components/error-alert.tsx";
 import { LoadError, SectionLoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
-import { OptionSelect } from "../../components/option-select.tsx";
 import { Section } from "../../components/section.tsx";
 import { matching } from "../settings/matching.ts";
 import { AppSecretRow, SecretsUnavailable } from "../settings/secret-row.tsx";
 import {
   RowSwitch,
   SaveError,
+  SelectRow,
   SettingsList,
   SettingsRow,
 } from "../settings/settings-list.tsx";
@@ -202,22 +202,17 @@ function BackupNow({ status }: { status: BackupStatus }) {
                   />
                 }
               />
-              <SettingsRow
+              <SelectRow
                 label={t("settings.backup.now.every")}
                 description={t("settings.backup.now.every-description")}
-                actions={
-                  <OptionSelect
-                    aria-label={t("settings.backup.now.every")}
-                    className="w-44"
-                    value={settings.data.every}
-                    isDisabled={!settings.data.automatic || every.isPending}
-                    options={Object.values(BackupInterval).map((id) => ({
-                      id,
-                      label: t(`settings.backup.now.every-options.${id}`),
-                    }))}
-                    onChange={(next) => every.mutate(next)}
-                  />
-                }
+                className="w-44"
+                value={settings.data.every}
+                isDisabled={!settings.data.automatic || every.isPending}
+                options={Object.values(BackupInterval).map((id) => ({
+                  id,
+                  label: t(`settings.backup.now.every-options.${id}`),
+                }))}
+                onChange={(next) => every.mutate(next)}
               />
             </>
           ) : null}

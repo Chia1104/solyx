@@ -21,7 +21,6 @@ import { SectionLoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { LogoMark } from "../../components/logo-mark.tsx";
 import type { Logo } from "../../components/logo-mark.tsx";
-import { OptionSelect } from "../../components/option-select.tsx";
 import { Section } from "../../components/section.tsx";
 
 import { matching } from "./matching.ts";
@@ -32,7 +31,7 @@ import {
   TileTone,
 } from "./provider-tile.tsx";
 import { AppSecretRow, SecretsUnavailable } from "./secret-row.tsx";
-import { SaveError, SettingsList, SettingsRow } from "./settings-list.tsx";
+import { SaveError, SelectRow, SettingsList } from "./settings-list.tsx";
 import { decisionsSettingsQuery, secretsQuery } from "./settings-query.ts";
 import { TextSettingRow } from "./text-setting-row.tsx";
 
@@ -96,7 +95,6 @@ export function DecisionsSettings() {
   const { provider, providers } = settings.data;
   const { available, states } = secrets.data;
   const selected = opened ?? provider;
-  const providerLabel = t("settings.decisions.provider");
 
   const tile = (each: DecisionsProviderSettings) => {
     const name = t(`settings.decisions.providers.${each.provider}`);
@@ -219,30 +217,23 @@ export function DecisionsSettings() {
             {t("settings.decisions.in-use-description")}
           </p>
           <SettingsList>
-            <SettingsRow
-              label={providerLabel}
-              actions={
-                <OptionSelect
-                  aria-label={providerLabel}
-                  className="w-56"
-                  value={provider}
-                  isDisabled={setProvider.isPending}
-                  options={providers.map((each) => {
-                    const label = t(
-                      `settings.decisions.providers.${each.provider}`
-                    );
+            <SelectRow
+              label={t("settings.decisions.provider")}
+              className="w-56"
+              value={provider}
+              isDisabled={setProvider.isPending}
+              options={providers.map((each) => {
+                const label = t(
+                  `settings.decisions.providers.${each.provider}`
+                );
 
-                    return {
-                      id: each.provider,
-                      label,
-                      icon: (
-                        <LogoMark logo={LOGOS[each.provider]} name={label} />
-                      ),
-                    };
-                  })}
-                  onChange={(next) => setProvider.mutate(next)}
-                />
-              }
+                return {
+                  id: each.provider,
+                  label,
+                  icon: <LogoMark logo={LOGOS[each.provider]} name={label} />,
+                };
+              })}
+              onChange={(next) => setProvider.mutate(next)}
             />
           </SettingsList>
         </div>

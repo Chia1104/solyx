@@ -19,7 +19,6 @@ import { Icon } from "../../components/icon.tsx";
 import { SectionLoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { LogoMark } from "../../components/logo-mark.tsx";
-import { OptionSelect } from "../../components/option-select.tsx";
 import { Section } from "../../components/section.tsx";
 import { AgentModelPicker } from "../agent/agent-model-picker.tsx";
 import { ProviderMark } from "../agent/agent-provider-mark.tsx";
@@ -39,6 +38,7 @@ import { ServerModelsRow } from "./server-models-row.tsx";
 import {
   RowSwitch,
   SaveError,
+  SelectRow,
   SettingsList,
   SettingsRow,
 } from "./settings-list.tsx";
@@ -194,12 +194,6 @@ export function AgentSettings() {
   const offered = models.filter((option) => option.provider === provider);
   const reasoning = offered.find((option) => option.id === model)?.reasoning;
 
-  const providerLabel = t("settings.agent.default-provider");
-  const modelLabel = t("settings.agent.model");
-  const thinkingLabel = t("settings.agent.thinking");
-  const decisionModeLabel = t("settings.agent.decision-mode");
-
-  const authLabel = t("settings.agent.auth");
   const endpointLabel = t("settings.agent.endpoint");
 
   const providerRows = (each: AgentProviderSettings) => {
@@ -237,38 +231,33 @@ export function AgentSettings() {
           }
         />
         {each.enabled && each.subscription && !each.subscription.only ? (
-          <SettingsRow
-            label={authLabel}
+          <SelectRow
+            label={t("settings.agent.auth")}
             description={t("settings.agent.auth-description")}
-            actions={
-              <OptionSelect
-                aria-label={authLabel}
-                className="w-56"
-                value={each.auth}
-                isDisabled={save.isPending}
-                options={[
-                  {
-                    id: AgentAuth.ApiKey,
-                    label: t("settings.agent.auths.api-key"),
-                    icon: <Icon icon={AUTH_ICON[AgentAuth.ApiKey]} />,
-                  },
-                  {
-                    id: AgentAuth.Subscription,
-                    label: t("settings.agent.auths.subscription", {
-                      plan: each.subscription.plan,
-                    }),
-                    icon: <Icon icon={AUTH_ICON[AgentAuth.Subscription]} />,
-                  },
-                ]}
-                onChange={(next) =>
-                  save.mutate(() =>
-                    client.settings.setAgentAuth({
-                      provider: each.provider,
-                      auth: next,
-                    })
-                  )
-                }
-              />
+            className="w-56"
+            value={each.auth}
+            isDisabled={save.isPending}
+            options={[
+              {
+                id: AgentAuth.ApiKey,
+                label: t("settings.agent.auths.api-key"),
+                icon: <Icon icon={AUTH_ICON[AgentAuth.ApiKey]} />,
+              },
+              {
+                id: AgentAuth.Subscription,
+                label: t("settings.agent.auths.subscription", {
+                  plan: each.subscription.plan,
+                }),
+                icon: <Icon icon={AUTH_ICON[AgentAuth.Subscription]} />,
+              },
+            ]}
+            onChange={(next) =>
+              save.mutate(() =>
+                client.settings.setAgentAuth({
+                  provider: each.provider,
+                  auth: next,
+                })
+              )
             }
           />
         ) : null}
@@ -424,86 +413,64 @@ export function AgentSettings() {
             {t("settings.agent.default-description")}
           </p>
           <SettingsList>
-            <SettingsRow
-              label={providerLabel}
-              actions={
-                <OptionSelect
-                  aria-label={providerLabel}
-                  className="w-56"
-                  value={provider}
-                  isDisabled={save.isPending}
-                  options={providers
-                    .filter((each) => each.enabled)
-                    .map((each) => ({
-                      id: each.provider,
-                      label: each.name,
-                      icon: <ProviderMark provider={each.provider} />,
-                    }))}
-                  onChange={(next) =>
-                    save.mutate(() => client.settings.setAgentProvider(next))
-                  }
-                />
+            <SelectRow
+              label={t("settings.agent.default-provider")}
+              className="w-56"
+              value={provider}
+              isDisabled={save.isPending}
+              options={providers
+                .filter((each) => each.enabled)
+                .map((each) => ({
+                  id: each.provider,
+                  label: each.name,
+                  icon: <ProviderMark provider={each.provider} />,
+                }))}
+              onChange={(next) =>
+                save.mutate(() => client.settings.setAgentProvider(next))
               }
             />
-            <SettingsRow
-              label={modelLabel}
+            <SelectRow
+              label={t("settings.agent.model")}
               description={t("settings.agent.model-description")}
-              actions={
-                <OptionSelect
-                  aria-label={modelLabel}
-                  className="w-56"
-                  value={model}
-                  isDisabled={save.isPending}
-                  options={offered.map((option) => ({
-                    id: option.id,
-                    label: option.name,
-                  }))}
-                  onChange={(next) =>
-                    save.mutate(() => client.settings.setAgentModel(next))
-                  }
-                />
+              className="w-56"
+              value={model}
+              isDisabled={save.isPending}
+              options={offered.map((option) => ({
+                id: option.id,
+                label: option.name,
+              }))}
+              onChange={(next) =>
+                save.mutate(() => client.settings.setAgentModel(next))
               }
             />
-            <SettingsRow
-              label={thinkingLabel}
+            <SelectRow
+              label={t("settings.agent.thinking")}
               description={t("settings.agent.thinking-description")}
-              actions={
-                <OptionSelect
-                  aria-label={thinkingLabel}
-                  className="w-56"
-                  value={thinking}
-                  isDisabled={save.isPending || reasoning === false}
-                  options={Object.values(AgentThinking).map((id) => ({
-                    id,
-                    label: t(`settings.agent.thinkings.${id}`),
-                  }))}
-                  onChange={(next) =>
-                    save.mutate(() => client.settings.setAgentThinking(next))
-                  }
-                />
+              className="w-56"
+              value={thinking}
+              isDisabled={save.isPending || reasoning === false}
+              options={Object.values(AgentThinking).map((id) => ({
+                id,
+                label: t(`settings.agent.thinkings.${id}`),
+              }))}
+              onChange={(next) =>
+                save.mutate(() => client.settings.setAgentThinking(next))
               }
             />
             <TitleModelRow settings={settings.data} />
-            <SettingsRow
-              label={decisionModeLabel}
+            <SelectRow
+              label={t("settings.agent.decision-mode")}
               description={t("settings.agent.decision-mode-description")}
-              actions={
-                <OptionSelect
-                  aria-label={decisionModeLabel}
-                  className="w-56"
-                  value={decisionMode}
-                  isDisabled={save.isPending}
-                  options={Object.values(DecisionMode).map((id) => ({
-                    id,
-                    label: t(`settings.agent.decision-modes.${id}`),
-                    icon: DECISION_MODE_ICON[id],
-                  }))}
-                  onChange={(next) =>
-                    save.mutate(() =>
-                      client.settings.setAgentDecisionMode(next)
-                    )
-                  }
-                />
+              className="w-56"
+              value={decisionMode}
+              isDisabled={save.isPending}
+              options={Object.values(DecisionMode).map((id) => ({
+                id,
+                label: t(`settings.agent.decision-modes.${id}`),
+                icon: DECISION_MODE_ICON[id],
+              }))}
+              onChange={(next) =>
+                save.mutate(() => client.settings.setAgentDecisionMode(next))
               }
             />
             {decisionMode === DecisionMode.Magi

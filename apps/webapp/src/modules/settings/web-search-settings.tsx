@@ -16,7 +16,6 @@ import { SectionLoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { LogoMark } from "../../components/logo-mark.tsx";
 import type { Logo } from "../../components/logo-mark.tsx";
-import { OptionSelect } from "../../components/option-select.tsx";
 import { Section } from "../../components/section.tsx";
 
 import {
@@ -26,7 +25,7 @@ import {
   TileTone,
 } from "./provider-tile.tsx";
 import { SecretRow, SecretsUnavailable } from "./secret-row.tsx";
-import { SaveError, SettingsList, SettingsRow } from "./settings-list.tsx";
+import { SaveError, SelectRow, SettingsList } from "./settings-list.tsx";
 import { secretsQuery, webSearchSettingsQuery } from "./settings-query.ts";
 
 const LOGOS: Record<WebSearchProvider, Logo> = {
@@ -70,7 +69,6 @@ export function WebSearchSettings() {
   const { available } = secrets.data;
   const providers = Object.values(WebSearchProvider);
   const selected = opened ?? provider;
-  const providerLabel = t("settings.web-search.provider");
   const keyLabel = t("settings.web-search.key");
 
   return (
@@ -150,26 +148,21 @@ export function WebSearchSettings() {
             {t("settings.web-search.in-use-description")}
           </p>
           <SettingsList>
-            <SettingsRow
-              label={providerLabel}
-              actions={
-                <OptionSelect
-                  aria-label={providerLabel}
-                  className="w-56"
-                  value={provider}
-                  isDisabled={setProvider.isPending}
-                  options={providers.map((each) => {
-                    const label = t(`settings.web-search.providers.${each}`);
+            <SelectRow
+              label={t("settings.web-search.provider")}
+              className="w-56"
+              value={provider}
+              isDisabled={setProvider.isPending}
+              options={providers.map((each) => {
+                const label = t(`settings.web-search.providers.${each}`);
 
-                    return {
-                      id: each,
-                      label,
-                      icon: <LogoMark logo={LOGOS[each]} name={label} />,
-                    };
-                  })}
-                  onChange={(next) => setProvider.mutate(next)}
-                />
-              }
+                return {
+                  id: each,
+                  label,
+                  icon: <LogoMark logo={LOGOS[each]} name={label} />,
+                };
+              })}
+              onChange={(next) => setProvider.mutate(next)}
             />
           </SettingsList>
         </div>

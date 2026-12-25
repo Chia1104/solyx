@@ -17,11 +17,14 @@ import { client, orpc } from "../../app/rpc.ts";
 import { ErrorAlert } from "../../components/error-alert.tsx";
 import { SectionLoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
-import { OptionSelect } from "../../components/option-select.tsx";
 import { Section } from "../../components/section.tsx";
 import { agentQueryKeys } from "../agent/agent-query.ts";
 import { useAgentStore } from "../agent/agent-store.ts";
-import { SettingsList, SettingsRow } from "../settings/settings-list.tsx";
+import {
+  SelectRow,
+  SettingsList,
+  SettingsRow,
+} from "../settings/settings-list.tsx";
 import { newsRetentionQuery } from "../settings/settings-query.ts";
 
 import { storageUsageQuery } from "./storage-query.ts";
@@ -135,28 +138,21 @@ function RetentionRow({
     })
   );
 
-  const label = t(`settings.storage.news.kept.${voice}`);
-
   return (
-    <SettingsRow
-      label={label}
+    <SelectRow
+      label={t(`settings.storage.news.kept.${voice}`)}
       description={t(`settings.storage.news.kept-description.${voice}`)}
-      actions={
-        <OptionSelect
-          aria-label={label}
-          className="w-32"
-          value={retention}
-          isDisabled={keep.isPending}
-          options={Object.values(NewsRetention).map((id) => ({
-            id,
-            label: t(`settings.storage.news.retention.${id}`),
-          }))}
-          onChange={(next) => {
-            if (keptDays(next) < keptDays(retention)) setShorter(next);
-            else keep.mutate({ voice, retention: next });
-          }}
-        />
-      }>
+      className="w-32"
+      value={retention}
+      isDisabled={keep.isPending}
+      options={Object.values(NewsRetention).map((id) => ({
+        id,
+        label: t(`settings.storage.news.retention.${id}`),
+      }))}
+      onChange={(next) => {
+        if (keptDays(next) < keptDays(retention)) setShorter(next);
+        else keep.mutate({ voice, retention: next });
+      }}>
       {keep.error && shorter === null ? (
         <ErrorAlert
           title={t("settings.storage.news.keep-failed")}
@@ -207,7 +203,7 @@ function RetentionRow({
           </AlertDialog.Container>
         </AlertDialog.Backdrop>
       </AlertDialog>
-    </SettingsRow>
+    </SelectRow>
   );
 }
 

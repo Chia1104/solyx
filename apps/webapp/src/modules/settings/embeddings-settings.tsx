@@ -18,7 +18,6 @@ import { SectionLoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { LogoMark } from "../../components/logo-mark.tsx";
 import type { Logo } from "../../components/logo-mark.tsx";
-import { OptionSelect } from "../../components/option-select.tsx";
 import { Section } from "../../components/section.tsx";
 import { LocalModelRow } from "../embeddings/local-model-row.tsx";
 
@@ -27,6 +26,7 @@ import { AppSecretRow, SecretsUnavailable } from "./secret-row.tsx";
 import {
   RowSwitch,
   SaveError,
+  SelectRow,
   SettingsList,
   SettingsRow,
 } from "./settings-list.tsx";
@@ -72,7 +72,6 @@ export function EmbeddingsSettings() {
   const { enabled, provider, space, measured, ollamaBaseURL } = settings.data;
   const { available, states } = secrets.data;
   const enabledLabel = t("settings.embeddings.enabled");
-  const providerLabel = t("settings.embeddings.provider");
 
   return (
     <Section
@@ -94,8 +93,8 @@ export function EmbeddingsSettings() {
               />
             }
           />
-          <SettingsRow
-            label={providerLabel}
+          <SelectRow
+            label={t("settings.embeddings.provider")}
             description={
               provider === EmbeddingsProvider.Local &&
               !onThisComputer(ollamaBaseURL)
@@ -104,30 +103,23 @@ export function EmbeddingsSettings() {
                   })
                 : t(`settings.embeddings.provider-descriptions.${provider}`)
             }
-            actions={
-              <OptionSelect
-                aria-label={providerLabel}
-                className="w-44"
-                value={provider}
-                isDisabled={save.isPending}
-                options={Object.values(EmbeddingsProvider).map((each) => {
-                  const label = t(`settings.embeddings.providers.${each}`);
+            className="w-44"
+            value={provider}
+            isDisabled={save.isPending}
+            options={Object.values(EmbeddingsProvider).map((each) => {
+              const label = t(`settings.embeddings.providers.${each}`);
 
-                  return {
-                    id: each,
-                    label,
-                    icon: <LogoMark logo={LOGOS[each]} name={label} />,
-                  };
-                })}
-                onChange={(next) => {
-                  if (!isEnumValue(EmbeddingsProvider, next)) return;
+              return {
+                id: each,
+                label,
+                icon: <LogoMark logo={LOGOS[each]} name={label} />,
+              };
+            })}
+            onChange={(next) => {
+              if (!isEnumValue(EmbeddingsProvider, next)) return;
 
-                  save.mutate(() =>
-                    client.settings.setEmbeddingsProvider(next)
-                  );
-                }}
-              />
-            }
+              save.mutate(() => client.settings.setEmbeddingsProvider(next));
+            }}
           />
           <SettingsRow
             label={t("settings.embeddings.model")}
