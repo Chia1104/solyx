@@ -167,16 +167,15 @@ export type Timed = Pick<
 >;
 
 /**
- * The first of the schedule's moments that `wanted` takes, looking day by day from the day `at`
- * falls on, forward or back; `null` when none of the days searched has one.
+ * The schedule's first moment after `at`, looking forward, or its last at or before it, looking
+ * back; `null` when none of the days searched has one.
  */
 function fixedTime(
   { time, tradingDaysOf }: FixedTime,
   timeZone: string,
   at: number,
   direction: 1 | -1,
-  trades: TradingDays,
-  wanted: (moment: number) => boolean
+  trades: TradingDays
 ): number | null {
   const plainTime = Temporal.PlainTime.from(time);
 
@@ -190,7 +189,7 @@ function fixedTime(
       .toZonedDateTime({ timeZone, plainTime }).epochMilliseconds;
 
     if (
-      wanted(moment) &&
+      (direction === 1 ? moment > at : moment <= at) &&
       (tradingDaysOf === null ||
         trades(exchangeDate(tradingDaysOf, new Date(moment))))
     ) {
@@ -236,14 +235,7 @@ export function isDue(
     case ScheduleKind.OnChange:
       return changed && now - from >= schedule.atMostEveryMinutes * MINUTE_MS;
     case ScheduleKind.FixedTime: {
-      const latest = fixedTime(
-        schedule,
-        timeZone,
-        now,
-        -1,
-        trades,
-        (moment) => moment <= now
-      );
+      const latest = fixedTime(schedule, timeZone, now, -1, trades);
 
       return (
         latest !== null && latest > from && now - latest <= FIXED_TIME_GRACE_MS
@@ -272,14 +264,7 @@ export function nextRun(
     case ScheduleKind.OnChange:
       return null;
     case ScheduleKind.FixedTime:
-      return fixedTime(
-        schedule,
-        timeZone,
-        now,
-        1,
-        occasion.trades,
-        (moment) => moment > now
-      );
+      return fixedTime(schedule, timeZone, now, 1, occasion.trades);
   }
 }
 
@@ -333,14 +318,7 @@ export function collectionDue(
     return now - last >= schedule.everyMinutes * MINUTE_MS;
   }
 
-  const latest = fixedTime(
-    schedule,
-    timeZone,
-    now,
-    -1,
-    trades,
-    (moment) => moment <= now
-  );
+  const latest = fixedTime(schedule, timeZone, now, -1, trades);
 
   return latest !== null && latest > last;
 }
@@ -361,5 +339,5 @@ export function nextCollection(
 
   return schedule.kind === ScheduleKind.Interval
     ? last + schedule.everyMinutes * MINUTE_MS
-    : fixedTime(schedule, timeZone, now, 1, trades, (moment) => moment > now);
+    : fixedTime(schedule, timeZone, now, 1, trades);
 }
