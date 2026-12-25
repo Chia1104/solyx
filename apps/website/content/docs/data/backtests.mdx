@@ -144,14 +144,14 @@ Rolling windows run one strategy from many starts. With windows of $$M$$ months 
 
 What the windows came to together:
 
-| Figure                   | Meaning                                                                                                                           |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| Starts that beat holding | The share of windows whose return, after costs, beat buying and holding through them, before costs                                |
-| Starts that gained       | The share of windows whose return was above zero                                                                                  |
-| Spread                   | The 10th percentile, median and 90th percentile of the windows' returns, holding's and the first less the second, by nearest rank |
-| Deepest fall in a window | The deepest drawdown any window took                                                                                              |
-| Thin windows             | Windows that closed fewer than 20 trades                                                                                          |
-| Periods apart            | How many windows fit end to end over the months they span                                                                         |
+| Figure                   | Meaning                                                                                                                                           |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Starts that beat holding | The share of windows whose return, after costs, beat buying and holding through them, before costs                                                |
+| Starts that gained       | The share of windows whose return was above zero                                                                                                  |
+| Spread                   | The 10th percentile, median and 90th percentile of the windows' returns, holding's and the first less the second; the percentiles by nearest rank |
+| Deepest fall in a window | The deepest drawdown any window took                                                                                                              |
+| Thin windows             | Windows that closed fewer than 20 trades                                                                                                          |
+| Periods apart            | How many windows fit end to end over the months they span                                                                                         |
 
 $$
 \text{apart} = \left\lfloor \frac{\text{last start} - \text{first start} + M}{M} \right\rfloor

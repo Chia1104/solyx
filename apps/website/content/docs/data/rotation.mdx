@@ -47,14 +47,14 @@ Weekly readings use closed weeks only, each dated by its last session, so the we
 
 ### Benchmarks and bars
 
-- **Sectors** are read against the TAIEX (`IX0001`) unless you or the agent pick another benchmark.
+- **Sectors,** Taiwan's only, are read against the TAIEX (`IX0001`) unless you or the agent pick another benchmark.
 - **A listing** is read against its market's index, its own TWSE sector index, or another listing that traded steadily: at least 228 of the market's last 240 sessions, never missing 4 in a row.
 - Listings' bars are [adjusted](/docs/data/market-data#as-traded-or-adjusted) for dividends and splits; indices are used as published.
-- About three years of daily bars are read, at most 50 listings at a time, and the graph refreshes every 5 minutes during the regular session. The newest year is read first, so the graph shows its daily periods while the years before it load.
+- About three years of daily bars are read, at most 50 listings at a time, and the graph refreshes as the after-hours session opens. The newest year is read first, so the graph shows its daily periods while the years before it load.
 
 ### Sector indices
 
-Sectors are the exchange's own 31 industry indices (`IX0010`–`IX0042` and `IX0185`–`IX0188`), not equal-weighted baskets. The aggregate indices, such as the electronics index, are left out so no listing counts twice.
+Taiwan's sectors are the exchange's own 31 industry indices (`IX0010`–`IX0042` and `IX0185`–`IX0188`), not equal-weighted baskets. The aggregate indices, such as the electronics index, are left out so no listing counts twice. The US's, in the heat map alone, are State Street's eleven Select Sector funds.
 
 ## Heat maps
 
@@ -70,10 +70,10 @@ Heat maps are treemaps: groups keep their order and tiles are laid out largest f
   </Tab>
   <Tab value="Sectors">
 
-    - **Colour:** the sector index's move from its reference. Full colour at ±3%.
-    - **Size:** the sector's share of the value traded across every sector, equal before the first trade.
-    - **Groups:** electronics, finance and the rest.
-    - **Movers:** a sector's top ten companies by shares × change.
+    - **Colour:** the move of the sector's index, or fund for the US, from its reference. Full colour at ±3%.
+    - **Size:** the index's or fund's share of the value traded across them all, equal before the first trade.
+    - **Groups:** electronics, finance and the rest for Taiwan; cyclical, sensitive and defensive for the US.
+    - **Movers:** a Taiwan sector's top ten companies by shares × change.
 
   </Tab>
 </Tabs>

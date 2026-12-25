@@ -28,30 +28,31 @@ Weekly and monthly bars are built on your computer from daily bars, so every sou
 
 ### Today's bars
 
-A provider's history never includes today: Solyx asks it for history up to yesterday and for today in one intraday request, and today's daily bar is the session's hourly bars merged. Fugle refuses ranges of a year or more, so longer histories are read in 360-day pieces.
+For Taiwan listings, a provider's history never includes today: Solyx asks it for history up to yesterday and for today in one intraday request, and today's daily bar is the session's hourly bars merged. Fugle refuses ranges of a year or more, so longer histories are read in 360-day pieces.
 
-Intraday bars and the order book arrive in board lots and are multiplied by 1,000; daily bars already count shares.
+Taiwan's intraday bars and order book arrive in board lots and are multiplied by 1,000; its daily bars, and everything from the US, already count shares.
 
 ## The reference price
 
-Each closed session's bar keeps its **reference price**: the price the exchange counted that session's move from. It is the previous close, lowered by what went ex-dividend that day or divided by a split. Solyx reads it as the close less the session's change, which Fugle reports with every daily bar:
+Each closed session's bar keeps its **reference price**: the price the exchange counted that session's move from. It is the previous close, lowered by what went ex-dividend that day or divided by a split. For a Taiwan listing, Solyx reads it as the close less the session's change, which Fugle reports with its daily bars:
 
 $$
 \text{reference} = \text{close} - \text{change}
 $$
 
-It is rounded to four decimal places.
+It is rounded to four decimal places. For a US listing, it is worked out from how far Longbridge's adjusted closes step from one session to the next.
 
-A quote and the order book use the exchange's reference price, or the previous close where none is given. Fugle reports no change for the odd-lot session, even on an ex-dividend day, so such a bar has no reference.
+A quote and the order book use the exchange's reference price, or the previous close where none is given. Fugle now and then gives a daily bar no change, even on an ex-dividend day, and that bar has no reference.
 
 ### As traded or adjusted
 
 <Callout title="Charts show prices as traded">
   The price chart and every indicator on it, and the agent's indicator tool,
-  read bars as they traded. A dividend or split shows as a gap. Only
-  [backtests](/docs/data/backtests) and the [rotation
-  graph](/docs/data/rotation) adjust prices, since both compare a stretch of
-  history across those gaps.
+  read bars as they traded. A dividend or split shows as a gap. Only what
+  compares a stretch of history across those gaps adjusts prices:
+  [backtests](/docs/data/backtests), the [rotation graph](/docs/data/rotation),
+  and [forecasts' base rates and settling, and stance
+  records](/docs/data/forecasts).
 </Callout>
 
 Adjusting divides each bar by how much the events after it have lowered the price, which the reference prices measure:
@@ -77,7 +78,7 @@ A merged week or month compounds its sessions' moves, so its reference is $$\tex
 | Taiwan | 08:30 – 09:00 | 09:00 – 13:30 | 14:00 – 14:30, at a fixed price |
 | US     | 04:00 – 09:30 | 09:30 – 16:00 | 16:00 – 20:00                   |
 
-Taiwan's trading days come from FinMind's trading calendar, read once a day and reaching a year back. Outside what it covers, or while it cannot be read, every weekday counts as a trading day. Typhoon closures and early closes are not known in advance.
+Taiwan's trading days come from FinMind's trading calendar, read once a day and reaching a year back. Outside what it covers, or while it cannot be read, every weekday counts as a trading day. Typhoon closures are not known in advance. The US's trading days, early closes included, come from Longbridge while you are signed in.
 
 ## The cache
 
@@ -138,7 +139,7 @@ A book the stream has no room for is read every 5 seconds during the regular ses
 | What                                  | How often                      |
 | ------------------------------------- | ------------------------------ |
 | Quotes on the watchlist and heat maps | Every 2 minutes in the session |
-| Sector indices and the rotation graph | Every 5 minutes in the session |
+| Sectors                               | Every 5 minutes in the session |
 | Whether the session is open           | Every 5 seconds                |
 
 Quotes, sectors and rotations refresh once more as the after-hours session opens. A hidden window fetches nothing.

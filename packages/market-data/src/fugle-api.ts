@@ -80,8 +80,8 @@ const barSchema = z.object({
   close: z.number(),
   volume: z.number(),
   /**
-   * The close less the exchange's reference price; daily bars only. Fugle sends `null` for the odd
-   * session, even an ex-dividend one, which then carries no reference.
+   * The close less the exchange's reference price; daily bars only. Fugle sends `null` for an
+   * occasional session, even an ex-dividend one, which then carries no reference.
    */
   change: z
     .number()
