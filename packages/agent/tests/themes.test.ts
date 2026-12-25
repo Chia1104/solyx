@@ -132,7 +132,7 @@ test("themes read with why they matter, what they could reach and what watching 
     "Last searched 2026-10-10.",
     "News a decisions model read as stating a signpost; read the item before you rely on it:",
     '- "Cases are confirmed in a second country.": 2026-10-09 news.test: Cases confirmed across the border (read as stated, 0.90)',
-    "Found last:",
+    "Found last, 1 of 1:",
     "- 2026-10-09 news.test: Cases confirmed across the border",
   ]);
 });

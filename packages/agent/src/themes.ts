@@ -70,7 +70,7 @@ function watchText({
       : []),
     ...(latest.length > 0
       ? [
-          "Found last:",
+          `Found last, ${Math.min(latest.length, LISTED_ITEMS)} of ${latest.length}:`,
           ...latest.slice(0, LISTED_ITEMS).map((item) => `- ${itemText(item)}`),
         ]
       : []),
@@ -109,7 +109,7 @@ export function createThemeTools({
     tier: ToolTier.Read,
     replay: "safe",
     description:
-      "The themes the user has the app watch: standing topics in the world that move no price now but could reach what they hold over quarters. Each comes with why it matters, the listings it could reach, its signposts, and what the app's daily news search found: items a decisions model read as stating a signpost, which are leads to read rather than facts, and the items found last. Dates are on Taipei's calendar.",
+      "The themes the user has the app watch: standing topics in the world that move no price now but could reach what they hold over quarters. Each comes with why it matters, the listings it could reach, its signposts, and what the app's news search found: items a decisions model read as stating a signpost, which are leads to read rather than facts, and the items found last. Dates are on Taipei's calendar.",
     parameters: z.object({}),
     async execute(_params, { state }) {
       const themes = desk.list();
@@ -174,7 +174,7 @@ export function createThemeTools({
     // A new theme's id is the call's own, so a call that runs again writes the same theme.
     replay: "safe",
     description:
-      "Keeps a theme for the app to watch, or writes one again whole under its id, once the user allows it. The user sees exactly what you pass, so write it for them too. From then on the app searches its queries for news once a day and reads what it finds against its signposts.",
+      "Keeps a theme for the app to watch, or writes one again whole under its id, once the user allows it. The user sees exactly what you pass, so write it for them too. From then on the app searches its queries for news on its schedule and reads what it finds against its signposts.",
     parameters: saveThemeArgumentsSchema,
     async check({ id }) {
       checkKept(id);

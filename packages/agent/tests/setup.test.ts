@@ -51,7 +51,7 @@ test("reads each tab's settings and what keeps it from working, with its link", 
   const { run, asked } = setup();
 
   expect((await run(AgentToolName.GetSetup, {})).split("\n")).toEqual([
-    "Solyx setup by settings tab. Link a tab in your reply as a markdown link to its link, named as the app names it in the reply's language.",
+    "Solyx setup by settings tab. Link a tab in your reply as a markdown link to its link, named as the app names it in the reply's language. In a setting's description, \"you\" is the user.",
     "",
     "## Market data (link: #/settings?section=market-data)",
     "Missing: Taiwan has no source to read: save a Fugle API key",
