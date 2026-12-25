@@ -49,8 +49,8 @@ const metadataSchema = z.object({ approvalMode: z.enum(ApprovalMode) });
 
 /**
  * Lets a guarded call run unasked in a conversation set to auto once its tool's check says so. A
- * tool without a check always asks there, and a check that fails or cannot answer means the user
- * is asked.
+ * tool without a check always asks there. A check that throws leaves the call to the user, which
+ * Motoko's gate does and reports.
  */
 export const autoApproveBy =
   (checks: AutoChecks): AutoApprove =>
@@ -59,12 +59,5 @@ export const autoApproveBy =
     const check = Object.hasOwn(checks, toolName) && checks[toolName];
     const mode = metadataSchema.safeParse(metadata).data?.approvalMode;
 
-    if (!check || mode !== ApprovalMode.Auto) return false;
-
-    try {
-      return await check(call);
-    } catch {
-      // A judgement that fails is no judgement, so the user is asked.
-      return false;
-    }
+    return check && mode === ApprovalMode.Auto ? check(call) : false;
   };
