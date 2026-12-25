@@ -112,8 +112,6 @@ export const agentContract = {
    * the app starts again.
    */
   storeFailed: deviceOc.output(type<boolean>()),
-  /** Quits the app and starts it again, which a failed store needs. */
-  restart: oc.output(type<void>()),
   /** Yields every event of every conversation's runs, whichever window or task started them. */
   events: deviceOc.output(asyncIteratorObject(type<AgentUpdate>())),
   /** The conversations' store failed, which `storeFailed` tells from then on. */

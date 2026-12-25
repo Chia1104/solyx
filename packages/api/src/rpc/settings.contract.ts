@@ -264,7 +264,7 @@ export const settingsContract = {
   trading: deviceOc.output(type<TradingSettings>()),
   /** Picks the account orders go to from the app's next start on. */
   setTradingAccount: oc.input(tradingAccountSchema).output(type<void>()),
-  /** Quits the app and starts it again, as a change that waits for a restart needs. */
+  /** Quits the app and starts it again, as a change that waits for it or a failed store needs. */
   restart: oc.output(type<void>()),
   /** The user's trading mandate; `null` while they have none. */
   mandate: oc.output(type<Mandate | null>()),
