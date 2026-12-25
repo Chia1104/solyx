@@ -9,7 +9,7 @@ export const HOUR_MINUTES = 60;
 export const DAY_MINUTES = 24 * HOUR_MINUTES;
 
 /** `YYYY-MM-DD HH:mm` on the clock of `timeZone`, an IANA name. */
-export const wallTime = (timeZone: string, at: Date = new Date()) =>
+export const wallTime = (timeZone: string, at: Date) =>
   Temporal.Instant.fromEpochMilliseconds(at.getTime())
     .toZonedDateTimeISO(timeZone)
     .toPlainDateTime()

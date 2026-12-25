@@ -75,8 +75,7 @@ export function UserMessage({
       ) : null}
       <Expandable
         maxHeight={USER_MESSAGE_MAX_HEIGHT}
-        className="max-w-[85%] rounded-sm bg-surface-secondary px-3 py-2 text-sm leading-6"
-        toggleClassName="-mb-1 justify-end pt-1">
+        className="max-w-[85%] rounded-sm bg-surface-secondary px-3 py-2 text-sm leading-6">
         <p className="whitespace-pre-wrap">
           <MessageText text={message.text} />
         </p>

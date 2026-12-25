@@ -1,5 +1,5 @@
-import { groupBy, sumBy } from "es-toolkit";
-import ky, { isHTTPError } from "ky";
+import { groupBy, memoize, sumBy } from "es-toolkit";
+import ky from "ky";
 import * as z from "zod";
 
 import {
@@ -27,9 +27,9 @@ import type { TotalReturnProvider } from "@solyx/core/market-data";
 import { TW_BOARD_LOT, twFilingDeadline } from "@solyx/core/rules/tw";
 import type { TradingCalendarProvider } from "@solyx/core/session";
 import { HOUR_MS } from "@solyx/utils/date";
+import { failuresOf } from "@solyx/utils/http";
 import { createRateLimiter } from "@solyx/utils/rate-limit";
-
-import { readRows } from "./rows.ts";
+import { readRows } from "@solyx/utils/rows";
 
 const FINMIND_API_URL = "https://api.finmindtrade.com/api/v4/";
 
@@ -152,7 +152,7 @@ const futuresRowSchema = z.object({
   short_open_interest_balance_volume: z.number(),
 });
 
-const failureSchema = z.object({ msg: z.string() });
+const failureSchema = z.object({ msg: z.string() }).transform(({ msg }) => msg);
 
 // FinMind's names for the groups trading on the exchange; a foreign group's dealers count with it, and `total` is left out.
 const EXCHANGE_INVESTORS = new Map<string, Investor>([
@@ -252,39 +252,13 @@ export function createFinMind(
   const api = ky.create({
     baseUrl: FINMIND_API_URL,
     fetch: options.fetch,
-    hooks: {
-      beforeError: [
-        ({ error }) => {
-          if (!isHTTPError(error)) {
-            error.message = `FinMind: ${error.message}`;
-
-            return error;
-          }
-
-          const reason = failureSchema.safeParse(error.data).data?.msg;
-
-          error.message = `FinMind answered ${error.response.status}${reason ? `: ${reason}` : ""}`;
-
-          return error;
-        },
-      ],
-    },
+    hooks: failuresOf("FinMind", failureSchema),
   });
 
   // Each limit is FinMind's own, counted per hour, so each is kept apart.
-  const budgets = new Map<number, ReturnType<typeof createRateLimiter>>();
-
-  const budget = (limit: number) => {
-    const held = budgets.get(limit);
-
-    if (held) return held;
-
-    const created = createRateLimiter({ limit, windowMs: HOUR_MS });
-
-    budgets.set(limit, created);
-
-    return created;
-  };
+  const budget = memoize((limit: number) =>
+    createRateLimiter({ limit, windowMs: HOUR_MS })
+  );
 
   /** The user's token, or none, with the requests an hour it allows. */
   async function access() {

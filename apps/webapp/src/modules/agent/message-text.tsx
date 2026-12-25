@@ -20,16 +20,14 @@ export function MessageText({ text }: { text: string }) {
   const listings = useMentionableListings(null);
   const skills = useCommandSkills();
 
+  // The parts never change order, so their places are their keys.
   return messageParts(text).map((part, index) => {
-    // The parts never change order, so their places are their keys.
-    const key = index;
-
     if (
       part.kind === MessagePartKind.Skill &&
       skills.some((skill) => skill.name === part.name)
     ) {
       return (
-        <Token key={key}>
+        <Token key={index}>
           <span className="font-mono text-xs">{part.text}</span>
         </Token>
       );
@@ -42,7 +40,7 @@ export function MessageText({ text }: { text: string }) {
 
       if (listing) {
         return (
-          <Token key={key}>
+          <Token key={index}>
             <span className="font-medium">{part.text}</span>
             {listing.name ? (
               <span className="ml-1 text-muted">{listing.name}</span>

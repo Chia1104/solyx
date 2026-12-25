@@ -1,9 +1,11 @@
 import { useTranslation } from "react-i18next";
 
+import type { ScanSetup } from "@solyx/api/backtests";
 import {
   ExitParam,
   STRATEGY_TEMPLATES,
   TemplateParamName,
+  axisValues,
   templateParam,
 } from "@solyx/core/strategy-templates";
 import type {
@@ -12,6 +14,8 @@ import type {
   TemplateParam,
 } from "@solyx/core/strategy-templates";
 import { isEnumValue } from "@solyx/utils/is";
+
+import { numberFormats } from "../market/number-formats.ts";
 
 /** The numbers a grid over `template` may run along: its own, then its exits. */
 export const gridParams = (template: StrategyTemplate) => [
@@ -53,9 +57,7 @@ export function useParamWords() {
     maximumFractionDigits: 1,
   });
 
-  const plain = new Intl.NumberFormat(i18n.language, {
-    maximumFractionDigits: 2,
-  });
+  const { indicator: plain } = numberFormats(i18n.language);
 
   return {
     label(name: string, own = false) {
@@ -72,4 +74,33 @@ export function useParamWords() {
         ? percent.format(value)
         : plain.format(value),
   };
+}
+
+/** A grid cell's name in the window's language: the value of each number it sets. */
+export function useCellName({
+  rows,
+  columns,
+  strategy,
+}: Pick<ScanSetup, "rows" | "columns" | "strategy">) {
+  const { t } = useTranslation();
+  const words = useParamWords();
+  const own = "name" in strategy;
+  const down = axisValues(rows);
+  const across = axisValues(columns);
+
+  return (cell: number) =>
+    t("backtests.scan.cell", {
+      row: words.label(rows.param, own),
+      rowValue: words.value(
+        rows.param,
+        down[Math.floor(cell / across.length)],
+        own
+      ),
+      column: words.label(columns.param, own),
+      columnValue: words.value(
+        columns.param,
+        across[cell % across.length],
+        own
+      ),
+    });
 }

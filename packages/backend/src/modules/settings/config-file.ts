@@ -228,7 +228,6 @@ const configSchema = section(
         }),
         port: z.number().int().min(1024).max(65535).catch(18321).meta({
           description: "The port the workspace is served on while that is on.",
-          default: 18321,
         }),
       })
     ),
@@ -332,21 +331,16 @@ const configSchema = section(
             "Who decides the agent's forecasts and order proposals: the agent alone, or the MAGI, three units that each vote on them as one side of a mind, at the cost of three more requests to the model each time.",
         }),
         // One model each, or null for the model of the conversation that put the motion.
-        magi: z
-          .object({
+        magi: section(
+          z.object({
             [MagiUnit.Melchior]: unitModelSchema,
             [MagiUnit.Balthasar]: unitModelSchema,
             [MagiUnit.Casper]: unitModelSchema,
           })
-          .catch({
-            [MagiUnit.Melchior]: null,
-            [MagiUnit.Balthasar]: null,
-            [MagiUnit.Casper]: null,
-          })
-          .meta({
-            description:
-              "The model each MAGI unit answers on, by provider and model id; a unit without one answers on the conversation's model.",
-          }),
+        ).meta({
+          description:
+            "The model each MAGI unit answers on, by provider and model id; a unit without one answers on the conversation's model.",
+        }),
         // Null for each conversation's own model.
         titleModel: unitModelSchema.meta({
           description:
@@ -570,7 +564,7 @@ type Config = z.infer<typeof configSchema>;
 const DEFAULTS: Config = configSchema.parse({});
 
 /** The values the app edits; the file may hold others a person added. */
-type ConfigPath =
+export type ConfigPath =
   | ["appearance", "theme" | "priceColors" | "language" | "timeZone"]
   | ["appearance", "palette", ColorScheme]
   | ["appearance", "palettes", string]
@@ -657,53 +651,17 @@ const jsonSchema = z.toJSONSchema(configSchema, {
 
 const JSON_SCHEMA = serialize(jsonSchema);
 
-/** An entry of the JSON Schema with only what describes it and the entries beneath it. */
-const describedSchema = z.object({
-  description: z.string().optional(),
-  get properties(): z.ZodOptional<
-    z.ZodRecord<z.ZodString, typeof describedSchema>
-  > {
-    return z.record(z.string(), describedSchema).optional();
-  },
-});
-
-type Described = z.infer<typeof describedSchema>;
-
-const DESCRIBED = describedSchema.parse(jsonSchema);
-
 /** What the JSON Schema says of the entry at `path`, as an editor shows it beside the file. */
 export function entryDescription(path: readonly string[]): string | undefined {
-  let entry: Described | undefined = DESCRIBED;
+  let entry: z.core.JSONSchema._JSONSchema | undefined = jsonSchema;
 
-  for (const key of path) entry = entry?.properties?.[key];
+  for (const key of path)
+    entry = isPlainObject(entry) ? entry.properties?.[key] : undefined;
 
-  return entry?.description;
+  return isPlainObject(entry) ? entry.description : undefined;
 }
 
-const TEMPLATE = serialize({
-  $schema: `./${SCHEMA_FILE}`,
-  ...DEFAULTS,
-  decisions: {
-    ...DEFAULTS.decisions,
-    typesafe: { model: TYPESAFE_DEFAULT_MODEL, baseURL: TYPESAFE_BASE_URL },
-    cloudflare: {
-      model: CLOUDFLARE_DEFAULT_MODEL,
-      baseURL: CLOUDFLARE_BASE_URL,
-    },
-    openai: { model: OPENAI_DEFAULT_MODEL, baseURL: OPENAI_BASE_URL },
-  },
-  embeddings: {
-    ...DEFAULTS.embeddings,
-    local: {
-      model: EMBEDDINGS_DEFAULTS[EmbeddingsProvider.Local].model,
-      baseURL: EMBEDDINGS_DEFAULTS[EmbeddingsProvider.Local].baseURL,
-    },
-    openai: {
-      model: EMBEDDINGS_DEFAULTS[EmbeddingsProvider.OpenAI].model,
-      baseURL: EMBEDDINGS_DEFAULTS[EmbeddingsProvider.OpenAI].baseURL,
-    },
-  },
-});
+const TEMPLATE = serialize({ $schema: `./${SCHEMA_FILE}`, ...DEFAULTS });
 
 /** The file's entries, or `undefined` while it has syntax errors; a file that is not an object holds none. */
 const parseSaved = (text: string) => parseJson(text, savedSchema.catch({}));
@@ -726,7 +684,7 @@ function edit(
 
   let entry = saved[key];
 
-  if (entry === undefined || !isSaved(entry)) {
+  if (!isSaved(entry)) {
     // Nothing beneath an entry that is not an object can be removed.
     if (value === undefined) return;
 

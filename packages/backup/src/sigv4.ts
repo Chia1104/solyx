@@ -4,7 +4,6 @@ export interface SigningKey {
   accessKeyId: string;
   secretAccessKey: string;
   region: string;
-  service: string;
 }
 
 export interface UnsignedRequest {
@@ -75,13 +74,13 @@ export function signRequest(
     payloadHash,
   ].join("\n");
 
-  const scope = `${day}/${key.region}/${key.service}/aws4_request`;
+  const scope = `${day}/${key.region}/s3/aws4_request`;
 
   const toSign = ["AWS4-HMAC-SHA256", stamp, scope, sha256Hex(request)].join(
     "\n"
   );
 
-  const signingKey = [key.region, key.service, "aws4_request"].reduce(
+  const signingKey = [key.region, "s3", "aws4_request"].reduce(
     (secret, part) => hmac(secret, part),
     hmac(`AWS4${key.secretAccessKey}`, day)
   );

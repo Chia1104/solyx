@@ -38,7 +38,7 @@ export type ScriptResult =
 
 const MEMORY_LIMIT_BYTES = 256 * 1024 * 1024;
 
-// What a script printed and returned reaches the model whole up to here.
+// What a script printed, and how it ended, each reach the model whole up to here.
 const MAX_OUTPUT_CHARS = 20_000;
 
 /** A function scripts call, whose arguments are parsed since a script may pass anything. */
@@ -66,27 +66,36 @@ export function scriptFunction<
   };
 }
 
-function outputText(result: CodemodeResult, timeoutMs: number) {
-  const lines = result.output.flatMap((item) =>
-    item.type === "text" ? [item.text] : []
-  );
-
-  if (!result.ok) {
-    lines.push(
-      result.error.kind === "timeout"
-        ? `The script ran past ${timeoutMs / 1000} seconds and was stopped`
-        : (result.error.stack ?? result.error.message)
-    );
-  } else if (result.value !== undefined) {
-    lines.push(`Result: ${JSON.stringify(result.value)}`);
-  }
-
-  const text =
-    lines.join("\n") || "The script printed nothing and returned nothing.";
-
-  return text.length > MAX_OUTPUT_CHARS
+const capped = (text: string) =>
+  text.length > MAX_OUTPUT_CHARS
     ? `${text.slice(0, MAX_OUTPUT_CHARS)}\n… cut at ${MAX_OUTPUT_CHARS} characters; aggregate in the script and print less`
     : text;
+
+/** Why a script failed or what it returned, if anything. */
+function endingText(result: CodemodeResult, timeoutMs: number) {
+  if (!result.ok) {
+    return result.error.kind === "timeout"
+      ? `The script ran past ${timeoutMs / 1000} seconds and was stopped`
+      : (result.error.stack ?? result.error.message);
+  }
+
+  return result.value === undefined
+    ? ""
+    : `Result: ${JSON.stringify(result.value)}`;
+}
+
+/** What a script printed, then how it ended, each cut on its own so a chatty script keeps its error. */
+function outputText(result: CodemodeResult, timeoutMs: number) {
+  const printed = result.output
+    .flatMap((item) => (item.type === "text" ? [item.text] : []))
+    .join("\n");
+
+  return (
+    [printed, endingText(result, timeoutMs)]
+      .filter((text) => text !== "")
+      .map(capped)
+      .join("\n") || "The script printed nothing and returned nothing."
+  );
 }
 
 /**

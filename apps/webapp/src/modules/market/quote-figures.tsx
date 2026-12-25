@@ -50,31 +50,42 @@ export function QuoteLine({
   );
 }
 
-/** The newest session's last price. */
-/** The newest session's last price, which flashes in its direction's colour when a refresh moves it. */
-export function QuotePrice({ symbol }: { symbol: SymbolRef }) {
-  const { i18n } = useTranslation();
-  const { data } = useQuery(quoteQuery(symbol));
-  const direction = useDirectionColors(symbol.market);
-  const element = useRef<HTMLSpanElement>(null);
-  const seen = useRef<number | undefined>(undefined);
-
-  const last = data?.last;
+/**
+ * The element of a price that flashes in its direction's colour when `last` moves; while not
+ * `enabled` it only keeps track of the price.
+ */
+export function usePriceFlash(
+  last: number | null,
+  direction: DirectionColors,
+  enabled = true
+) {
+  const element = useRef<HTMLElement>(null);
+  const seen = useRef<number | null>(null);
 
   useEffect(() => {
     const before = seen.current;
 
     seen.current = last;
 
-    if (last === undefined || before === undefined || last === before) return;
+    if (!enabled || last === null || before === null) return;
 
-    highlight(
-      element.current,
-      (last > before ? direction.rise : direction.fall).solid
-    );
-  }, [last, direction]);
+    const moved = directionOf(direction, last - before);
 
-  if (last === undefined) return null;
+    if (moved) highlight(element.current, moved.solid);
+  }, [enabled, last, direction]);
+
+  return element;
+}
+
+/** The newest session's last price, which flashes in its direction's colour when a refresh moves it. */
+export function QuotePrice({ symbol }: { symbol: SymbolRef }) {
+  const { i18n } = useTranslation();
+  const { data } = useQuery(quoteQuery(symbol));
+  const direction = useDirectionColors(symbol.market);
+  const last = data?.last ?? null;
+  const element = usePriceFlash(last, direction);
+
+  if (last === null) return null;
 
   return (
     <span ref={element} className="-mx-1 rounded-sm px-1">

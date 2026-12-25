@@ -40,14 +40,17 @@ export function SignInCode({ code, url }: { code: string; url: string }) {
           {code}
         </span>
         <span
-          aria-live="polite"
           className={cn(
             "flex items-center gap-1 border-l border-dashed border-border px-2 text-foreground",
             copied && "text-accent"
           )}>
           <Icon icon={copied ? Tick02Icon : Copy01Icon} className="size-3" />
+          <span className="sr-only">{t("settings.sign-in.copy-code")}</span>
         </span>
       </Button>
+      <span role="status" className="sr-only">
+        {copied && t("settings.sign-in.code-copied")}
+      </span>
       <p className="break-all">{t("settings.sign-in.code-page", { url })}</p>
     </div>
   );

@@ -20,18 +20,12 @@ import type { LiveStream } from "./live-stream.ts";
 // A busy symbol pushes several times a second; windows hear about it at most four times.
 const FLUSH_MS = 250;
 
-/** A watched symbol's forming bar in one interval; it replaces the bar with the same time. */
-export interface LiveCandle {
-  symbol: SymbolRef;
-  interval: Interval;
-  candle: Candle;
-}
-
-/** Where one watch's bars go: a window's stream of them, or a test. */
-export interface LiveSender {
-  send(updates: LiveCandle[]): void;
+/** Where one watch's bars go. */
+interface LiveSender {
+  /** Each bar replaces the one with the same time. */
+  send(bars: Candle[]): void;
   /** The symbol stopped being live under it, as when a restarted stream refuses it, so no bar comes again. */
-  end?(): void;
+  end(): void;
 }
 
 interface Watch {
@@ -138,8 +132,6 @@ export function createLiveCandles(options: LiveCandlesOptions) {
   }
 
   const flush = throttle(() => {
-    const outbox = new Map<LiveSender, LiveCandle[]>();
-
     for (const state of live.values()) {
       const touched = [...state.touched];
 
@@ -159,20 +151,10 @@ export function createLiveCandles(options: LiveCandlesOptions) {
       }
 
       for (const [sender, watch] of state.watches) {
-        const updates = barsFor(state, watch, minutes, touched, today).map(
-          (candle) => ({
-            symbol: state.symbol,
-            interval: watch.interval,
-            candle,
-          })
-        );
+        const bars = barsFor(state, watch, minutes, touched, today);
 
-        outbox.set(sender, [...(outbox.get(sender) ?? []), ...updates]);
+        if (bars.length > 0) sender.send(bars);
       }
-    }
-
-    for (const [sender, updates] of outbox) {
-      if (updates.length > 0) sender.send(updates);
     }
   }, FLUSH_MS);
 
@@ -202,13 +184,6 @@ export function createLiveCandles(options: LiveCandlesOptions) {
         flush();
       },
     });
-  }
-
-  function release(state: LiveSymbol) {
-    if (state.watches.size > 0) return;
-
-    state.stop();
-    live.delete(symbolKey(state.symbol));
   }
 
   async function watch(
@@ -254,9 +229,10 @@ export function createLiveCandles(options: LiveCandlesOptions) {
   function unwatch(sender: LiveSender, symbol: SymbolRef) {
     const state = live.get(symbolKey(symbol));
 
-    if (!state?.watches.delete(sender)) return;
+    if (!state?.watches.delete(sender) || state.watches.size > 0) return;
 
-    release(state);
+    state.stop();
+    live.delete(symbolKey(symbol));
   }
 
   // Every symbol is watched again on the new stream, and one it refuses stops being live, which ends its watches.
@@ -275,15 +251,12 @@ export function createLiveCandles(options: LiveCandlesOptions) {
       } else {
         live.delete(key);
 
-        for (const sender of state.watches.keys()) sender.end?.();
+        for (const sender of state.watches.keys()) sender.end();
       }
     }
   });
 
   return {
-    watch,
-    unwatch,
-
     /**
      * Today's bars of `symbol` in `interval` as they change, a batch for each push: an empty one
      * first once a live stream covers the symbol, and none, with the end at once, when none does.
@@ -294,14 +267,12 @@ export function createLiveCandles(options: LiveCandlesOptions) {
       interval: Interval,
       signal?: AbortSignal
     ): AsyncGenerator<Candle[]> {
-      const batches = new MemoryPublisher<{
-        bars: { updates: LiveCandle[] };
-      }>();
+      const batches = new MemoryPublisher<{ bars: { bars: Candle[] } }>();
 
       const ended = new AbortController();
 
       const sender: LiveSender = {
-        send: (updates) => void batches.publish("bars", { updates }),
+        send: (bars) => void batches.publish("bars", { bars }),
         end: () => ended.abort(),
       };
 
@@ -315,9 +286,7 @@ export function createLiveCandles(options: LiveCandlesOptions) {
 
         yield [];
 
-        for await (const { updates } of pushed) {
-          yield updates.map((update) => update.candle);
-        }
+        for await (const { bars } of pushed) yield bars;
       } catch (error) {
         // A symbol no longer live ends the watch, as one no stream covers does, rather than failing it.
         if (!ended.signal.aborted) throw error;

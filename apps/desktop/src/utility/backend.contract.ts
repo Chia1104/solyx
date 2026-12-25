@@ -8,8 +8,6 @@ import type { AppInfo } from "@solyx/api/settings";
 export interface BackendStart {
   /** The settings file a person edits, which the backend alone writes. */
   configFile: string;
-  name: string;
-  version: string;
   channel: AppChannel;
   locale: string;
   dataDir: string;

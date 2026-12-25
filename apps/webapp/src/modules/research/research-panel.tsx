@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { Button, Chip } from "@heroui/react";
+import { Chip } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -28,7 +28,7 @@ import type {
 import { useClock } from "../../app/clock.ts";
 import { LoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
-import { useAgentDraft } from "../agent/agent-draft.ts";
+import { DraftButton } from "../agent/draft-button.tsx";
 import { timedDay } from "../calendar/upcoming-events.tsx";
 import { FinancialTrends } from "../fundamentals/financial-trends.tsx";
 import { ListingRotation } from "../market/listing-rotation.tsx";
@@ -42,23 +42,6 @@ import { ForecastStrip } from "./forecast-strip.tsx";
 import { researchCoverageQuery } from "./research-query.ts";
 import { StanceHistory } from "./stance-history.tsx";
 import { ValuationRange } from "./valuation-range.tsx";
-
-/** Hands the agent's composer a request for a deep analysis, in a new conversation the user sends. */
-function DeepAnalysisButton({ symbol }: { symbol: SymbolRef }) {
-  const { t } = useTranslation();
-  const draft = useAgentDraft();
-
-  return (
-    <Button
-      size="sm"
-      variant="secondary"
-      onPress={() =>
-        draft(t("research.deep-analysis-prompt", { symbol: symbol.symbol }))
-      }>
-      {t("research.deep-analysis")}
-    </Button>
-  );
-}
 
 /** How a decisions model read a fact against its quote; an unread one says so only while one is set up. */
 function QuoteReading({ support }: { support: ClaimSupport | null }) {
@@ -518,7 +501,12 @@ export function ResearchPanel({
       <div className="flex h-10 shrink-0 items-center gap-3 px-4">
         {heading}
         <div className="ml-auto flex">
-          <DeepAnalysisButton symbol={symbol} />
+          <DraftButton
+            label={t("research.deep-analysis")}
+            prompt={t("research.deep-analysis-prompt", {
+              symbol: symbol.symbol,
+            })}
+          />
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">{body}</div>

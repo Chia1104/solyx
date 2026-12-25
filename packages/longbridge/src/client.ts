@@ -95,8 +95,6 @@ const envelopeSchema = z.object({
   data: z.unknown(),
 });
 
-type Envelope = z.infer<typeof envelopeSchema>;
-
 const otpSchema = z.object({ otp: z.string() });
 
 /**
@@ -151,8 +149,6 @@ export interface Longbridge {
   onDrop(listener: () => void): () => void;
   /** Closes the connection, which the next request opens again, as a sign-in to another account needs. */
   disconnect(): void;
-  /** Closes the connection for good. */
-  close(): void;
 }
 
 /** The WebSocket surface the client uses, so tests can drive it without a server. */
@@ -275,17 +271,17 @@ export function createLongbridge({
   }
 
   let current: Promise<Connection> | undefined;
-  let closed = false;
   const pushListeners = new Set<LongbridgePushListener>();
   const dropListeners = new Set<() => void>();
 
-  /** `path`'s envelope, refused as too fast on a 429. */
-  async function get(
+  /** `path`'s data as `schema` reads it, refused as too fast on a 429; fails naming `what` and the reason Longbridge gives. */
+  async function get<Schema extends z.ZodType>(
     path: string,
     token: string,
+    schema: Schema,
     what: string,
     options: { searchParams?: Record<string, string>; language?: string } = {}
-  ): Promise<{ status: number; envelope: Envelope | undefined }> {
+  ): Promise<z.infer<Schema>> {
     const response = await http.get(path, {
       searchParams: options.searchParams,
       headers: {
@@ -309,32 +305,26 @@ export function createLongbridge({
       );
     }
 
-    return { status: response.status, envelope };
-  }
-
-  async function oneTimePassword(token: string): Promise<string> {
-    const { status, envelope } = await get(
-      "v1/socket/token",
-      token,
-      "the sign-in"
-    );
-
     if (!envelope) {
       throw new LongbridgeError(
-        `Longbridge answered the sign-in with HTTP ${status}`
+        `Longbridge answered ${what} with HTTP ${response.status}`
       );
     }
 
-    const otp = otpSchema.safeParse(envelope.data).data;
-
-    if (envelope.code !== 0 || !otp) {
+    if (envelope.code !== 0) {
       throw new LongbridgeError(
-        `Longbridge refused the sign-in: ${envelope.message}`,
+        `Longbridge refused ${what}: ${envelope.message}`,
         envelope.code
       );
     }
 
-    return otp.otp;
+    const read = schema.safeParse(envelope.data);
+
+    if (!read.success) {
+      throw new LongbridgeError(`Longbridge's ${what} did not read`);
+    }
+
+    return read.data;
   }
 
   /** `onDrop` hears whether the connection had signed in when it dropped. */
@@ -342,7 +332,13 @@ export function createLongbridge({
     onDrop: (signedIn: boolean) => void
   ): Promise<Connection> {
     const token = await accessToken();
-    const otp = await oneTimePassword(token);
+
+    const { otp } = await get(
+      "v1/socket/token",
+      token,
+      otpSchema,
+      "the sign-in"
+    );
 
     const socket = connect(QUOTE_URL, {
       "x-dc-region": longbridgeDataCenter(token),
@@ -351,6 +347,8 @@ export function createLongbridge({
     const pending = new Map<
       number,
       {
+        /** What was asked, as a refusal names it. */
+        what: string;
         resolve: (body: Uint8Array) => void;
         reject: (error: Error) => void;
         timer: ReturnType<typeof setTimeout>;
@@ -381,8 +379,7 @@ export function createLongbridge({
     }
 
     function settle(
-      packet: Extract<Packet, { type: typeof PacketType.Response }>,
-      what: string
+      packet: Extract<Packet, { type: typeof PacketType.Response }>
     ) {
       const waiting = pending.get(packet.id);
 
@@ -408,14 +405,12 @@ export function createLongbridge({
 
       waiting.reject(
         new LongbridgeError(
-          `Longbridge refused ${what}: ${message || `status ${packet.status}`}`,
+          `Longbridge refused ${waiting.what}: ${message || `status ${packet.status}`}`,
           code || null,
           { rateLimited: code === RATE_LIMITED }
         )
       );
     }
-
-    const purposes = new Map<number, string>();
 
     function call(
       command: Command,
@@ -427,7 +422,6 @@ export function createLongbridge({
       const id = nextId;
 
       nextId = nextId === MAX_REQUEST_ID ? 1 : nextId + 1;
-      purposes.set(id, what);
 
       return new Promise((resolve, reject) => {
         const timer = setTimeout(
@@ -438,7 +432,7 @@ export function createLongbridge({
           REQUEST_TIMEOUT_MS + ANSWER_GRACE_MS
         );
 
-        pending.set(id, { resolve, reject, timer });
+        pending.set(id, { what, resolve, reject, timer });
         socket.send(
           encodeRequest({ command, id, timeoutMs: REQUEST_TIMEOUT_MS, body })
         );
@@ -449,8 +443,7 @@ export function createLongbridge({
       const packet = decodePacket(bytes);
 
       if (packet?.type === PacketType.Response) {
-        settle(packet, purposes.get(packet.id) ?? "the request");
-        purposes.delete(packet.id);
+        settle(packet);
       } else if (packet?.command === Command.Close) {
         const { reason } = decodeClose(packet.body);
 
@@ -547,12 +540,6 @@ export function createLongbridge({
   }
 
   function connection(): Promise<Connection> {
-    if (closed) {
-      return Promise.reject(
-        new LongbridgeError("The Longbridge connection closed")
-      );
-    }
-
     if (!current) {
       const opening: Promise<Connection> = open((signedIn) => {
         if (current === opening) current = undefined;
@@ -586,30 +573,9 @@ export function createLongbridge({
     async read(path, searchParams, schema, what, language = LANGUAGE) {
       const token = await accessToken();
 
-      const { status, envelope } = await paced(httpLane, () =>
-        get(path, token, what, { searchParams, language })
+      return paced(httpLane, () =>
+        get(path, token, schema, what, { searchParams, language })
       );
-
-      if (!envelope) {
-        throw new LongbridgeError(
-          `Longbridge answered ${what} with HTTP ${status}`
-        );
-      }
-
-      if (envelope.code !== 0) {
-        throw new LongbridgeError(
-          `Longbridge refused ${what}: ${envelope.message}`,
-          envelope.code
-        );
-      }
-
-      const read = schema.safeParse(envelope.data);
-
-      if (!read.success) {
-        throw new LongbridgeError(`Longbridge's ${what} did not read`);
-      }
-
-      return read.data;
     },
 
     // The connection opens first, since it tells each command's pace.
@@ -626,10 +592,5 @@ export function createLongbridge({
     onDrop: (listener) => listen(dropListeners, listener),
 
     disconnect,
-
-    close() {
-      closed = true;
-      disconnect();
-    },
   };
 }

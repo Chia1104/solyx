@@ -1,9 +1,10 @@
-import { range, sortBy, zipObject } from "es-toolkit";
+import { mapValues, range, sortBy, zipObject } from "es-toolkit";
 import ky, { isHTTPError } from "ky";
 import * as z from "zod";
 
 import { TreasuryTenor } from "@solyx/core/yields";
 import type { YieldCurve, YieldCurveProvider } from "@solyx/core/yields";
+import { failuresOf } from "@solyx/utils/http";
 
 const TREASURY_URL =
   "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/";
@@ -25,18 +26,15 @@ const yieldSchema = z
   )
   .pipe(z.number().nonnegative().nullable());
 
-/** A day's row, its date as `MM/DD/YYYY`. */
-const rowSchema = z.object({
-  Date: z
+/** A day's curve, its date written `MM/DD/YYYY`. */
+const curveSchema = z.object({
+  date: z
     .string()
     .regex(/^\d{2}\/\d{2}\/\d{4}$/)
     .transform(
       (date) => `${date.slice(6)}-${date.slice(0, 2)}-${date.slice(3, 5)}`
     ),
-  [COLUMNS[TreasuryTenor.ThreeMonths]]: yieldSchema,
-  [COLUMNS[TreasuryTenor.TwoYears]]: yieldSchema,
-  [COLUMNS[TreasuryTenor.TenYears]]: yieldSchema,
-  [COLUMNS[TreasuryTenor.ThirtyYears]]: yieldSchema,
+  yields: z.object(mapValues(COLUMNS, () => yieldSchema)),
 });
 
 export interface TreasuryOptions {
@@ -58,17 +56,7 @@ export function createTreasury(
   const api = ky.create({
     baseUrl: TREASURY_URL,
     fetch: options.fetch,
-    hooks: {
-      beforeError: [
-        ({ error }) => {
-          error.message = isHTTPError(error)
-            ? `The Treasury answered ${error.response.status}`
-            : `The Treasury: ${error.message}`;
-
-          return error;
-        },
-      ],
-    },
+    hooks: failuresOf("The Treasury"),
   });
 
   /** A year's curves by the names the file's first line gives its columns. */
@@ -100,25 +88,14 @@ export function createTreasury(
     }
 
     return lines.flatMap((line): YieldCurve[] => {
-      const row = rowSchema.safeParse(zipObject(names, line.split(",")));
+      const row = zipObject(names, line.split(","));
 
-      return row.success
-        ? [
-            {
-              date: row.data.Date,
-              yields: {
-                [TreasuryTenor.ThreeMonths]:
-                  row.data[COLUMNS[TreasuryTenor.ThreeMonths]],
-                [TreasuryTenor.TwoYears]:
-                  row.data[COLUMNS[TreasuryTenor.TwoYears]],
-                [TreasuryTenor.TenYears]:
-                  row.data[COLUMNS[TreasuryTenor.TenYears]],
-                [TreasuryTenor.ThirtyYears]:
-                  row.data[COLUMNS[TreasuryTenor.ThirtyYears]],
-              },
-            },
-          ]
-        : [];
+      const curve = curveSchema.safeParse({
+        date: row.Date,
+        yields: mapValues(COLUMNS, (column) => row[column]),
+      });
+
+      return curve.success ? [curve.data] : [];
     });
   }
 

@@ -176,7 +176,7 @@ test("a failure crosses from the thread with its message and what kind it was", 
   });
 
   await expect(refused).rejects.toMatchObject({
-    message: `${server.host} answered 403 SignatureDoesNotMatch: The request signature we calculated does not match the signature you provided.`,
+    message: `${server.host} answered 403: SignatureDoesNotMatch: The request signature we calculated does not match the signature you provided.`,
     name: "HTTPError",
     status: 403,
   });
@@ -191,7 +191,7 @@ test("a failure crosses from the thread with its message and what kind it was", 
       migrations: MIGRATIONS,
       key: `solyx/${DESK}/20261013T080000Z.solyx-backup`,
     })
-  ).rejects.toThrow(`${server.host} answered 404 NoSuchKey`);
+  ).rejects.toThrow(`${server.host} answered 404: NoSuchKey`);
   expect(existsSync(restorePaths(desk.folders.dataDir).pending)).toBe(false);
   desk.opened.close();
 });

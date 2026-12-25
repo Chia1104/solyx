@@ -3,11 +3,15 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
+import type { StrategyEntry } from "@solyx/api/strategies";
+import type { StrategyReach } from "@solyx/core/strategy";
+
 import { useClock } from "../../app/clock.ts";
 import { inWindow } from "../../app/device.ts";
 import { LoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { Section } from "../../components/section.tsx";
+import { DraftButton } from "../agent/draft-button.tsx";
 
 import { strategiesQuery, strategyReviewQuery } from "./strategies-query.ts";
 import {
@@ -16,23 +20,11 @@ import {
   RevealStrategy,
   RevokeStrategy,
   TrashStrategy,
-  UseLive,
 } from "./strategy-actions.tsx";
 import { StrategyAllow } from "./strategy-allow.tsx";
 import { shortVersion } from "./strategy-changes.tsx";
 import { KeptRun, StandingChip, useKeptRuns } from "./strategy-list.tsx";
 import { useStrategyWords } from "./strategy-words.ts";
-
-/** One strategy as the catalog lists it, with where code would run; `null` once there is no such strategy. */
-function useStrategy(name: string) {
-  const catalog = useQuery(strategiesQuery());
-
-  return {
-    ...catalog,
-    strategy:
-      catalog.data?.strategies.find((each) => each.name === name) ?? null,
-  };
-}
 
 /**
  * Everything of one strategy the user wrote, as sections: what it is and whether it may run, its
@@ -41,23 +33,21 @@ function useStrategy(name: string) {
  */
 export function StrategyDetail({ name }: { name: string }) {
   const { t } = useTranslation();
-  const { strategy, data, error, refetch } = useStrategy(name);
+  const { data, error, refetch } = useQuery(strategiesQuery());
 
   if (error) return <LoadError error={error} onRetry={() => void refetch()} />;
 
   if (!data) return <LoadingState />;
 
+  const strategy = data.strategies.find((each) => each.name === name);
+
   if (!strategy) {
-    const problem = data.problems.find(
-      (each) =>
-        each.includes(`${name}/STRATEGY.md:`) ||
-        each.includes(`${name}\\STRATEGY.md:`)
-    );
+    const problem = data.problems.find((each) => each.folder === name);
 
     return (
       <Section title={t("strategies.page.missing", { name })}>
         <p className="text-sm whitespace-pre-wrap text-muted">
-          {problem ?? t("strategies.page.missing-description")}
+          {problem?.message ?? t("strategies.page.missing-description")}
         </p>
         <Link
           to="/strategies"
@@ -70,32 +60,36 @@ export function StrategyDetail({ name }: { name: string }) {
 
   return (
     <>
-      <StrategySummary name={name} />
-      <StrategyFiles name={name} />
-      <StrategyVersions name={name} />
+      <StrategySummary strategy={strategy} reach={data.reach} />
+      <StrategyFiles strategy={strategy} />
+      <StrategyVersions strategy={strategy} />
       <StrategyRuns name={name} />
       <Section
         title={t("strategies.page.live-title")}
         description={t("strategies.page.live-description")}>
-        <div>
-          <UseLive name={name} />
-        </div>
+        <DraftButton
+          label={t("strategies.page.live")}
+          prompt={t("strategies.page.live-prompt", { name })}
+        />
       </Section>
     </>
   );
 }
 
-function StrategySummary({ name }: { name: string }) {
+function StrategySummary({
+  strategy,
+  reach,
+}: {
+  strategy: StrategyEntry;
+  reach: StrategyReach;
+}) {
   const { t } = useTranslation();
   const words = useStrategyWords();
-  const { strategy, data } = useStrategy(name);
-
-  if (!strategy || !data) return null;
 
   return (
     <Section title={strategy.description}>
       <div className="flex flex-wrap items-center gap-2">
-        <StandingChip strategy={strategy} reach={data.reach} />
+        <StandingChip strategy={strategy} reach={reach} />
         <span className="font-mono text-xs text-muted">
           {t("strategies.page.version", {
             version: shortVersion(strategy.version),
@@ -103,7 +97,7 @@ function StrategySummary({ name }: { name: string }) {
         </span>
       </div>
       {strategy.allowed ? null : (
-        <StrategyAllow strategy={strategy} reach={data.reach} />
+        <StrategyAllow strategy={strategy} reach={reach} />
       )}
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         <dt className="text-muted">{t("strategies.page.run")}</dt>
@@ -130,10 +124,10 @@ function StrategySummary({ name }: { name: string }) {
       ) : null}
       <BacktestOn strategy={strategy} />
       <div className="flex flex-wrap gap-1.5">
-        <ChangeWithAgent name={name} />
-        <RevealStrategy name={name} />
+        <ChangeWithAgent name={strategy.name} />
+        <RevealStrategy name={strategy.name} />
         <RevokeStrategy strategy={strategy} />
-        <TrashStrategy name={name} />
+        <TrashStrategy name={strategy.name} />
       </div>
     </Section>
   );
@@ -143,13 +137,13 @@ function StrategySummary({ name }: { name: string }) {
  * Each of a strategy's files as it is now, read on this computer, where a window reads the text;
  * a paired browser lists them alone.
  */
-function StrategyFiles({ name }: { name: string }) {
-  const { t, i18n } = useTranslation();
-  const { strategy } = useStrategy(name);
-  const review = useQuery({ ...strategyReviewQuery(name), enabled: inWindow });
-  const bytes = new Intl.NumberFormat(i18n.language);
+function StrategyFiles({ strategy }: { strategy: StrategyEntry }) {
+  const { t } = useTranslation();
 
-  if (!strategy) return null;
+  const review = useQuery({
+    ...strategyReviewQuery(strategy.name),
+    enabled: inWindow,
+  });
 
   let body = (
     <ul className="flex flex-col gap-1">
@@ -157,10 +151,7 @@ function StrategyFiles({ name }: { name: string }) {
         <li key={file.path} className="font-mono text-xs">
           {file.path}{" "}
           <span className="text-muted">
-            {t("strategies.page.bytes", {
-              count: file.bytes,
-              bytes: bytes.format(file.bytes),
-            })}
+            {t("strategies.page.bytes", { count: file.bytes })}
           </span>
         </li>
       ))}
@@ -180,10 +171,7 @@ function StrategyFiles({ name }: { name: string }) {
               <Disclosure.Trigger className="flex w-full items-center gap-2 text-left">
                 <span className="font-mono text-xs">{file.path}</span>
                 <span className="text-xs text-muted">
-                  {t("strategies.page.bytes", {
-                    count: file.bytes,
-                    bytes: bytes.format(file.bytes),
-                  })}
+                  {t("strategies.page.bytes", { count: file.bytes })}
                 </span>
                 <Disclosure.Indicator className="ml-auto" />
               </Disclosure.Trigger>
@@ -221,13 +209,10 @@ function StrategyFiles({ name }: { name: string }) {
 }
 
 /** The versions of a strategy allowed so far, newest first: who allowed each, when and for where. */
-function StrategyVersions({ name }: { name: string }) {
+function StrategyVersions({ strategy }: { strategy: StrategyEntry }) {
   const { t } = useTranslation();
   const clock = useClock();
   const words = useStrategyWords();
-  const { strategy } = useStrategy(name);
-
-  if (!strategy) return null;
 
   return (
     <Section

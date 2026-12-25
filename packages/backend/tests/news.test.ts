@@ -1,6 +1,3 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
@@ -74,19 +71,13 @@ const SCORE: SentimentScore = {
   },
 };
 
-let directory: string;
-
 let data: NewsData;
 
-beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), "solyx-news-"));
-  data = openNews(join(directory, "news.sqlite"), MIGRATIONS);
+beforeEach(() => {
+  data = openNews(":memory:", MIGRATIONS);
 });
 
-afterEach(async () => {
-  data.close();
-  await rm(directory, { recursive: true, force: true });
-});
+afterEach(() => data.close());
 
 function item(id: string, day: number): NewsItem {
   return {
@@ -102,6 +93,13 @@ function item(id: string, day: number): NewsItem {
     votes: null,
   };
 }
+
+/** An item of 2026-09-30 as `site` told it. */
+const told = (id: string, title: string, site: string): NewsItem => ({
+  ...item(id, 30),
+  title,
+  site,
+});
 
 function source(
   id: string,
@@ -280,7 +278,7 @@ test("without a decisions model nothing is scored", async () => {
 
 test("the listing's names sharpen the searches, and a failed lookup leaves them out", async () => {
   const articles = source("news", NewsChannel.Article, async () => []);
-  const { news, listing } = setup([articles]);
+  const { news, listing, diagnostics } = setup([articles]);
   const names = { name: "台積電", englishName: "TSMC" };
 
   listing.mockResolvedValueOnce(names);
@@ -292,6 +290,11 @@ test("the listing's names sharpen the searches, and a failed lookup leaves them 
     names,
     null,
   ]);
+  expect(diagnostics.recovered).toHaveBeenCalledExactlyOnceWith(
+    expect.any(Error),
+    "news.listing",
+    { "solyx.listing": "TW:2330" }
+  );
 });
 
 test("a market no source covers is reported, not guessed", async () => {
@@ -428,15 +431,9 @@ test("headlines rank what is stored about the listings asked for, heaviest first
 });
 
 test("once a listing's names are known, outlets rewording one headline are one story in a collection and in the headlines", async () => {
-  const reworded = (id: string, title: string, site: string) => ({
-    ...item(id, 30),
-    title,
-    site,
-  });
-
   const articles = source("news", NewsChannel.Article, async () => [
-    reworded("first", "台積電十月營收創新高 年增四成", "a.test"),
-    reworded("second", "快訊／台積電10月營收再創新高，年增逾四成", "b.test"),
+    told("first", "台積電十月營收創新高 年增四成", "a.test"),
+    told("second", "快訊／台積電10月營收再創新高，年增逾四成", "b.test"),
   ]);
 
   const { news, listing } = setup([articles]);
@@ -467,12 +464,6 @@ function embedderOf(alike: Record<string, number>) {
 }
 
 test("outlets wording one event too differently for their titles are one story once their vectors read alike", async () => {
-  const told = (id: string, title: string, site: string) => ({
-    ...item(id, 30),
-    title,
-    site,
-  });
-
   const articles = source("news", NewsChannel.Article, async () => [
     told("first", "鴻海9月營收創同期新高 年增逾兩成", "a.test"),
     told("second", "雲端產品撐腰 鴻海上月營收寫同期最佳", "b.test"),
@@ -504,16 +495,8 @@ test("outlets wording one event too differently for their titles are one story o
 
 test("news groups by titles alone while the embedder cannot be reached", async () => {
   const articles = source("news", NewsChannel.Article, async () => [
-    {
-      ...item("first", 30),
-      title: "鴻海9月營收創同期新高 年增逾兩成",
-      site: "a.test",
-    },
-    {
-      ...item("second", 30),
-      title: "雲端產品撐腰 鴻海上月營收寫同期最佳",
-      site: "b.test",
-    },
+    told("first", "鴻海9月營收創同期新高 年增逾兩成", "a.test"),
+    told("second", "雲端產品撐腰 鴻海上月營收寫同期最佳", "b.test"),
   ]);
 
   const embedder = {
@@ -533,12 +516,6 @@ test("news groups by titles alone while the embedder cannot be reached", async (
 });
 
 test("a search finds by meaning, through a model on this computer, what shares no word with the query", async () => {
-  const told = (id: string, title: string, site: string) => ({
-    ...item(id, 30),
-    title,
-    site,
-  });
-
   const articles = source("news", NewsChannel.Article, async () => [
     told("sales", "鴻海9月營收創同期新高 年增逾兩成", "a.test"),
     told("cars", "鴻海宣布與日本車廠合資", "b.test"),

@@ -18,8 +18,6 @@ import type { ReplyUsage } from "@solyx/agent/wire";
 import { Icon } from "../../components/icon.tsx";
 import { numberFormats } from "../market/number-formats.ts";
 
-const TOOLTIP_DELAY = 600;
-
 /** Token counts: shortened where the locale shortens them, and grouped where shown in full. */
 const tokenFormat = memoize(
   (locale: string) =>
@@ -142,7 +140,7 @@ export function ReplyUsageMark({ usage }: { usage: ReplyUsage }) {
   ];
 
   return (
-    <Tooltip delay={TOOLTIP_DELAY}>
+    <Tooltip>
       <Tooltip.Trigger
         aria-label={t("agent.usage.label")}
         className="flex size-6 items-center justify-center text-muted">

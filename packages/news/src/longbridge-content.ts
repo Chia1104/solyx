@@ -3,9 +3,10 @@ import * as z from "zod";
 
 import { Market } from "@solyx/core/market";
 import { NewsChannel, TimePrecision } from "@solyx/core/news";
-import type { NewsItem, NewsQuery, NewsSource } from "@solyx/core/news";
+import type { NewsQuery, NewsSource } from "@solyx/core/news";
 import type { Longbridge } from "@solyx/longbridge/client";
-import { normalizeSpace } from "@solyx/utils/text";
+import { readRows } from "@solyx/utils/rows";
+import { normalizeSpace, truncate } from "@solyx/utils/text";
 
 const contentSchema = z.object({ items: z.array(z.unknown()) });
 
@@ -36,15 +37,7 @@ const plain = (text: string) =>
   );
 
 function headline({ title, description }: Entry): string {
-  const own = plain(title);
-
-  if (own) return own;
-
-  const summary = plain(description);
-
-  return summary.length > HEADLINE_LENGTH
-    ? `${summary.slice(0, HEADLINE_LENGTH)}…`
-    : summary;
+  return plain(title) || truncate(plain(description), HEADLINE_LENGTH);
 }
 
 export interface LongbridgeContentOptions {
@@ -80,22 +73,10 @@ function feed(
       what
     );
 
-    const read = items.flatMap((item) => {
-      const parsed = entrySchema.safeParse(item);
-
-      return parsed.success ? [parsed.data] : [];
-    });
-
-    if (items.length > 0 && read.length === 0) {
-      throw new Error(
-        `Longbridge: none of the ${items.length} rows of ${what} read as expected`
-      );
-    }
-
-    return read;
+    return readRows(items, entrySchema, "Longbridge", what);
   }
 
-  const item = (entry: Entry): NewsItem => ({
+  const item = (entry: Entry) => ({
     id: entry.url,
     url: entry.url,
     title: headline(entry),
@@ -116,13 +97,11 @@ function feed(
     async search({ symbol, since, limit }: NewsQuery) {
       const found = (await entries(symbol.symbol))
         .map(item)
-        .filter(
-          ({ title, published }) => title && published && published.at >= since
-        );
+        .filter(({ title, published }) => title && published.at >= since);
 
       return orderBy(
         found,
-        [({ published }) => published?.at.getTime() ?? 0],
+        [({ published }) => published.at.getTime()],
         ["desc"]
       ).slice(0, limit);
     },

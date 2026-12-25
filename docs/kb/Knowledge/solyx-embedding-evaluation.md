@@ -41,5 +41,3 @@ Slice 2 is PR #49 (branch `feat/news-vectors`, base `feat/embeddings`, stacked o
 **Why:** the gap is missing retrieval paths, not lexical ranking; the agent can already rewrite queries across zh/en.
 
 **How to apply:** if the user returns to this, start from these findings and ask which scenario they hit rather than re-surveying. Related: [[solyx-research-forecast-design]] (slice 6, news against a report's falsifiers, built here as #51), [[solyx-scheduled-work]] (backfill would be push-kind `ScheduledWork`).
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-embedding-evaluation.md`, type `project`).

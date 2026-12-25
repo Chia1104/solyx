@@ -49,7 +49,7 @@ export function createMarketReturns({
         lookbackRange(market, Interval.OneDay, now()).from
       ),
     fresh: freshFor(FRESH_MS),
-    now: () => now().getTime(),
+    now,
   });
 
   return {

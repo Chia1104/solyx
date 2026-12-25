@@ -289,15 +289,7 @@ test("a paired device starts only conversations that ask, and its messages' runs
       ...setup,
       schedule: null,
     }),
-    send: async (
-      id,
-      _text,
-      attachments,
-      _screen,
-      _locale,
-      _timeZone,
-      asksEveryCall
-    ) => {
+    send: async (id, _text, { attachments = [], asksEveryCall }) => {
       sent.push({
         id,
         asksEveryCall,

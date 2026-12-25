@@ -1,4 +1,4 @@
-import { sumBy } from "es-toolkit";
+import { sumBy, uniqBy } from "es-toolkit";
 import * as z from "zod";
 
 import { currencyOf, symbolKey, symbolRefSchema } from "./market.ts";
@@ -72,8 +72,6 @@ export const ExitLeg = {
 
 export type ExitLeg = (typeof ExitLeg)[keyof typeof ExitLeg];
 
-export const exitLegSchema = z.enum(ExitLeg);
-
 /** The legs an exit sets, stop first, each with the price it sells at once the listing trades at or past it. */
 export function exitLegs({ stop, target }: Exit): {
   leg: ExitLeg;
@@ -95,6 +93,22 @@ export interface Position {
    */
   sellable?: number;
 }
+
+/** What the user holds, then what they watch, each once. */
+export const heldThenWatched = (
+  positions: readonly Position[],
+  watched: readonly SymbolRef[]
+): SymbolRef[] =>
+  uniqBy(
+    [
+      ...positions.map(({ instrument: { market, symbol } }) => ({
+        market,
+        symbol,
+      })),
+      ...watched,
+    ],
+    symbolKey
+  );
 
 export interface AccountSnapshot {
   /** What the account can spend per currency; `null` where the broker cannot say, which refuses its buys. */

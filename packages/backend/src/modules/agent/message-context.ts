@@ -1,6 +1,6 @@
 import { uniqBy } from "es-toolkit";
 
-import { AppPlace } from "@solyx/agent/prompt";
+import { listingText } from "@solyx/agent/prompt";
 import type { ContextListing, TurnContext } from "@solyx/agent/prompt";
 import { messageTokens } from "@solyx/agent/wire";
 import { ScreenKind } from "@solyx/api/agent";
@@ -36,11 +36,12 @@ const INDICATOR_WORDS: Record<ChartIndicator, string> = {
   [ChartIndicator.ForeignHolding]: "foreign holding ratio",
 };
 
-const PLACE_OF_TAB: Record<OverviewTab, AppPlace> = {
-  [OverviewTab.Today]: AppPlace.Moves,
-  [OverviewTab.News]: AppPlace.Headlines,
-  [OverviewTab.Calendar]: AppPlace.Calendar,
-  [OverviewTab.Market]: AppPlace.Market,
+/** An overview tab in the words the context uses for it. */
+const TAB_WORDS: Record<OverviewTab, string> = {
+  [OverviewTab.Today]: "today's moves",
+  [OverviewTab.News]: "the headlines",
+  [OverviewTab.Calendar]: "the dates ahead",
+  [OverviewTab.Market]: "the market's sectors and flows",
 };
 
 /**
@@ -69,37 +70,38 @@ function backtestCall(
 export function screenContext(
   screen: AgentScreen | null,
   now: Date
-): Pick<
-  TurnContext,
-  | "focus"
-  | "chart"
-  | "backtest"
-  | "place"
-  | "placeMarket"
-  | "settings"
-  | "strategies"
-> {
+): Pick<TurnContext, "viewing" | "backtest"> {
   switch (screen?.kind) {
-    case ScreenKind.Listing:
+    case ScreenKind.Listing: {
+      const drawn = screen.indicators
+        .map((indicator) => INDICATOR_WORDS[indicator])
+        .join(", ");
+
       return {
-        focus: { symbol: screen.symbol, name: screen.name },
-        chart: {
-          interval: screen.interval,
-          indicators: screen.indicators.map(
-            (indicator) => INDICATOR_WORDS[indicator]
-          ),
-        },
+        viewing: `${listingText(screen)} on a ${screen.interval} chart${drawn && ` with ${drawn}`}`,
         backtest: screen.backtest && backtestCall(screen.backtest, now),
       };
-    case ScreenKind.Overview:
+    }
+
+    case ScreenKind.Overview: {
+      const market = overviewMarket(screen.tab, screen.market);
+
       return {
-        place: PLACE_OF_TAB[screen.tab],
-        placeMarket: overviewMarket(screen.tab, screen.market) ?? undefined,
+        viewing: `the overview, ${TAB_WORDS[screen.tab]}${market ? `, kept to ${market}` : ""}`,
       };
+    }
+
     case ScreenKind.Settings:
-      return { settings: screen.section.replaceAll("-", " ") };
+      return {
+        viewing: `the settings, ${screen.section.replaceAll("-", " ")}`,
+      };
     case ScreenKind.Strategies:
-      return { strategies: { name: screen.name } };
+      return {
+        viewing:
+          screen.name === undefined
+            ? "the strategies page"
+            : `the page of the strategy ${screen.name}`,
+      };
     default:
       return {};
   }

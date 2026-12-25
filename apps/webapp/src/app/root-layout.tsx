@@ -12,6 +12,7 @@ import { PaneSplitter, SplitterEdge } from "../components/pane-splitter.tsx";
 import { BrokerModeScope } from "../modules/account/broker-mode-chip.tsx";
 import { useListingSearchStore } from "../modules/market/listing-search-store.ts";
 import { ListingSearchDialog } from "../modules/market/listing-search.tsx";
+import { SettingsNav } from "../modules/settings/settings-nav.tsx";
 
 import { AgentPane } from "./agent-pane.tsx";
 import { inWindow } from "./device.ts";
@@ -24,14 +25,8 @@ import {
   paneId,
   useLayoutStore,
 } from "./layout-store.ts";
-import {
-  PEEK_DELAY,
-  peekSurface,
-  useFollowPeek,
-  usePeekStore,
-} from "./pane-peek.ts";
+import { peekSurface, useFollowPeek, usePeekStore } from "./pane-peek.ts";
 import { useHeldPane, useSettingsOpen } from "./settings-open.ts";
-import { SettingsPane } from "./settings-pane.tsx";
 import { StatusBar } from "./status-bar.tsx";
 import { SymbolsPane } from "./symbols-pane.tsx";
 import { WindowControls } from "./window-controls.tsx";
@@ -168,7 +163,7 @@ function PaneEdge({ pane }: { pane: Pane }) {
         PANE_EDGE[pane] === SplitterEdge.Start ? "left-0" : "right-0"
       )}
       onPointerEnter={(event) => {
-        if (event.pointerType === "mouse") peek(pane, PEEK_DELAY);
+        if (event.pointerType === "mouse") peek(pane);
       }}
       onPointerLeave={leave}
     />
@@ -207,9 +202,10 @@ function SymbolsPaneViews() {
             inert={!settings}
             className={cn(
               PANE_VIEW,
+              "overflow-y-auto",
               !settings && "invisible translate-x-6 opacity-0"
             )}>
-            <SettingsPane />
+            <SettingsNav />
           </div>
         ) : null}
       </div>

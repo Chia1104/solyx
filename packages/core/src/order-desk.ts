@@ -262,7 +262,7 @@ export function mandateSending(proposal: TradeProposal): MandateSending | null {
 const PLACED_SKEW_MS = 60_000;
 
 /** A failure that leaves whether the broker holds the order unknown, until the desk finds it. */
-function mayBeHeld({ status, failure }: TradeProposal): boolean {
+export function mayBeHeld({ status, failure }: TradeProposal): boolean {
   return (
     status === ProposalStatus.Failed &&
     (failure?.code === SubmissionFailureCode.Unknown ||
@@ -336,11 +336,6 @@ export class OrderDesk {
   /** The account's fills from `since`, UTC milliseconds, on, oldest first. */
   fills(since: number): Promise<Fill[]> {
     return this.#options.broker.getFills(since);
-  }
-
-  /** The account's orders placed from `since`, UTC milliseconds, on, oldest first. */
-  orders(since: number): Promise<BrokerOrder[]> {
-    return this.#options.broker.getOrders(since);
   }
 
   /**

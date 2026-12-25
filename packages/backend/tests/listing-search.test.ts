@@ -65,6 +65,13 @@ test("ranks a code typed whole, then codes it starts, then names it starts, then
   ]);
   expect(await search("台50")).toEqual(["TW:006208"]);
   expect(await search("元大台灣")).toEqual(["TW:0050", "TW:00631L"]);
+  expect(await search("台")).toEqual([
+    "TW:2330",
+    "US:TSM",
+    "TW:0050",
+    "TW:006208",
+    "TW:00631L",
+  ]);
 });
 
 test("matches a code in any case, and a US listing by its Chinese or English name", async () => {

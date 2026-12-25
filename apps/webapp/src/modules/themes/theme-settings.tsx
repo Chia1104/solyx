@@ -57,7 +57,7 @@ function listingOf(line: string) {
   const [, market, symbol, exposure] = LISTING_LINE.exec(line) ?? [];
   const named = market?.toUpperCase();
 
-  return named !== undefined && isEnumValue(Market, named)
+  return isEnumValue(Market, named)
     ? { symbol: { market: named, symbol: symbol.toUpperCase() }, exposure }
     : undefined;
 }
@@ -357,7 +357,7 @@ export function ThemeSettings() {
 
   return (
     <Section
-      title={t("settings.theme-watch.title")}
+      title={t("settings.sections.themes")}
       description={t("settings.theme-watch.description-text")}>
       <div className="flex flex-col gap-3">
         {data.length === 0 ? (
@@ -369,10 +369,7 @@ export function ThemeSettings() {
             ))}
           </SettingsList>
         )}
-        <Button
-          variant="secondary"
-          className="self-start"
-          onPress={() => setAdding(true)}>
+        <Button variant="secondary" onPress={() => setAdding(true)}>
           {t("settings.theme-watch.add")}
         </Button>
         <EditorModal

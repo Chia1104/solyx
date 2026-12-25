@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { uniqBy } from "es-toolkit";
 
 import { symbolKey } from "@solyx/core/market";
 import type { Market } from "@solyx/core/market";
+import { heldThenWatched } from "@solyx/core/order";
 
 import { orpc } from "../../app/rpc.ts";
 
@@ -16,18 +16,15 @@ export function useFollowed(market: Market | null) {
   const account = useQuery(orpc.account.summary.queryOptions());
   const watchlist = useQuery(watchlistQuery());
 
-  const positions = (account.data?.positions ?? []).map(
-    ({ instrument: { market, symbol } }) => ({ market, symbol })
-  );
+  const positions = account.data?.positions ?? [];
 
-  const symbols = uniqBy(
-    [...positions, ...(watchlist.data ?? [])],
-    symbolKey
-  ).filter((symbol) => market === null || symbol.market === market);
+  const symbols = heldThenWatched(positions, watchlist.data ?? []).filter(
+    (symbol) => market === null || symbol.market === market
+  );
 
   return {
     symbols,
-    held: new Set(positions.map(symbolKey)),
+    held: new Set(positions.map(({ instrument }) => symbolKey(instrument))),
     pending: account.isPending || watchlist.isPending,
   };
 }

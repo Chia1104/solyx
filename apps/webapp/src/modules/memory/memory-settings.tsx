@@ -7,7 +7,6 @@ import {
   Input,
   Label,
   Modal,
-  Switch,
   TextArea,
   TextField,
 } from "@heroui/react";
@@ -30,11 +29,16 @@ import { client, orpc } from "../../app/rpc.ts";
 import { EditorFooter, EditorModal } from "../../components/editor-modal.tsx";
 import { ErrorAlert } from "../../components/error-alert.tsx";
 import { FilterField } from "../../components/filter-field.tsx";
-import { SectionLoadError } from "../../components/load-error.tsx";
+import { SectionLoadError, loadFailure } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { Section } from "../../components/section.tsx";
 import { ListingName } from "../market/listing-name.tsx";
-import { SettingsList, SettingsRow } from "../settings/settings-list.tsx";
+import {
+  RowSwitch,
+  SaveError,
+  SettingsList,
+  SettingsRow,
+} from "../settings/settings-list.tsx";
 import { memorySettingsQuery } from "../settings/settings-query.ts";
 
 import { memoryQuery } from "./memory-query.ts";
@@ -200,18 +204,9 @@ export function MemorySettings() {
 
   const enable = useMutation(orpc.settings.setMemoryEnabled.mutationOptions());
 
-  const error = memories.error ?? settings.error;
+  const failure = loadFailure(memories, settings);
 
-  if (error) {
-    return (
-      <SectionLoadError
-        error={error}
-        onRetry={() =>
-          void Promise.all([memories.refetch(), settings.refetch()])
-        }
-      />
-    );
-  }
+  if (failure) return <SectionLoadError {...failure} />;
 
   const { data } = memories;
 
@@ -228,7 +223,7 @@ export function MemorySettings() {
 
   return (
     <Section
-      title={t("settings.memory.title")}
+      title={t("settings.sections.memory")}
       description={t("settings.memory.description-text")}>
       <div className="flex flex-col gap-3">
         <SettingsList>
@@ -236,28 +231,16 @@ export function MemorySettings() {
             label={t("settings.memory.enabled")}
             description={t("settings.memory.enabled-description")}
             actions={
-              <Switch
+              <RowSwitch
+                label={t("settings.memory.enabled")}
                 isSelected={settings.data.enabled}
                 isDisabled={enable.isPending}
-                onChange={(enabled) => enable.mutate(enabled)}>
-                <Switch.Content>
-                  <Switch.Control>
-                    <Switch.Thumb />
-                  </Switch.Control>
-                  <span className="sr-only">
-                    {t("settings.memory.enabled")}
-                  </span>
-                </Switch.Content>
-              </Switch>
+                onChange={(enabled) => enable.mutate(enabled)}
+              />
             }
           />
         </SettingsList>
-        {enable.error ? (
-          <ErrorAlert
-            title={t("settings.save-failed")}
-            description={enable.error.message}
-          />
-        ) : null}
+        <SaveError error={enable.error} />
         {data.length === 0 ? (
           <p className="text-xs text-muted">{t("settings.memory.empty")}</p>
         ) : (

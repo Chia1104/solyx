@@ -106,12 +106,12 @@ export function createDevices({
 
     code = undefined;
 
-    const pairing = await registry.pair(name);
+    const { token, device } = await registry.pair(name);
 
-    passkeys.paired(pairing.device.id);
+    passkeys.paired(device.id);
     onChange();
 
-    return pairing;
+    return { token };
   }
 
   config.onChange(() => void follow());

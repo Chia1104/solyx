@@ -28,8 +28,8 @@ const TEMPLATE = `{
 
 /**
  * The MCP servers in mcp.json beside the config file. Nothing starts until the agent or the
- * settings page first needs them; after that, saved edits reconnect what changed. A file that no
- * longer parses keeps the servers already running and reports why.
+ * settings page first needs them; after that, saved edits reconnect what changed. A file that
+ * can no longer be read keeps the servers already running and reports why.
  */
 export function createMcpServers({
   file,
@@ -48,7 +48,7 @@ export function createMcpServers({
   const hub = createMcpHub({
     client: { name: PRODUCT_NAME, version },
     secret: (name) => secrets.get(mcpSecretKey(name)),
-    path: loginShellPath(),
+    path: loginShellPath,
     signIns: {
       read: (server) => secrets.get(mcpSignInKey(server)),
       write: (server, value) =>
@@ -63,17 +63,9 @@ export function createMcpServers({
   let stopWatching: (() => void) | undefined;
 
   async function load() {
-    const text = await readTextIfExists(file);
-
-    if (text === undefined) {
-      fileError = undefined;
-      hub.sync([]);
-
-      return;
-    }
-
     try {
-      const entries = parseMcpFile(text);
+      const text = await readTextIfExists(file);
+      const entries = text === undefined ? [] : parseMcpFile(text);
 
       fileError = undefined;
       hub.sync(entries);

@@ -1,7 +1,8 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { readFileSync } from "node:fs";
 
 import * as z from "zod";
+
+import { writeFileAtomicSync } from "@solyx/utils/server";
 
 /**
  * This installation's id, created on first use and the same ever after; Sign in with ChatGPT
@@ -18,8 +19,7 @@ export function installationId(file: string): () => string {
     } catch {
       // Missing or damaged: a new id only means OpenAI sees a new agent host.
       id = crypto.randomUUID();
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, id);
+      writeFileAtomicSync(file, id);
     }
 
     return id;

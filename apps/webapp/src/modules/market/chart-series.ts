@@ -1,13 +1,17 @@
-import { LineStyle } from "lightweight-charts";
+import { ColorType, CrosshairMode, LineStyle } from "lightweight-charts";
 import type {
+  ChartOptions,
   CreatePriceLineOptions,
+  DeepPartial,
   HistogramData,
+  HistogramSeriesPartialOptions,
   LineData,
   LineSeriesPartialOptions,
   UTCTimestamp,
   WhitespaceData,
 } from "lightweight-charts";
 
+import type { PaletteColors } from "@solyx/api/palette";
 import type { IndicatorLine } from "@solyx/core/indicators";
 
 import { LINE_COLORS } from "./chart-palette.ts";
@@ -26,6 +30,34 @@ export function lineOptions(color: string): LineSeriesPartialOptions {
     crosshairMarkerVisible: false,
   };
 }
+
+// Drawn as heavy as the long averages: it is the session's trend, as they are the market's.
+export const VWAP_OPTIONS = {
+  ...lineOptions(LINE_COLORS.vwap),
+  lineWidth: 2 as const,
+};
+
+export const VOLUME_OPTIONS: HistogramSeriesPartialOptions = {
+  priceFormat: { type: "volume" },
+  priceLineVisible: false,
+  lastValueVisible: false,
+};
+
+/** The palette's ground, grid and labels, which every chart lays its series on. */
+export const chartTheme = (colors: PaletteColors) =>
+  ({
+    layout: {
+      background: { type: ColorType.Solid, color: "transparent" },
+      textColor: colors.muted,
+      panes: { separatorColor: colors.separator },
+    },
+    grid: {
+      vertLines: { color: colors.separator },
+      horzLines: { color: colors.separator },
+    },
+    crosshair: { mode: CrosshairMode.Normal },
+    rightPriceScale: { borderVisible: false },
+  }) satisfies DeepPartial<ChartOptions>;
 
 /** A dashed reference level, such as RSI's 70. */
 export function level(price: number): CreatePriceLineOptions {

@@ -1,8 +1,7 @@
 import type { ImageProcessor } from "@earendil-works/pi-durable/tools";
 
+import { runOnce } from "../../one-shot-thread.ts";
 import type { ImageReply, ImageRequest } from "../../worker/images-protocol.ts";
-
-import { runOnce } from "./one-shot-thread.ts";
 
 /** How long an image may take to scale before its thread is ended; a photo takes a second or two. */
 const IMAGE_TIMEOUT_MS = 60_000;
@@ -27,14 +26,10 @@ export function createImageThreads(files: {
         limits,
       };
 
-      const reply = await runOnce<ImageRequest, ImageReply>(
-        files.worker,
-        request,
-        {
-          job: "image's scaling",
-          timeoutMs: IMAGE_TIMEOUT_MS,
-        }
-      );
+      const reply = await runOnce<ImageReply>(files.worker, request, {
+        job: "image's scaling",
+        timeoutMs: IMAGE_TIMEOUT_MS,
+      });
 
       if ("error" in reply) throw new Error(reply.error);
 

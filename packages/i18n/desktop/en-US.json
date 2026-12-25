@@ -490,8 +490,7 @@
       "missing": "What it would have found since may be missing. Automatic collection retries a source that keeps failing every few hours; asking the agent tries it right away."
     },
     "votes": "Pushes {{votes}}",
-    "alike_one": "+{{count}} alike",
-    "alike_other": "+{{count}} alike",
+    "alike": "+{{count}} alike",
     "undated": "Undated",
     "approximate": "~{{time}}",
     "empty": "Nothing collected in the last 7 days. News is collected at the interval set in Settings, or when you ask the agent.",
@@ -620,7 +619,7 @@
   },
   "themes": {
     "title": "Themes",
-    "description": "Events in the world that could reach what you hold over time. Each is searched once a day and stays quiet until news matches one of its signposts.",
+    "description": "Events in the world that could reach what you hold over time. Each is searched on a schedule and stays quiet until news matches one of its signposts.",
     "empty": "No themes yet. Ask the agent to follow a topic, or write one in Settings.",
     "manage": "Manage themes",
     "developments_one": "{{count}} signpost may have been met",
@@ -909,7 +908,7 @@
       "read-page-description": "Your web search vendor will fetch this address. One you didn't expect could be a page the agent read trying to send your data out, so check it before you allow it.",
       "remember-description": "The agent wants to keep this for later conversations, and reads it in every one. Check it says what you mean.",
       "forget-description": "The agent wants to forget this memory, so later conversations won't know it.",
-      "save-theme-description": "The agent wants the app to watch this theme. Once you allow it, the app searches it once a day on your web search key and reads what it finds against its signposts.",
+      "save-theme-description": "The agent wants the app to watch this theme. Once you allow it, the app searches it on a schedule with your web search key and reads what it finds against its signposts.",
       "change-setting-description": "The agent wants to change this setting. It applies at once, as if you changed it in Settings.",
       "save-task-description": "The agent wants to keep this scheduled task. Once you allow it, Solyx sends this message on its own while it's open, each run in a conversation of its own that spends your model's tokens. You can change or remove it in Settings.",
       "save-task-off": "Switched off",
@@ -1226,12 +1225,10 @@
       "commission": "Commission",
       "slippage": "Slippage (ticks)",
       "dividend-tax": "Dividend tax withheld",
-      "run": "Run backtest",
       "own": "My strategies",
       "own-pick": "Your strategy",
       "own-hint": "Code you wrote in the strategies folder; its rules trade on the lines it works out.",
       "own-none": "No strategies yet. Write one with the agent, or add a folder with a STRATEGY.md to strategies in the app's config folder.",
-      "own-grid": "A grid runs along two of a strategy's numbers, and this one takes fewer.",
       "own-manage": "Manage your strategies"
     },
     "params": {
@@ -1431,8 +1428,7 @@
       "window_one": "{{total}} · holding {{holding}} · drawdown {{drawdown}} · {{count}} trade",
       "window_other": "{{total}} · holding {{holding}} · drawdown {{drawdown}} · {{count}} trades",
       "warnings": {
-        "thin_one": "{{count}} of {{total}} windows closed under {{enough}} trades, so each of their returns rests on a few trades.",
-        "thin_other": "{{count}} of {{total}} windows closed under {{enough}} trades, so each of their returns rests on a few trades.",
+        "thin": "{{count}} of {{total}} windows closed under {{enough}} trades, so each of their returns rests on a few trades.",
         "few-apart_one": "The windows overlap, so they stand for about {{count}} period apart and their shares rest on little.",
         "few-apart_other": "The windows overlap, so they stand for about {{count}} periods apart and their shares rest on little.",
         "behind-holding": "Most starts trailed holding: the median window made {{excess}} against it."
@@ -1456,8 +1452,7 @@
       "clear": "Clear all",
       "clear-confirm": "Clear every run?",
       "every-listing": "Every listing",
-      "pick-hint_one": "Tick up to {{count}} single backtest to compare.",
-      "pick-hint_other": "Tick up to {{count}} single backtests to compare.",
+      "pick-hint": "Tick up to {{count}} single backtests to compare.",
       "empty": "Backtests you run here are kept in this list."
     },
     "compare": {
@@ -1563,8 +1558,6 @@
     "days": "Days watched",
     "stop": "Stop",
     "target": "Target",
-    "legs-hint": "A stop sells at the day's lower limit once the price falls to it; a target sells at its price once the price rises to it.",
-    "description": "Sells shares you hold once the price reaches the stop or the target. Like any proposal, it waits for your confirmation.",
     "errors": {
       "whole-days": "Enter whole days",
       "days": "Between 1 and {{max, number}} days",
@@ -1671,7 +1664,6 @@
       "security": "Security",
       "data": "Data"
     },
-    "general": "General",
     "save-failed": "Couldn't save the setting",
     "edit": "Edit",
     "save": "Save",
@@ -1690,8 +1682,7 @@
     "palette": "Palette",
     "palette-description": "Pick one for light and one for dark; the theme decides which one shows.",
     "palette-swatch": "{{palette}}, {{scheme}}",
-    "palette-count_one": "{{count}} palette",
-    "palette-count_other": "{{count}} palettes",
+    "palette-count": "{{count}} palettes",
     "palettes": {
       "blueprint": "Blueprint",
       "graphite": "Graphite",
@@ -1758,7 +1749,6 @@
       "green-up": "Green up, red down"
     },
     "market-data": {
-      "title": "Market data",
       "source-title": "Taiwan market data",
       "description": "Keys and sign-ins are encrypted by your operating system and never shown again.",
       "source-description": "Where charts and live bars for Taiwan listings come from.",
@@ -1924,7 +1914,6 @@
       "sign-in-failed": "Couldn't sign in to Fubon"
     },
     "agent": {
-      "title": "Models",
       "description": "Switch on the providers you want, each on your own API key or subscription. Every conversation can pick its own model.",
       "providers-description": "Providers",
       "add-provider": "Add provider",
@@ -1966,7 +1955,7 @@
       },
       "subscription": {
         "label": "{{provider}} account",
-        "hint": "Signs in through your browser, on {{provider}}'s own page; this row updates once it is done.",
+        "hint": "Signs in through your browser, on {{provider}}'s own page.",
         "sign-in": "Sign in with {{plan}}",
         "sign-in-failed": "Couldn't sign in with {{plan}}"
       },
@@ -1989,7 +1978,7 @@
       "title-model": "Model that names conversations",
       "title-model-description": "Writes each conversation's name after its first answer. A smaller model costs less.",
       "decision-mode": "Decision mode",
-      "decision-mode-description": "Who judges the agent's forecasts and order proposals. The MAGI are three units that vote, and two votes carry: an order they reject isn't proposed, and a forecast keeps their votes. Each vote costs three more requests, and you still confirm every order.",
+      "decision-mode-description": "Who judges the agent's forecasts and order proposals. The MAGI are three units that vote, and two votes carry: an order they reject isn't proposed, and a forecast keeps their votes. Each vote costs three more requests.",
       "decision-modes": {
         "single": "The agent alone",
         "magi": "MAGI"
@@ -2009,7 +1998,6 @@
       }
     },
     "web-search": {
-      "title": "Web search",
       "description": "Finds news and posts for the news sources, and lets the agent search the web and read pages, on your own key.",
       "providers-description": "Vendors",
       "provider-states": {
@@ -2036,7 +2024,6 @@
       "description": "The agent reads Taiwan companies' material announcements and PTT's Stock board. With web search set up, it also searches news and posts on Threads in Taiwan and X in the US, using the vendor's credits."
     },
     "decisions": {
-      "title": "Decisions model",
       "description": "Answers typed questions with probabilities, on your own key: it scores news and posts, checks the quotes in the agent's research, and judges shell commands in conversations set to Allow for me. These stay off until it is set up.",
       "providers-description": "Providers",
       "provider-states": {
@@ -2109,7 +2096,6 @@
       }
     },
     "skills": {
-      "title": "Skills",
       "description": "Playbooks the agent reads when a task calls for one. Your own go in {{skills}} and come ahead of the built-ins; those in {{shared}} are offered once you switch them on.",
       "open-folder": "Open skills folder",
       "sources": {
@@ -2142,7 +2128,6 @@
       "sandbox-unsupported": "Not available on Windows yet. Commands and strategies run with your access, so each waits for you unless the decisions model judges it harmless in Allow for me; beside a live account, a strategy runs only once you allow it yourself."
     },
     "memory": {
-      "title": "Memory",
       "description-text": "What the agent remembers about you and how you trade, read in every conversation. Deleting a conversation keeps what it saved.",
       "enabled": "Use memory",
       "enabled-description": "Off, memories stay saved but go unused.",
@@ -2502,23 +2487,19 @@
       "stop": "Stop sending"
     },
     "theme-watch": {
-      "title": "Themes",
-      "description-text": "Events in the world the app watches for you, such as an outbreak, a conflict or a rule in the making. Each is searched once a day and stays quiet until news matches one of its signposts.",
+      "description-text": "Events in the world the app watches for you, such as an outbreak, a conflict or a rule in the making. Each is searched on a schedule and stays quiet until news matches one of its signposts.",
       "add": "Add a theme",
       "name": "What is watched",
       "thesis": "Why it may matter",
       "queries": "News searches",
-      "queries-description_one": "One a line, a few words each, in the languages its news is written in. Up to {{count}}.",
-      "queries-description_other": "One a line, a few words each, in the languages its news is written in. Up to {{count}}.",
+      "queries-description": "One a line, a few words each, in the languages its news is written in. Up to {{count}}.",
       "signposts": "Signposts",
-      "signposts-description_one": "One a line: something that happens and that a headline could state. Up to {{count}}.",
-      "signposts-description_other": "One a line: something that happens and that a headline could state. Up to {{count}}.",
+      "signposts-description": "One a line: something that happens and that a headline could state. Up to {{count}}.",
       "listings": "Listings it could reach",
       "listings-description": "One a line, as market, code, a colon and how: TW 2603: port closures cut its sailings.",
       "required": "Fill this in",
       "too-long": "Keep it within {{count}} characters",
-      "too-many_one": "At most {{count}} line",
-      "too-many_other": "At most {{count}} lines",
+      "too-many": "At most {{count}} lines",
       "line-too-long": "Keep each line within {{count}} characters",
       "listing-format": "Write each line as market, code, a colon and how, such as TW 2603: fewer sailings",
       "secret": "This looks like a key, token or ID number, which a theme never holds",
@@ -2561,7 +2542,6 @@
       "hide-dock-description": "The icon in the menu bar opens Solyx again."
     },
     "devices": {
-      "title": "Devices",
       "enabled": "Serve to paired browsers",
       "enabled-description": "Serves the workspace on this computer's own address to browsers you pair. They can read and propose, and submit orders only with a passkey. They can't change settings.",
       "listen-failed": "Couldn't start serving",
@@ -2615,8 +2595,7 @@
     "task-next": "{{name}} · {{time}}",
     "update-ready": "Restart to update to {{version}}",
     "update-available": "Solyx {{version}} is available",
-    "hint_one": "{{count}} waiting for you",
-    "hint_other": "{{count}} waiting for you"
+    "hint": "{{count}} waiting for you"
   },
   "crash-reports": {
     "title": "Help improve Solyx",
@@ -2797,7 +2776,6 @@
       "trash-failed": "Couldn't move it to the Trash",
       "empty-lines": "A strategy is code you write, in any language your computer runs, that works out lines from a listing's bars.",
       "empty-engine": "Solyx's engine trades on its rules over those lines, filling and costing every trade as it does for a template.",
-      "empty-allowed": "Its code runs in the sandbox where the computer has one, and each version runs only once you allow it.",
       "problems": "Folders that don't read",
       "problems-description": "These folders in strategies hold no strategy Solyx can run, for the reason given.",
       "runtimes": "What its code runs on",
@@ -2819,8 +2797,8 @@
       "files": "Files",
       "files-description": "Each file as it is now.",
       "files-on-computer": "A file's text is read on the computer.",
-      "bytes_one": "{{bytes}} byte",
-      "bytes_other": "{{bytes}} bytes",
+      "bytes_one": "{{count, number}} byte",
+      "bytes_other": "{{count, number}} bytes",
       "versions": "Versions allowed",
       "versions-description": "The newest versions allowed are kept, newest first, so editing back to one runs it again without asking.",
       "no-versions": "No version has been allowed yet.",

@@ -487,19 +487,18 @@
       "failure_other": "{{source}}：連續失敗 {{count}} 次",
       "last-worked": "上次正常 {{time}}",
       "never-worked": "還沒成功過",
-      "missing": "這段期間它該找到的內容可能缺漏。自動收集會每隔幾小時重試持續失敗的來源；請 agent 查詢則會立刻重試。"
+      "missing": "這段期間它該找到的內容可能缺漏。自動收集會每隔幾小時重試持續失敗的來源；請 Agent 查詢則會立刻重試。"
     },
     "votes": "推文 {{votes}}",
-    "alike_one": "另 {{count}} 則相同",
-    "alike_other": "另 {{count}} 則相同",
+    "alike": "另 {{count}} 則相同",
     "undated": "無日期",
     "approximate": "約 {{time}}",
-    "empty": "近 7 天還沒有收集到內容。新聞會依設定頁的頻率自動收集，也可以請 agent 查詢。",
+    "empty": "近 7 天還沒有收集到內容。新聞會依設定頁的頻率自動收集，也可以請 Agent 查詢。",
     "headlines": {
       "title": "近期重大消息",
       "description": "近 {{days}} 天關於庫存與自選、份量最重的消息，依來源、關聯度、報導廣度與新舊排序。",
       "unfollowed": "加入自選或持有股票後，這裡會顯示它們份量最重的消息。",
-      "empty": "近 {{days}} 天還沒有收集到庫存與自選的消息。新聞會依設定頁的頻率自動收集，也可以請 agent 查詢。"
+      "empty": "近 {{days}} 天還沒有收集到庫存與自選的消息。新聞會依設定頁的頻率自動收集，也可以請 Agent 查詢。"
     }
   },
   "calendar": {
@@ -620,7 +619,7 @@
   },
   "themes": {
     "title": "主題",
-    "description": "長期可能波及持股的國際時事。每個主題每天搜尋一次，在新聞符合某個觀察訊號之前都保持安靜。",
+    "description": "長期可能波及持股的國際時事。每個主題會依排程搜尋，在新聞符合某個觀察訊號之前都保持安靜。",
     "empty": "還沒有主題。請 Agent 追蹤一個議題，或到設定裡自己寫一個。",
     "manage": "管理主題",
     "developments_one": "{{count}} 個訊號可能已發生",
@@ -629,8 +628,8 @@
     "read-as-stated": "判讀為已發生 {{share}}",
     "not-searched": "尚未搜尋。",
     "searched": "上次搜尋 {{time}}。",
-    "no-web-search": "儲存網路搜尋廠商的金鑰之前，主題不會被搜尋。",
-    "no-decisions": "設定 decisions model 之前，搜尋到的新聞不會對照觀察訊號判讀。",
+    "no-web-search": "儲存網路搜尋供應商的金鑰之前，主題不會被搜尋。",
+    "no-decisions": "設定決策模型之前，搜尋到的新聞不會對照觀察訊號判讀。",
     "settings": "前往設定",
     "unread_one": "{{count, number}} 則找到的新聞尚未對照所有觀察訊號判讀。",
     "unread_other": "{{count, number}} 則找到的新聞尚未對照所有觀察訊號判讀。"
@@ -665,7 +664,7 @@
     },
     "model-unavailable": "無法使用 {{model}}：{{provider}} 尚未設定金鑰或登入，或已關閉。請改選其他模型，或完成設定。",
     "setup-title": "設定 Agent",
-    "setup-description": "選擇服務商並儲存它的 API 金鑰，或登入它的訂閱後即可開始。",
+    "setup-description": "選擇供應商並儲存它的 API 金鑰，或登入它的訂閱後即可開始。",
     "open-settings": "開啟設定",
     "context": {
       "attachments": "附件",
@@ -680,9 +679,9 @@
       "remove": "移除 {{name}}",
       "preview": "開啟 {{name}}",
       "preview-failed": "無法開啟這個檔案",
-      "gone": "這個檔案在附加後被移除了，agent 也讀不到。要用的話請重新附加。",
+      "gone": "這個檔案在附加後被移除了，Agent 也讀不到。要用的話請重新附加。",
       "preview-cut": "只顯示前 {{shown, number}} 字，共 {{total, number}} 字。",
-      "pdf-text": "從這份 PDF 讀出的文字，也是 agent 讀到的全部內容。",
+      "pdf-text": "從這份 PDF 讀出的文字，也是 Agent 讀到的全部內容。",
       "text": "文字",
       "unreadable": "這個模型看不到圖片",
       "no-images": "{{model}} 看不到圖片。請移除圖片，或換一個能讀圖的模型。",
@@ -906,15 +905,15 @@
       "description": "{{tool}} 來自 Solyx 以外的 MCP server，請先確認它要送出的內容。",
       "shell-description": "這個指令會在沙箱裡執行，只能動這段對話的資料夾，也連不上網路。允許前請先確認內容。",
       "shell-description-unsandboxed": "這個指令會在你的電腦上執行，能存取你的檔案與網路。允許前請先確認內容。",
-      "read-page-description": "你的網路搜尋供應商會讀取這個網址。如果不是你預期的網址，可能是 agent 讀過的網頁想藉此把你的資料送出去，允許前請先確認。",
+      "read-page-description": "你的網路搜尋供應商會讀取這個網址。如果不是你預期的網址，可能是 Agent 讀過的網頁想藉此把你的資料送出去，允許前請先確認。",
       "remember-description": "Agent 想把這段內容留到之後的對話，而且每次對話都會讀取。允許前請確認它寫的是你的意思。",
       "forget-description": "Agent 想遺忘這筆記憶，之後的對話將不再知道它。",
-      "save-theme-description": "Agent 想讓 app 觀察這個主題。你允許後，app 每天會用你的網路搜尋金鑰搜尋一次，並對照觀察訊號判讀。",
+      "save-theme-description": "Agent 想讓 App 觀察這個主題。你允許後，App 會依排程用你的網路搜尋金鑰搜尋，並對照觀察訊號判讀。",
       "change-setting-description": "Agent 想變更這項設定。允許後會立即生效，如同你在設定頁變更。",
       "save-task-description": "Agent 想保留這個排程任務。你允許後，Solyx 開著時會自動傳送這則訊息，每次執行都是獨立的對話，並會消耗模型 token。你可以在設定頁修改或移除它。",
       "save-task-off": "已關閉",
       "run-task-description": "Agent 想現在執行這個排程任務，會在獨立的對話中執行並消耗模型 token。重複執行的任務，下一次會從這次重新起算。",
-      "change-watchlist-description": "Agent 想變更你的自選。app 會為每一檔自選收集新聞，等待變化的排程任務也會因它們而執行。",
+      "change-watchlist-description": "Agent 想變更你的自選。App 會為每一檔自選收集新聞，等待變化的排程任務也會因它們而執行。",
       "allow": "允許",
       "deny": "不允許",
       "auto-allowed": "由決策模型放行",
@@ -1141,7 +1140,7 @@
       "gaps": {
         "no-local-embedder": "需要開啟「依語意合併新聞」，並以 Ollama 產生向量。",
         "unmeasured": "Ollama 的模型還沒量測比對門檻；{{models}} 已量測。",
-        "no-auditor": "需要設定 decisions model。"
+        "no-auditor": "需要設定決策模型。"
       },
       "settings": "前往設定",
       "pending": "尚未與新聞比對；下次收集這檔的新聞時會比對。",
@@ -1226,12 +1225,10 @@
       "commission": "手續費率",
       "slippage": "滑價（檔）",
       "dividend-tax": "股利預扣稅率",
-      "run": "執行回測",
       "own": "我的策略",
       "own-pick": "你的策略",
       "own-hint": "你寫在策略資料夾裡的程式；依它算出的線、照它的規則交易。",
       "own-none": "還沒有策略。可以請 Agent 一起寫，或在 App 設定資料夾的 strategies 裡加一個含 STRATEGY.md 的資料夾。",
-      "own-grid": "網格要沿策略的兩個數字跑，這個策略不到兩個。",
       "own-manage": "管理你的策略"
     },
     "params": {
@@ -1431,8 +1428,7 @@
       "window_one": "{{total}} · 持有 {{holding}} · 回撤 {{drawdown}} · {{count}} 筆",
       "window_other": "{{total}} · 持有 {{holding}} · 回撤 {{drawdown}} · {{count}} 筆",
       "warnings": {
-        "thin_one": "{{total}} 段中有 {{count}} 段交易不到 {{enough}} 筆，這些段的報酬只取決於少數幾筆交易。",
-        "thin_other": "{{total}} 段中有 {{count}} 段交易不到 {{enough}} 筆，這些段的報酬只取決於少數幾筆交易。",
+        "thin": "{{total}} 段中有 {{count}} 段交易不到 {{enough}} 筆，這些段的報酬只取決於少數幾筆交易。",
         "few-apart_one": "各段彼此重疊，只相當於約 {{count}} 段不重疊的區間，比例的依據很少。",
         "few-apart_other": "各段彼此重疊，只相當於約 {{count}} 段不重疊的區間，比例的依據很少。",
         "behind-holding": "多數起點輸給買進持有：中位數那段的超額報酬是 {{excess}}。"
@@ -1456,8 +1452,7 @@
       "clear": "全部清除",
       "clear-confirm": "確定清除全部？",
       "every-listing": "所有個股",
-      "pick-hint_one": "勾選最多 {{count}} 筆單次回測來比較。",
-      "pick-hint_other": "勾選最多 {{count}} 筆單次回測來比較。",
+      "pick-hint": "勾選最多 {{count}} 筆單次回測來比較。",
       "empty": "在這裡跑過的回測會留在這個清單。"
     },
     "compare": {
@@ -1563,8 +1558,6 @@
     "days": "盯價天數",
     "stop": "停損價",
     "target": "停利價",
-    "legs-hint": "跌到停損價時以跌停價賣出；漲到停利價時以停利價賣出。",
-    "description": "價格到了停損價或停利價就賣出持股。和其他提案一樣，要你確認才會生效。",
     "errors": {
       "whole-days": "請輸入整數天",
       "days": "1 到 {{max, number}} 天",
@@ -1600,7 +1593,7 @@
   },
   "mandate": {
     "title": "交易授權",
-    "description": "在這些範圍內，agent 的提案不等你確認就會送往券商。只有你能設定。",
+    "description": "在這些範圍內，Agent 的提案不等你確認就會送往券商。只有你能設定。",
     "set": "設定授權",
     "edit": "修改",
     "revoke": "撤回",
@@ -1671,7 +1664,6 @@
       "security": "安全",
       "data": "資料"
     },
-    "general": "一般",
     "save-failed": "無法儲存設定",
     "edit": "編輯",
     "save": "儲存",
@@ -1679,7 +1671,7 @@
     "language": "語言",
     "language-description": "「跟隨系統」會使用電腦的語言，沒有對應翻譯時改用英文。",
     "time-zone": "時區",
-    "time-zone-description": "用於訊息、記憶等 app 本身的時間；圖表與交易時段仍依各交易所的時區。",
+    "time-zone-description": "用於訊息、記憶等 App 本身的時間；圖表與交易時段仍依各交易所的時區。",
     "theme": "主題",
     "theme-description": "「跟隨系統」會依電腦的淺色或深色外觀切換。",
     "themes": {
@@ -1690,8 +1682,7 @@
     "palette": "配色",
     "palette-description": "淺色與深色各選一套，主題決定顯示哪一套。",
     "palette-swatch": "{{palette}}，{{scheme}}",
-    "palette-count_one": "共 {{count}} 套",
-    "palette-count_other": "共 {{count}} 套",
+    "palette-count": "共 {{count}} 套",
     "palettes": {
       "blueprint": "藍圖",
       "graphite": "石墨",
@@ -1758,7 +1749,6 @@
       "green-up": "綠漲紅跌"
     },
     "market-data": {
-      "title": "行情",
       "source-title": "台股行情來源",
       "description": "金鑰與登入資料由作業系統加密保存，儲存後不會再顯示。",
       "source-description": "台股圖表與即時 K 線的來源。",
@@ -1924,7 +1914,6 @@
       "sign-in-failed": "無法登入富邦"
     },
     "agent": {
-      "title": "模型",
       "description": "啟用要使用的供應商，各自使用你的 API 金鑰或訂閱。每個對話都可以選自己的模型。",
       "providers-description": "供應商",
       "add-provider": "新增供應商",
@@ -1966,7 +1955,7 @@
       },
       "subscription": {
         "label": "{{provider}} 帳號",
-        "hint": "透過瀏覽器在 {{provider}} 自己的頁面登入，完成後這一列會自動更新。",
+        "hint": "透過瀏覽器在 {{provider}} 自己的頁面登入。",
         "sign-in": "使用 {{plan}} 登入",
         "sign-in-failed": "無法使用 {{plan}} 登入"
       },
@@ -1989,7 +1978,7 @@
       "title-model": "為對話命名的模型",
       "title-model-description": "在第一次回答後為對話取名。選較小的模型比較省。",
       "decision-mode": "決策模式",
-      "decision-mode-description": "由誰評斷 Agent 的預測與下單建議。MAGI 由三個單元投票，兩票即通過：被否決的下單不會提出，預測則附上表決結果。每次表決多花三次請求，每筆委託仍需你確認。",
+      "decision-mode-description": "由誰評斷 Agent 的預測與下單建議。MAGI 由三個單元投票，兩票即通過：被否決的下單不會提出，預測則附上表決結果。每次表決多花三次請求。",
       "decision-modes": {
         "single": "Agent 自行決定",
         "magi": "MAGI"
@@ -2009,7 +1998,6 @@
       }
     },
     "web-search": {
-      "title": "網路搜尋",
       "description": "用你自己的金鑰為新聞來源搜尋新聞與貼文，也讓 Agent 能上網搜尋、讀取網頁。",
       "providers-description": "供應商",
       "provider-states": {
@@ -2036,7 +2024,6 @@
       "description": "Agent 會讀取台股重大訊息與 PTT 股票板。設定網路搜尋後，也會搜尋新聞與台股的 Threads、美股的 X 貼文，並用掉供應商額度。"
     },
     "decisions": {
-      "title": "決策模型",
       "description": "用你自己的金鑰回答結構化問題並給出機率：為新聞與貼文評分、查核 Agent 研究引用的原文，並在「自動判斷」的對話中判斷 shell 指令。設定前這些功能不會啟用。",
       "providers-description": "供應商",
       "provider-states": {
@@ -2109,7 +2096,6 @@
       }
     },
     "skills": {
-      "title": "Skills",
       "description": "Agent 遇到相關任務時讀取的操作手冊。你自己的放在 {{skills}}，優先於內建；{{shared}} 裡的要開啟後才會提供。",
       "open-folder": "打開 skills 資料夾",
       "sources": {
@@ -2134,7 +2120,7 @@
     "code-execution": {
       "shell": "Shell",
       "shell-description": "讓 Agent 在這台電腦上執行指令，skill 需要它來執行腳本。除非對話設為不詢問，每個指令都會先等你允許。僅限模擬帳戶。",
-      "shell-label": "允許 agent 使用 shell",
+      "shell-label": "允許 Agent 使用 shell",
       "sandbox": "沙箱",
       "sandbox-description": "讓每個指令和你的策略程式只能動自己的資料夾，碰不到你其他的檔案，也連不上網路。關閉後，你允許的東西可以讀寫你的檔案並連上網路。",
       "sandbox-label": "在沙箱中執行指令與策略",
@@ -2142,7 +2128,6 @@
       "sandbox-unsupported": "Windows 暫不支援。指令與策略會以你的權限執行，所以除非在「自動判斷」下由決策模型判斷為無害，每次都會先等你允許；搭配實盤帳戶時，策略只有你親自允許才會執行。"
     },
     "memory": {
-      "title": "記憶",
       "description-text": "Agent 記住的關於你與你交易方式的內容，每次對話都會讀取。刪除對話不會刪掉它存下的記憶。",
       "enabled": "使用記憶",
       "enabled-description": "關閉後記憶仍會保留，只是不再使用。",
@@ -2173,7 +2158,7 @@
         },
         "themes": {
           "title": "主題的新聞",
-          "description": "透過網路搜尋廠商搜尋每個主題的關鍵字，再由 decisions model 對照觀察訊號判讀。儲存廠商金鑰前不會搜尋。"
+          "description": "透過網路搜尋供應商搜尋每個主題的關鍵字，再由決策模型對照觀察訊號判讀。儲存供應商金鑰前不會搜尋。"
         },
         "collect-now": "立即收集",
         "last": "上次收集 {{time}}。",
@@ -2502,23 +2487,19 @@
       "stop": "停止傳送"
     },
     "theme-watch": {
-      "title": "主題",
-      "description-text": "app 替你觀察的國際時事，例如疫情、衝突或醞釀中的法規。每個主題每天搜尋一次，在新聞符合某個觀察訊號之前都保持安靜。",
+      "description-text": "App 替你觀察的國際時事，例如疫情、衝突或醞釀中的法規。每個主題會依排程搜尋，在新聞符合某個觀察訊號之前都保持安靜。",
       "add": "新增主題",
       "name": "觀察什麼",
       "thesis": "為什麼可能有影響",
       "queries": "新聞搜尋關鍵字",
-      "queries-description_one": "一行一組，每組幾個字，用這類新聞會使用的語言。最多 {{count}} 組。",
-      "queries-description_other": "一行一組，每組幾個字，用這類新聞會使用的語言。最多 {{count}} 組。",
+      "queries-description": "一行一組，每組幾個字，用這類新聞會使用的語言。最多 {{count}} 組。",
       "signposts": "觀察訊號",
-      "signposts-description_one": "一行一個：一件會發生、而且新聞標題說得出來的事。最多 {{count}} 個。",
-      "signposts-description_other": "一行一個：一件會發生、而且新聞標題說得出來的事。最多 {{count}} 個。",
+      "signposts-description": "一行一個：一件會發生、而且新聞標題說得出來的事。最多 {{count}} 個。",
       "listings": "可能波及的標的",
       "listings-description": "一行一檔，依序寫市場、代號、冒號與影響方式，例如 TW 2603：港口關閉會減少航班。",
       "required": "請填寫",
       "too-long": "請控制在 {{count}} 個字元內",
-      "too-many_one": "最多 {{count}} 行",
-      "too-many_other": "最多 {{count}} 行",
+      "too-many": "最多 {{count}} 行",
       "line-too-long": "每行請控制在 {{count}} 個字元內",
       "listing-format": "每行請依序寫市場、代號、冒號與影響方式，例如 TW 2603：航班減少",
       "secret": "這看起來像金鑰、權杖或身分證號，主題不會保存這類內容",
@@ -2561,7 +2542,6 @@
       "hide-dock-description": "從選單列的圖示可以再開啟 Solyx。"
     },
     "devices": {
-      "title": "裝置",
       "enabled": "提供給已配對的瀏覽器",
       "enabled-description": "在這台電腦自己的位址上，把工作區提供給你配對的瀏覽器。它們可以檢視和提案，有通行金鑰才能送出委託，且不能變更設定。",
       "listen-failed": "無法開始提供",
@@ -2615,8 +2595,7 @@
     "task-next": "{{name}} · {{time}}",
     "update-ready": "重新啟動以更新到 {{version}}",
     "update-available": "Solyx {{version}} 可供下載",
-    "hint_one": "{{count}} 件事等你處理",
-    "hint_other": "{{count}} 件事等你處理"
+    "hint": "{{count}} 件事等你處理"
   },
   "crash-reports": {
     "title": "協助改善 Solyx",
@@ -2797,7 +2776,6 @@
       "trash-failed": "無法移到垃圾桶",
       "empty-lines": "策略是你寫的程式，用個股的 K 線算出幾條線，任何你電腦能跑的語言都可以。",
       "empty-engine": "Solyx 的引擎照它對這些線定的規則交易，和範本一樣由引擎成交並計算成本。",
-      "empty-allowed": "電腦有沙箱時，程式就在沙箱裡執行，每個版本都要你允許後才會跑。",
       "problems": "讀不了的資料夾",
       "problems-description": "strategies 裡的這些資料夾，沒有 Solyx 能執行的策略，原因如下。",
       "runtimes": "執行環境",
@@ -2819,8 +2797,8 @@
       "files": "檔案",
       "files-description": "每個檔案現在的內容。",
       "files-on-computer": "檔案內容只能在電腦上查看。",
-      "bytes_one": "{{bytes}} 位元組",
-      "bytes_other": "{{bytes}} 位元組",
+      "bytes_one": "{{count, number}} 位元組",
+      "bytes_other": "{{count, number}} 位元組",
       "versions": "允許過的版本",
       "versions-description": "保留最近允許的版本，新的在前；改回其中一個版本時，不必再允許就能執行。",
       "no-versions": "還沒有允許過任何版本。",

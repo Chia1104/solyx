@@ -31,13 +31,13 @@ The agent talks about what is on your screen. A message carries the listing you 
 
 Each conversation picks how the agent's tool calls and shell commands are allowed.
 
-| Mode         | What runs without you                                                                                                                            |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Ask first    | Nothing: tool calls and shell commands wait for you to allow them.                                                                               |
-| Allow for me | Shell commands the decisions model judges harmless, reading pages this conversation found, and adding new notes to memory. Everything else asks. |
-| Don't ask    | Tool calls and shell commands.                                                                                                                   |
+| Mode         | What runs without you                                                                                                                                                                                  |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Ask first    | Nothing: tool calls and shell commands wait for you to allow them.                                                                                                                                     |
+| Allow for me | Shell commands and [strategies](/docs/strategies#allowing-a-version) the decisions model judges harmless, reading pages this conversation found, and adding new notes to memory. Everything else asks. |
+| Don't ask    | Tool calls and shell commands.                                                                                                                                                                         |
 
-Without a [decisions model](/docs/setup/decisions), **Allow for me** asks for every shell command. A call that waits shows what it is about to do, with **Allow** and **Don't allow**, and one that ran unasked says why. A message from a [paired browser](/docs/browsers) always runs as **Ask first**, and its calls are allowed on the computer running Solyx.
+Without a [decisions model](/docs/setup/decisions), **Allow for me** asks for every shell command and strategy. A call that waits shows what it is about to do, with **Allow** and **Don't allow**, and one that ran unasked says why. A message from a [paired browser](/docs/browsers) always runs as **Ask first**, and its calls are allowed on the computer running Solyx.
 
 <Callout type="warn" title="No mode confirms an order">
   Its tools only propose: your hold in the app confirms, or a [trading
@@ -83,8 +83,9 @@ It can never change a key or sign-in, which providers are on, an endpoint, the s
     watchlist; read the setup and change a setting.
   </Accordion>
   <Accordion title="Scripts and extensions">
-    Read a skill; run an analysis script in the sandbox; search and call MCP
-    servers' tools, or script them; and, when you switch it on, the shell.
+    Read a skill; run an analysis script in the sandbox; read and write
+    strategies, and allow a version to run; search and call MCP servers' tools,
+    or script them; and, when you switch it on, the shell.
   </Accordion>
 </Accordions>
 

@@ -5,20 +5,21 @@ description: Solyx 讀取哪些資料、從哪裡讀，以及各自需要你準�
 
 每把金鑰都是你的，並加密存在你的電腦上。有行情來源和一個模型就能開始；其餘的會增加 Agent 能做的事。請求直接從你的電腦送到各供應商。
 
-| 用途                             | 來源                                          | 你要準備                                              | 設定說明                                        |
-| -------------------------------- | --------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------- |
-| 台股報價與 K 線                  | 富果，或富邦                                  | 富果 API 金鑰，或富邦的 SDK 與登入                    | [行情](/zh-TW/docs/setup/market-data)           |
-| 財報、股利與籌碼                 | FinMind                                       | 不需要；有 token 可提高上限                           | [行情](/zh-TW/docs/setup/market-data#finmind)   |
-| 交易所清單、重大訊息與內部人轉讓 | 證交所與櫃買中心的開放資料                    | 不需要                                                | [行情](/zh-TW/docs/setup/market-data#open-data) |
-| 基金淨值與費用                   | 投信投顧公會的開放資料                        | 不需要                                                | [行情](/zh-TW/docs/setup/market-data#open-data) |
-| 經濟數據發布與數值               | 中華民國統計資訊網與主計總處                  | 不需要                                                | [行情](/zh-TW/docs/setup/market-data#open-data) |
-| 下單到你自己的帳戶               | 富邦證券                                      | 富邦的 SDK、憑證與 API 金鑰                           | [券商](/zh-TW/docs/setup/broker)                |
-| Agent 的模型                     | 你選擇的模型供應商                            | API 金鑰，或登入 ChatGPT、GitHub Copilot、xAI 或 Meta | [模型](/zh-TW/docs/setup/models)                |
-| 網路搜尋與新聞來源               | Firecrawl、Exa 或 Tavily                      | API 金鑰                                              | [網路搜尋](/zh-TW/docs/setup/web-search)        |
-| 判讀主張、新聞與指令（決策模型） | TypeSafe、Cloudflare Workers AI 或 OpenAI     | API 金鑰                                              | [決策模型](/zh-TW/docs/setup/decisions)         |
-| 語意搜尋與新聞分群（嵌入模型）   | OpenAI，或你電腦上的模型（Ollama、LM Studio） | API 金鑰，或不需要                                    | [嵌入模型](/zh-TW/docs/setup/embeddings)        |
-| 備份                             | 任何相容 S3 的 bucket                         | 存取金鑰與密語                                        | [備份](/zh-TW/docs/setup/backup)                |
-| 追蹤與日誌                       | 任何 OTLP 端點                                | 端點位址與 headers                                    | [可觀測性](/zh-TW/docs/setup/observability)     |
+| 用途                             | 來源                                          | 你要準備                                              | 設定說明                                             |
+| -------------------------------- | --------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------- |
+| 台股報價與 K 線                  | 富果，或富邦                                  | 富果 API 金鑰，或富邦的 SDK 與登入                    | [行情](/zh-TW/docs/setup/market-data)                |
+| 美股報價、財報、新聞與經濟數據   | 長橋                                          | 長橋登入                                              | [行情](/zh-TW/docs/setup/market-data#us-market-data) |
+| 台股財報、股利與籌碼             | FinMind                                       | 不需要；有 token 可提高上限                           | [行情](/zh-TW/docs/setup/market-data#finmind)        |
+| 交易所清單、重大訊息與內部人轉讓 | 證交所與櫃買中心的開放資料                    | 不需要                                                | [行情](/zh-TW/docs/setup/market-data#open-data)      |
+| 基金淨值與費用                   | 投信投顧公會的開放資料                        | 不需要                                                | [行情](/zh-TW/docs/setup/market-data#open-data)      |
+| 台灣的經濟數據發布與數值         | 中華民國統計資訊網與主計總處                  | 不需要                                                | [行情](/zh-TW/docs/setup/market-data#open-data)      |
+| 下單到你自己的帳戶               | 富邦證券                                      | 富邦的 SDK、憑證與 API 金鑰                           | [券商](/zh-TW/docs/setup/broker)                     |
+| Agent 的模型                     | 你選擇的模型供應商                            | API 金鑰，或登入 ChatGPT、GitHub Copilot、xAI 或 Meta | [模型](/zh-TW/docs/setup/models)                     |
+| 網路搜尋與新聞來源               | Firecrawl、Exa 或 Tavily                      | API 金鑰                                              | [網路搜尋](/zh-TW/docs/setup/web-search)             |
+| 判讀主張、新聞與指令（決策模型） | TypeSafe、Cloudflare Workers AI 或 OpenAI     | API 金鑰                                              | [決策模型](/zh-TW/docs/setup/decisions)              |
+| 語意搜尋與新聞合併（嵌入模型）   | OpenAI，或你電腦上的模型（Ollama、LM Studio） | API 金鑰，或不需要                                    | [嵌入模型](/zh-TW/docs/setup/embeddings)             |
+| 備份                             | 任何相容 S3 的 bucket                         | 存取金鑰與密語                                        | [備份](/zh-TW/docs/setup/backup)                     |
+| 追蹤與日誌                       | 任何 OTLP 端點                                | 端點位址與 headers                                    | [可觀測性](/zh-TW/docs/setup/observability)          |
 
 ## 第一次啟動 [#first-launch]
 
@@ -52,7 +53,7 @@ Solyx 第一次開啟時，會一步步帶你設定它需要的東西。每一�
 
 ## 金鑰怎麼保存 [#how-keys-are-kept]
 
-金鑰與登入資料由作業系統的機密儲存區加密，存好後就不會再顯示：金鑰那一列只提供 **取代** 與 **移除**。它們絕不會進入設定檔、日誌、錯誤回報或備份。
+金鑰與登入資料由作業系統的機密儲存區加密，存好後就不會再顯示：金鑰那一列只提供 **取代** 與 **移除**。它們絕不會進入設定檔、日誌、當機報告或備份。
 
 <Callout type="warn" title="Linux 需要金鑰圈">
   在 Linux 上，要先安裝並解鎖 GNOME Keyring 或 KWallet，Solyx
@@ -61,8 +62,4 @@ Solyx 第一次開啟時，會一步步帶你設定它需要的東西。每一�
 
 ## 方案與上限 [#plans-and-limits]
 
-供應商會依你的方案限制用量，所以 Solyx 每個金鑰與方案只保持一個連線，並依方案調整請求的間隔。已收盤的交易日會快取在你的電腦上，圖表不會重複下載。方案的即時訂閱數是共用的：圖表的即時 K 線佔一個，旁邊的報價與五檔再佔一個。即時行情沒有空位時，五檔改在盤中每幾秒讀一次。[各方案的上限](/zh-TW/docs/data/market-data#plans-and-limits)。
-
-## 你自己指定的端點 [#endpoints-you-choose]
-
-只有你能把模型供應商的請求轉送到其他端點（例如你自己的閘道）、為 App 的追蹤與日誌指定端點，或指定接收備份的 bucket。備份離開電腦前會用你的密語封存，且絕不包含任何金鑰。
+供應商會依你的方案限制用量，所以 Solyx 每個金鑰與方案只保持一個連線，並依方案調整請求的間隔。已收盤的交易日會快取在你的電腦上，圖表不會重複下載。方案的即時訂閱數是共用的：圖表的即時 K 線佔一個，旁邊的報價與五檔再佔一個。即時行情沒有空位時，五檔改在盤中每幾秒讀一次。[各方案的上限](/zh-TW/docs/setup/market-data)。

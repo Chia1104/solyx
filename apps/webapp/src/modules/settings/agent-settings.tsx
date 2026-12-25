@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
 
-import { Switch, cn } from "@heroui/react";
+import { cn } from "@heroui/react";
 import { BotIcon, Key01Icon, UserCircleIcon } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,12 +15,10 @@ import type { AgentProviderSettings } from "@solyx/api/settings";
 import { DecisionMode, MagiUnit } from "@solyx/core/council";
 
 import { client, orpc } from "../../app/rpc.ts";
-import { ErrorAlert } from "../../components/error-alert.tsx";
 import { Icon } from "../../components/icon.tsx";
-import { SectionLoadError } from "../../components/load-error.tsx";
+import { SectionLoadError, loadFailure } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { LogoMark } from "../../components/logo-mark.tsx";
-import { OptionSelect } from "../../components/option-select.tsx";
 import { Section } from "../../components/section.tsx";
 import { AgentModelPicker } from "../agent/agent-model-picker.tsx";
 import { ProviderMark } from "../agent/agent-provider-mark.tsx";
@@ -37,7 +35,13 @@ import {
 } from "./provider-tile.tsx";
 import { SecretRow, SecretsUnavailable } from "./secret-row.tsx";
 import { ServerModelsRow } from "./server-models-row.tsx";
-import { SettingsList, SettingsRow } from "./settings-list.tsx";
+import {
+  RowSwitch,
+  SaveError,
+  SelectRow,
+  SettingsList,
+  SettingsRow,
+} from "./settings-list.tsx";
 import { agentSettingsQuery, secretsQuery } from "./settings-query.ts";
 import { SubscriptionSignIn } from "./subscription-sign-in.tsx";
 import { TextSettingRow } from "./text-setting-row.tsx";
@@ -137,12 +141,7 @@ function TitleModelRow({ settings }: { settings: PickerSettings }) {
           onChange={(next) => save.mutateAsync(next.model)}
         />
       }>
-      {save.error ? (
-        <ErrorAlert
-          title={t("settings.save-failed")}
-          description={save.error.message}
-        />
-      ) : null}
+      <SaveError error={save.error} />
     </SettingsRow>
   );
 }
@@ -166,18 +165,9 @@ export function AgentSettings() {
     [t]
   );
 
-  const error = settings.error ?? secrets.error;
+  const failure = loadFailure(settings, secrets);
 
-  if (error) {
-    return (
-      <SectionLoadError
-        error={error}
-        onRetry={() =>
-          void Promise.all([settings.refetch(), secrets.refetch()])
-        }
-      />
-    );
-  }
+  if (failure) return <SectionLoadError {...failure} />;
 
   if (!settings.data || !secrets.data) return <LoadingState />;
 
@@ -195,12 +185,6 @@ export function AgentSettings() {
   const offered = models.filter((option) => option.provider === provider);
   const reasoning = offered.find((option) => option.id === model)?.reasoning;
 
-  const providerLabel = t("settings.agent.default-provider");
-  const modelLabel = t("settings.agent.model");
-  const thinkingLabel = t("settings.agent.thinking");
-  const decisionModeLabel = t("settings.agent.decision-mode");
-
-  const authLabel = t("settings.agent.auth");
   const endpointLabel = t("settings.agent.endpoint");
 
   const providerRows = (each: AgentProviderSettings) => {
@@ -221,7 +205,8 @@ export function AgentSettings() {
             isDefault ? t("settings.agent.provider-is-default") : undefined
           }
           actions={
-            <Switch
+            <RowSwitch
+              label={t("settings.agent.enable-provider", { provider: name })}
               isSelected={each.enabled}
               // The default model's provider cannot be switched off.
               isDisabled={save.isPending || isDefault}
@@ -232,51 +217,38 @@ export function AgentSettings() {
                     enabled,
                   })
                 )
-              }>
-              <Switch.Content>
-                <Switch.Control>
-                  <Switch.Thumb />
-                </Switch.Control>
-                <span className="sr-only">
-                  {t("settings.agent.enable-provider", { provider: name })}
-                </span>
-              </Switch.Content>
-            </Switch>
+              }
+            />
           }
         />
         {each.enabled && each.subscription && !each.subscription.only ? (
-          <SettingsRow
-            label={authLabel}
+          <SelectRow
+            label={t("settings.agent.auth")}
             description={t("settings.agent.auth-description")}
-            actions={
-              <OptionSelect
-                aria-label={authLabel}
-                className="w-56"
-                value={each.auth}
-                isDisabled={save.isPending}
-                options={[
-                  {
-                    id: AgentAuth.ApiKey,
-                    label: t("settings.agent.auths.api-key"),
-                    icon: <Icon icon={AUTH_ICON[AgentAuth.ApiKey]} />,
-                  },
-                  {
-                    id: AgentAuth.Subscription,
-                    label: t("settings.agent.auths.subscription", {
-                      plan: each.subscription.plan,
-                    }),
-                    icon: <Icon icon={AUTH_ICON[AgentAuth.Subscription]} />,
-                  },
-                ]}
-                onChange={(next) =>
-                  save.mutate(() =>
-                    client.settings.setAgentAuth({
-                      provider: each.provider,
-                      auth: next,
-                    })
-                  )
-                }
-              />
+            className="w-56"
+            value={each.auth}
+            isDisabled={save.isPending}
+            options={[
+              {
+                id: AgentAuth.ApiKey,
+                label: t("settings.agent.auths.api-key"),
+                icon: <Icon icon={AUTH_ICON[AgentAuth.ApiKey]} />,
+              },
+              {
+                id: AgentAuth.Subscription,
+                label: t("settings.agent.auths.subscription", {
+                  plan: each.subscription.plan,
+                }),
+                icon: <Icon icon={AUTH_ICON[AgentAuth.Subscription]} />,
+              },
+            ]}
+            onChange={(next) =>
+              save.mutate(() =>
+                client.settings.setAgentAuth({
+                  provider: each.provider,
+                  auth: next,
+                })
+              )
             }
           />
         ) : null}
@@ -375,7 +347,7 @@ export function AgentSettings() {
 
   return (
     <Section
-      title={t("settings.agent.title")}
+      title={t("settings.sections.models")}
       description={t("settings.agent.description")}>
       <div className="flex flex-col gap-3">
         {available ? null : <SecretsUnavailable />}
@@ -432,86 +404,64 @@ export function AgentSettings() {
             {t("settings.agent.default-description")}
           </p>
           <SettingsList>
-            <SettingsRow
-              label={providerLabel}
-              actions={
-                <OptionSelect
-                  aria-label={providerLabel}
-                  className="w-56"
-                  value={provider}
-                  isDisabled={save.isPending}
-                  options={providers
-                    .filter((each) => each.enabled)
-                    .map((each) => ({
-                      id: each.provider,
-                      label: each.name,
-                      icon: <ProviderMark provider={each.provider} />,
-                    }))}
-                  onChange={(next) =>
-                    save.mutate(() => client.settings.setAgentProvider(next))
-                  }
-                />
+            <SelectRow
+              label={t("settings.agent.default-provider")}
+              className="w-56"
+              value={provider}
+              isDisabled={save.isPending}
+              options={providers
+                .filter((each) => each.enabled)
+                .map((each) => ({
+                  id: each.provider,
+                  label: each.name,
+                  icon: <ProviderMark provider={each.provider} />,
+                }))}
+              onChange={(next) =>
+                save.mutate(() => client.settings.setAgentProvider(next))
               }
             />
-            <SettingsRow
-              label={modelLabel}
+            <SelectRow
+              label={t("settings.agent.model")}
               description={t("settings.agent.model-description")}
-              actions={
-                <OptionSelect
-                  aria-label={modelLabel}
-                  className="w-56"
-                  value={model}
-                  isDisabled={save.isPending}
-                  options={offered.map((option) => ({
-                    id: option.id,
-                    label: option.name,
-                  }))}
-                  onChange={(next) =>
-                    save.mutate(() => client.settings.setAgentModel(next))
-                  }
-                />
+              className="w-56"
+              value={model}
+              isDisabled={save.isPending}
+              options={offered.map((option) => ({
+                id: option.id,
+                label: option.name,
+              }))}
+              onChange={(next) =>
+                save.mutate(() => client.settings.setAgentModel(next))
               }
             />
-            <SettingsRow
-              label={thinkingLabel}
+            <SelectRow
+              label={t("settings.agent.thinking")}
               description={t("settings.agent.thinking-description")}
-              actions={
-                <OptionSelect
-                  aria-label={thinkingLabel}
-                  className="w-56"
-                  value={thinking}
-                  isDisabled={save.isPending || reasoning === false}
-                  options={Object.values(AgentThinking).map((id) => ({
-                    id,
-                    label: t(`settings.agent.thinkings.${id}`),
-                  }))}
-                  onChange={(next) =>
-                    save.mutate(() => client.settings.setAgentThinking(next))
-                  }
-                />
+              className="w-56"
+              value={thinking}
+              isDisabled={save.isPending || reasoning === false}
+              options={Object.values(AgentThinking).map((id) => ({
+                id,
+                label: t(`settings.agent.thinkings.${id}`),
+              }))}
+              onChange={(next) =>
+                save.mutate(() => client.settings.setAgentThinking(next))
               }
             />
             <TitleModelRow settings={settings.data} />
-            <SettingsRow
-              label={decisionModeLabel}
+            <SelectRow
+              label={t("settings.agent.decision-mode")}
               description={t("settings.agent.decision-mode-description")}
-              actions={
-                <OptionSelect
-                  aria-label={decisionModeLabel}
-                  className="w-56"
-                  value={decisionMode}
-                  isDisabled={save.isPending}
-                  options={Object.values(DecisionMode).map((id) => ({
-                    id,
-                    label: t(`settings.agent.decision-modes.${id}`),
-                    icon: DECISION_MODE_ICON[id],
-                  }))}
-                  onChange={(next) =>
-                    save.mutate(() =>
-                      client.settings.setAgentDecisionMode(next)
-                    )
-                  }
-                />
+              className="w-56"
+              value={decisionMode}
+              isDisabled={save.isPending}
+              options={Object.values(DecisionMode).map((id) => ({
+                id,
+                label: t(`settings.agent.decision-modes.${id}`),
+                icon: DECISION_MODE_ICON[id],
+              }))}
+              onChange={(next) =>
+                save.mutate(() => client.settings.setAgentDecisionMode(next))
               }
             />
             {decisionMode === DecisionMode.Magi
@@ -553,12 +503,7 @@ export function AgentSettings() {
               : null}
           </SettingsList>
         </div>
-        {save.error ? (
-          <ErrorAlert
-            title={t("settings.save-failed")}
-            description={save.error.message}
-          />
-        ) : null}
+        <SaveError error={save.error} />
       </div>
     </Section>
   );
