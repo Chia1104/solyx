@@ -5,6 +5,7 @@ import type { RuleCondition, RuleSeries } from "@solyx/core/backtest";
 import type { StrategyApprover, StrategyReach } from "@solyx/core/strategy";
 
 import { useClock } from "../../app/clock.ts";
+import { numberFormats } from "../market/number-formats.ts";
 
 /** Where a strategy stands: allowed to run where its code would now, or why not. */
 export const StrategyStanding = {
@@ -37,9 +38,7 @@ export function useStrategyWords() {
   const { t, i18n } = useTranslation();
   const clock = useClock();
 
-  const plain = new Intl.NumberFormat(i18n.language, {
-    maximumFractionDigits: 2,
-  });
+  const { indicator: plain } = numberFormats(i18n.language);
 
   const percent = new Intl.NumberFormat(i18n.language, {
     style: "percent",

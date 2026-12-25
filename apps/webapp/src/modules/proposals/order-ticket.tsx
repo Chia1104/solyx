@@ -341,7 +341,7 @@ function StepField({
       step={step}
       formatOptions={{ maximumFractionDigits: 4 }}
       value={value}
-      onChange={(next) => onChange(next ?? Number.NaN)}
+      onChange={onChange}
       onBlur={onBlur}>
       <Label>{label}</Label>
       <NumberField.Group>

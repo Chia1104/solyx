@@ -23,7 +23,9 @@ import type { BacktestRequest } from "@solyx/api/backtests";
 import type { StrategyEntry } from "@solyx/api/strategies";
 import { MAX_SCAN_SERIES } from "@solyx/core/backtest";
 import { Interval } from "@solyx/core/candles";
+import { symbolLabel } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
+import { strategyParams } from "@solyx/core/strategy";
 import {
   EXIT_PARAMS,
   ExitParam,
@@ -37,10 +39,11 @@ import type { TemplateParam } from "@solyx/core/strategy-templates";
 import { isEnumValue } from "@solyx/utils/is";
 
 import { OptionSelect } from "../../components/option-select.tsx";
+import { DraftButton } from "../agent/draft-button.tsx";
+import { numberFormats } from "../market/number-formats.ts";
 import { strategiesQuery } from "../strategies/strategies-query.ts";
 import { StrategyAllow } from "../strategies/strategy-allow.tsx";
 
-import { WriteStrategy } from "./agent-bridge.tsx";
 import {
   ROLLING_STEPS,
   SPLITS,
@@ -63,50 +66,6 @@ import type { GridNumbers } from "./grid-fields.tsx";
 
 /** A number's bounds, as a field snaps to them. */
 type Bounds = Omit<TemplateParam, "initial">;
-
-/** A number the form holds, empty as NaN, snapped to `param`'s bounds and steps. */
-function ParamField({
-  label,
-  description,
-  param,
-  value,
-  invalid,
-  formatOptions = { maximumFractionDigits: 4 },
-  onChange,
-  onBlur,
-}: {
-  label: string;
-  description?: string;
-  param: Bounds;
-  value: number;
-  invalid?: string;
-  formatOptions?: Intl.NumberFormatOptions;
-  onChange: (value: number) => void;
-  onBlur: () => void;
-}) {
-  return (
-    <NumberField
-      isInvalid={invalid !== undefined}
-      minValue={param.min}
-      maxValue={param.max}
-      step={param.step}
-      formatOptions={formatOptions}
-      value={value}
-      onChange={(next) => onChange(next ?? Number.NaN)}
-      onBlur={onBlur}>
-      <Label>{label}</Label>
-      <NumberField.Group>
-        <NumberField.DecrementButton />
-        <NumberField.Input className="text-center tabular-nums" />
-        <NumberField.IncrementButton />
-      </NumberField.Group>
-      {description === undefined ? null : (
-        <Description>{description}</Description>
-      )}
-      <FieldError>{invalid}</FieldError>
-    </NumberField>
-  );
-}
 
 // What the costs' fields take: a fraction for the commission, whole ticks for the slippage.
 const COMMISSION: Bounds = { min: 0, max: 0.01, step: 0.000001 };
@@ -135,14 +94,14 @@ const CAPITAL: Bounds = { min: 100_000, max: 1_000_000_000, step: 100_000 };
 
 const FIELDS = "grid grid-cols-2 gap-3 @min-[36rem]/setup:grid-cols-4";
 
-/** A number of the form by its name, with its bounds and the words beside it. */
+/** A number of the form by its name, empty as NaN and snapped to `param`'s bounds and steps, with the words beside it. */
 function NumberControl({
   control,
   name,
   label,
   description,
   param,
-  formatOptions,
+  formatOptions = { maximumFractionDigits: 4 },
 }: {
   control: Control<FormValues>;
   name:
@@ -164,16 +123,26 @@ function NumberControl({
       control={control}
       name={name}
       render={({ field, fieldState }) => (
-        <ParamField
-          label={label}
-          description={description}
-          param={param}
-          value={field.value}
-          invalid={fieldState.error?.message}
+        <NumberField
+          isInvalid={fieldState.invalid}
+          minValue={param.min}
+          maxValue={param.max}
+          step={param.step}
           formatOptions={formatOptions}
+          value={field.value}
           onChange={field.onChange}
-          onBlur={field.onBlur}
-        />
+          onBlur={field.onBlur}>
+          <Label>{label}</Label>
+          <NumberField.Group>
+            <NumberField.DecrementButton />
+            <NumberField.Input className="text-center tabular-nums" />
+            <NumberField.IncrementButton />
+          </NumberField.Group>
+          {description === undefined ? null : (
+            <Description>{description}</Description>
+          )}
+          <FieldError>{fieldState.error?.message}</FieldError>
+        </NumberField>
       )}
     />
   );
@@ -404,11 +373,7 @@ function StretchFields({
   mode: BacktestMode;
 }) {
   const { t, i18n } = useTranslation();
-
-  const percent = new Intl.NumberFormat(i18n.language, {
-    style: "percent",
-    maximumFractionDigits: 0,
-  });
+  const { percent } = numberFormats(i18n.language);
 
   if (mode === BacktestMode.Rolling) return <RollingFields control={control} />;
 
@@ -484,15 +449,7 @@ function useOwnStrategy(form: BacktestFormApi, gridded: boolean) {
     const [down, across] = numbers.names;
 
     form.setValue("own", name);
-    form.setValue(
-      "params",
-      Object.fromEntries(
-        Object.entries(picked.params).map(([param, { initial }]) => [
-          param,
-          initial,
-        ])
-      )
-    );
+    form.setValue("params", strategyParams(picked, {}));
 
     if (down !== undefined && across !== undefined) {
       form.setValue("rows", numbers.axis(down));
@@ -575,7 +532,12 @@ function OwnStrategyPicker({
       <div className="flex flex-col items-start gap-2">
         <p className="text-xs text-muted">{t("backtests.form.own-none")}</p>
         <div className="flex flex-wrap items-center gap-2">
-          <WriteStrategy symbol={symbol} />
+          <DraftButton
+            label={t("backtests.bridge.write")}
+            prompt={t("backtests.bridge.write-prompt", {
+              symbol: symbolLabel(symbol),
+            })}
+          />
           <Link
             to="/strategies"
             className="text-xs text-accent underline underline-offset-2">

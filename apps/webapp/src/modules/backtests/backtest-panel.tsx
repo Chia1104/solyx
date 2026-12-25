@@ -15,8 +15,8 @@ import type { SymbolRef } from "@solyx/core/market";
 import { EnumToggle } from "../../components/enum-toggle.tsx";
 import { LoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
+import { DraftButton } from "../agent/draft-button.tsx";
 
-import { AskAgent, KeepAsStrategy } from "./agent-bridge.tsx";
 import { BacktestCompare } from "./backtest-compare.tsx";
 import { BacktestForm } from "./backtest-form.tsx";
 import { BacktestHistory } from "./backtest-history.tsx";
@@ -89,6 +89,7 @@ function ModeOutcome({
   runs: Partial<ListingBacktests>;
   queries: ReturnType<typeof useModeQueries>;
 }) {
+  const { t } = useTranslation();
   const ask = useBacktestStore((state) => state.ask);
 
   const run = (setup: BacktestSetup) => ask({ mode: BacktestMode.Run, setup });
@@ -99,9 +100,19 @@ function ModeOutcome({
         <Outcome setup={runs.run} query={queries.run}>
           {(setup, result) => (
             <div className="flex min-w-0 flex-col gap-5">
+              {/* The message's context carries the backtest as the panel ran it. */}
               <div className="flex justify-end gap-2">
-                {"name" in setup.strategy ? null : <KeepAsStrategy />}
-                <AskAgent />
+                {"name" in setup.strategy ? null : (
+                  <DraftButton
+                    label={t("backtests.bridge.keep")}
+                    prompt={t("backtests.bridge.keep-prompt")}
+                    variant="tertiary"
+                  />
+                )}
+                <DraftButton
+                  label={t("backtests.bridge.ask")}
+                  prompt={t("backtests.bridge.ask-prompt")}
+                />
               </div>
               <BacktestReport
                 setup={setup}

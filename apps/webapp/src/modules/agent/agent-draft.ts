@@ -1,18 +1,18 @@
 import { Pane, useLayoutStore } from "../../app/layout-store.ts";
 
-import { useAgentStore } from "./agent-store.ts";
+import { AgentTab, useAgentStore } from "./agent-store.ts";
 
-/** Hands the agent's composer a message to send in a new conversation, opening its pane; the user sends it. */
-export function useAgentDraft() {
-  const select = useAgentStore((state) => state.select);
-  const setDraft = useAgentStore((state) => state.setDraft);
-  const agentOpen = useLayoutStore((state) => state.panes[Pane.Agent].open);
-  const toggle = useLayoutStore((state) => state.toggle);
+/** Shows a conversation, or a new one for `null`, on the agent pane's Chat tab. */
+export function showConversation(id: string | null) {
+  const { select, showTab } = useAgentStore.getState();
 
-  return (text: string) => {
-    if (!agentOpen) toggle(Pane.Agent);
+  useLayoutStore.getState().show(Pane.Agent);
+  showTab(AgentTab.Chat);
+  select(id);
+}
 
-    select(null);
-    setDraft(text);
-  };
+/** Hands the agent's composer a message to send in a new conversation, which it shows; the user sends it. */
+export function draftMessage(text: string) {
+  showConversation(null);
+  useAgentStore.getState().setDraft(text);
 }
