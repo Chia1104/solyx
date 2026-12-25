@@ -41,7 +41,7 @@ Solyx has no paid signing certificates yet. The macOS app is ad-hoc signed and t
   </Tab>
 </Tabs>
 
-A nightly installs as Solyx Nightly and keeps its own data, so it never touches a stable install's settings, keys or databases. The first time it opens, Solyx walks you through what it needs. [Keys and sources](/docs/setup).
+A nightly installs as Solyx Nightly and keeps its own data, so it never touches a stable install's settings, keys or databases. [Every file](/docs/files). The first time it opens, Solyx walks you through what it needs. [Keys and sources](/docs/setup).
 
 ## Updates
 
@@ -59,14 +59,6 @@ Solyx checks its channel for updates a minute after it starts, every six hours a
 </Tabs>
 
 A development build, and Linux, never check.
-
-## Where Solyx keeps things
-
-- **Settings** live in `~/.solyx/config.json`. You may edit it by hand; Solyx applies saved changes without a restart and never overwrites a file with syntax errors.
-- **Keys and sign-ins** are saved encrypted with your system's secret store, and never in the config file, a log or a backup.
-- **Your instructions for the agent** sit beside the config: `skills/`, `AGENTS.md` and `mcp.json`.
-
-[Every file, and what config.json holds](/docs/files).
 
 ## Build it yourself
 
