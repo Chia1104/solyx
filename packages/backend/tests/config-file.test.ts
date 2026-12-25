@@ -1,8 +1,9 @@
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import type { JSONType } from "zod";
 
 import { AgentThinking } from "@solyx/agent/providers";
 import { Palette } from "@solyx/api/palette";
@@ -338,6 +339,50 @@ test("an entry of the wrong shape reads as its default and leaves the rest in fo
       provider: DecisionsProvider.TypeSafe,
       typesafe: { model: undefined, baseURL: undefined },
       cloudflare: {},
+    },
+  });
+});
+
+test("a lock or a loss limit that does not parse stops orders, and one left out does not", async () => {
+  const config = createConfigFile(file);
+
+  config.create();
+
+  const trading = async (saved: JSONType) => {
+    await writeFile(file, JSON.stringify({ trading: saved }));
+
+    const { locked, maxDailyLoss } = config.read().trading;
+
+    return { locked, maxDailyLoss };
+  };
+
+  await expect(trading({})).resolves.toEqual({
+    locked: false,
+    maxDailyLoss: {},
+  });
+  await expect(
+    trading({ locked: "false", maxDailyLoss: { TWD: "50000", USD: 1000 } })
+  ).resolves.toEqual({ locked: true, maxDailyLoss: { TWD: 0, USD: 1000 } });
+  await expect(trading({ maxDailyLoss: 50_000 })).resolves.toEqual({
+    locked: false,
+    maxDailyLoss: { TWD: 0, USD: 0 },
+  });
+  await expect(trading("locked")).resolves.toEqual({
+    locked: true,
+    maxDailyLoss: {},
+  });
+
+  // The editor's schema still names what a missing entry reads as.
+  expect(
+    JSON.parse(
+      await readFile(join(dirname(file), "config.schema.json"), "utf8")
+    )
+  ).toMatchObject({
+    properties: {
+      trading: {
+        default: { locked: false },
+        properties: { locked: { default: false } },
+      },
     },
   });
 });
