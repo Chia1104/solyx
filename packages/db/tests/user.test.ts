@@ -1,4 +1,4 @@
-import { cp, readdir, writeFile } from "node:fs/promises";
+import { cp, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
@@ -68,12 +68,10 @@ describe("openUserData", () => {
 
     await writeFile(file, "not a database");
 
-    expect(() => openUserData(file, MIGRATIONS)).toThrow();
-
-    const kept = new DatabaseSync(file, { readOnly: true });
-
-    expect(() => kept.prepare("SELECT 1").get()).toThrow();
-    kept.close();
+    expect(() => openUserData(file, MIGRATIONS)).toThrow(
+      "file is not a database"
+    );
+    expect(await readFile(file, "utf8")).toBe("not a database");
   });
 
   test("the watchlist outlives the connection", () => {

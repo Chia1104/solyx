@@ -219,9 +219,14 @@ describe("candle store", () => {
     expect(store.read(DAILY, "2026-09-01", "2026-09-30")).toEqual([]);
   });
 
-  test("series are kept apart by source, market, symbol and interval", () => {
+  test.each<Partial<CandleSeriesKey>>([
+    { source: "other" },
+    { market: Market.US },
+    { symbol: "2317" },
+    { interval: Interval.OneMinute },
+  ])("a series is kept apart from one with %o", (difference) => {
     const { candles: store } = open();
-    const other = { ...DAILY, source: "other" };
+    const other = { ...DAILY, ...difference };
 
     store.store(DAILY, [session("2026-09-24")], {
       from: "2026-09-24",
