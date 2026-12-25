@@ -98,7 +98,7 @@ export function createMarketData({
         }))
       ),
     fresh: freshFor(SECTORS_FRESH_MS),
-    now: () => now().getTime(),
+    now,
   });
 
   // Longbridge adds and drops listings as they list and delist, which a day's list keeps up with.
@@ -113,7 +113,7 @@ export function createMarketData({
       return listed;
     },
     fresh: freshFor(DAY_MS),
-    now: () => now().getTime(),
+    now,
   });
 
   async function providerOf(market: Market) {

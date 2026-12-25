@@ -93,7 +93,7 @@ export function createFundamentals({
       // The exchanges' CDN can answer a list in another format, such as CSV, for hours, so a
       // list that fails to read again stands as last read.
       keepOnFailure: true,
-      now: () => now().getTime(),
+      now,
     });
 
     /** A market's whole list; none for a market no source lists. */
@@ -194,7 +194,7 @@ export function createFundamentals({
           Temporal.PlainDate.from(exchangeDate(symbol.market, now()))
         ),
       fresh: freshFor(FRESH_MS),
-      now: () => now().getTime(),
+      now,
     });
 
     return (symbol: SymbolRef): Promise<Answer[]> => {

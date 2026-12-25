@@ -197,10 +197,6 @@ function answerStores(db: NodeSQLiteDatabase): AnswerStores {
         })
         .run();
     },
-
-    forget() {
-      db.delete(keptAnswers).where(eq(keptAnswers.scope, scope)).run();
-    },
   });
 }
 
