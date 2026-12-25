@@ -33,4 +33,4 @@ Spike on the local branch `spike/composer-autocomplete` (WIP commit e7ba493, not
 - HeroUI's own `Autocomplete` is a Select with a search popover, so it does not fit a composer.
 - The spike always sets `spellCheck=false` on the textarea, and name matching was untested (the throwaway identity has no market data).
 
-Related: [[solyx-agent-setup-tools]], [[solyx-isolated-smoke-run]]
+Related: [[solyx-agent-setup-tools]]

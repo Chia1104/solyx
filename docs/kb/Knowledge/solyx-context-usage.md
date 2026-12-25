@@ -28,4 +28,4 @@ The popover and compaction were a follow-up request while #78 was still open and
 Deferred: cost display and conversation totals (Linear CHI-34; the user asked only for the proposed scope), via pi-durable's `UsageDoc` / `usage_changed`. After a compaction the estimate leaves out the system prompt and tools until the next request.
 
 **Why:** the user wants context use and prompt-cache records visible in the agent UI, and a way to compact by hand.
-**How to apply:** build cost or totals on `UsageDoc`. pi-durable's own `estimateContext` is not exported, so don't reach for it. See [[solyx-isolated-smoke-run]] for the stub-endpoint check, which can answer pi's summarization request separately.
+**How to apply:** build cost or totals on `UsageDoc`. pi-durable's own `estimateContext` is not exported, so don't reach for it. A stub model endpoint in a run under a throwaway identity can answer pi's summarization request separately.

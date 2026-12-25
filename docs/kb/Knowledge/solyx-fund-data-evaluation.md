@@ -31,4 +31,4 @@ On 2026-10-17 the user asked whether Solyx had data on Taiwan ETFs and mutual fu
 - TDCC OpenAPI `openapi.tdcc.com.tw/v1/opendata/<id>` covers offshore and futures-trust funds; SITCA also publishes domestic fund basic info (43476) and dividends (160547).
 - Writing `\uFEFF` through the Write tool put a literal BOM in the source. Fix such files with a python replace.
 
-Related: [[solyx-etf-data-sources]], [[solyx-commit-to-main]], [[solyx-stacked-pr-merges]]
+Related: [[solyx-etf-data-sources]], [[solyx-stacked-pr-merges]]

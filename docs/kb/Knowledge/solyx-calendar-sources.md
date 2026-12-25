@@ -26,7 +26,7 @@ On 2026-10-08 three stacked PRs were opened: #28 trading days (FinMind `TaiwanSt
 - The user decided on 2026-10-09 to optimize Taiwan information only; US sources (FRED, FOMC) are off the table for now.
 - Not built yet, Taiwan side: collapsing per-listing deadline rows; weighting releases by importance (Linear CHI-33); earnings-call (法說會) dates, which need a MOPS source. Market closures from the trading calendar as calendar rows were built in #108.
 
-Related: [[solyx-commit-to-main]], [[solyx-research-forecast-design]]
+Related: [[solyx-research-forecast-design]]
 
 ## stat.gov.tw and macro values (built 2026-10-12)
 

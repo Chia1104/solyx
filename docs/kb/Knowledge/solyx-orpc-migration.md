@@ -49,5 +49,3 @@ Gotchas:
 - anti-slop forbids `as unknown as` and `unknown` parameters, so tests use a real `OrderDesk` and a `MemoryPublisher` subclass.
 - The preload now reads `window`, so it has its own DOM tsconfig.
 - In the smoke run, the first "Create proposal" click right after filling the number fields was swallowed, and a second click worked.
-
-Related: [[solyx-isolated-smoke-run]], [[solyx-commit-to-main]].

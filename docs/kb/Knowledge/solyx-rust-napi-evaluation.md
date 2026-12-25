@@ -103,6 +103,6 @@ The design originally proposed: PR1 holds:
 PR2 is the large-data path and PR3 is MCPT, scans and walk-forward. Electron's MessagePortMain transfers only ports, so typed arrays are copied. oRPC's RPCSerializer has no typed arrays, so it needs custom handlers plus `experimental_transfer`; a spike verifies that first.
 
 **Why:** the bottleneck is bookkeeping, not math, and at daily scale V8 is about as fast as native code.
-**How to apply:** if Rust or native code comes up again, start from these numbers. Re-measure before building anything. Related: [[solyx-backtest-evaluation]], [[solyx-shioaji-roadmap-decisions]].
+**How to apply:** if Rust or native code comes up again, start from these numbers. Re-measure before building anything. Related: [[solyx-shioaji-roadmap-decisions]].
 
 By 2026-10-25 the user had merged #306, #307 and #308 into develop.

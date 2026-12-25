@@ -26,7 +26,7 @@ Agreed with the user on 2026-10-23 ("先照建議的繼續吧"):
 
 **Why:** the backend can place orders, so the process holding decrypted secrets must stay inside the fused, signed Electron binary; t3code's layout is the model for the rest.
 
-**How to apply:** follow this order; update AGENTS.md runtime boundaries and invariants 1, 3, 4, 5, 6 as each seam changes. Related: [[solyx-live-trading-plan]], [[solyx-orpc-migration]], [[solyx-isolated-smoke-run]].
+**How to apply:** follow this order; update AGENTS.md runtime boundaries and invariants 1, 3, 4, 5, 6 as each seam changes. Related: [[solyx-live-trading-plan]], [[solyx-orpc-migration]].
 
 ## Progress (2026-10-23)
 

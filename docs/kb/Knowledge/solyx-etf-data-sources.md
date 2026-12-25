@@ -41,4 +41,4 @@ Round two, all merged into `develop` by 2026-10-12 ("當初評估還沒做的先
 - Not read yet: `t187ap13` (transfers declared and not made), `t187ap02_L` (holders above 10%), `t187ap38_L` (proposed dividends, TWSE only). Read since: attention stocks (`/announcement/notice`, #222) and `t187ap09_L` (directors' pledges, #225), both in `packages/fundamentals/src/tw-exchanges.ts`.
 - Seen 2026-10-12: `www.stat.gov.tw` fails from Node and curl, so the macro calendar read nothing; cause and fix are in [[solyx-calendar-sources]].
 
-Related: [[solyx-agent-autonomy]], [[solyx-calendar-sources]], [[solyx-investor-flows]], [[solyx-test-run-quirks]], [[solyx-isolated-smoke-run]]
+Related: [[solyx-agent-autonomy]], [[solyx-calendar-sources]], [[solyx-investor-flows]], [[solyx-test-run-quirks]]

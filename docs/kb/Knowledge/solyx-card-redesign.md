@@ -44,4 +44,4 @@ Left: retaking the docs' app screenshots, about 200 on R2 at assets.usesolyx.tra
 
 Testing notes: the /tmp/solyx-docs2 kit (main.mjs wrapper, patch.mjs fake Fugle, `vp exec node seed.mjs zh`, shot.sh and secret.sh helpers on CDP 9340) still works. Make the folder "~/Library/Application Support/Solyx Docs Dev" before seeding. `save_secret "API 金鑰"` sets the Fugle key, and the Anthropic key row also needs saving. A covered window does not advance CSS transitions, so `getComputedStyle` visibility reads stale until a screenshot. The identity was removed after this run.
 
-Related: [[solyx-isolated-smoke-run]], [[solyx-stacked-pr-merges]], [[solyx-website-docs-guides]]
+Related: [[solyx-stacked-pr-merges]], [[solyx-website-docs-guides]]

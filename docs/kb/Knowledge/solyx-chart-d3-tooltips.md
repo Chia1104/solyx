@@ -41,4 +41,4 @@ On 2026-10-21 the user asked to improve chart presentation.
 
 **Not seen in the smoke run:** calibration dots, the forecast strip, stance history and realized trips need settled research or trips.
 
-Related: [[solyx-chart-candidates]], [[solyx-isolated-smoke-run]]
+Related: [[solyx-chart-candidates]]

@@ -16,7 +16,7 @@ approved_by: auto-approve
 
 Design agreed with the user on 2026-10-07 for a "deep analysis" feature (inspired by `/Users/chia1104/Documents/GitHub/kansoku`, whose prompts/skills must not be copied).
 
-Merged into main as PR #12 on 2026-10-07 (squash). The user had asked for a separate branch and plain git rather than GitButler for this feature, which overrode [[solyx-commit-to-main]] for it; the repo is not set up for GitButler anyway.
+Merged into main as PR #12 on 2026-10-07 (squash). The user had asked for a separate branch and plain git rather than GitButler for this feature, which overrode the usual workflow for it; the repo is not set up for GitButler anyway.
 
 Decisions the user confirmed:
 

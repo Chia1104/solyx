@@ -18,7 +18,7 @@ On 2026-10-09 the user merged a stack (#40 → #41/#43 → #44) one after anothe
 
 **Why:** the repo has `delete_branch_on_merge: false`, so GitHub never retargets a dependent PR when its base merges, and the user squash-merges.
 
-**How to apply:** when opening stacked PRs, say plainly that after each base merges the next PR must be retargeted (`gh pr edit N --base develop`, then rebase onto `develop`) before merging, or offer to do it; prefer unstacked PRs from `develop` when the changes don't depend on each other. If it happens again, check each merge commit with `git branch -r --contains`, then cherry-pick the stranded squash onto a branch from `develop`. Related: [[solyx-commit-to-main]].
+**How to apply:** when opening stacked PRs, say plainly that after each base merges the next PR must be retargeted (`gh pr edit N --base develop`, then rebase onto `develop`) before merging, or offer to do it; prefer unstacked PRs from `develop` when the changes don't depend on each other. If it happens again, check each merge commit with `git branch -r --contains`, then cherry-pick the stranded squash onto a branch from `develop`.
 
 On 2026-10-09 the stack #58→#59→#61 was merged within two seconds without retargeting, and all three squashes still landed on `develop` in order (`111e1a4`, `bc2b8b8`, `9bb506e`), while GitHub kept listing #59 and #61 against their parent branches. So judge a stack by `git branch -r --contains <merge sha>` and by diffing `develop` against the top branch, not by the PR's `baseRefName`.
 
