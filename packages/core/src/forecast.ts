@@ -135,7 +135,7 @@ export interface FactReading {
  * runs only in the main process.
  */
 export interface FactReader {
-  read(claim: Claim, options?: { signal?: AbortSignal }): Promise<FactReading>;
+  read(claim: Claim): Promise<FactReading>;
 }
 
 /**
