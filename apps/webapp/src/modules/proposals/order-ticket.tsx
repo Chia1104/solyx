@@ -1096,9 +1096,8 @@ function ExitPanel({ symbol }: { symbol: SymbolRef }) {
           stop: priceOf(stop),
           target: priceOf(target),
           days: days === undefined || Number.isNaN(days) ? "–" : days,
-        })}>
-        <p className="text-xs text-muted">{t("exit-form.legs-hint")}</p>
-      </Draft>
+        })}
+      />
       <Button
         type="submit"
         variant="secondary"

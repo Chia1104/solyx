@@ -1563,7 +1563,6 @@
     "days": "Days watched",
     "stop": "Stop",
     "target": "Target",
-    "legs-hint": "A stop sells at the day's lower limit once the price falls to it; a target sells at its price once the price rises to it.",
     "description": "Sells shares you hold once the price reaches the stop or the target. Like any proposal, it waits for your confirmation.",
     "errors": {
       "whole-days": "Enter whole days",
@@ -1989,7 +1988,7 @@
       "title-model": "Model that names conversations",
       "title-model-description": "Writes each conversation's name after its first answer. A smaller model costs less.",
       "decision-mode": "Decision mode",
-      "decision-mode-description": "Who judges the agent's forecasts and order proposals. The MAGI are three units that vote, and two votes carry: an order they reject isn't proposed, and a forecast keeps their votes. Each vote costs three more requests, and you still confirm every order.",
+      "decision-mode-description": "Who judges the agent's forecasts and order proposals. The MAGI are three units that vote, and two votes carry: an order they reject isn't proposed, and a forecast keeps their votes. Each vote costs three more requests.",
       "decision-modes": {
         "single": "The agent alone",
         "magi": "MAGI"
