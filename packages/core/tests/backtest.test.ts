@@ -172,7 +172,7 @@ test("a Taiwan trade pays the broker's commission, at least its minimum, the tax
   );
 });
 
-test("a US trade pays no commission, the SEC's fee on a sale and a tick each way, and a Taiwan resident's tax is withheld from its dividends", () => {
+test("a US listing's default costs are no commission, the SEC's fee on a sale, a tick each way and the tax withheld from a Taiwan resident's dividends", () => {
   expect(defaultCosts({ market: Market.US, symbol: "AAPL" })).toEqual({
     commissionRate: 0,
     minCommission: 0,
@@ -1424,9 +1424,7 @@ describe("a backtest's bars", () => {
 });
 
 describe("a strategy's own lines", () => {
-  // The engine's own average, so only the terms the lines are on differ from its indicators'.
-  const average = sma;
-
+  // The lines are the engine's own averages, so only the terms they are on differ from its indicators'.
   const crossing: RuleStrategy = {
     entry: { crossesAbove: [{ line: "fast" }, { line: "slow" }] },
     exit: { crossesBelow: [{ line: "fast" }, { line: "slow" }] },
@@ -1438,7 +1436,7 @@ describe("a strategy's own lines", () => {
       const closes = strategyBars(TSMC, whole).map((bar) => bar.close);
 
       const own = await backtest(kernel, TSMC, whole, crossing, {
-        lines: { fast: average(closes, 5), slow: average(closes, 20) },
+        lines: { fast: sma(closes, 5), slow: sma(closes, 20) },
       });
 
       const engine = await backtest(kernel, TSMC, whole, {
@@ -1499,8 +1497,8 @@ describe("a strategy's own lines", () => {
     const closes = strategyBars(TSMC, whole).map((bar) => bar.close);
 
     const sets = Array.from({ length: MAX_SCAN_SERIES + 6 }, (_, index) => ({
-      fast: average(closes, 2 + (index % 9)),
-      slow: average(closes, 12 + Math.floor(index / 9)),
+      fast: sma(closes, 2 + (index % 9)),
+      slow: sma(closes, 12 + Math.floor(index / 9)),
     }));
 
     const scan = await scanBacktests(

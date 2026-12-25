@@ -1363,8 +1363,8 @@ test("how far the desk got sending under the mandate follows each proposal's sta
 
   const [sending, queued] = desk.list();
 
-  expect(sending && mandateSending(sending)).toBe(MandateSending.Sent);
-  expect(queued && mandateSending(queued)).toBe(MandateSending.Checking);
+  expect(mandateSending(sending)).toBe(MandateSending.Sent);
+  expect(mandateSending(queued)).toBe(MandateSending.Checking);
 
   // The lock reaches the second one's checks before sending, which then refuse it.
   locked = true;
