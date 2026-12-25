@@ -13,7 +13,7 @@ import {
 } from "@solyx/agent/providers";
 import { MagiUnit, decisionModeSchema } from "@solyx/core/council";
 import type { Mandate } from "@solyx/core/mandate";
-import { Currency, Market } from "@solyx/core/market";
+import { Currency } from "@solyx/core/market";
 import { NewsVoice } from "@solyx/core/news";
 import { decisionsProviderSchema } from "@solyx/decisions/provider";
 import { embeddingsProviderSchema } from "@solyx/embeddings/provider";
@@ -120,14 +120,9 @@ export const settingsContract = {
     .output(type<void>()),
   deleteSecret: oc.input(secretSchema).output(type<void>()),
   marketData: deviceOc.output(type<MarketDataStatus>()),
-  /** Charts and the live stream switch to the source at once. */
+  /** Taiwan's charts and the live stream switch to the source at once. */
   setMarketDataSource: oc
-    .input(
-      z.object({
-        market: z.literal(Market.TW),
-        source: taiwanMarketDataSourceSchema,
-      })
-    )
+    .input(taiwanMarketDataSourceSchema)
     .output(type<void>()),
   /** Saves the plan the Fugle key belongs to; request budgets and the live stream follow it at once. */
   setFuglePlan: oc.input(fuglePlanSchema).output(type<void>()),

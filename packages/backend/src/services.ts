@@ -656,7 +656,11 @@ export function createServices(config: ConfigFile, host: Host) {
   async function followedListings(): Promise<SymbolRef[]> {
     const positions = await desk.account().then(
       (account) => account.positions,
-      () => []
+      (error) => {
+        diagnostics.recovered(error, "desk.account");
+
+        return [];
+      }
     );
 
     return heldThenWatched(positions, watchlist.list());
@@ -855,7 +859,6 @@ export function createServices(config: ConfigFile, host: Host) {
     marketDays,
     secrets,
     config,
-    cache,
     home,
     skillFolders,
     instructionsFile,
@@ -870,7 +873,6 @@ export function createServices(config: ConfigFile, host: Host) {
     longbridge,
     backtests,
     rotations,
-    userData,
     watchlist,
     memories,
     research,
@@ -891,7 +893,6 @@ export function createServices(config: ConfigFile, host: Host) {
     embeddings,
     webSearch,
     news,
-    newsData,
     updates,
     schedules,
     collections,

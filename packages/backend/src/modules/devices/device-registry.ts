@@ -52,7 +52,7 @@ const shown = ({
 /**
  * The devices paired with this computer, sealed with the secrets and held decrypted here, so a
  * connection is checked without waiting. None is held until it has been read, so a device that
- * connects as the app starts is turned away. Follows the store, whoever changed it.
+ * connects as the app starts is turned away.
  */
 export function createDeviceRegistry(secrets: SecretStore) {
   // One read or change at a time, each from what the one before kept, so none writes back a
@@ -89,10 +89,6 @@ export function createDeviceRegistry(secrets: SecretStore) {
       mutex.release();
     }
   }
-
-  secrets.onChange((secret) => {
-    if (secret === PAIRED_DEVICES_SECRET) void load();
-  });
 
   void load();
 

@@ -340,8 +340,7 @@ export function createStrategies(options: StrategiesOptions) {
       symbol: SymbolRef,
       candles: readonly Candle[],
       bars: Pick<BacktestOptions, "interval" | "daily">,
-      given: readonly Readonly<StrategyParams>[],
-      signal?: AbortSignal
+      given: readonly Readonly<StrategyParams>[]
     ) {
       const strategy = await find(name);
       const reach = options.reach();
@@ -364,7 +363,7 @@ export function createStrategies(options: StrategiesOptions) {
         [...runs, ...cuts]
       );
 
-      const output = await options.runner.run(strategy, input, signal);
+      const output = await options.runner.run(strategy, input);
       const breach = lookAhead(output[0], output.slice(runs.length));
 
       return {

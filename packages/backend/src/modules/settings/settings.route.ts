@@ -11,11 +11,12 @@ import { settingsContract } from "@solyx/api/rpc/settings.contract";
 import {
   AppLocation,
   Secret,
+  TradingBroker,
   mcpSecretKey,
   webSearchKeySecret,
 } from "@solyx/api/settings";
-import { TradingBroker } from "@solyx/api/settings";
 import type { AppInfo, FubonFile } from "@solyx/api/settings";
+import { Market } from "@solyx/core/market";
 import { DecisionsProvider } from "@solyx/decisions/provider";
 import { EmbeddingsProvider } from "@solyx/embeddings/provider";
 import { FINMIND_PLANS } from "@solyx/fundamentals/finmind";
@@ -150,7 +151,7 @@ export const settingsRouter = settings.router({
   ),
   setMarketDataSource: settings.setMarketDataSource.handler(
     ({ context, input }) => {
-      context.config.set(["marketData", input.market], input.source);
+      context.config.set(["marketData", Market.TW], input);
     }
   ),
   setFuglePlan: settings.setFuglePlan.handler(({ context, input }) => {
@@ -425,8 +426,10 @@ export const settingsRouter = settings.router({
   }),
   setTradingAccount: settings.setTradingAccount.handler(
     ({ context, input: { broker, account } }) => {
-      context.config.set(["trading", "account"], account);
-      context.config.set(["trading", "broker"], broker);
+      context.config.update([
+        [["trading", "account"], account],
+        [["trading", "broker"], broker],
+      ]);
     }
   ),
   restart: settings.restart.handler(({ context }) => context.restart()),

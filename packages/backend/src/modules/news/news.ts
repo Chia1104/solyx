@@ -1,7 +1,8 @@
-import { groupBy, mapAsync, omit, uniqBy } from "es-toolkit";
+import { groupBy, mapAsync, omit } from "es-toolkit";
 
 import type { NewsCoverage } from "@solyx/api/news";
 import type { Embedder } from "@solyx/core/embedding";
+import { symbolKey } from "@solyx/core/market";
 import type { Market, SymbolRef } from "@solyx/core/market";
 import type { MarketData } from "@solyx/core/market-data";
 import { rankHeadlines, readNews, storyText } from "@solyx/core/news";
@@ -85,6 +86,16 @@ export function createNews(options: NewsOptions) {
   const healthBySource = () =>
     new Map(store.sourceHealth().map((health) => [health.source, health]));
 
+  /** The exchange's names for `symbol`; `null` where none are known or they cannot be read now. */
+  const listingOf = (symbol: SymbolRef) =>
+    options.marketData.listing(symbol).catch((error) => {
+      options.diagnostics.recovered(error, "news.listing", {
+        "solyx.listing": symbolKey(symbol),
+      });
+
+      return null;
+    });
+
   /**
    * The listing's records since `since`, each with its vector once the embedder gave one. Items
    * without one are embedded now; while the embedder cannot be reached, they group by titles alone.
@@ -98,10 +109,7 @@ export function createNews(options: NewsOptions) {
 
     if (!embedder) return records;
 
-    const missing = uniqBy(
-      records.filter((record) => !record.embedding),
-      ({ source, item }) => `${source}:${item.id}`
-    );
+    const missing = records.filter((record) => !record.embedding);
 
     if (missing.length === 0) return records;
 
@@ -139,9 +147,7 @@ export function createNews(options: NewsOptions) {
 
     try {
       // The name only sharpens the searches, so collection goes on without it.
-      const listing = await options.marketData
-        .listing(symbol)
-        .catch(() => null);
+      const listing = await listingOf(symbol);
 
       const query = { symbol, listing, since, limit };
 
@@ -303,7 +309,7 @@ export function createNews(options: NewsOptions) {
     /** The listing's stories since `since`, grouped as `get_news` groups them. */
     async reading(symbol: SymbolRef, since: Date): Promise<NewsReading> {
       const [listing, embedder] = await Promise.all([
-        options.marketData.listing(symbol).catch(() => null),
+        listingOf(symbol),
         options.embedder(),
       ]);
 
@@ -356,7 +362,7 @@ export function createNews(options: NewsOptions) {
         symbols.map(async (symbol) => ({
           subject: {
             symbol,
-            listing: await options.marketData.listing(symbol).catch(() => null),
+            listing: await listingOf(symbol),
           },
           records: await embedded(symbol, since, embedder),
         }))

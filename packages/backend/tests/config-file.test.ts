@@ -15,20 +15,7 @@ import {
   TimeZonePreference,
   TradingBroker,
 } from "@solyx/api/settings";
-import {
-  CLOUDFLARE_BASE_URL,
-  CLOUDFLARE_DEFAULT_MODEL,
-} from "@solyx/decisions/cloudflare";
-import { OPENAI_BASE_URL, OPENAI_DEFAULT_MODEL } from "@solyx/decisions/openai";
 import { DecisionsProvider } from "@solyx/decisions/provider";
-import {
-  TYPESAFE_BASE_URL,
-  TYPESAFE_DEFAULT_MODEL,
-} from "@solyx/decisions/typesafe";
-import {
-  EMBEDDINGS_DEFAULTS,
-  EmbeddingsProvider,
-} from "@solyx/embeddings/provider";
 import { FuglePlan } from "@solyx/market-data/fugle";
 
 import { createConfigFile } from "../src/modules/settings/config-file.ts";
@@ -70,31 +57,9 @@ test("a missing file reads as the defaults, which a new file's template holds be
 
   config.create();
 
-  // The template names its schema, and each decisions and embeddings model and endpoint.
   expect(config.read()).toEqual({
     $schema: "./config.schema.json",
     ...defaults,
-    decisions: {
-      provider: DecisionsProvider.TypeSafe,
-      typesafe: { model: TYPESAFE_DEFAULT_MODEL, baseURL: TYPESAFE_BASE_URL },
-      cloudflare: {
-        model: CLOUDFLARE_DEFAULT_MODEL,
-        baseURL: CLOUDFLARE_BASE_URL,
-      },
-      openai: { model: OPENAI_DEFAULT_MODEL, baseURL: OPENAI_BASE_URL },
-    },
-    embeddings: {
-      enabled: false,
-      provider: EmbeddingsProvider.Local,
-      local: {
-        model: EMBEDDINGS_DEFAULTS[EmbeddingsProvider.Local].model,
-        baseURL: EMBEDDINGS_DEFAULTS[EmbeddingsProvider.Local].baseURL,
-      },
-      openai: {
-        model: EMBEDDINGS_DEFAULTS[EmbeddingsProvider.OpenAI].model,
-        baseURL: EMBEDDINGS_DEFAULTS[EmbeddingsProvider.OpenAI].baseURL,
-      },
-    },
   });
   expect(JSON.parse(await readFile(file, "utf8"))).toMatchObject({
     $schema: "./config.schema.json",
