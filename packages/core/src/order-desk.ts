@@ -253,7 +253,9 @@ export function mandateSending(proposal: TradeProposal): MandateSending | null {
     case ProposalStatus.Submitted:
     case ProposalStatus.Failed:
       return MandateSending.Sent;
-    default:
+    case ProposalStatus.AwaitingConfirmation:
+    case ProposalStatus.Rejected:
+    case ProposalStatus.Dismissed:
       return MandateSending.Stopped;
   }
 }
