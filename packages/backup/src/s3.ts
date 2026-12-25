@@ -20,8 +20,7 @@ export const DEFAULT_REGION = "us-east-1";
 export const awsEndpoint = (region: string) =>
   `https://s3.${region}.amazonaws.com`;
 
-// An upload or a download of a whole backup, which a slow line may take long over; a line gone
-// quiet is given up on rather than waited for.
+// The longest a whole upload or download may take, moving or not.
 const TRANSFER_TIMEOUT_MS = HOUR_MS;
 
 const EMPTY_HASH = sha256Hex("");
