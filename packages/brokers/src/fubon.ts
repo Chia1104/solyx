@@ -944,16 +944,7 @@ export interface FubonConditionObject {
     triggerValue: string;
     comparison: string;
   };
-  order: {
-    buySell: string;
-    symbol: string;
-    quantity: number;
-    marketType: string;
-    priceType: string;
-    timeInForce: string;
-    orderType: string;
-    price?: string;
-  };
+  order: Omit<FubonOrderObject, "userDef">;
 }
 
 /**
