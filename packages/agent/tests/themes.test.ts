@@ -119,7 +119,7 @@ test("themes read with why they matter, what they could reach and what watching 
     },
   ]);
 
-  const { text, details } = await run(AgentToolName.GetThemes, {});
+  const { text } = await run(AgentToolName.GetThemes, {});
 
   expect(text.split("\n")).toEqual([
     "## Outbreak near the border (id outbreak)",
@@ -135,7 +135,6 @@ test("themes read with why they matter, what they could reach and what watching 
     "Found last:",
     "- 2026-10-09 news.test: Cases confirmed across the border",
   ]);
-  expect(details).toEqual({ themes: 1 });
 });
 
 test("a theme is kept once the user allows it, and the call's second run writes the same one", async () => {
@@ -145,7 +144,7 @@ test("a theme is kept once the user allows it, and the call's second run writes 
   const again = await run(AgentToolName.SaveTheme, OUTBREAK);
 
   expect(first.text).toMatch(/^Kept theme \w+, "Outbreak near the border"\.$/);
-  expect(again.details).toEqual(first.details);
+  expect(again.text).toBe(first.text);
   expect(desk.list()).toHaveLength(1);
   expect(asked).toHaveBeenCalledTimes(2);
 });
@@ -201,7 +200,6 @@ test("a theme is searched now, and asked again within the hour answers with what
   expect(first.text).toContain(
     "- 2026-10-10 news.test: Ports close on both sides"
   );
-  expect(first.details).toEqual({ id: "outbreak" });
 
   clock.now = AT + 59 * MINUTE_MS;
 

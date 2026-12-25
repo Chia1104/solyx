@@ -11,6 +11,7 @@ import { afterEach, expect, test, vi } from "vite-plus/test";
 import { StrategyApprover } from "@solyx/core/strategy";
 import type {
   StrategyApproval,
+  StrategyProblem,
   StrategyReach,
   StrategyRuntime,
 } from "@solyx/core/strategy";
@@ -56,11 +57,13 @@ function setup({
   risk,
   strategy = CROSSING,
   listed = true,
+  problems = [],
 }: {
   reach?: StrategyReach;
   risk?: number;
   strategy?: StrategyView;
   listed?: boolean;
+  problems?: StrategyProblem[];
 } = {}) {
   const prompts: string[] = [];
   const offered: string[][] = [];
@@ -126,7 +129,7 @@ function setup({
     catalog: async () => ({
       strategies: listed ? [strategy] : [],
       reach,
-      problems: [],
+      problems,
     }),
     lines: vi.fn(),
     approve,
@@ -561,6 +564,25 @@ test("a change to files that left the version read is refused before the user is
 
   expect(allowed.call()).toMatchObject({ status: "ok" });
   expect(allowed.save).not.toHaveBeenCalled();
+});
+
+test("a missing strategy is told from one whose folder cannot be read, whose reason is its own alone", async () => {
+  const { run, ended, results } = setup({
+    problems: [{ folder: "my-atr", message: "It names no command to run." }],
+  });
+
+  await run(
+    ApprovalMode.Ask,
+    AgentToolName.GetStrategy,
+    { name: "atr" },
+    { name: "my-atr" }
+  );
+  await ended();
+
+  expect(results).toEqual([
+    expect.stringContaining("No strategy is named atr; the prompt lists them"),
+    expect.stringContaining("my-atr/STRATEGY.md: It names no command to run."),
+  ]);
 });
 
 test("with no strategy written, the agent is offered saving one and reading the interpreters, which it is told of", async () => {

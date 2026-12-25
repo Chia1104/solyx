@@ -121,7 +121,6 @@ export function createThemeTools({
           themes.length === 0
             ? "The user watches no themes yet."
             : themes.map(watchText).join("\n\n"),
-        details: { themes: themes.length },
       };
     },
   });
@@ -156,7 +155,7 @@ export function createThemeTools({
 
       rememberAddresses(state, shownAddresses(watch));
 
-      return { text: [said, watchText(watch)].join("\n"), details: { id } };
+      return { text: [said, watchText(watch)].join("\n") };
     },
   });
 
@@ -189,7 +188,6 @@ export function createThemeTools({
 
       return {
         text: `${id ? "Wrote" : "Kept"} theme ${theme.id}, "${theme.title}".`,
-        details: { id: theme.id },
       };
     },
   });

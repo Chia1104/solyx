@@ -161,7 +161,7 @@ function setup(
 test("sectors read the TAIEX's and each index's daily bars once, the newest year and then the two before it, and keep them five minutes", async () => {
   const { rotations, candlesBetween, clock } = setup();
 
-  const set = await rotations.sectors();
+  const sectors = await rotations.sectors();
 
   expect(candlesBetween).toHaveBeenCalledTimes(
     2 * (TW_SECTOR_INDICES.length + 1)
@@ -182,14 +182,7 @@ test("sectors read the TAIEX's and each index's daily bars once, the newest year
     RECENT_FROM,
     "2026-09-28"
   );
-  expect(set?.asOf).toBe("2026-09-29");
-  expect(set?.sessions).toEqual([
-    "2026-09-24",
-    "2026-09-25",
-    "2026-09-28",
-    "2026-09-29",
-  ]);
-  expect(set?.entries.find((each) => each.symbol === "IX0028")).toEqual({
+  expect(sectors?.find((each) => each.symbol === "IX0028")).toEqual({
     sector: TwSector.Semiconductors,
     group: SectorGroup.Electronics,
     symbol: "IX0028",
@@ -197,13 +190,11 @@ test("sectors read the TAIEX's and each index's daily bars once, the newest year
   });
 
   clock.now = new Date(NOW.getTime() + 5 * MINUTE_MS - 1);
-  const back = await rotations.sectors("2026-09-25");
+  await rotations.sectors("2026-09-25");
 
   expect(candlesBetween).toHaveBeenCalledTimes(
     2 * (TW_SECTOR_INDICES.length + 1)
   );
-  expect(back?.asOf).toBe("2026-09-25");
-  expect(back?.sessions).toEqual(set?.sessions);
 
   clock.now = new Date(NOW.getTime() + 5 * MINUTE_MS);
   await rotations.sectors();
@@ -213,22 +204,19 @@ test("sectors read the TAIEX's and each index's daily bars once, the newest year
   );
 });
 
-test("listings read each listing's daily bars and its market's index once, with the markets' sessions", async () => {
+test("listings read each listing's daily bars and its market's index once", async () => {
   const { rotations, candlesBetween } = setup();
 
   const symbols = [TSMC, { market: Market.TW, symbol: "2454" }];
-  const set = await rotations.listings(symbols);
+  const listings = await rotations.listings(symbols);
 
   expect(candlesBetween).toHaveBeenCalledTimes(2 * 3);
-  expect(set.entries.map(({ symbol }) => symbol)).toEqual(symbols);
-  expect(set.entries[0].benchmark).toEqual({
+  expect(listings.map(({ symbol }) => symbol)).toEqual(symbols);
+  expect(listings[0].benchmark).toEqual({
     market: Market.TW,
     symbol: "IX0001",
   });
-  expect(set.entries[0].readings).toEqual(EMPTY_READINGS);
-  expect(set.benchmark).toBeNull();
-  expect(set.sessions).toHaveLength(4);
-  expect(set.asOf).toBe("2026-09-29");
+  expect(listings[0].readings).toEqual(EMPTY_READINGS);
 });
 
 test("a listing is read against its own sector's index where its industry has one", async () => {
@@ -256,12 +244,12 @@ test("a listing is read against its own sector's index where its industry has on
 test("listings may be read each against its own sector's index, and one outside those industries against none", async () => {
   const { rotations, candlesBetween } = setup();
 
-  const set = await rotations.listings(
+  const listings = await rotations.listings(
     [TSMC, { market: Market.TW, symbol: "2454" }],
     { against: RotationAgainst.Sector }
   );
 
-  expect(set.entries[0].benchmark).toEqual({
+  expect(listings[0].benchmark).toEqual({
     market: Market.TW,
     symbol: "IX0028",
   });
@@ -270,7 +258,7 @@ test("listings may be read each against its own sector's index, and one outside 
     RECENT_FROM,
     "2026-09-29"
   );
-  expect(set.entries[1]).toEqual({
+  expect(listings[1]).toEqual({
     symbol: { market: Market.TW, symbol: "2454" },
     benchmark: null,
     readings: [],
@@ -285,9 +273,9 @@ test("a benchmark other than the market's index must have traded on nearly every
   });
 
   const fit = { market: Market.TW, symbol: "0050" };
-  const set = await rotations.sectors(undefined, fit);
+  const [history] = await answersOf(rotations.sectorHistory(fit));
 
-  expect(set?.benchmark).toEqual(fit);
+  expect(history?.benchmark).toEqual(fit);
   expect(candlesBetween).toHaveBeenCalledWith(fit, RECENT_FROM, "2026-09-29");
 
   await expect(
@@ -320,17 +308,20 @@ test("the sectors' history cuts each path to the sessions it plays back across, 
 
   const paths = semis(history?.entries)?.paths ?? [];
 
-  expect(sessions).toHaveLength(PLAYBACK_SESSIONS);
+  expect(sessions).toEqual(
+    YEAR.slice(-PLAYBACK_SESSIONS).map(({ time }) =>
+      candleDate(Market.TW, time)
+    )
+  );
   expect(history?.closes).toEqual(sessions.map(() => 100));
   expect(paths[0].stops.filter(({ date }) => date < sessions[0])).toHaveLength(
     ROTATION_TRAIL - 1
   );
   expect(paths.map((path) => readingThrough(path))).toEqual(
-    semis(await rotations.sectors().then((set) => set?.entries))?.readings
+    semis((await rotations.sectors()) ?? undefined)?.readings
   );
   expect(paths.map((path) => readingThrough(path, through))).toEqual(
-    semis(await rotations.sectors(through).then((set) => set?.entries))
-      ?.readings
+    semis((await rotations.sectors(through)) ?? undefined)?.readings
   );
 });
 
@@ -341,6 +332,12 @@ test("listings' history gives the benchmark's closes only where every listing sh
     rotations.listingHistory([TSMC, { market: Market.TW, symbol: "2454" }])
   );
 
+  expect(one.sessions).toEqual([
+    "2026-09-24",
+    "2026-09-25",
+    "2026-09-28",
+    "2026-09-29",
+  ]);
   expect(one.closes).toEqual([23_000, 23_000, 23_000, 23_000]);
   expect(one.entries[0].paths).toHaveLength(EMPTY_READINGS.length);
 
@@ -384,7 +381,7 @@ test("the sector indices read together take today's session from their quotes, a
     )?.trail ?? [];
 
   const sectors = await rotations.sectors();
-  const read = sectors?.entries.find(({ symbol }) => symbol === "IX0028");
+  const read = sectors?.find(({ symbol }) => symbol === "IX0028");
 
   expect(candlesBetween).not.toHaveBeenCalledWith(
     semis,
@@ -393,7 +390,7 @@ test("the sector indices read together take today's session from their quotes, a
   );
   expect(daily(read?.readings).at(-1)?.date).toBe("2026-09-29");
 
-  const [own] = (await rotations.listings([semis])).entries;
+  const [own] = await rotations.listings([semis]);
 
   expect(read?.readings).toEqual(own.readings);
 
@@ -401,9 +398,8 @@ test("the sector indices read together take today's session from their quotes, a
   clock.now = new Date("2026-10-03T10:00:00+08:00");
 
   const dates = daily(
-    (await rotations.sectors())?.entries.find(
-      ({ symbol }) => symbol === "IX0028"
-    )?.readings
+    (await rotations.sectors())?.find(({ symbol }) => symbol === "IX0028")
+      ?.readings
   ).map(({ date }) => date);
 
   expect(dates.at(-1)).toBe("2026-09-29");
@@ -414,8 +410,8 @@ test("weekly readings take a week in once its last session has closed", async ()
   const { rotations, clock } = setup({ IX0001: SPAN, IX0028: wave(SPAN) });
 
   const lastWeek = async () =>
-    (await rotations.sectors())?.entries
-      .find(({ symbol }) => symbol === "IX0028")
+    (await rotations.sectors())
+      ?.find(({ symbol }) => symbol === "IX0028")
       ?.readings.find(
         ({ interval, period }) =>
           interval === RotationInterval.Weekly && period === 13

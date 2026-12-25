@@ -114,13 +114,11 @@ const REFUSAL_TEXT: Record<AttachmentRefusal, string> = {
 };
 
 export class AttachmentRefused extends Error {
-  readonly file: string;
   readonly reason: AttachmentRefusal;
 
   constructor(file: string, reason: AttachmentRefusal) {
     super(`${file} ${REFUSAL_TEXT[reason]}, so it cannot be attached`);
     this.name = "AttachmentRefused";
-    this.file = file;
     this.reason = reason;
   }
 }

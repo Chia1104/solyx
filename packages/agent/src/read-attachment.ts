@@ -132,7 +132,7 @@ export function createAttachmentTools({
         const text = await reader.text(sessionId, path);
 
         if (search !== undefined) {
-          return { text: searchText(path, text, search), details: { path } };
+          return { text: searchText(path, text, search) };
         }
 
         if (start >= text.length) {
@@ -141,7 +141,7 @@ export function createAttachmentTools({
           );
         }
 
-        return { text: readText(path, text, start), details: { path } };
+        return { text: readText(path, text, start) };
       },
     }),
   ];

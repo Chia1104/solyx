@@ -14,6 +14,7 @@ import {
   watchesThemes,
 } from "@solyx/core/changes";
 import type { ChangeScope } from "@solyx/core/changes";
+import { symbolLabel } from "@solyx/core/market";
 import { ScheduleKind, scheduledTaskDraftSchema } from "@solyx/core/schedule";
 import type {
   Schedule,
@@ -146,7 +147,7 @@ function scopeText(scope: ChangeScope): string {
       ? [
           listings === null
             ? "reports of every listing the user holds and watches"
-            : `reports of ${listings.map(({ market, symbol }) => `${market} ${symbol}`).join(", ")}`,
+            : `reports of ${listings.map(symbolLabel).join(", ")}`,
         ]
       : []),
     ...(watchesThemes(scope)
@@ -284,7 +285,6 @@ export function createTaskTools({
           listed.length === 0
             ? "The user has no scheduled tasks yet."
             : listed.map(taskText).join("\n\n"),
-        details: { tasks: listed.length },
       };
     },
   });
@@ -357,7 +357,6 @@ export function createTaskTools({
             reply ?? "It wrote no reply.",
           ]),
         ].join("\n"),
-        details: { id: taskId, runs: read.length },
       };
     },
   });
@@ -414,7 +413,6 @@ export function createTaskTools({
         text: failure
           ? `The run of "${name}" could not start: ${failure}`
           : `Started a run of "${name}" now, in a conversation of its own. It is under way; get_task_runs reads what it comes to.`,
-        details: { id },
       };
     },
   });
@@ -440,7 +438,6 @@ export function createTaskTools({
 
       return {
         text: `${args.id ? "Wrote" : "Kept"} task ${id}, "${draft.name}": runs ${whenText(draft.schedule, draft.timeZone)}${draft.enabled ? "" : ", switched off"}.`,
-        details: { id },
       };
     },
   });

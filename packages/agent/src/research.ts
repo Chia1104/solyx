@@ -44,7 +44,6 @@ import type {
   NetAssetValue,
   PeerStanding,
   QuarterStatement,
-  StatementMetrics,
 } from "@solyx/core/fundamentals";
 import {
   BENCHMARK,
@@ -103,7 +102,7 @@ import type { MagiPort, Seats } from "./magi.ts";
 import { quoteChecker } from "./provenance.ts";
 import { eventDay, publishedTime } from "./tools.ts";
 import { AgentToolName } from "./wire.ts";
-import type { ReviseReportDetails, SubmitForecastDetails } from "./wire.ts";
+import type { SubmitForecastDetails } from "./wire.ts";
 
 export interface ResearchOptions {
   desk: ResearchDesk;
@@ -111,11 +110,8 @@ export interface ResearchOptions {
   marketData: Pick<MarketData, "candles">;
   /** The days a market trades, which tell whether its session has closed. */
   tradingDays: (market: Market) => Promise<TradingDays>;
-  /**
-   * Everything a conversation's tools returned and its user wrote, which a new quote must be the
-   * words of; without it no quote is checked.
-   */
-  read?: (api: HookApi, context: Context) => Promise<string[]>;
+  /** Everything a conversation's tools returned and its user wrote, which a new quote must be the words of. */
+  read: (api: HookApi, context: Context) => Promise<string[]>;
   /** @default () => new Date() */
   now?: () => Date;
 }
@@ -556,6 +552,10 @@ async function filed<Row>(
   }
 }
 
+/** `filed` for what a source has one of at most, `null` where it has none on file. */
+const filedOne = <Row>(asked: Promise<Row | null>) =>
+  filed(asked.then((row) => (row === null ? [] : [row])));
+
 /** What a fund is, as its exchange lists it, a line for each thing the exchange says. */
 function fundText(fund: FundProfile): string[] {
   return [
@@ -584,14 +584,11 @@ async function netAssetValueText(
 ): Promise<string> {
   const value = `Net asset value as its issuer struck it for ${nav.date}: ${nav.value} ${currencyOf(symbol.market)} a unit.`;
   const unpriced = `${value} No close of that session to set it against.`;
-  let daily;
 
-  try {
-    daily = await marketData.candles(symbol, Interval.OneDay);
-  } catch {
-    // The value still reads while bars are out of reach.
-    return unpriced;
-  }
+  // The value still reads while bars are out of reach.
+  const daily = await marketData
+    .candles(symbol, Interval.OneDay)
+    .catch(() => []);
 
   const bar = daily.find(
     ({ time }) => candleDate(symbol.market, time) === nav.date
@@ -674,14 +671,11 @@ async function sharesText(
   }
 
   const issued = `Shares issued, as its exchange lists them: ${shares}.`;
-  let daily;
 
-  try {
-    daily = await marketData.candles(symbol, Interval.OneDay);
-  } catch {
-    // The count still reads while bars are out of reach.
-    return issued;
-  }
+  // The count still reads while bars are out of reach.
+  const daily = await marketData
+    .candles(symbol, Interval.OneDay)
+    .catch(() => []);
 
   const today = exchangeDate(symbol.market, now);
 
@@ -783,32 +777,21 @@ function restatedText(quarters: readonly StatementMetrics[]): string[] {
 /** Where the shares trade against their trailing earnings now, and where they have over the bars the chart keeps. */
 async function valuationText(
   symbol: SymbolRef,
-  filed: {
-    statements: readonly QuarterStatement[];
-    dividends: readonly Dividend[];
-  },
-  marketData: ResearchOptions["marketData"]
+  statements: readonly QuarterStatement[],
+  { marketData }: ResearchOptions
 ): Promise<string> {
-  const { statements, dividends } = filed;
-  const newest = statementMetrics(statements, dividends).at(-1);
+  const newest = statementMetrics(statements).at(-1);
 
   if (!newest || newest.trailingEps === null || newest.trailingEps <= 0) {
     return "Price to earnings: none, since the last four quarters have no EPS that adds up to a profit.";
   }
 
   const unpriced = `Price to earnings: no bars to price trailing EPS ${figure(newest.trailingEps)} against.`;
-  let weekly;
-  let daily;
 
-  try {
-    [weekly, daily] = await Promise.all([
-      marketData.candles(symbol, Interval.OneWeek),
-      marketData.candles(symbol, Interval.OneDay),
-    ]);
-  } catch {
-    // The statements still read while bars are out of reach.
-    return unpriced;
-  }
+  // The statements still read while bars are out of reach.
+  const weekly = await marketData
+    .candles(symbol, Interval.OneWeek)
+    .catch(() => []);
 
   const latest = weekly.at(-1);
   const session = daily.at(-1);
@@ -900,7 +883,7 @@ const readQuotes = ({ desk, read }: Pick<ResearchOptions, "desk" | "read">) =>
     async beforeTool(call, api, context) {
       const quoting = QUOTING.get(call.name)?.(call.arguments);
 
-      if (!read || !quoting) return undefined;
+      if (!quoting) return undefined;
 
       const report = desk.report(quoting.symbol);
 
@@ -985,7 +968,6 @@ export function createResearch(options: ResearchOptions) {
             ]
               .flat()
               .join("\n"),
-            details: { symbol },
           };
         },
       }),
@@ -997,13 +979,12 @@ export function createResearch(options: ResearchOptions) {
         description: `A listing's filed figures, computed by the app: its last ${LISTED_QUARTERS} quarterly income statements, each for that quarter alone, with margins, growth on the year and on the quarter, and trailing four-quarter EPS; its monthly revenue with growth; its price-to-earnings multiple now against the range it has traded in; its balance sheets at those quarters' ends, with the current ratio and liabilities against assets; its cash flows for each quarter alone, with free cash flow and the four quarters each closes; and its last ${LISTED_DIVIDENDS} distributions with the days they go ex and are paid, those still to come among them, and the cash gone ex over the last year. Beside the app's own price-to-earnings multiple, the answer gives the multiples the listing's exchange works out from its last close, price to earnings, dividend yield and price to book, each "n/a" where the exchange works none out, as it does no price to earnings for a company whose earnings add up to a loss; a fund has none. Under them it says where each stands in the listing's industry, as the exchanges class it: against the median of the industry's other listings and the share of them it is above, counting only those with that multiple. For a fund the Taiwan Stock Exchange lists, the answer opens with what it is: its kind in the exchange's words, such as a leveraged, inverse, futures or actively managed fund, the index it tracks or what it measures itself against, whether it may hold securities listed abroad, the day it listed, its manager and its units outstanding. The Taipei Exchange publishes no such list, so a fund listed there, as bond ETFs are, opens with none. For a fund listed on either exchange, it then gives the newest net asset value its issuer struck, with the close of that session as a premium or a discount to it, and what the fund paid out of its assets over the newest month its issuer reported: management, custody, a guarantee, commission and tax on its own trades and the rest, each in percent of its net assets, and that month's pace over a year. A futures fund, or one listed abroad and offered here, has neither. The answer names its source, and each part says when that source has none on file, as it has no statements for a fund, or could not be read, which says nothing of the listing. A US listing's figures come from the user's Longbridge sign-in: quarterly statements dated by the release of their results, balance sheets without current assets and liabilities, borrowings or cash, so no current ratio, cash flows and distributions, but no monthly revenue, exchange multiples, peers, fund data or records of how the company is run. Cite these rather than work them out again.`,
         parameters: z.object({ symbol: symbolRefSchema }),
         async execute({ symbol }) {
-          const listing = `${symbolLabel(symbol)}`;
+          const listing = symbolLabel(symbol);
           const source = fundamentals.source(symbol.market);
 
           if (source === undefined) {
             return {
               text: `No source covers ${symbol.market} fundamentals yet, so ${listing} has none to read. That says nothing of what it files.`,
-              details: { symbol },
             };
           }
 
@@ -1026,36 +1007,12 @@ export function createResearch(options: ResearchOptions) {
             filed(fundamentals.cashFlows(symbol)),
             filed(fundamentals.monthlyRevenue(symbol)),
             filed(fundamentals.dividends(symbol)),
-            filed(
-              fundamentals
-                .fund(symbol)
-                .then((fund) => (fund === null ? [] : [fund]))
-            ),
-            filed(
-              fundamentals
-                .netAssetValue(symbol)
-                .then((nav) => (nav === null ? [] : [nav]))
-            ),
-            filed(
-              fundamentals
-                .fundCosts(symbol)
-                .then((paid) => (paid === null ? [] : [paid]))
-            ),
-            filed(
-              fundamentals
-                .multiples(symbol)
-                .then((each) => (each === null ? [] : [each]))
-            ),
-            filed(
-              fundamentals
-                .peers(symbol)
-                .then((each) => (each === null ? [] : [each]))
-            ),
-            filed(
-              fundamentals
-                .company(symbol)
-                .then((each) => (each === null ? [] : [each]))
-            ),
+            filedOne(fundamentals.fund(symbol)),
+            filedOne(fundamentals.netAssetValue(symbol)),
+            filedOne(fundamentals.fundCosts(symbol)),
+            filedOne(fundamentals.multiples(symbol)),
+            filedOne(fundamentals.peers(symbol)),
+            filedOne(fundamentals.company(symbol)),
             filed(fundamentals.governance(symbol)),
           ]);
 
@@ -1160,16 +1117,7 @@ export function createResearch(options: ResearchOptions) {
                       "  The distributions could not be read, so eps yoy, trailing eps and the price to earnings below take a stock dividend for a fall in earnings.",
                     ]),
                 ...(statements.rows.length > 0
-                  ? [
-                      await valuationText(
-                        symbol,
-                        {
-                          statements: statements.rows,
-                          dividends: dividends.rows,
-                        },
-                        options.marketData
-                      ),
-                    ]
+                  ? [await valuationText(symbol, statements.rows, options)]
                   : []),
               ]),
               ...part("Balance sheets", sheets, [
@@ -1244,7 +1192,6 @@ export function createResearch(options: ResearchOptions) {
                 `Cash gone ex in the year through ${today}: ${figure(trailingCash(dividends.rows, today))} per share.`,
               ]),
             ].join("\n"),
-            details: { symbol },
           };
         },
       }),
@@ -1281,12 +1228,11 @@ export function createResearch(options: ResearchOptions) {
             edges
           );
 
-          const listing = `${symbolLabel(symbol)}`;
+          const listing = symbolLabel(symbol);
 
           if (moves.length === 0) {
             return {
               text: `${listing} has no move of ${counted(horizon, "session")} in its daily bars since ${since}.`,
-              details: { symbol },
             };
           }
 
@@ -1312,7 +1258,6 @@ export function createResearch(options: ResearchOptions) {
                       "Base rates: none, since the bars hold too few moves of that length to say.",
                     ]),
             ].join("\n"),
-            details: { symbol },
           };
         },
       }),
@@ -1338,7 +1283,6 @@ export function createResearch(options: ResearchOptions) {
 
           return {
             text: `Kept revision ${number} of the ${symbolLabel(symbol)} report.`,
-            details: { symbol, revision: number } satisfies ReviseReportDetails,
           };
         },
       }),

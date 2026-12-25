@@ -110,7 +110,6 @@ export function createWatchlistTools({
               text: [...unchanged(plan), "The watchlist is as it was."].join(
                 "\n"
               ),
-              details: { added: [], removed: [] },
             };
       },
       async execute(change) {
@@ -132,10 +131,6 @@ export function createWatchlistTools({
               ? ["The watchlist is as it was."]
               : []),
           ].join("\n"),
-          details: {
-            added: plan.adding,
-            removed: plan.removing,
-          },
         };
       },
     }),

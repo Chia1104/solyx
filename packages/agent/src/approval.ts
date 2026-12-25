@@ -28,6 +28,19 @@ export const ASKING_TIERS: readonly string[] = [
 /** Whether a guarded call may run unasked in a conversation set to auto. */
 export type AutoCheck = (call: ApprovalCall) => Promise<boolean>;
 
+/**
+ * Whether every risk a decisions model scored, each from 0 to 1, lies under `threshold`; `false`
+ * where it scored none, since that judges nothing.
+ */
+export function unlikely(
+  risks: Readonly<Record<string, number>> | undefined,
+  threshold: number
+) {
+  const scored = Object.values(risks ?? {});
+
+  return scored.length > 0 && scored.every((risk) => risk < threshold);
+}
+
 /** The auto check of each guarded tool that has one, by the tool's name. */
 export type AutoChecks = Readonly<Record<string, AutoCheck>>;
 

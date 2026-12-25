@@ -134,10 +134,7 @@ export function createMacroTools(
                 ...series.flatMap(seriesText),
               ];
 
-        return {
-          text: [...figures, ...rates].join("\n"),
-          details: { market },
-        };
+        return { text: [...figures, ...rates].join("\n") };
       },
     }),
   ];

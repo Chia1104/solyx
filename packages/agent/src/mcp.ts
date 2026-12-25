@@ -513,7 +513,7 @@ export function createMcpHub(options: McpHubOptions) {
       if (saved) store.save(saved);
 
       const provider = new McpOAuthProvider({
-        serverUrl: serverUrl,
+        serverUrl,
         redirectUrl: callback.redirectUrl,
         clientMetadata: { client_name: options.client.name },
         store,
@@ -538,7 +538,7 @@ export function createMcpHub(options: McpHubOptions) {
       }
 
       const flow = {
-        serverUrl: serverUrl,
+        serverUrl,
         resourceMetadataUrl: connection.challenge?.resourceMetadataUrl,
         // A challenge may name only the scopes missing, and a grant of just those loses the rest.
         scope: stepUpScope(saved?.tokens?.scope, connection.challenge?.scope),
@@ -600,7 +600,7 @@ export function createMcpHub(options: McpHubOptions) {
      * loopback port it redirects to is free. Resolves once the grant is saved, or quietly once the
      * sign-in is cancelled; a sign-in still open gives way to the new one.
      */
-    async signIn(name: string, { open, page }: McpSignInOptions) {
+    async signIn(name: string, browser: McpSignInOptions) {
       const connection = connections.get(name);
 
       const config = connection && configOf(connection.entry);
@@ -610,7 +610,7 @@ export function createMcpHub(options: McpHubOptions) {
       }
 
       await signIns.run((signal) =>
-        signInTo(name, connection, config.url, { open, page }, signal)
+        signInTo(name, connection, config.url, browser, signal)
       );
     },
 
@@ -723,7 +723,6 @@ export function createMcpHub(options: McpHubOptions) {
                 output: toLlmContent(result),
                 ...(outputSchema &&
                   structured.success && { structuredOutput: structured.data }),
-                details: { server, tool: tool.name },
                 isError: result.isError === true,
               };
             },

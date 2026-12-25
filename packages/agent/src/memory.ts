@@ -254,7 +254,7 @@ export function createMemory(options: MemoryOptions) {
           : []),
       ].join("\n\n");
 
-      return { text, details: { ids: shown.map((memory) => memory.id) } };
+      return { text };
     },
   });
 
@@ -295,10 +295,7 @@ export function createMemory(options: MemoryOptions) {
         now().getTime()
       );
 
-      return {
-        text: `${id ? "Rewrote" : "Saved"} memory ${saved.id}.`,
-        details: { id: saved.id },
-      };
+      return { text: `${id ? "Rewrote" : "Saved"} memory ${saved.id}.` };
     },
   });
 
@@ -319,7 +316,6 @@ export function createMemory(options: MemoryOptions) {
         text: store.forget(id)
           ? `Forgot memory ${id}.`
           : `Memory ${id} was already forgotten.`,
-        details: { id },
       };
     },
   });
