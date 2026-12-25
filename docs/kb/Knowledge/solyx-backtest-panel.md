@@ -21,7 +21,7 @@ The user's decisions:
 1. Build all seven templates: MA cross, RSI rebound, Bollinger breakout and reversion, MACD cross, KD cross, channel breakout. Each may add a stop loss and a take profit.
 2. The scan heat map hides out-of-sample by default; it shows only for the picked cell, behind a switch.
 3. Keep a history list of runs and allow comparing them.
-4. Paired browsers may run backtests (`forDevices(true)`).
+4. Paired browsers may run backtests (`deviceOc`).
 
 The stack was built the same day. Each PR was stacked on the one before, and all are merged into develop since:
 
