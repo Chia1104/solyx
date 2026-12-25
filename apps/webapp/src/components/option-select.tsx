@@ -23,8 +23,6 @@ export function OptionSelect<Id extends string>({
   "aria-label": ariaLabel,
   className,
   isDisabled,
-  isRequired,
-  disabledKeys,
 }: {
   options: Option<Id>[];
   value: NoInfer<Id>;
@@ -35,8 +33,6 @@ export function OptionSelect<Id extends string>({
   "aria-label"?: string;
   className?: string;
   isDisabled?: boolean;
-  isRequired?: boolean;
-  disabledKeys?: Id[];
 }) {
   return (
     <Select
@@ -44,9 +40,7 @@ export function OptionSelect<Id extends string>({
       className={className}
       value={value}
       isDisabled={isDisabled}
-      isRequired={isRequired}
       isInvalid={errorMessage !== undefined}
-      disabledKeys={disabledKeys}
       onChange={(key) => {
         const next = options.find((option) => option.id === key);
 

@@ -23,7 +23,6 @@ export function TextSettingRow({
   resetLabel,
   schema,
   onSave,
-  onSettled,
 }: {
   label: string;
   description?: ReactNode;
@@ -35,9 +34,6 @@ export function TextSettingRow({
   schema: z.ZodType<string, string>;
   /** `null` goes back to the default. */
   onSave: (value: string | null) => Promise<void>;
-  /** Refreshes what reads the setting once a save settles. */
-  /** Refreshes what the change reaches that the settings push does not. */
-  onSettled?: () => Promise<void>;
 }) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
@@ -53,7 +49,6 @@ export function TextSettingRow({
   const save = useMutation({
     mutationFn: onSave,
     onSuccess: () => setEditing(false),
-    onSettled,
   });
 
   const submit = form.handleSubmit(({ value: next }) => save.mutate(next));
