@@ -799,9 +799,7 @@ export class OrderDesk {
     pending: TradeProposal,
     byMandate: boolean
   ): Promise<TradeProposal> {
-    if (pending.exit) return this.#sendExit(pending, pending.exit);
-
-    const { broker, lastPrice, now = Date.now } = this.#options;
+    const { now = Date.now } = this.#options;
 
     if (byMandate) {
       const placed = await this.#placedThatDay(pending.order.instrument.market);
@@ -821,19 +819,7 @@ export class OrderDesk {
     let violations: RiskViolation[];
 
     try {
-      // Prices and sessions move between propose and confirm; check again.
-      const [checked, price] = await Promise.all([
-        this.#checked(pending.order),
-        lastPrice(pending.order.instrument),
-      ]);
-
-      violations = [
-        ...premiseViolations(pending.premise, {
-          session: checked.session,
-          price,
-        }),
-        ...checked.violations,
-      ];
+      violations = await this.#recheck(pending);
     } catch (error) {
       this.#save(pending);
 
@@ -861,15 +847,12 @@ export class OrderDesk {
     this.#save(sending);
 
     try {
-      const { orderId } = await broker.placeOrder(
-        sending.order,
-        orderTag(sending.id)
-      );
+      const placed = await this.#place(sending);
 
       return this.#save({
         ...sending,
         status: ProposalStatus.Submitted,
-        brokerOrderId: orderId,
+        ...placed,
       });
     } catch (error) {
       const failed = this.#failed(sending, error);
@@ -878,7 +861,8 @@ export class OrderDesk {
         // Nothing more goes until the user has looked at what the account holds.
         if (byMandate) this.#options.lockOrders();
 
-        // The broker may list the order already; where it cannot be read, the failure stands.
+        // The broker may list the order, or watch the exit, already; where that cannot be read, the
+        // failure stands.
         void this.reconcile().catch(noop);
       }
 
@@ -887,69 +871,61 @@ export class OrderDesk {
   }
 
   /**
-   * Checks the exit again against the session and price now, refusing it as an order is refused
-   * once either has moved past its premise, and has the broker watch it.
+   * What refuses `pending` as it is sent: prices and sessions move after it was proposed, so its
+   * premise and every check are read again.
    */
-  async #sendExit(pending: TradeProposal, exit: Exit): Promise<TradeProposal> {
-    const { broker } = this.#options;
-    const { instrument, quantity } = pending.order;
-    let violations: RiskViolation[];
+  async #recheck({
+    id,
+    order,
+    exit,
+    premise,
+  }: TradeProposal): Promise<RiskViolation[]> {
+    const { instrument, quantity } = order;
 
-    try {
-      const checked = await this.#checkedExit(pending.id, {
+    if (exit) {
+      const checked = await this.#checkedExit(id, {
         ...exit,
         instrument,
         quantity,
       });
 
-      violations = [
-        ...premiseViolations(pending.premise, checked),
-        ...checked.violations,
-      ];
-    } catch (error) {
-      this.#save(pending);
-
-      throw error;
+      return [...premiseViolations(premise, checked), ...checked.violations];
     }
 
-    violations = this.#lockedMeanwhile(violations);
+    const [{ session, violations }, price] = await Promise.all([
+      this.#checked(order),
+      this.#options.lastPrice(instrument),
+    ]);
 
-    if (violations.length > 0 || !broker.exits) {
-      return this.#save({
-        ...pending,
-        status: ProposalStatus.Rejected,
-        violations,
-      });
+    return [...premiseViolations(premise, { session, price }), ...violations];
+  }
+
+  /** Has the broker take the order, or watch the exit, and answers with what it is known by there. */
+  async #place({
+    id,
+    order,
+    exit,
+  }: TradeProposal): Promise<
+    Pick<TradeProposal, "brokerOrderId" | "exitRefs">
+  > {
+    const { broker } = this.#options;
+    const tag = orderTag(id);
+
+    if (!exit) {
+      return { brokerOrderId: (await broker.placeOrder(order, tag)).orderId };
     }
 
-    const sending: TradeProposal = {
-      ...pending,
-      status: ProposalStatus.Submitting,
-      violations,
-    };
+    // The checks refuse an exit where the broker watches none.
+    if (!broker.exits) throw new OrderRefusedError("The broker takes no exits");
 
-    this.#save(sending);
-
-    try {
-      const refs = await broker.exits.place(
-        instrument,
-        quantity,
+    return {
+      exitRefs: await broker.exits.place(
+        order.instrument,
+        order.quantity,
         exit,
-        orderTag(sending.id)
-      );
-
-      return this.#save({
-        ...sending,
-        status: ProposalStatus.Submitted,
-        exitRefs: refs,
-      });
-    } catch (error) {
-      const failed = this.#failed(sending, error);
-
-      if (mayBeHeld(failed)) void this.reconcile().catch(noop);
-
-      return failed;
-    }
+        tag
+      ),
+    };
   }
 
   /** Whether an order the mandate sent went unanswered and has not been found or ruled out at the broker yet. */
