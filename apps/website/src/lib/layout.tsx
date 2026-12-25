@@ -6,7 +6,7 @@ import { localePath, translators } from "./i18n.ts";
 import type { Locale } from "./i18n.ts";
 import { GITHUB_URL } from "./links.ts";
 
-/** The header the home page and the docs share; Fumadocs adds the language switcher. */
+/** The site's header; Fumadocs adds the language switcher. */
 export function baseOptions(locale: Locale): BaseLayoutProps {
   const { t } = translators[locale];
 
