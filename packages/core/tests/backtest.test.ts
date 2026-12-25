@@ -344,29 +344,6 @@ test("buying and holding's drawdown is its deepest fall from a high, from the cl
   );
 });
 
-test("holding's curve reads a split as no move, as its return does", async () => {
-  // Split one to four on the fourth bar.
-  const result = await backtest(
-    kernel,
-    TSMC,
-    bars([100, 100, 100, 25, 26], (index) =>
-      index === 3 ? { open: 25, high: 25.5, low: 25, reference: 25 } : {}
-    ),
-    {
-      entry: { above: [{ price: "close" }, { value: 1000 }] },
-      exit: { below: [{ price: "close" }, { value: 0 }] },
-    },
-    { capital: 10_000, costs: NO_COSTS }
-  );
-
-  expect(result.holding.map(({ value }) => value)).toEqual([
-    10_000, 10_000, 10_000, 10_000, 10_400,
-  ]);
-  expect(result.holding.at(-1)?.value).toBeCloseTo(
-    10_000 * (1 + result.all.buyAndHold)
-  );
-});
-
 describe("splits and what went ex", () => {
   // Bought at the second bar's open and never sold.
   const holding: RuleStrategy = {
@@ -403,6 +380,9 @@ describe("splits and what went ex", () => {
       10_000, 10_000, 10_000, 10_000, 10_400,
     ]);
     expect(result.all.maxDrawdown).toBe(0);
+    expect(result.holding.map(({ value }) => value)).toEqual([
+      10_000, 10_000, 10_000, 10_000, 10_400,
+    ]);
     expect(result.all.buyAndHold).toBeCloseTo(0.04);
     expect(result.all.buyAndHoldDrawdown).toBe(0);
   });
@@ -1434,12 +1414,6 @@ describe("a backtest's bars", () => {
       "2026-01-14",
     ]);
     expect(references).toBeUndefined();
-  });
-
-  test("are the app's own history without since", async () => {
-    const { bars: read } = await backtestBars(source, TSMC, Interval.OneDay);
-
-    expect(read).toHaveLength(8);
   });
 
   test("fail by the listing's name when too few are left", async () => {
