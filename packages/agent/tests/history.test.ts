@@ -1,9 +1,4 @@
-import {
-  contentText,
-  fauxAssistantMessage,
-  fauxToolCall,
-} from "@earendil-works/pi-ai";
-import type { FauxResponseFactory, ToolCall } from "@earendil-works/pi-ai";
+import type { ToolCall } from "@earendil-works/pi-ai";
 import { expect, test, vi } from "vite-plus/test";
 
 import { ForecastDirection } from "@solyx/core/forecast";
@@ -22,7 +17,7 @@ import { createHistory } from "../src/history.ts";
 import type { HistoryOptions } from "../src/history.ts";
 import { AgentToolName } from "../src/wire.ts";
 
-import { agentFixture } from "./fixtures/agent.ts";
+import { runCall } from "./fixtures/agent.ts";
 
 const TSMC = { market: Market.TW, symbol: "2330" };
 
@@ -167,36 +162,14 @@ function setup() {
 }
 
 /** Runs search_history through the agent, since it notes the news addresses it shows. */
-async function search(options: HistoryOptions, args: ToolCall["arguments"]) {
-  let text = "";
-
-  const done: FauxResponseFactory = (context) => {
-    for (const message of context.messages) {
-      if (message.role === "toolResult") text = contentText(message.content);
-    }
-
-    return fauxAssistantMessage("Done.");
-  };
-
-  const { runtime, faux, ended } = agentFixture({
-    tools: [createHistory(options)],
-  });
-
-  faux.setResponses([
-    fauxAssistantMessage(fauxToolCall(AgentToolName.SearchHistory, args), {
-      stopReason: "toolUse",
-    }),
-    done,
-  ]);
-
-  const { id } = await runtime.create();
-
-  await runtime.send(id, { text: "Seen this before?", context: "" });
-  await ended();
-  await runtime.close();
-
-  return text;
-}
+const search = async (options: HistoryOptions, args: ToolCall["arguments"]) =>
+  (
+    await runCall(
+      { tools: [createHistory(options)] },
+      AgentToolName.SearchHistory,
+      args
+    )
+  ).text;
 
 test("a search shows each kind best first, with the passages of a report that match", async () => {
   const { options, research, news } = setup();
