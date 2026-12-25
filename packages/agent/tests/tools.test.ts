@@ -1,10 +1,6 @@
 import type { ToolItem } from "@chia1104/motoko-wire";
-import {
-  contentText,
-  fauxAssistantMessage,
-  fauxToolCall,
-} from "@earendil-works/pi-ai";
-import type { FauxResponseFactory, ToolCall } from "@earendil-works/pi-ai";
+import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
+import type { ToolCall } from "@earendil-works/pi-ai";
 import { section } from "@earendil-works/pi-durable";
 import { omit } from "es-toolkit";
 import { expect, test, vi } from "vite-plus/test";
@@ -55,7 +51,7 @@ import {
 import type { TradingToolPorts } from "../src/tools.ts";
 import { AgentToolName } from "../src/wire.ts";
 
-import { agentFixture } from "./fixtures/agent.ts";
+import { agentFixture, runCall } from "./fixtures/agent.ts";
 import { runDelegate } from "./fixtures/delegate.ts";
 import { LINKS } from "./fixtures/links.ts";
 import { callTool } from "./fixtures/tool.ts";
@@ -297,31 +293,13 @@ async function getNews(
   ports: ReturnType<typeof setup>["ports"],
   args: ToolCall["arguments"]
 ) {
-  const { faux, runtime, ended, calls } = agentOn(ports);
-  let text = "";
+  const { tools, extension } = createTrading(ports);
 
-  const done: FauxResponseFactory = (context) => {
-    for (const message of context.messages) {
-      if (message.role === "toolResult") text = contentText(message.content);
-    }
-
-    return fauxAssistantMessage("Done.");
-  };
-
-  faux.setResponses([
-    fauxAssistantMessage(fauxToolCall(AgentToolName.GetNews, args), {
-      stopReason: "toolUse",
-    }),
-    done,
-  ]);
-
-  const { id } = await runtime.create();
-
-  await runtime.send(id, { text: "Any news?", context: "" });
-  await ended(1);
-  await runtime.close();
-
-  return { text, details: calls(id)[0]?.details };
+  return runCall(
+    { tools, extensions: async () => [{ extension }] },
+    AgentToolName.GetNews,
+    args
+  );
 }
 
 const order = {

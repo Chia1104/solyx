@@ -1,8 +1,5 @@
-import { foldEvents } from "@chia1104/motoko-wire";
-import type { ToolItem } from "@chia1104/motoko-wire";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
-import type { ToolCall } from "@earendil-works/pi-ai";
+import { fauxAssistantMessage } from "@earendil-works/pi-ai";
 import type { PromptInput } from "@earendil-works/pi-durable";
 import { expect, test, vi } from "vite-plus/test";
 
@@ -86,54 +83,25 @@ function note(id: string, patch: Partial<MemoryDraft> = {}): MemoryDraft {
   };
 }
 
-/** The agent with memory alone, answering as `faux` scripts it. */
+/** The agent with memory alone. */
 function setup() {
   const store = fakeStore();
   const memory = createMemory({ store, now: () => NOW });
   /** What each request carried, as JSON. */
   const requests: string[] = [];
 
-  const { runtime, faux, events, ended } = agentFixture({
+  const { runtime, events, calls, ended, start } = agentFixture({
     tools: memory.tools,
     autoChecks: memory.autoChecks,
     extensions: async () => [{ extension: memory.extension }],
+    last(context) {
+      requests.push(JSON.stringify(context.messages));
+
+      return fauxAssistantMessage("Done.");
+    },
   });
 
-  const calls = () =>
-    foldEvents(events).items.filter(
-      (item): item is ToolItem => item.kind === "tool"
-    );
-
-  /** Starts a run whose replies call each tool in turn, in a conversation set to `mode`. */
-  async function start(
-    mode: ApprovalMode,
-    ...toolCalls: [AgentToolName, ToolCall["arguments"]][]
-  ) {
-    const { id } = await runtime.create({
-      model: null,
-      thinking: null,
-      approvalMode: mode,
-    });
-
-    faux.setResponses([
-      ...toolCalls.map(([name, args]) =>
-        fauxAssistantMessage(fauxToolCall(name, args), {
-          stopReason: "toolUse",
-        })
-      ),
-      (context) => {
-        requests.push(JSON.stringify(context.messages));
-
-        return fauxAssistantMessage("Done.");
-      },
-    ]);
-
-    await runtime.send(id, { text: "Remember this", context: "" });
-
-    return id;
-  }
-
-  return { store, memory, runtime, events, requests, calls, ended, start };
+  return { store, runtime, events, requests, calls, ended, start };
 }
 
 /** The memory tools with nobody to ask, called as a runtime would call them. */
