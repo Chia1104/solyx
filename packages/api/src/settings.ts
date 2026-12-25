@@ -86,8 +86,8 @@ export function agentKeySecret(provider: AgentProvider): AgentKeySecret {
 }
 
 /**
- * A provider's subscription sign-in, its OAuth tokens saved under the provider's id; the main
- * process saves and refreshes them, nobody types them.
+ * A provider's subscription sign-in, its OAuth tokens saved under the provider's id; the backend
+ * saves and refreshes them, nobody types them.
  */
 export type AgentSignInSecret = `${AgentProvider}-sign-in`;
 
@@ -109,7 +109,7 @@ export function webSearchKeySecret(
 
 /**
  * The user's Longbridge sign-in for US quotes: the client it registered and its OAuth tokens,
- * which the main process saves and refreshes.
+ * which the backend saves and refreshes.
  */
 export const LONGBRIDGE_SIGN_IN_SECRET = "longbridge-sign-in";
 

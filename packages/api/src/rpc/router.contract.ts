@@ -23,7 +23,7 @@ import { updatesContract } from "./updates.contract.ts";
 import { watchlistContract } from "./watchlist.contract.ts";
 import { workspaceContract } from "./workspace.contract.ts";
 
-/** Everything a window can ask of the main process, one key per module. */
+/** Everything a window can ask of the backend, one key per module. */
 export const routerContract = {
   account: accountContract,
   agent: agentContract,
