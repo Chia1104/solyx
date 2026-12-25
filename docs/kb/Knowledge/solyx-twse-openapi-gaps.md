@@ -28,5 +28,3 @@ Quirks: TWT84U's English names lie (`PreviousDayLimitUp`/`Down` look like last b
 
 2026-10-28: openapi.twse.com.tw sits behind HiNetCDN, which caches each list by path only (`Vary: Accept-Encoding`; query params and `Cache-Control: no-cache` still HIT), so after anyone asks for CSV everyone gets `text/csv` (Chinese headers) for hours. TWTAWU did this and failed every Taiwan listing's restrictions in the calendar; the user first suspected a date format. Fixed by PR #363 (`keepFresh` `keepOnFailure`, on for fundamentals' whole-market lists); CSV parsing was ruled out.
 Same day, after a day of test reads: TWSE answered `exchangeReport/STOCK_DAY_ALL` with an 800-byte HTML security block page ("因為安全性考量，您所執行的頁面無法呈現", with an error code), even for a browser UA, while TWTAWU still answered JSON — a per-endpoint WAF block on this IP. Smoke runs read STOCK_DAY_ALL several times (names, sector closes, funds), so keep test reads of it few.
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-twse-openapi-gaps.md`, type `project`).

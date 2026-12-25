@@ -1,4 +1,4 @@
-import { asyncIteratorObject, oc, type } from "@orpc/contract";
+import { asyncIteratorObject, type } from "@orpc/contract";
 import * as z from "zod";
 
 import { intervalSchema } from "@solyx/core/candles";
@@ -22,7 +22,7 @@ import type { Session } from "@solyx/core/session";
 
 import type { CandleSet, ListingRotationView } from "../market.ts";
 
-import { forDevices } from "./access.ts";
+import { deviceOc } from "./access.ts";
 import { changesContract } from "./changes.ts";
 
 const seriesSchema = z.object({
@@ -31,19 +31,15 @@ const seriesSchema = z.object({
 });
 
 export const marketContract = {
-  sessions: oc.meta(forDevices(true)).output(type<Record<Market, Session>>()),
+  sessions: deviceOc.output(type<Record<Market, Session>>()),
   /** `null` when no source covers the market or the source does not list the symbol. */
-  listing: oc
-    .meta(forDevices(true))
-    .input(symbolRefSchema)
-    .output(type<Listing | null>()),
+  listing: deviceOc.input(symbolRefSchema).output(type<Listing | null>()),
   /**
    * Listings whose code or name matches `query`, best first, in `market` or in every market where
    * it is `null`, with the markets whose listings could not be read. US listings are found once
    * their source is signed in; signed out, the US is not counted unread.
    */
-  search: oc
-    .meta(forDevices(true))
+  search: deviceOc
     .input(
       z.object({
         query: z.string().trim().min(1).max(40),
@@ -55,24 +51,19 @@ export const marketContract = {
    * Bars oldest first: the interval's lookback window, or with `before` the page of history
    * before the bar opening then, which is empty once the source has nothing older.
    */
-  candles: oc
-    .meta(forDevices(true))
+  candles: deviceOc
     .input(seriesSchema.extend({ before: z.number().optional() }))
     .output(type<CandleSet>()),
   /**
    * The newest session's five-minute line against the close before it; `null` when no source
    * covers the market or the source has no bars for the symbol. It takes no stream slot.
    */
-  quote: oc
-    .meta(forDevices(true))
-    .input(symbolRefSchema)
-    .output(type<SessionQuote | null>()),
+  quote: deviceOc.input(symbolRefSchema).output(type<SessionQuote | null>()),
   /**
    * Every sector index's session so far in the market, Taiwan's exchange's or the US's sector
    * funds, one request each; `null` when no source covers the market.
    */
-  sectors: oc
-    .meta(forDevices(true))
+  sectors: deviceOc
     .input(z.object({ market: marketSchema }))
     .output(type<SectorQuote[] | null>()),
   /**
@@ -80,8 +71,7 @@ export const marketContract = {
    * back over, daily-bar requests each: once, or over the newest year and then whole where the
    * older years must come from the source. `null` when no source covers Taiwan.
    */
-  rotations: oc
-    .meta(forDevices(true))
+  rotations: deviceOc
     .input(
       z.object({
         /** A TWSE listing or index to read the sectors against in the TAIEX's place; rejects one that does not qualify. */
@@ -90,8 +80,7 @@ export const marketContract = {
     )
     .output(asyncIteratorObject(type<RotationHistory<SectorHistory> | null>())),
   /** Each listing's rotation on adjusted bars across the sessions it may be played back over, read as the sectors' are; rejects while no source covers a market. */
-  listingRotations: oc
-    .meta(forDevices(true))
+  listingRotations: deviceOc
     .input(
       z.object({
         symbols: z.array(symbolRefSchema).max(MAX_ROTATION_LISTINGS),
@@ -101,8 +90,7 @@ export const marketContract = {
     )
     .output(asyncIteratorObject(type<RotationHistory<ListingHistory>>())),
   /** One listing against its market's index and, for a TWSE company in an industry with an index, against that index too. */
-  listingRotation: oc
-    .meta(forDevices(true))
+  listingRotation: deviceOc
     .input(symbolRefSchema)
     .output(type<ListingRotationView>()),
   /**
@@ -110,8 +98,7 @@ export const marketContract = {
    * the same time: an empty batch first once a live stream covers the symbol, and none, with the
    * end at once, when none does. The symbol is watched until the window stops reading.
    */
-  liveCandles: oc
-    .meta(forDevices(true))
+  liveCandles: deviceOc
     .input(seriesSchema)
     .output(asyncIteratorObject(type<Candle[]>())),
   /**
@@ -119,18 +106,14 @@ export const marketContract = {
    * market or the source keeps no book for the symbol, then each change, pushed by the live stream
    * where it takes the symbol and read every few seconds through the regular session where not.
    */
-  depth: oc
-    .meta(forDevices(true))
+  depth: deviceOc
     .input(symbolRefSchema)
     .output(asyncIteratorObject(type<Depth | null>())),
   /**
    * The prices the listing may trade between in the session an order placed now goes to; `null`
    * where it trades without limits or the exchange's list for that session is not out or not read.
    */
-  band: oc
-    .meta(forDevices(true))
-    .input(symbolRefSchema)
-    .output(type<PriceBand | null>()),
+  band: deviceOc.input(symbolRefSchema).output(type<PriceBand | null>()),
   /** Where some market's bars come from changed, by the settings page or a hand edit: load and watch again. */
   sourceChanges: changesContract,
 };

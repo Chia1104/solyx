@@ -151,31 +151,7 @@ export default defineConfig({
       // Photon's, the PDFs' worker pdf.js's CMaps and the kernel's process its native build at
       // runtime, so they ship beside the bundles.
       copy: [
-        {
-          from: "../../packages/db/migrations/cache",
-          to: "dist/utility/migrations",
-          rename: "cache",
-        },
-        {
-          from: "../../packages/db/migrations/memory",
-          to: "dist/utility/migrations",
-          rename: "memory",
-        },
-        {
-          from: "../../packages/db/migrations/news",
-          to: "dist/utility/migrations",
-          rename: "news",
-        },
-        {
-          from: "../../packages/db/migrations/research",
-          to: "dist/utility/migrations",
-          rename: "research",
-        },
-        {
-          from: "../../packages/db/migrations/user",
-          to: "dist/utility/migrations",
-          rename: "user",
-        },
+        { from: "../../packages/db/migrations", to: "dist/utility" },
         { from: quickjsWasm, to: "dist/utility" },
         { from: photonWasm, to: "dist/utility" },
         { from: pdfCmaps, to: "dist/utility", rename: "cmaps" },

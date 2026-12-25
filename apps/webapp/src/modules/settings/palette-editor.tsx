@@ -1,7 +1,6 @@
 import { useId, useMemo, useState } from "react";
 
 import {
-  AlertDialog,
   Button,
   ColorArea,
   ColorField,
@@ -13,8 +12,6 @@ import {
   Input,
   Label,
   TextField,
-  ToggleButton,
-  ToggleButtonGroup,
   parseColor,
 } from "@heroui/react";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -27,13 +24,14 @@ import * as z from "zod";
 import { ColorScheme, PALETTES, PaletteToken } from "@solyx/api/palette";
 import type { CustomPalette, PaletteColors } from "@solyx/api/palette";
 import type { Appearance } from "@solyx/api/settings";
-import { isEnumValue } from "@solyx/utils/is";
 
 import { client, orpc } from "../../app/rpc.ts";
 import { useColorScheme } from "../../app/theme.ts";
-import { ErrorAlert } from "../../components/error-alert.tsx";
+import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
+import { EnumToggle } from "../../components/enum-toggle.tsx";
 
 import { usePaletteName } from "./palette-name.ts";
+import { SaveError } from "./settings-list.tsx";
 
 const TokenGroup = {
   Paper: "paper",
@@ -226,13 +224,10 @@ function PaletteNameField({ id, name }: { id: string; name: string }) {
     defaultValues: { name },
   });
 
-  const rename = useMutation({
-    mutationFn: (next: string) =>
-      client.settings.renamePalette({ palette: id, name: next }),
-  });
+  const rename = useMutation(orpc.settings.renamePalette.mutationOptions());
 
   const submit = form.handleSubmit(({ name: next }) => {
-    if (next !== name) rename.mutate(next);
+    if (next !== name) rename.mutate({ palette: id, name: next });
   });
 
   return (
@@ -257,12 +252,7 @@ function PaletteNameField({ id, name }: { id: string; name: string }) {
           </TextField>
         )}
       />
-      {rename.error ? (
-        <ErrorAlert
-          title={t("settings.save-failed")}
-          description={rename.error.message}
-        />
-      ) : null}
+      <SaveError error={rename.error} />
     </Form>
   );
 }
@@ -285,42 +275,22 @@ function DeletePalette({
   });
 
   return (
-    <AlertDialog isOpen={confirming} onOpenChange={setConfirming}>
-      <Button size="sm" variant="danger-soft">
-        {t("settings.palette-editor.delete")}
-      </Button>
-      <AlertDialog.Backdrop>
-        <AlertDialog.Container>
-          <AlertDialog.Dialog className="sm:max-w-100">
-            <AlertDialog.Header>
-              <AlertDialog.Heading>
-                {t("settings.palette-editor.delete-title", { name })}
-              </AlertDialog.Heading>
-            </AlertDialog.Header>
-            <AlertDialog.Body className="flex flex-col gap-3">
-              <p>{t("settings.palette-editor.delete-body", { base })}</p>
-              {remove.error ? (
-                <ErrorAlert
-                  title={t("settings.save-failed")}
-                  description={remove.error.message}
-                />
-              ) : null}
-            </AlertDialog.Body>
-            <AlertDialog.Footer>
-              <Button slot="close" variant="tertiary">
-                {t("common.cancel")}
-              </Button>
-              <Button
-                variant="danger"
-                isPending={remove.isPending}
-                onPress={() => remove.mutate()}>
-                {t("settings.palette-editor.delete-confirm")}
-              </Button>
-            </AlertDialog.Footer>
-          </AlertDialog.Dialog>
-        </AlertDialog.Container>
-      </AlertDialog.Backdrop>
-    </AlertDialog>
+    <ConfirmDialog
+      trigger={
+        <Button size="sm" variant="danger-soft">
+          {t("settings.palette-editor.delete")}
+        </Button>
+      }
+      isOpen={confirming}
+      onOpenChange={setConfirming}
+      title={t("settings.palette-editor.delete-title", { name })}
+      confirmLabel={t("settings.palette-editor.delete-confirm")}
+      isPending={remove.isPending}
+      error={remove.error}
+      errorTitle={t("settings.save-failed")}
+      onConfirm={() => remove.mutate()}>
+      <p>{t("settings.palette-editor.delete-body", { base })}</p>
+    </ConfirmDialog>
   );
 }
 
@@ -350,20 +320,14 @@ export function PaletteEditor({
   const colors = { ...PALETTES[palette.extends][scheme], ...changes };
 
   // A failed save leaves the preview standing, so the query goes back to what is saved.
-  const save = useMutation({
-    mutationFn: ({
-      token,
-      color,
-    }: {
-      token: PaletteToken;
-      color: string | null;
-    }) =>
-      client.settings.setPaletteColor({ palette: id, scheme, token, color }),
-    onError: () =>
-      queryClient.invalidateQueries({
-        queryKey: orpc.settings.appearance.key(),
-      }),
-  });
+  const save = useMutation(
+    orpc.settings.setPaletteColor.mutationOptions({
+      onError: () =>
+        queryClient.invalidateQueries({
+          queryKey: orpc.settings.appearance.key(),
+        }),
+    })
+  );
 
   const preview = (token: PaletteToken, color: string) =>
     queryClient.setQueryData<Appearance>(
@@ -403,24 +367,13 @@ export function PaletteEditor({
         <span id={schemeLabelId} className="text-sm font-medium">
           {t("settings.palette-editor.scheme")}
         </span>
-        <ToggleButtonGroup
+        <EnumToggle
           aria-labelledby={schemeLabelId}
-          selectionMode="single"
-          disallowEmptySelection
-          size="sm"
-          selectedKeys={[scheme]}
-          onSelectionChange={(keys) => {
-            const [next] = keys;
-
-            if (next !== undefined && isEnumValue(ColorScheme, next))
-              setScheme(next);
-          }}>
-          {Object.values(ColorScheme).map((option) => (
-            <ToggleButton key={option} id={option}>
-              {t(`settings.themes.${option}`)}
-            </ToggleButton>
-          ))}
-        </ToggleButtonGroup>
+          options={Object.values(ColorScheme)}
+          value={scheme}
+          labelOf={(option) => t(`settings.themes.${option}`)}
+          onChange={setScheme}
+        />
       </div>
       <PalettePreview colors={colors} />
       {Object.values(TokenGroup).map((group) => (
@@ -436,18 +389,15 @@ export function PaletteEditor({
                 color={colors[token]}
                 changed={changes[token] !== undefined}
                 onPreview={(color) => preview(token, color)}
-                onSave={(color) => save.mutate({ token, color })}
+                onSave={(color) =>
+                  save.mutate({ palette: id, scheme, token, color })
+                }
               />
             ))}
           </div>
         </fieldset>
       ))}
-      {save.error ? (
-        <ErrorAlert
-          title={t("settings.save-failed")}
-          description={save.error.message}
-        />
-      ) : null}
+      <SaveError error={save.error} />
       <DeletePalette id={id} name={name} base={paletteName(palette.extends)} />
     </section>
   );

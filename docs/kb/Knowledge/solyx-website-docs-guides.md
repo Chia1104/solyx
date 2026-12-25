@@ -30,14 +30,14 @@ On 2026-10-21 the user asked to expand and split the website docs, use more Fuma
   - Uploaded 2026-10-22 with the user's `wrangler login`: `wrangler r2 object put solyx-assets/docs/... --remote`, cache-control 1 h. All 116 were verified byte-identical on the asset host.
   - Uploading through the Cloudflare MCP is not practical, since its code runs remotely and file bytes would have to be inlined. A temporary upload Worker was refused by the auto-mode classifier.
   - The asset domain's edge caches a GET 404 for 4 hours, while HEAD is not cached. So never GET a key before it is uploaded, or purge the URL after uploading.
-- #275, #320, #325 and #343 are all merged, so nothing waits on those branches; later docs work goes on a branch of its own ([[solyx-commit-to-main]]).
+- #275, #320, #325 and #343 are all merged, so nothing waits on those branches; later docs work goes on a branch of its own.
 - 2026-10-25, PR #320 (`docs/website-backtests-devices`): the user asked to document features added since #275 with shots split by locale and scheme.
   - New pages `backtests` (the panel) and `browsers` (paired browsers, passkeys); `data/backtests` rewritten (Sharpe, p-value, plateau, walk forward, limits); agent (parked runs), orders, mandate (#282 day count), workspace, files (`remote`), rotation and the privacy policy (paired browsers) updated.
   - 24 shots uploaded and verified: `backtests/{run,scan,walk-forward,history}` and `settings/devices` in 4 variants, `devices/{pairing,passkey}` per locale with no scheme, since the pairing page is always light.
-  - Harness kept at `/tmp/solyx-docs2` (see [[solyx-isolated-smoke-run]]); the identity is deleted. Other shots made before (e.g. `workspace/symbol-page`) still predate the Backtest tab (Linear CHI-20).
+  - Harness kept at `/tmp/solyx-docs2`; the identity is deleted. Other shots made before (e.g. `workspace/symbol-page`) still predate the Backtest tab (Linear CHI-20).
   - Seen, not fixed, and listed in the PR: Mark on chart stretched the price scale to ~4,000 for a channel breakout run; the pairing page ignores theme and palette; `remote.enabled`'s schema description still says browsers cannot confirm (Linear CHI-76; still so on 2026-11-11, in `packages/backend/src/modules/settings/config-file.ts`).
 
-Related: [[solyx-website-void]], [[solyx-website-redesign]], [[solyx-legal-pages]], [[solyx-isolated-smoke-run]].
+Related: [[solyx-website-void]], [[solyx-website-redesign]], [[solyx-legal-pages]].
 
 - 2026-10-25, PR #325: rolling windows sections, and `backtests/rolling` uploaded in 4 variants with `pnpm dlx wrangler r2 object put … --remote --content-type image/png --cache-control "public, max-age=3600"`. The capture helper is `/tmp/solyx-docs2/rolling.sh`.
 - 2026-10-27, pushed to PR #343: all settings shots were retaken for the grouped sidebar, 16 pages × 4 variants = 64 files, uploaded and checked byte for byte.
@@ -52,5 +52,3 @@ Related: [[solyx-website-void]], [[solyx-website-redesign]], [[solyx-legal-pages
     - MCP: the stand-in stdio server was at `/Users/Shared/research-notes-mcp/server.mjs` (deleted).
     - Device: paired through `abp` with `authenticator.mjs`.
     - Non-secret settings: written to `config.json`, keys taken from `config.schema.json`.
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-website-docs-guides.md`, type `project`).

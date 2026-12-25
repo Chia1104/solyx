@@ -1,5 +1,6 @@
 import { noop } from "es-toolkit";
 
+import { createSignInSlot } from "@solyx/agent/sign-in";
 import { listenForSignIn } from "@solyx/agent/sign-in-callback";
 import { PRODUCT_NAME } from "@solyx/api/product";
 import { LONGBRIDGE_SIGN_IN_SECRET, SecretState } from "@solyx/api/settings";
@@ -46,8 +47,8 @@ export function createLongbridgeAccess({
   fetch,
   now = Date.now,
 }: LongbridgeAccessOptions) {
+  const slot = createSignInSlot();
   let refreshing: Promise<string> | undefined;
-  let signingIn: AbortController | undefined;
 
   async function saved(): Promise<LongbridgeSignIn | undefined> {
     const value = await secrets.get(LONGBRIDGE_SIGN_IN_SECRET);
@@ -105,70 +106,61 @@ export function createLongbridgeAccess({
     },
 
     /** Signs in in the browser and saves the sign-in, replacing the one saved; resolves once saved or cancelled. */
-    async signIn(locale: Locale): Promise<void> {
-      signingIn?.abort();
+    signIn: (locale: Locale): Promise<void> =>
+      slot.run(async (signal) => {
+        const state = randomToken();
+        const verifier = randomToken();
 
-      const controller = new AbortController();
-
-      signingIn = controller;
-
-      const state = randomToken();
-      const verifier = randomToken();
-
-      const callback = await listenForSignIn({
-        name: "Longbridge",
-        // Only Longbridge's redirect knows the path, and its state proves the return is this sign-in's.
-        path: `/callback/${randomToken()}`,
-        page: (outcome, detail) =>
-          signInPage(locale, SignInFlow.Longbridge, outcome, detail),
-        signal: controller.signal,
-        verify: (query) => query.get("state") === state,
-        accept: (query) => query.get("code") || undefined,
-      });
-
-      let client: LongbridgeClient | undefined;
-
-      try {
-        client = await registerLongbridgeClient({
-          name: PRODUCT_NAME,
-          redirectUri: callback.redirectUri,
-          fetch,
+        const callback = await listenForSignIn({
+          name: "Longbridge",
+          // Only Longbridge's redirect knows the path, and its state proves the return is this sign-in's.
+          path: `/callback/${randomToken()}`,
+          page: (outcome, detail) =>
+            signInPage(locale, SignInFlow.Longbridge, outcome, detail),
+          signal,
+          verify: (query) => query.get("state") === state,
+          accept: (query) => query.get("code") || undefined,
         });
 
-        openExternal(
-          longbridgeAuthorizeUrl({
-            client,
-            state,
-            challenge: pkceChallenge(verifier),
-          })
-        );
+        let client: LongbridgeClient | undefined;
 
-        const code = await callback.returned;
+        try {
+          client = await registerLongbridgeClient({
+            name: PRODUCT_NAME,
+            redirectUri: callback.redirectUri,
+            fetch,
+          });
 
-        const signIn = await exchangeLongbridgeCode(
-          { client, code, verifier },
-          { fetch, now }
-        );
+          openExternal(
+            longbridgeAuthorizeUrl({
+              client,
+              state,
+              challenge: pkceChallenge(verifier),
+            })
+          );
 
-        const previous = await saved();
+          const code = await callback.returned;
 
-        await secrets.save(LONGBRIDGE_SIGN_IN_SECRET, JSON.stringify(signIn));
+          const signIn = await exchangeLongbridgeCode(
+            { client, code, verifier },
+            { fetch, now }
+          );
 
-        if (previous) await forget(previous);
-      } catch (error) {
-        if (client) await forget(client);
+          const previous = await saved();
 
-        throw error;
-      } finally {
-        callback.close();
+          await secrets.save(LONGBRIDGE_SIGN_IN_SECRET, JSON.stringify(signIn));
 
-        if (signingIn === controller) signingIn = undefined;
-      }
-    },
+          if (previous) await forget(previous);
+        } catch (error) {
+          if (client) await forget(client);
 
-    cancelSignIn() {
-      signingIn?.abort();
-    },
+          throw error;
+        } finally {
+          callback.close();
+        }
+      }),
+
+    cancelSignIn: () => slot.cancel(),
 
     /** Forgets the sign-in and deletes its client, which takes it off the user's account. */
     async signOut(): Promise<void> {

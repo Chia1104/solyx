@@ -154,9 +154,9 @@ test("a run reads the listing's bars from its years back on the exchange's calen
   );
   expect(result.bars).toBe(600);
   expect(result.trades.length).toBeGreaterThan(0);
-  const { inSample, outOfSample } = result;
-
-  expect(inSample && outOfSample && inSample.to < outOfSample.from).toBe(true);
+  // The 600 bars split after two thirds of them, so what is held out starts at the 401st.
+  expect(result.inSample?.to).toBe("2025-02-03");
+  expect(result.outOfSample?.from).toBe("2025-02-04");
 });
 
 test("a run on bars shorter than a day reads the daily bars of the same years for their references", async () => {
@@ -236,7 +236,9 @@ test("a scan runs its grid's setups row by row, and a walk forward picks among t
   );
 
   expect(walked.windows.length).toBeGreaterThan(0);
-  expect(walked.windows.every((window) => (window.cell ?? 0) < 54)).toBe(true);
+  expect(
+    walked.windows.every(({ cell }) => cell !== null && cell < 9 * 6)
+  ).toBe(true);
 });
 
 test("rolling windows run a setup from each month's first session and are kept with what they came to", async () => {

@@ -72,8 +72,6 @@ export const ExitLeg = {
 
 export type ExitLeg = (typeof ExitLeg)[keyof typeof ExitLeg];
 
-export const exitLegSchema = z.enum(ExitLeg);
-
 /** The legs an exit sets, stop first, each with the price it sells at once the listing trades at or past it. */
 export function exitLegs({ stop, target }: Exit): {
   leg: ExitLeg;

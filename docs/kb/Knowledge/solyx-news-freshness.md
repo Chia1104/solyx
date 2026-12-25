@@ -27,5 +27,3 @@ Built 2026-10-16 as stack #180 (gauge decay, base develop) → #181 (retention) 
 **Why:** a score is a reading of fixed text; what changes is its bearing on now. Nothing reads news past 30 days except `search_history`.
 
 **How to apply:** built in this order, nothing of it is left; see [[solyx-news-organization]], [[solyx-stacked-pr-merges]].
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-news-freshness.md`, type `project`).

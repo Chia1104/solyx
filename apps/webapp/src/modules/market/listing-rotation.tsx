@@ -7,8 +7,8 @@ import { useTranslation } from "react-i18next";
 import type { SymbolRef } from "@solyx/core/market";
 import { ROTATION_PERIODS, RotationInterval } from "@solyx/core/rotation";
 import type { RotationReading } from "@solyx/core/rotation";
-import { isEnumValue } from "@solyx/utils/is";
 
+import { EnumToggle } from "../../components/enum-toggle.tsx";
 import { LoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 
@@ -159,26 +159,16 @@ export function ListingRotation({ symbol }: { symbol: SymbolRef }) {
       <h3 className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium">
         {t("heat-map.rotation.listing-title")}
         <span className="flex flex-wrap gap-2">
-          <ToggleButtonGroup
+          <EnumToggle
             aria-label={t("heat-map.rotation.bars")}
-            selectionMode="single"
-            disallowEmptySelection
-            size="sm"
-            selectedKeys={[interval]}
-            onSelectionChange={(keys) => {
-              const [next] = keys;
-
-              if (isEnumValue(RotationInterval, next)) {
-                setInterval(next);
-                setPeriod(DEFAULT_PERIOD[next]);
-              }
-            }}>
-            {Object.values(RotationInterval).map((each) => (
-              <ToggleButton key={each} id={each}>
-                {t(`heat-map.rotation.intervals.${each}`)}
-              </ToggleButton>
-            ))}
-          </ToggleButtonGroup>
+            options={Object.values(RotationInterval)}
+            value={interval}
+            labelOf={(each) => t(`heat-map.rotation.intervals.${each}`)}
+            onChange={(next) => {
+              setInterval(next);
+              setPeriod(DEFAULT_PERIOD[next]);
+            }}
+          />
           <ToggleButtonGroup
             aria-label={t("heat-map.rotation.period")}
             selectionMode="single"

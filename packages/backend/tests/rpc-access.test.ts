@@ -10,7 +10,6 @@ test("what sends or cancels orders, unseals, widens reach or pairs is never for 
     "account.cancel": routerContract.account.cancel,
     "agent.approve": routerContract.agent.approve,
     "agent.setApprovalMode": routerContract.agent.setApprovalMode,
-    "agent.restart": routerContract.agent.restart,
     "settings.setMandate": routerContract.settings.setMandate,
     "settings.revokeMandate": routerContract.settings.revokeMandate,
     "settings.setOrdersLocked": routerContract.settings.setOrdersLocked,

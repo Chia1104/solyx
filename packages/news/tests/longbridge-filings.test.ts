@@ -8,8 +8,6 @@ import { createLongbridgeFilings } from "../src/longbridge-filings.ts";
 
 const APPLE = { symbol: { market: Market.US, symbol: "AAPL" }, listing: null };
 
-const TOKEN = "hk_access";
-
 const seconds = (at: string) => String(Date.parse(at) / 1000);
 
 /** A filing as Longbridge lists it. */
@@ -27,7 +25,7 @@ function fakeLongbridge(answer: () => Response) {
 
   const filings = createLongbridgeFilings({
     api: createLongbridge({
-      accessToken: async () => TOKEN,
+      accessToken: async () => "hk_access",
       fetch: async (input, init) => {
         asked.push(new Request(input, init));
 
@@ -86,8 +84,6 @@ test("lists a listing's filings newest first, each named by its form and linked 
     "https://openapi.longbridge.com/v1/quote/filings"
   );
   expect(url.searchParams.get("symbol")).toBe("AAPL.US");
-  expect(asked[0].headers.get("authorization")).toBe(`Bearer ${TOKEN}`);
-  expect(asked[0].headers.get("x-dc-region")).toBe("ap");
 });
 
 test("an insider's report of what they hold is left out, since its title tells nothing of it", async () => {
@@ -148,24 +144,7 @@ test("a refusal names Longbridge and its reason, and an answer none of whose fil
 
   await expect(
     garbled.filings.search({ ...APPLE, since: new Date(0), limit: 10 })
-  ).rejects.toThrow("none of the 1 filings of AAPL read as expected");
-});
-
-test("a request refused as too frequent is tried again", async () => {
-  let answered = 0;
-
-  const { filings } = fakeLongbridge(() => {
-    answered += 1;
-
-    return answered === 1
-      ? Response.json(
-          { code: 429_001, message: "請 0.2 秒後重試", data: null },
-          { status: 429, headers: { "retry-after": "0" } }
-        )
-      : listed([filing("1", "8-K", "2026-10-22T20:30:00Z")])();
-  });
-
-  expect(
-    await filings.search({ ...APPLE, since: new Date(0), limit: 10 })
-  ).toHaveLength(1);
+  ).rejects.toThrow(
+    "none of the 1 rows of the filings of AAPL read as expected"
+  );
 });

@@ -37,8 +37,7 @@ export function CompactionDivider({
       </p>
       <Expandable
         maxHeight={SUMMARY_MAX_HEIGHT}
-        className="rounded-sm bg-surface-secondary px-3 py-2"
-        toggleClassName="-mb-1 justify-end pt-1">
+        className="rounded-sm bg-surface-secondary px-3 py-2">
         <AgentMarkdown text={compaction.summary} streaming={false} />
       </Expandable>
     </div>

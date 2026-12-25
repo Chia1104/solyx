@@ -57,7 +57,7 @@ function listingOf(line: string) {
   const [, market, symbol, exposure] = LISTING_LINE.exec(line) ?? [];
   const named = market?.toUpperCase();
 
-  return named !== undefined && isEnumValue(Market, named)
+  return isEnumValue(Market, named)
     ? { symbol: { market: named, symbol: symbol.toUpperCase() }, exposure }
     : undefined;
 }

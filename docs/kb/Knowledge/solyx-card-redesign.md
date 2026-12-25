@@ -1,6 +1,6 @@
 ---
 type: fact
-title: "2026-10-27 webapp redesign from hairline columns to cards (table, sheet, floating), with closed side panes that peek over the page on hover (Aside-style); #344/#345 merged; divider sweep #347 open; docs shots left"
+title: "2026-10-27 webapp redesign from hairline columns to cards (table, sheet, floating), with closed side panes that peek over the page on hover (Aside-style); #344, #345 and the divider sweep #347 merged; docs shots left"
 status: active
 author: agent:import
 confidence: medium
@@ -12,7 +12,7 @@ approved_at: 2026-11-10
 approved_by: auto-approve
 ---
 
-# 2026-10-27 webapp redesign from hairline columns to cards (table, sheet, floating), with closed side panes that peek over the page on hover (Aside-style); #344/#345 merged; divider sweep #347 open; docs shots left
+# 2026-10-27 webapp redesign from hairline columns to cards (table, sheet, floating), with closed side panes that peek over the page on hover (Aside-style); #344, #345 and the divider sweep #347 merged; docs shots left
 
 On 2026-10-27 the user asked to drop the hairline-ruled layout for card blocks, and for collapsed side panes to float over the page on hover, after the Aside browser. The user picked: docked panes stay on the table, not on sheets; build steps 1 and 2 first and look before going on; open a pane both from the edge and from its toggle.
 
@@ -44,6 +44,4 @@ Left: retaking the docs' app screenshots, about 200 on R2 at assets.usesolyx.tra
 
 Testing notes: the /tmp/solyx-docs2 kit (main.mjs wrapper, patch.mjs fake Fugle, `vp exec node seed.mjs zh`, shot.sh and secret.sh helpers on CDP 9340) still works. Make the folder "~/Library/Application Support/Solyx Docs Dev" before seeding. `save_secret "API 金鑰"` sets the Fugle key, and the Anthropic key row also needs saving. A covered window does not advance CSS transitions, so `getComputedStyle` visibility reads stale until a screenshot. The identity was removed after this run.
 
-Related: [[solyx-isolated-smoke-run]], [[solyx-stacked-pr-merges]], [[solyx-website-docs-guides]]
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-card-redesign.md`, type `project`).
+Related: [[solyx-stacked-pr-merges]], [[solyx-website-docs-guides]]

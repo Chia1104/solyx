@@ -18,8 +18,6 @@ import { cssPercent } from "@solyx/utils/format";
 
 import { NEWS_DAYS, newsCoverageQuery } from "./news-query.ts";
 
-const TOOLTIP_DELAY = 600;
-
 /** The gauge's coldest and hottest ends, whose colours a day leaning that way takes. */
 const COLD = "#60a5fa";
 
@@ -156,7 +154,7 @@ function Coverage({
           : t("news.coverage.never")}
       </span>
       {failing.length === 0 ? null : (
-        <Tooltip delay={TOOLTIP_DELAY}>
+        <Tooltip>
           <Tooltip.Trigger className="cursor-help text-warning underline decoration-dashed underline-offset-2">
             {t("news.coverage.failing", { count: failing.length })}
           </Tooltip.Trigger>

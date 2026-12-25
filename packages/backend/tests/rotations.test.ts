@@ -154,7 +154,7 @@ function setup(
   return { rotations, candlesBetween, sectorQuotes, clock };
 }
 
-test("sectors read the TAIEX's and each index's daily bars once, the newest year and then the two before it, and keep them a minute", async () => {
+test("sectors read the TAIEX's and each index's daily bars once, the newest year and then the two before it, and keep them five minutes", async () => {
   const { rotations, candlesBetween, clock } = setup();
 
   const set = await rotations.sectors();
@@ -162,8 +162,6 @@ test("sectors read the TAIEX's and each index's daily bars once, the newest year
   expect(candlesBetween).toHaveBeenCalledTimes(
     2 * (TW_SECTOR_INDICES.length + 1)
   );
-  // Three of Fugle's 360-day ranges, so a year of weeks can be read twice over.
-  expect(shiftDate(RECENT_FROM, -720)).toBe(SPAN_FROM);
   expect(candlesBetween).toHaveBeenCalledWith(
     { market: Market.TW, symbol: "IX0001" },
     RECENT_FROM,
@@ -194,7 +192,7 @@ test("sectors read the TAIEX's and each index's daily bars once, the newest year
     readings: EMPTY_READINGS,
   });
 
-  clock.now = new Date(NOW.getTime() + MINUTE_MS - 1);
+  clock.now = new Date(NOW.getTime() + 5 * MINUTE_MS - 1);
   const back = await rotations.sectors("2026-09-25");
 
   expect(candlesBetween).toHaveBeenCalledTimes(
@@ -202,6 +200,13 @@ test("sectors read the TAIEX's and each index's daily bars once, the newest year
   );
   expect(back?.asOf).toBe("2026-09-25");
   expect(back?.sessions).toEqual(set?.sessions);
+
+  clock.now = new Date(NOW.getTime() + 5 * MINUTE_MS);
+  await rotations.sectors();
+
+  expect(candlesBetween).toHaveBeenCalledTimes(
+    4 * (TW_SECTOR_INDICES.length + 1)
+  );
 });
 
 test("listings read each listing's daily bars and its market's index once, with the markets' sessions", async () => {

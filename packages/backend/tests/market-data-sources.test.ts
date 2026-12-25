@@ -159,9 +159,10 @@ test("US charts and trading days come from Longbridge once signed in, on one con
   expect(await sources.provider(Market.US)).toBeUndefined();
   expect(await sources.longbridgeCalendar()).toBeUndefined();
 
-  const signIn = LONGBRIDGE_SIGN_IN;
-
-  await secrets.save(LONGBRIDGE_SIGN_IN_SECRET, JSON.stringify(signIn));
+  await secrets.save(
+    LONGBRIDGE_SIGN_IN_SECRET,
+    JSON.stringify(LONGBRIDGE_SIGN_IN)
+  );
 
   expect((await sources.status()).markets[Market.US]).toEqual({
     source: MarketDataSource.Longbridge,
@@ -176,7 +177,7 @@ test("US charts and trading days come from Longbridge once signed in, on one con
   // A refresh keeps the client, and so the provider.
   await secrets.save(
     LONGBRIDGE_SIGN_IN_SECRET,
-    JSON.stringify({ ...signIn, accessToken: "hk_access_2" })
+    JSON.stringify({ ...LONGBRIDGE_SIGN_IN, accessToken: "hk_access_2" })
   );
 
   expect(await sources.provider(Market.US)).toBe(provider);
@@ -184,7 +185,7 @@ test("US charts and trading days come from Longbridge once signed in, on one con
   // A new sign-in opens another.
   await secrets.save(
     LONGBRIDGE_SIGN_IN_SECRET,
-    JSON.stringify({ ...signIn, clientId: "client-2" })
+    JSON.stringify({ ...LONGBRIDGE_SIGN_IN, clientId: "client-2" })
   );
 
   expect(await sources.provider(Market.US)).not.toBe(provider);

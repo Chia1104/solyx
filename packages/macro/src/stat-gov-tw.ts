@@ -1,5 +1,5 @@
 import { uniq } from "es-toolkit";
-import ky, { isHTTPError } from "ky";
+import ky from "ky";
 import * as z from "zod";
 
 import { EventTiming } from "@solyx/core/calendar";
@@ -7,6 +7,7 @@ import { MacroIndicator } from "@solyx/core/macro";
 import type { MacroCalendarProvider, MacroRelease } from "@solyx/core/macro";
 import { Market } from "@solyx/core/market";
 import { TW_ROC_YEAR_OFFSET } from "@solyx/core/rules/tw";
+import { failuresOf } from "@solyx/utils/http";
 
 const STAT_GOV_TW_URL = "https://www.stat.gov.tw/";
 
@@ -178,17 +179,7 @@ export function createStatGovTw(
   const api = ky.create({
     baseUrl: STAT_GOV_TW_URL,
     fetch: options.fetch,
-    hooks: {
-      beforeError: [
-        ({ error }) => {
-          error.message = isHTTPError(error)
-            ? `stat.gov.tw answered ${error.response.status}`
-            : `stat.gov.tw: ${error.message}`;
-
-          return error;
-        },
-      ],
-    },
+    hooks: failuresOf("stat.gov.tw"),
   });
 
   return {

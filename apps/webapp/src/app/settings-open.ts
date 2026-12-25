@@ -1,15 +1,11 @@
 import { useMatchRoute } from "@tanstack/react-router";
-import type { RegisteredRouter } from "@tanstack/react-router";
 
 import { Pane } from "./layout-store.ts";
-
-const SETTINGS_PATH =
-  "/settings" satisfies keyof RegisteredRouter["routesByPath"];
 
 export function useSettingsOpen() {
   const matchRoute = useMatchRoute();
 
-  return matchRoute({ to: SETTINGS_PATH }) !== false;
+  return matchRoute({ to: "/settings" }) !== false;
 }
 
 /**

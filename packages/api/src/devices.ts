@@ -29,16 +29,8 @@ export const pairingRequestSchema = z.object({
 
 export type PairingRequest = z.infer<typeof pairingRequestSchema>;
 
-/** What pairing answers: the device's token, which only the browser keeps, and the device. */
-export const pairingSchema = z.object({
-  token: z.string().min(1),
-  device: z.object({
-    id: z.string(),
-    name: z.string(),
-    pairedAt: z.number(),
-    signs: z.boolean(),
-  }),
-});
+/** What pairing answers: the device's token, which only the browser keeps. */
+export const pairingSchema = z.object({ token: z.string().min(1) });
 
 export type Pairing = z.infer<typeof pairingSchema>;
 

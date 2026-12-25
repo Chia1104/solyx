@@ -29,7 +29,7 @@ test("no more requests start within a window than it allows, the rest as the win
   const started: string[] = [];
 
   for (const name of ["a", "b", "c"]) {
-    void budget.run(null, async () => {
+    void budget.run(budget.lane(10), async () => {
       started.push(name);
     });
   }
@@ -49,9 +49,9 @@ test("no more wait for an answer at once than it allows, the next starting as on
   const started: string[] = [];
   const first = held(started, "a");
 
-  void budget.run(null, first.task);
-  void budget.run(null, held(started, "b").task);
-  void budget.run(null, held(started, "c").task);
+  void budget.run(budget.lane(10), first.task);
+  void budget.run(budget.lane(10), held(started, "b").task);
+  void budget.run(budget.lane(10), held(started, "c").task);
 
   await vi.advanceTimersByTimeAsync(0);
   expect(started).toEqual(["a", "b"]);
@@ -66,14 +66,14 @@ test("a lane keeps to its own pace within the budget, and what waits on it lets 
   const slow = budget.lane(1);
   const started: string[] = [];
 
-  const run = (lane: typeof slow | null, name: string) =>
+  const run = (lane: typeof slow, name: string) =>
     void budget.run(lane, async () => {
       started.push(name);
     });
 
   run(slow, "slow 1");
   run(slow, "slow 2");
-  run(null, "other");
+  run(budget.lane(10), "other");
 
   await vi.advanceTimersByTimeAsync(0);
   expect(started).toEqual(["slow 1", "other"]);
@@ -86,12 +86,14 @@ test("a task's failure reaches its caller and frees its slot", async () => {
   const budget = createBudget({ limit: 10, concurrency: 1, windowMs: 1000 });
 
   await expect(
-    budget.run(null, async () => {
+    budget.run(budget.lane(10), async () => {
       throw new Error("refused");
     })
   ).rejects.toThrow("refused");
 
-  await expect(budget.run(null, async () => "next")).resolves.toBe("next");
+  await expect(budget.run(budget.lane(10), async () => "next")).resolves.toBe(
+    "next"
+  );
 });
 
 test("a lane with a gap starts its requests that far apart, and a pause holds it back", async () => {

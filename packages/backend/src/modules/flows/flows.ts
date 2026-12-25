@@ -81,7 +81,7 @@ export function createFlows({
       provider.getListingFlows(symbol, since(symbol.market)),
     fresh: ({ symbol }, askedAt, at) =>
       unpublishedSince(symbol.market, askedAt, at),
-    now: () => now().getTime(),
+    now,
   });
 
   const markets = keepFresh<
@@ -93,7 +93,7 @@ export function createFlows({
     ask: ({ market, provider }) =>
       provider.getMarketFlows(market, since(market)),
     fresh: ({ market }, askedAt, at) => unpublishedSince(market, askedAt, at),
-    now: () => now().getTime(),
+    now,
   });
 
   return {

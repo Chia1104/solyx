@@ -16,7 +16,7 @@ approved_by: auto-approve
 
 Design agreed with the user on 2026-10-07 for a "deep analysis" feature (inspired by `/Users/chia1104/Documents/GitHub/kansoku`, whose prompts/skills must not be copied).
 
-Merged into main as PR #12 on 2026-10-07 (squash). The user had asked for a separate branch and plain git rather than GitButler for this feature, which overrode [[solyx-commit-to-main]] for it; the repo is not set up for GitButler anyway.
+Merged into main as PR #12 on 2026-10-07 (squash). The user had asked for a separate branch and plain git rather than GitButler for this feature, which overrode the usual workflow for it; the repo is not set up for GitButler anyway.
 
 Decisions the user confirmed:
 
@@ -49,5 +49,3 @@ The user chose the six items. The details were my picks and not put to them: 60 
 Left unbuilt and said so in the PRs: stock dividends, splits and capital reductions (built since: #386, Linear CHI-24, and #387, Linear CHI-47); a stance figure across listings; a report's valuation range scored against the price. Not run: the agent in a conversation with any of it, so how often a real model's quotes are refused is unknown, and the cost and time of a deep-analysis run are still unmeasured.
 
 First real run after the merge, 2026-10-13, TW 3231: the agent called `get_base_rates` (475 moves, 26/36/38%), set 30/37/33% and kept four claims, so their quotes passed the provenance check at least once. Whether any call was refused first is in the transcript, which I did not read. Follow-ups on what that run showed are in [[solyx-magi-council]].
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-research-forecast-design.md`, type `project`).

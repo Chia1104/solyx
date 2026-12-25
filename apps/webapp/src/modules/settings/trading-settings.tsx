@@ -6,7 +6,6 @@ import {
   NumberField,
   Radio,
   RadioGroup,
-  Switch,
 } from "@heroui/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -22,11 +21,15 @@ import { brokerId } from "@solyx/core/broker";
 import { Currency } from "@solyx/core/market";
 
 import { orpc } from "../../app/rpc.ts";
-import { ErrorAlert } from "../../components/error-alert.tsx";
 import { Section } from "../../components/section.tsx";
 
 import { MandateSettings } from "./mandate-settings.tsx";
-import { SettingsList, SettingsRow } from "./settings-list.tsx";
+import {
+  RowSwitch,
+  SaveError,
+  SettingsList,
+  SettingsRow,
+} from "./settings-list.tsx";
 import { marketDataQuery, tradingSettingsQuery } from "./settings-query.ts";
 import { fubonChoices, tradingAccountLabel } from "./trading-account.ts";
 
@@ -68,12 +71,7 @@ function LossLimitRow({
           </NumberField.Group>
         </NumberField>
       }>
-      {save.error ? (
-        <ErrorAlert
-          title={t("settings.save-failed")}
-          description={save.error.message}
-        />
-      ) : null}
+      <SaveError error={save.error} />
     </SettingsRow>
   );
 }
@@ -192,12 +190,7 @@ function BrokerRow({
           </Button>
         </Alert>
       )}
-      {save.error ? (
-        <ErrorAlert
-          title={t("settings.save-failed")}
-          description={save.error.message}
-        />
-      ) : null}
+      <SaveError error={save.error} />
     </SettingsRow>
   );
 }
@@ -223,24 +216,14 @@ export function TradingSettings() {
             label={t("proposals.lock.label")}
             description={t("settings.trading.lock-description")}
             actions={
-              <Switch
+              <RowSwitch
+                label={t("proposals.lock.label")}
                 isSelected={data.locked}
                 isDisabled={lock.isPending}
-                onChange={(locked) => lock.mutate(locked)}>
-                <Switch.Content>
-                  <Switch.Control>
-                    <Switch.Thumb />
-                  </Switch.Control>
-                  <span className="sr-only">{t("proposals.lock.label")}</span>
-                </Switch.Content>
-              </Switch>
-            }>
-            {lock.error ? (
-              <ErrorAlert
-                title={t("settings.save-failed")}
-                description={lock.error.message}
+                onChange={(locked) => lock.mutate(locked)}
               />
-            ) : null}
+            }>
+            <SaveError error={lock.error} />
           </SettingsRow>
           {Object.values(Currency).map((currency) => (
             <LossLimitRow

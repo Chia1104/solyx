@@ -106,16 +106,5 @@ export function withCandleCache(
     ];
   }
 
-  return {
-    id: provider.id,
-    markets: provider.markets,
-
-    getListing: (symbol) => provider.getListing(symbol),
-
-    getQuote: (symbol) => provider.getQuote(symbol),
-
-    getDepth: (symbol) => provider.getDepth(symbol),
-
-    getCandles,
-  };
+  return { ...provider, getCandles };
 }

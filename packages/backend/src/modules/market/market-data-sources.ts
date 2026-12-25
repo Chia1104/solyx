@@ -10,7 +10,6 @@ import {
 import type {
   FubonFile,
   FubonSessionStatus,
-  Locale,
   MarketDataStatus,
   TaiwanMarketDataSource,
 } from "@solyx/api/settings";
@@ -45,7 +44,6 @@ import {
   createLongbridgeMarketData,
   readLongbridgeSecurities,
 } from "@solyx/market-data/longbridge";
-import type { LongbridgeSecurity } from "@solyx/market-data/longbridge";
 import { createLongbridgeStream } from "@solyx/market-data/longbridge-stream";
 import { errorMessage } from "@solyx/utils/error";
 
@@ -110,7 +108,6 @@ function eachMarket(streams: readonly MarketDataStream[]): MarketDataStream {
     streams.find((stream) => stream.markets.includes(symbol.market));
 
   return {
-    id: streams.map((stream) => stream.id).join("+"),
     markets: streams.flatMap((stream) => stream.markets),
     watchMinutes: (symbol, listener) =>
       covering(symbol)?.watchMinutes(symbol, listener),
@@ -504,18 +501,8 @@ export function createMarketDataSources({
       return (await longbridgeData())?.data;
     },
 
-    /** Every US listing Longbridge lists, with its names; `undefined` while signed out. */
-    async usListings(): Promise<LongbridgeSecurity[] | undefined> {
-      if (!(await longbridge.signedIn())) return undefined;
-
-      return readLongbridgeSecurities(longbridgeClient);
-    },
-
-    signInLongbridge: (locale: Locale) => longbridge.signIn(locale),
-
-    cancelLongbridgeSignIn: () => longbridge.cancelSignIn(),
-
-    signOutLongbridge: () => longbridge.signOut(),
+    /** Every US listing Longbridge lists, with its names. */
+    usListings: () => readLongbridgeSecurities(longbridgeClient),
 
     /** Signs in again with the saved settings, even after a failure; the stream follows the new session. */
     async signInFubon(): Promise<void> {

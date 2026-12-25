@@ -11,7 +11,7 @@ import { SettingsSection } from "@solyx/api/settings-section";
 import { Interval } from "@solyx/core/candles";
 import { symbolKey } from "@solyx/core/market";
 
-import { client } from "../../app/rpc.ts";
+import { orpc } from "../../app/rpc.ts";
 import { PanelView, useBacktestStore } from "../backtests/backtest-store.ts";
 import { ChartKind } from "../market/chart-kind.ts";
 import { useIndicatorStore } from "../market/indicator-store.ts";
@@ -117,10 +117,7 @@ function AgentSetup() {
 /** Stands where the composer was once the store failed, since nothing is sent until a restart. */
 function AgentStoreFailed() {
   const { t } = useTranslation();
-
-  const restart = useMutation({
-    mutationFn: () => client.agent.restart(),
-  });
+  const restart = useMutation(orpc.settings.restart.mutationOptions());
 
   return (
     <div role="alert" className="flex shrink-0 flex-col items-start gap-2 p-4">
@@ -134,7 +131,7 @@ function AgentStoreFailed() {
         size="sm"
         variant="secondary"
         isPending={restart.isPending}
-        onPress={() => restart.mutate()}>
+        onPress={() => restart.mutate(undefined)}>
         {t("agent.store-failed.restart")}
       </Button>
     </div>

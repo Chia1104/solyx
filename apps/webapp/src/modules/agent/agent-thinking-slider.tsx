@@ -19,12 +19,10 @@ const levelAt = (index: number | number[]): AgentThinking =>
  */
 export function ThinkingSlider({
   value,
-  isDisabled,
   onChange,
   onCommit,
 }: {
   value: AgentThinking;
-  isDisabled?: boolean;
   onChange: (level: AgentThinking) => void;
   onCommit: (level: AgentThinking) => void;
 }) {
@@ -43,7 +41,6 @@ export function ThinkingSlider({
       <Slider
         aria-label={label}
         className="w-full"
-        isDisabled={isDisabled}
         minValue={0}
         maxValue={LAST}
         step={1}

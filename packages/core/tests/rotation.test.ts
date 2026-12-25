@@ -105,9 +105,9 @@ describe("rotation", () => {
     const { level, momentum } = rotation(values, benchmark, 3);
 
     expect(level.slice(0, 2)).toEqual([null, null]);
-    expect(level[2]).not.toBeNull();
+    expect(level[2]).toBeCloseTo(1.2247, 4);
     expect(momentum.slice(0, 5)).toEqual([null, null, null, null, null]);
-    expect(momentum[5]).not.toBeNull();
+    expect(momentum[5]).toBeCloseTo(-0.2265, 4);
   });
 
   test("reads the ratio, so a listing that keeps pace with its benchmark does not move", () => {

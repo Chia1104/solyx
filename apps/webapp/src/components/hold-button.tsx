@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { Button, cn } from "@heroui/react";
-import type { ButtonProps } from "@heroui/react";
 
 /** How long a hold takes to act: long enough that no click or brush of a key does it. */
 const HOLD_MS = 1200;
@@ -14,17 +13,13 @@ const HOLD_MS = 1200;
  * cannot hold.
  */
 export function HoldButton({
-  size,
   isPending,
   isDisabled,
-  className,
   onConfirm,
   children,
 }: {
-  size?: ButtonProps["size"];
   isPending?: boolean;
   isDisabled?: boolean;
-  className?: string;
   onConfirm: () => void;
   children: ReactNode;
 }) {
@@ -57,11 +52,11 @@ export function HoldButton({
 
   return (
     <Button
-      size={size}
+      size="sm"
       variant="secondary"
       isPending={isPending}
       isDisabled={isDisabled}
-      className={cn("overflow-hidden", className)}
+      className="overflow-hidden"
       onPressStart={({ pointerType }) => {
         if (pointerType === "virtual" || listening.current) return;
 
