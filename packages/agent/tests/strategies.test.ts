@@ -95,10 +95,6 @@ function setup({
       const now = versions.get(name) ?? null;
       const version = drafted(name, change, now);
 
-      if (now === null && basedOn !== undefined) {
-        throw new Error(`No strategy is named ${name}`);
-      }
-
       if (now !== null && version !== now && basedOn !== now) {
         throw new Error(`${name}'s files changed since that version`);
       }
@@ -195,7 +191,6 @@ function setup({
     run,
     approve,
     judge,
-    draft,
     save,
     prompts,
     offered,

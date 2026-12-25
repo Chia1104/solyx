@@ -3,14 +3,13 @@ import { expect, test, vi } from "vite-plus/test";
 import { Interval } from "@solyx/core/candles";
 import type { Candle } from "@solyx/core/candles";
 import { Market } from "@solyx/core/market";
-import type { SymbolRef } from "@solyx/core/market";
 import type { MarketData } from "@solyx/core/market-data";
 import {
   Quadrant,
   RotationAgainst,
   RotationInterval,
 } from "@solyx/core/rotation";
-import type { ListingRotation, SectorRotation } from "@solyx/core/rotation";
+import type { SectorRotation } from "@solyx/core/rotation";
 import {
   TW_SECTOR_INDICES,
   TwSector,
@@ -20,6 +19,7 @@ import {
 import type { SectorMovers, SectorQuote } from "@solyx/core/sectors";
 
 import { createSectorTools } from "../src/sectors.ts";
+import type { SectorToolsOptions } from "../src/sectors.ts";
 import { AgentToolName } from "../src/wire.ts";
 
 import { callTool } from "./fixtures/tool.ts";
@@ -78,27 +78,10 @@ function setup(
 
   const sectorsRead = vi.fn(async (_market: Market) => sectors);
 
-  const listingRotations = vi.fn(
-    async (
-      symbols: readonly SymbolRef[],
-      _options: {
-        through?: string;
-        benchmark?: SymbolRef;
-        against?: RotationAgainst;
-      }
-    ): Promise<ListingRotation[]> =>
-      symbols.map((symbol) => ({
-        symbol,
-        benchmark: { market: symbol.market, symbol: "IX0001" },
-        readings: [],
-      }))
-  );
+  const listingRotations = vi.fn<SectorToolsOptions["listingRotations"]>();
 
-  const rotationsRead = vi.fn(
-    async (
-      _through?: string,
-      _benchmark?: SymbolRef
-    ): Promise<SectorRotation[] | null> => rotations
+  const rotationsRead = vi.fn<SectorToolsOptions["rotations"]>(
+    async () => rotations
   );
 
   const tools = createSectorTools({

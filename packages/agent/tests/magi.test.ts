@@ -19,7 +19,7 @@ import { ForecastDirection } from "@solyx/core/forecast";
 import { Market } from "@solyx/core/market";
 import { OrderType, Side } from "@solyx/core/order";
 import { ProposalSource, ProposalStatus } from "@solyx/core/order-desk";
-import type { OrderDesk, TradeProposal } from "@solyx/core/order-desk";
+import type { OrderDesk } from "@solyx/core/order-desk";
 import { ReportStance } from "@solyx/core/report";
 import { Stance } from "@solyx/core/sentiment";
 
@@ -61,21 +61,19 @@ const ballot = (vote: MagiVote, reason: string) =>
 
 type Asked = Parameters<FauxResponseFactory>;
 
-/** A desk that keeps what it is asked to propose, as the user's own does. */
+/** A desk that makes a proposal of each order it is asked for, and lists none. */
 function fakeDesk() {
-  const proposals = new Map<string, TradeProposal>();
-
   return {
     mode: BrokerMode.Paper,
     check: vi.fn<OrderDesk["check"]>(async () => []),
     account: async () => ({ cash: { TWD: 1_000_000 }, positions: [] }),
     fills: async () => [],
     working: async () => [],
-    list: () => [...proposals.values()],
+    list: () => [],
     propose: vi.fn<OrderDesk["propose"]>(async (request) => {
       if (!("order" in request)) throw new Error("Only orders are put here");
 
-      const made = proposals.get(request.id ?? "") ?? {
+      return {
         id: request.id ?? "",
         broker: "paper",
         mandate: null,
@@ -88,10 +86,6 @@ function fakeDesk() {
         status: ProposalStatus.AwaitingConfirmation,
         violations: [],
       };
-
-      proposals.set(made.id, made);
-
-      return made;
     }),
   };
 }
