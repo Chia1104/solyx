@@ -21,7 +21,7 @@ interface LiveDepthOptions {
   read(symbol: SymbolRef): Promise<Depth | null>;
   /** Whether `market` is in its regular session, the only time a book changes enough to read it again. */
   trading(market: Market): Promise<boolean>;
-  /** Where a read that failed is logged; it leaves the depth last known. */
+  /** Where failures are logged: a read's leaves the depth last known, and a stream's has the source read instead. */
   diagnostics: Pick<Diagnostics, "recovered">;
 }
 
@@ -76,7 +76,13 @@ export function createLiveDepth(options: LiveDepthOptions) {
   }
 
   async function start(state: Followed) {
-    const opened = await stream.ensure().catch(() => undefined);
+    const opened = await stream.ensure().catch((error) => {
+      options.diagnostics.recovered(error, "market.depth.stream", {
+        "solyx.listing": symbolKey(state.symbol),
+      });
+
+      return undefined;
+    });
 
     // Every window stopped following while the stream opened.
     if (followed.get(symbolKey(state.symbol)) !== state) return;

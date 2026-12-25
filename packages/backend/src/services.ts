@@ -666,7 +666,11 @@ export function createServices(config: ConfigFile, host: Host) {
           market,
           symbol,
         })),
-      () => []
+      (error) => {
+        diagnostics.recovered(error, "desk.account");
+
+        return [];
+      }
     );
 
     return uniqBy([...held, ...watchlist.list()], symbolKey);

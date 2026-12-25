@@ -280,7 +280,7 @@ test("without a decisions model nothing is scored", async () => {
 
 test("the listing's names sharpen the searches, and a failed lookup leaves them out", async () => {
   const articles = source("news", NewsChannel.Article, async () => []);
-  const { news, listing } = setup([articles]);
+  const { news, listing, diagnostics } = setup([articles]);
   const names = { name: "台積電", englishName: "TSMC" };
 
   listing.mockResolvedValueOnce(names);
@@ -292,6 +292,11 @@ test("the listing's names sharpen the searches, and a failed lookup leaves them 
     names,
     null,
   ]);
+  expect(diagnostics.recovered).toHaveBeenCalledExactlyOnceWith(
+    expect.any(Error),
+    "news.listing",
+    { "solyx.listing": "TW:2330" }
+  );
 });
 
 test("a market no source covers is reported, not guessed", async () => {
