@@ -620,7 +620,6 @@ test("a backup is made on its own once one is due, and only when something chang
   // A backup the user asks for is made whatever changed.
   desk.opened.watchlist.add(FOXCONN);
   await desk.backups.backUp();
-  await desk.backups.backUp().catch(() => undefined);
 
   expect(shared.objects.size).toBe(3);
 });

@@ -759,7 +759,12 @@ describe("a strategy's place", () => {
     expect(await approvals.list()).toEqual([]);
     expect(await readdir(join(directory, "versions", "crossing"))).toEqual([]);
     expect(changes).toHaveLength(3);
-    await expect(strategies.trash("crossing")).rejects.toThrow();
+
+    await writeFile(join(folder, "notes.txt"), "");
+    await expect(strategies.trash("notes.txt")).rejects.toThrow(
+      "is not a folder"
+    );
+    expect(trashed).toHaveLength(2);
   });
 
   test("shows a strategy's folder, or the strategies folder made first, and nothing a name does not find", async () => {

@@ -80,8 +80,8 @@ function setup() {
   return { config, secrets, telemetry, report };
 }
 
-/** Lets the telemetry module follow a change, which it applies one at a time. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+/** Lets the telemetry module follow a change that waits on no file. */
+const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 test("headers read as OTEL_EXPORTER_OTLP_HEADERS writes them, the line Grafana Cloud shows included", () => {
   expect(parseOtlpHeaders("Authorization=Basic%20abc%3D, X-Scope=1")).toEqual({
@@ -114,9 +114,15 @@ test("nothing is sent until an endpoint is set", async () => {
 
 test("traces and logs go to the endpoint with the saved headers, and stop when it is unset", async () => {
   const { config, secrets, telemetry } = setup();
+  const read = vi.spyOn(secrets, "get");
 
   await secrets.save(Secret.OtlpHeaders, "Authorization=Basic%20abc");
   config.set(["otlp", "endpoint"], endpoint);
+
+  // The endpoint is taken once the headers sent there have been read.
+  await vi.waitFor(() =>
+    expect(read).toHaveResolvedWith("Authorization=Basic%20abc")
+  );
   await settle();
 
   const pass = telemetry.tracer.startSpan("News collection");

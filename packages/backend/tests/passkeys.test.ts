@@ -32,7 +32,7 @@ async function paired() {
 
   const registry = createDeviceRegistry(secrets);
   const passkeys = createPasskeys(registry, vi.fn());
-  const { device } = await registry.pair("Phone");
+  const { device, token } = await registry.pair("Phone");
 
   passkeys.paired(device.id);
 
@@ -42,7 +42,7 @@ async function paired() {
     origin: ORIGIN,
   };
 
-  return { registry, passkeys, phone, secrets };
+  return { registry, passkeys, phone, secrets, token };
 }
 
 /** `paired`, with the browser's passkey added. */
@@ -165,11 +165,12 @@ test("a passkey is bound to localhost, since browsers bind none to an IP address
 });
 
 test("the passkey is sealed with the secrets, without the token", async () => {
-  const { secrets, registry, phone } = await signing();
+  const { secrets, registry, phone, token } = await signing();
 
   const sealed = await secrets.get("paired-devices");
 
   expect(sealed).toContain(registry.passkey(phone.device)?.publicKey);
+  expect(sealed).not.toContain(token);
 });
 
 test("what a browser signed is not taken once it is unpaired", async () => {
