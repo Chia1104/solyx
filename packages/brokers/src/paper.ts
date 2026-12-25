@@ -89,12 +89,8 @@ export interface PaperBrokerOptions {
 /**
  * Fills every order immediately and in full. No fees, no securities transaction tax, no shorting —
  * good enough to exercise the order flow, not to judge a strategy. An order it cannot fill is
- * refused, since it changes nothing before the fill is written. It watches an exit's listing on
- * the live bars it is given while the app runs: the first minute bar after the exit was placed and
- * this run began following the listing that reaches a leg sells the exit whole there, at the leg's price, or at the bar's open where it
- * opened past it, and ends its siblings in the same write, so one sale ends the exit. Asked what it
- * watches, it checks the last price too, for a listing no stream covers, and ends the exits whose
- * last day has passed unsold.
+ * refused, since it changes nothing before the fill is written, and it watches exits itself while
+ * the app runs.
  */
 export function createPaperBroker(options: PaperBrokerOptions): BrokerAdapter {
   const { ledger, now = Date.now } = options;
