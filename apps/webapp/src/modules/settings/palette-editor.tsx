@@ -34,6 +34,7 @@ import { useColorScheme } from "../../app/theme.ts";
 import { ErrorAlert } from "../../components/error-alert.tsx";
 
 import { usePaletteName } from "./palette-name.ts";
+import { SaveError } from "./settings-list.tsx";
 
 const TokenGroup = {
   Paper: "paper",
@@ -257,12 +258,7 @@ function PaletteNameField({ id, name }: { id: string; name: string }) {
           </TextField>
         )}
       />
-      {rename.error ? (
-        <ErrorAlert
-          title={t("settings.save-failed")}
-          description={rename.error.message}
-        />
-      ) : null}
+      <SaveError error={rename.error} />
     </Form>
   );
 }
@@ -442,12 +438,7 @@ export function PaletteEditor({
           </div>
         </fieldset>
       ))}
-      {save.error ? (
-        <ErrorAlert
-          title={t("settings.save-failed")}
-          description={save.error.message}
-        />
-      ) : null}
+      <SaveError error={save.error} />
       <div>
         <DeletePalette
           id={id}

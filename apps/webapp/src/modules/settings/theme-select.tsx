@@ -8,8 +8,8 @@ import { Theme } from "@solyx/api/settings";
 import { isEnumValue } from "@solyx/utils/is";
 
 import { orpc } from "../../app/rpc.ts";
-import { ErrorAlert } from "../../components/error-alert.tsx";
 
+import { SaveError } from "./settings-list.tsx";
 import { appearanceQuery } from "./settings-query.ts";
 
 export function ThemeSelect() {
@@ -48,12 +48,7 @@ export function ThemeSelect() {
       <Description id={descriptionId}>
         {t("settings.theme-description")}
       </Description>
-      {save.error ? (
-        <ErrorAlert
-          title={t("settings.save-failed")}
-          description={save.error.message}
-        />
-      ) : null}
+      <SaveError error={save.error} />
     </div>
   );
 }

@@ -23,11 +23,10 @@ import { brokerId } from "@solyx/core/broker";
 import { Currency } from "@solyx/core/market";
 
 import { orpc } from "../../app/rpc.ts";
-import { ErrorAlert } from "../../components/error-alert.tsx";
 import { Section } from "../../components/section.tsx";
 
 import { MandateSettings } from "./mandate-settings.tsx";
-import { SettingsList, SettingsRow } from "./settings-list.tsx";
+import { SaveError, SettingsList, SettingsRow } from "./settings-list.tsx";
 import { marketDataQuery, tradingSettingsQuery } from "./settings-query.ts";
 import { fubonChoices, tradingAccountLabel } from "./trading-account.ts";
 
@@ -69,12 +68,7 @@ function LossLimitRow({
           </NumberField.Group>
         </NumberField>
       }>
-      {save.error ? (
-        <ErrorAlert
-          title={t("settings.save-failed")}
-          description={save.error.message}
-        />
-      ) : null}
+      <SaveError error={save.error} />
     </SettingsRow>
   );
 }
@@ -196,12 +190,7 @@ function BrokerRow({
           </Button>
         </Alert>
       )}
-      {save.error ? (
-        <ErrorAlert
-          title={t("settings.save-failed")}
-          description={save.error.message}
-        />
-      ) : null}
+      <SaveError error={save.error} />
     </SettingsRow>
   );
 }
@@ -239,12 +228,7 @@ export function TradingSettings() {
                 </Switch.Content>
               </Switch>
             }>
-            {lock.error ? (
-              <ErrorAlert
-                title={t("settings.save-failed")}
-                description={lock.error.message}
-              />
-            ) : null}
+            <SaveError error={lock.error} />
           </SettingsRow>
           {Object.values(Currency).map((currency) => (
             <LossLimitRow

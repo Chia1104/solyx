@@ -3,9 +3,12 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { orpc } from "../../app/rpc.ts";
-import { ErrorAlert } from "../../components/error-alert.tsx";
 import { Section } from "../../components/section.tsx";
-import { SettingsList, SettingsRow } from "../settings/settings-list.tsx";
+import {
+  SaveError,
+  SettingsList,
+  SettingsRow,
+} from "../settings/settings-list.tsx";
 import { traySettingsQuery } from "../settings/settings-query.ts";
 
 /** Whether the app stays open in the tray once its last window closes, and leaves the Dock then. */
@@ -43,12 +46,7 @@ export function TraySettings() {
               </Switch.Content>
             </Switch>
           }>
-          {show.error ? (
-            <ErrorAlert
-              title={t("settings.save-failed")}
-              description={show.error.message}
-            />
-          ) : null}
+          <SaveError error={show.error} />
         </SettingsRow>
         {data.hasDock ? (
           <SettingsRow
@@ -69,12 +67,7 @@ export function TraySettings() {
                 </Switch.Content>
               </Switch>
             }>
-            {hideDock.error ? (
-              <ErrorAlert
-                title={t("settings.save-failed")}
-                description={hideDock.error.message}
-              />
-            ) : null}
+            <SaveError error={hideDock.error} />
           </SettingsRow>
         ) : null}
       </SettingsList>

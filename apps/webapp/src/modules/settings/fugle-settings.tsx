@@ -5,14 +5,13 @@ import { Secret } from "@solyx/api/settings";
 import type { MarketDataStatus } from "@solyx/api/settings";
 
 import { orpc } from "../../app/rpc.ts";
-import { ErrorAlert } from "../../components/error-alert.tsx";
 import { LoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { OptionSelect } from "../../components/option-select.tsx";
 
 import { PlanLimits } from "./plan-limits.tsx";
 import { AppSecretRow, SecretsUnavailable } from "./secret-row.tsx";
-import { SettingsList, SettingsRow } from "./settings-list.tsx";
+import { SaveError, SettingsList, SettingsRow } from "./settings-list.tsx";
 import { secretsQuery } from "./settings-query.ts";
 
 /** The Fugle key and the plan it belongs to, which sets how hard Solyx may use it. */
@@ -62,12 +61,7 @@ export function FugleSettings({ status }: { status: MarketDataStatus }) {
           }
         />
       </SettingsList>
-      {save.error ? (
-        <ErrorAlert
-          title={t("settings.save-failed")}
-          description={save.error.message}
-        />
-      ) : null}
+      <SaveError error={save.error} />
     </div>
   );
 }

@@ -25,7 +25,11 @@ import { OptionSelect } from "../../components/option-select.tsx";
 import { Section } from "../../components/section.tsx";
 import { matching } from "../settings/matching.ts";
 import { AppSecretRow, SecretsUnavailable } from "../settings/secret-row.tsx";
-import { SettingsList, SettingsRow } from "../settings/settings-list.tsx";
+import {
+  SaveError,
+  SettingsList,
+  SettingsRow,
+} from "../settings/settings-list.tsx";
 import { secretsQuery } from "../settings/settings-query.ts";
 import { TextSettingRow } from "../settings/text-setting-row.tsx";
 
@@ -241,12 +245,7 @@ function BackupNow({ status }: { status: BackupStatus }) {
             />
           ) : null}
         </SettingsList>
-        {saveFailed ? (
-          <ErrorAlert
-            title={t("settings.save-failed")}
-            description={saveFailed.message}
-          />
-        ) : null}
+        <SaveError error={saveFailed} />
         {status.failure === null ? null : (
           <ErrorAlert
             title={t("settings.backup.now.background-failed")}

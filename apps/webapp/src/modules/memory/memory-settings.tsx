@@ -34,7 +34,11 @@ import { SectionLoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { Section } from "../../components/section.tsx";
 import { ListingName } from "../market/listing-name.tsx";
-import { SettingsList, SettingsRow } from "../settings/settings-list.tsx";
+import {
+  SaveError,
+  SettingsList,
+  SettingsRow,
+} from "../settings/settings-list.tsx";
 import { memorySettingsQuery } from "../settings/settings-query.ts";
 
 import { memoryQuery } from "./memory-query.ts";
@@ -252,12 +256,7 @@ export function MemorySettings() {
             }
           />
         </SettingsList>
-        {enable.error ? (
-          <ErrorAlert
-            title={t("settings.save-failed")}
-            description={enable.error.message}
-          />
-        ) : null}
+        <SaveError error={enable.error} />
         {data.length === 0 ? (
           <p className="text-xs text-muted">{t("settings.memory.empty")}</p>
         ) : (

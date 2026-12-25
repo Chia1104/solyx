@@ -12,7 +12,6 @@ import { isEnumValue } from "@solyx/utils/is";
 import { WebSearchProvider } from "@solyx/web-search/provider";
 
 import { client, orpc } from "../../app/rpc.ts";
-import { ErrorAlert } from "../../components/error-alert.tsx";
 import { SectionLoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { LogoMark } from "../../components/logo-mark.tsx";
@@ -27,7 +26,7 @@ import {
   TileTone,
 } from "./provider-tile.tsx";
 import { SecretRow, SecretsUnavailable } from "./secret-row.tsx";
-import { SettingsList, SettingsRow } from "./settings-list.tsx";
+import { SaveError, SettingsList, SettingsRow } from "./settings-list.tsx";
 import { secretsQuery, webSearchSettingsQuery } from "./settings-query.ts";
 
 const LOGOS: Record<WebSearchProvider, Logo> = {
@@ -174,12 +173,7 @@ export function WebSearchSettings() {
             />
           </SettingsList>
         </div>
-        {setProvider.error ? (
-          <ErrorAlert
-            title={t("settings.save-failed")}
-            description={setProvider.error.message}
-          />
-        ) : null}
+        <SaveError error={setProvider.error} />
       </div>
     </Section>
   );

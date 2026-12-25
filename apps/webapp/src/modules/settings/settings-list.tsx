@@ -1,5 +1,9 @@
 import type { ReactNode } from "react";
 
+import { useTranslation } from "react-i18next";
+
+import { ErrorAlert } from "../../components/error-alert.tsx";
+
 /** Settings as rows, which space alone parts, since the section's sheet holds them together. */
 export function SettingsList({ children }: { children: ReactNode }) {
   return <ul className="flex flex-col">{children}</ul>;
@@ -43,4 +47,13 @@ export function SettingsRow({
       {children}
     </li>
   );
+}
+
+/** Why a setting was not saved; nothing while its save has not failed. */
+export function SaveError({ error }: { error: Error | null }) {
+  const { t } = useTranslation();
+
+  return error ? (
+    <ErrorAlert title={t("settings.save-failed")} description={error.message} />
+  ) : null;
 }

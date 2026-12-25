@@ -8,9 +8,7 @@ import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import * as z from "zod";
 
-import { ErrorAlert } from "../../components/error-alert.tsx";
-
-import { SettingsRow } from "./settings-list.tsx";
+import { SaveError, SettingsRow } from "./settings-list.tsx";
 
 /**
  * A setting typed as text, such as a model id or a URL. The value sits below the row, since a long
@@ -127,12 +125,7 @@ export function TextSettingRow({
           {value}
         </p>
       )}
-      {save.error ? (
-        <ErrorAlert
-          title={t("settings.save-failed")}
-          description={save.error.message}
-        />
-      ) : null}
+      <SaveError error={save.error} />
     </SettingsRow>
   );
 }

@@ -8,8 +8,8 @@ import { PriceColors } from "@solyx/api/settings";
 import { isEnumValue } from "@solyx/utils/is";
 
 import { orpc } from "../../app/rpc.ts";
-import { ErrorAlert } from "../../components/error-alert.tsx";
 
+import { SaveError } from "./settings-list.tsx";
 import { appearanceQuery } from "./settings-query.ts";
 
 export function PriceColorsSelect() {
@@ -49,12 +49,7 @@ export function PriceColorsSelect() {
       <Description id={descriptionId}>
         {t("settings.price-colors-description")}
       </Description>
-      {save.error ? (
-        <ErrorAlert
-          title={t("settings.save-failed")}
-          description={save.error.message}
-        />
-      ) : null}
+      <SaveError error={save.error} />
     </div>
   );
 }

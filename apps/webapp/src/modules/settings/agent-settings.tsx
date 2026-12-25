@@ -15,7 +15,6 @@ import type { AgentProviderSettings } from "@solyx/api/settings";
 import { DecisionMode, MagiUnit } from "@solyx/core/council";
 
 import { client, orpc } from "../../app/rpc.ts";
-import { ErrorAlert } from "../../components/error-alert.tsx";
 import { Icon } from "../../components/icon.tsx";
 import { SectionLoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
@@ -37,7 +36,7 @@ import {
 } from "./provider-tile.tsx";
 import { SecretRow, SecretsUnavailable } from "./secret-row.tsx";
 import { ServerModelsRow } from "./server-models-row.tsx";
-import { SettingsList, SettingsRow } from "./settings-list.tsx";
+import { SaveError, SettingsList, SettingsRow } from "./settings-list.tsx";
 import { agentSettingsQuery, secretsQuery } from "./settings-query.ts";
 import { SubscriptionSignIn } from "./subscription-sign-in.tsx";
 import { TextSettingRow } from "./text-setting-row.tsx";
@@ -137,12 +136,7 @@ function TitleModelRow({ settings }: { settings: PickerSettings }) {
           onChange={(next) => save.mutateAsync(next.model)}
         />
       }>
-      {save.error ? (
-        <ErrorAlert
-          title={t("settings.save-failed")}
-          description={save.error.message}
-        />
-      ) : null}
+      <SaveError error={save.error} />
     </SettingsRow>
   );
 }
@@ -553,12 +547,7 @@ export function AgentSettings() {
               : null}
           </SettingsList>
         </div>
-        {save.error ? (
-          <ErrorAlert
-            title={t("settings.save-failed")}
-            description={save.error.message}
-          />
-        ) : null}
+        <SaveError error={save.error} />
       </div>
     </Section>
   );

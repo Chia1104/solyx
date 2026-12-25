@@ -17,7 +17,6 @@ import { DecisionsProvider } from "@solyx/decisions/provider";
 import { isEnumValue } from "@solyx/utils/is";
 
 import { client, orpc } from "../../app/rpc.ts";
-import { ErrorAlert } from "../../components/error-alert.tsx";
 import { SectionLoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { LogoMark } from "../../components/logo-mark.tsx";
@@ -33,7 +32,7 @@ import {
   TileTone,
 } from "./provider-tile.tsx";
 import { AppSecretRow, SecretsUnavailable } from "./secret-row.tsx";
-import { SettingsList, SettingsRow } from "./settings-list.tsx";
+import { SaveError, SettingsList, SettingsRow } from "./settings-list.tsx";
 import { decisionsSettingsQuery, secretsQuery } from "./settings-query.ts";
 import { TextSettingRow } from "./text-setting-row.tsx";
 
@@ -247,12 +246,7 @@ export function DecisionsSettings() {
             />
           </SettingsList>
         </div>
-        {setProvider.error ? (
-          <ErrorAlert
-            title={t("settings.save-failed")}
-            description={setProvider.error.message}
-          />
-        ) : null}
+        <SaveError error={setProvider.error} />
       </div>
     </Section>
   );

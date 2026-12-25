@@ -4,13 +4,12 @@ import { useTranslation } from "react-i18next";
 import { Secret } from "@solyx/api/settings";
 
 import { orpc } from "../../app/rpc.ts";
-import { ErrorAlert } from "../../components/error-alert.tsx";
 import { LoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { OptionSelect } from "../../components/option-select.tsx";
 
 import { AppSecretRow, SecretsUnavailable } from "./secret-row.tsx";
-import { SettingsList, SettingsRow } from "./settings-list.tsx";
+import { SaveError, SettingsList, SettingsRow } from "./settings-list.tsx";
 import { fundamentalsSettingsQuery, secretsQuery } from "./settings-query.ts";
 
 /** The FinMind token and the plan it belongs to, which sets how hard Solyx may use it. */
@@ -76,12 +75,7 @@ export function FinMindSettings() {
           }
         />
       </SettingsList>
-      {save.error ? (
-        <ErrorAlert
-          title={t("settings.save-failed")}
-          description={save.error.message}
-        />
-      ) : null}
+      <SaveError error={save.error} />
     </div>
   );
 }

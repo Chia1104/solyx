@@ -3,9 +3,12 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { orpc } from "../../app/rpc.ts";
-import { ErrorAlert } from "../../components/error-alert.tsx";
 import { Section } from "../../components/section.tsx";
-import { SettingsList, SettingsRow } from "../settings/settings-list.tsx";
+import {
+  SaveError,
+  SettingsList,
+  SettingsRow,
+} from "../settings/settings-list.tsx";
 import { crashReportSettingsQuery } from "../settings/settings-query.ts";
 
 /** Whether the user sends crash reports, and what a report holds. */
@@ -35,12 +38,7 @@ export function CrashReportRow() {
           </Switch.Content>
         </Switch>
       }>
-      {toggle.error ? (
-        <ErrorAlert
-          title={t("settings.save-failed")}
-          description={toggle.error.message}
-        />
-      ) : null}
+      <SaveError error={toggle.error} />
     </SettingsRow>
   );
 }

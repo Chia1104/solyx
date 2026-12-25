@@ -7,7 +7,7 @@ import type { UpdateState } from "@solyx/api/updates";
 
 import { client, orpc } from "../../app/rpc.ts";
 import { ErrorAlert } from "../../components/error-alert.tsx";
-import { SettingsRow } from "../settings/settings-list.tsx";
+import { SaveError, SettingsRow } from "../settings/settings-list.tsx";
 import { updateSettingsQuery } from "../settings/settings-query.ts";
 
 import { UpdateAction } from "./update-action.tsx";
@@ -63,12 +63,7 @@ export function UpdateRows() {
             </Switch.Content>
           </Switch>
         }>
-        {toggle.error ? (
-          <ErrorAlert
-            title={t("settings.save-failed")}
-            description={toggle.error.message}
-          />
-        ) : null}
+        <SaveError error={toggle.error} />
       </SettingsRow>
       <SettingsRow
         label={t("updates.title")}

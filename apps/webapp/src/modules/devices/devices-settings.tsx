@@ -6,7 +6,11 @@ import { useClock } from "../../app/clock.ts";
 import { orpc } from "../../app/rpc.ts";
 import { ErrorAlert } from "../../components/error-alert.tsx";
 import { Section } from "../../components/section.tsx";
-import { SettingsList, SettingsRow } from "../settings/settings-list.tsx";
+import {
+  SaveError,
+  SettingsList,
+  SettingsRow,
+} from "../settings/settings-list.tsx";
 
 import { pairedDevicesQuery, remoteAccessQuery } from "./devices-query.ts";
 
@@ -42,12 +46,7 @@ export function DevicesSettings() {
               </Switch.Content>
             </Switch>
           }>
-          {enable.error ? (
-            <ErrorAlert
-              title={t("settings.save-failed")}
-              description={enable.error.message}
-            />
-          ) : null}
+          <SaveError error={enable.error} />
           {access.error ? (
             <ErrorAlert
               title={t("settings.devices.listen-failed")}
@@ -91,12 +90,7 @@ export function DevicesSettings() {
                 </span>
               </p>
             ) : null}
-            {pairing.error ? (
-              <ErrorAlert
-                title={t("settings.save-failed")}
-                description={pairing.error.message}
-              />
-            ) : null}
+            <SaveError error={pairing.error} />
           </SettingsRow>
         ) : null}
         {devices?.map((device) => (
@@ -121,12 +115,7 @@ export function DevicesSettings() {
           />
         ))}
       </SettingsList>
-      {remove.error ? (
-        <ErrorAlert
-          title={t("settings.save-failed")}
-          description={remove.error.message}
-        />
-      ) : null}
+      <SaveError error={remove.error} />
     </Section>
   );
 }
