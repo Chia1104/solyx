@@ -16,7 +16,7 @@ import { DecisionMode, MagiUnit } from "@solyx/core/council";
 
 import { client, orpc } from "../../app/rpc.ts";
 import { Icon } from "../../components/icon.tsx";
-import { SectionLoadError } from "../../components/load-error.tsx";
+import { SectionLoadError, loadFailure } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { LogoMark } from "../../components/logo-mark.tsx";
 import { Section } from "../../components/section.tsx";
@@ -165,18 +165,9 @@ export function AgentSettings() {
     [t]
   );
 
-  const error = settings.error ?? secrets.error;
+  const failure = loadFailure(settings, secrets);
 
-  if (error) {
-    return (
-      <SectionLoadError
-        error={error}
-        onRetry={() =>
-          void Promise.all([settings.refetch(), secrets.refetch()])
-        }
-      />
-    );
-  }
+  if (failure) return <SectionLoadError {...failure} />;
 
   if (!settings.data || !secrets.data) return <LoadingState />;
 

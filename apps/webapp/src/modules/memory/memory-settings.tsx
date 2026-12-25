@@ -29,7 +29,7 @@ import { client, orpc } from "../../app/rpc.ts";
 import { EditorFooter, EditorModal } from "../../components/editor-modal.tsx";
 import { ErrorAlert } from "../../components/error-alert.tsx";
 import { FilterField } from "../../components/filter-field.tsx";
-import { SectionLoadError } from "../../components/load-error.tsx";
+import { SectionLoadError, loadFailure } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { Section } from "../../components/section.tsx";
 import { ListingName } from "../market/listing-name.tsx";
@@ -204,18 +204,9 @@ export function MemorySettings() {
 
   const enable = useMutation(orpc.settings.setMemoryEnabled.mutationOptions());
 
-  const error = memories.error ?? settings.error;
+  const failure = loadFailure(memories, settings);
 
-  if (error) {
-    return (
-      <SectionLoadError
-        error={error}
-        onRetry={() =>
-          void Promise.all([memories.refetch(), settings.refetch()])
-        }
-      />
-    );
-  }
+  if (failure) return <SectionLoadError {...failure} />;
 
   const { data } = memories;
 

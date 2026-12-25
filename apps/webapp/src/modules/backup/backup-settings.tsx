@@ -19,7 +19,11 @@ import { formatBytes } from "@solyx/utils/format";
 import { useClock } from "../../app/clock.ts";
 import { client, orpc } from "../../app/rpc.ts";
 import { ErrorAlert } from "../../components/error-alert.tsx";
-import { LoadError, SectionLoadError } from "../../components/load-error.tsx";
+import {
+  LoadError,
+  SectionLoadError,
+  loadFailure,
+} from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { Section } from "../../components/section.tsx";
 import { matching } from "../settings/matching.ts";
@@ -69,19 +73,14 @@ function BackupDestination() {
     [t]
   );
 
-  const failed = settings.error ?? secrets.error;
+  const failure = loadFailure(settings, secrets);
 
   return (
     <Section
       title={t("settings.backup.destination.title")}
       description={t("settings.backup.destination.description")}>
-      {failed ? (
-        <LoadError
-          error={failed}
-          onRetry={() =>
-            void Promise.all([settings.refetch(), secrets.refetch()])
-          }
-        />
+      {failure ? (
+        <LoadError {...failure} />
       ) : !settings.data || !secrets.data ? (
         <LoadingState />
       ) : (

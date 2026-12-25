@@ -12,7 +12,7 @@ import { isEnumValue } from "@solyx/utils/is";
 import { WebSearchProvider } from "@solyx/web-search/provider";
 
 import { client, orpc } from "../../app/rpc.ts";
-import { SectionLoadError } from "../../components/load-error.tsx";
+import { SectionLoadError, loadFailure } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { LogoMark } from "../../components/logo-mark.tsx";
 import type { Logo } from "../../components/logo-mark.tsx";
@@ -50,18 +50,9 @@ export function WebSearchSettings() {
     orpc.settings.setWebSearchProvider.mutationOptions()
   );
 
-  const error = settings.error ?? secrets.error;
+  const failure = loadFailure(settings, secrets);
 
-  if (error) {
-    return (
-      <SectionLoadError
-        error={error}
-        onRetry={() =>
-          void Promise.all([settings.refetch(), secrets.refetch()])
-        }
-      />
-    );
-  }
+  if (failure) return <SectionLoadError {...failure} />;
 
   if (!settings.data || !secrets.data) return <LoadingState />;
 

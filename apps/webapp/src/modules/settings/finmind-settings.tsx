@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Secret } from "@solyx/api/settings";
 
 import { orpc } from "../../app/rpc.ts";
-import { LoadError } from "../../components/load-error.tsx";
+import { LoadError, loadFailure } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 
 import { AppSecretRow, SecretsUnavailable } from "./secret-row.tsx";
@@ -19,19 +19,9 @@ export function FinMindSettings() {
 
   const save = useMutation(orpc.settings.setFinMindPlan.mutationOptions());
 
-  const failed = secrets.error ?? settings.error;
+  const failure = loadFailure(secrets, settings);
 
-  if (failed) {
-    return (
-      <LoadError
-        error={failed}
-        onRetry={() => {
-          void secrets.refetch();
-          void settings.refetch();
-        }}
-      />
-    );
-  }
+  if (failure) return <LoadError {...failure} />;
 
   if (!secrets.data || !settings.data) return <LoadingState />;
 
