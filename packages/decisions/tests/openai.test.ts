@@ -1,7 +1,6 @@
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import * as z from "zod";
 
-import { Market } from "@solyx/core/market";
 import {
   Stance,
   TextKind,
@@ -11,6 +10,8 @@ import {
 
 import { OPENAI_DEFAULT_MODEL, createOpenAI } from "../src/openai.ts";
 
+import { TSMC } from "./fixtures/system-one.ts";
+
 const OPTIONS = {
   apiKey: "test-key",
   model: OPENAI_DEFAULT_MODEL,
@@ -18,13 +19,6 @@ const OPTIONS = {
 };
 
 const URL = `${OPTIONS.baseURL}/decisions`;
-
-const TSMC = {
-  symbol: { market: Market.TW, symbol: "2330" },
-  listing: { name: "台積電", englishName: "TSMC" },
-  site: "forum.test",
-  url: "https://forum.test/post/1",
-};
 
 /** A noul as OpenAI answers the predicate it is sent as. */
 const yes = (name: string, probability: number) => ({
@@ -410,5 +404,7 @@ test("fails on answers of another shape", async () => {
   const { fetch } = fakeOpenAI([ANSWERS[0]]);
   const { scorer } = createOpenAI({ ...OPTIONS, fetch });
 
-  await expect(scorer.score({ ...TSMC, text: "台積電" })).rejects.toThrow();
+  await expect(scorer.score({ ...TSMC, text: "台積電" })).rejects.toThrow(
+    /stance/
+  );
 });

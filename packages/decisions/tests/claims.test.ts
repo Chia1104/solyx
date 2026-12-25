@@ -4,6 +4,7 @@ import * as z from "zod";
 import { TYPESAFE_DEFAULT_MODEL, createTypeSafe } from "../src/typesafe.ts";
 
 import { readSent } from "./fixtures/sent.ts";
+import { fakeTypeSafe } from "./fixtures/system-one.ts";
 
 const BASE_URL = "https://decisions.test";
 
@@ -23,17 +24,9 @@ const sentSchema = z.object({
 });
 
 test("asks whether the quote states the claim and reads the likelihood", async () => {
-  const requests: Request[] = [];
-
-  const fetch = async (input: string, init?: RequestInit) => {
-    requests.push(new Request(input, init));
-
-    return Response.json({
-      model: "jev-1.13.0",
-      answers: { supported: { type: "noul", noul: 0.96 } },
-      usage: { input_tokens: 120, output_tokens: 10 },
-    });
-  };
+  const { fetch, requests } = fakeTypeSafe({
+    supported: { type: "noul", noul: 0.96 },
+  });
 
   const { claimAuditor } = createTypeSafe({
     apiKey: "test-key",
