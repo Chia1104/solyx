@@ -195,11 +195,6 @@ export interface LongbridgeMarketDataOptions {
 }
 
 /**
- * US stocks and ETFs from Longbridge's quote server: the latest thousand bars of each interval,
- * since a login without an account has no quota for older ranges, and the days the US market
- * trades as Longbridge lists them, those closing early among them.
- */
-/**
  * Quotes asked for within one turn of the event loop, read together in requests of up to
  * `MAX_QUOTE_SYMBOLS`, so a market's sector funds cost one request rather than one each. `read`
  * answers `null` where Longbridge does not list a symbol asked for, which fails the request whole,
@@ -253,6 +248,11 @@ function batchQuotes(
   };
 }
 
+/**
+ * US stocks and ETFs from Longbridge's quote server: the latest thousand bars of each interval,
+ * since a login without an account has no quota for older ranges, and the days the US market
+ * trades as Longbridge lists them, those closing early among them.
+ */
 export function createLongbridgeMarketData(
   longbridge: Pick<Longbridge, "request">,
   { now = () => new Date() }: LongbridgeMarketDataOptions = {}
