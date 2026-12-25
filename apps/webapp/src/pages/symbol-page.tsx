@@ -111,7 +111,7 @@ export function SymbolPage() {
   const bookWidth = useLayoutStore((state) => state.bookWidth);
   const setBookWidth = useLayoutStore((state) => state.setBookWidth);
   const tradeRail = useLayoutStore((state) => state.tradeRail);
-  const toggleTradeRail = useLayoutStore((state) => state.toggleTradeRail);
+  const setTradeRail = useLayoutStore((state) => state.setTradeRail);
   const pickPrice = useTicketStore((state) => state.pick);
   const setTicketSymbol = useTicketStore((state) => state.setSymbol);
   const pickingOnChart = useTicketStore((state) => state.pickingOnChart);
@@ -201,8 +201,7 @@ export function SymbolPage() {
             selectedKeys={tools}
             onSelectionChange={(keys) => {
               setPickingOnChart(keys.has(ChartTool.PickPrice));
-
-              if (keys.has(ChartTool.Book) !== tradeRail) toggleTradeRail();
+              setTradeRail(keys.has(ChartTool.Book));
             }}>
             <Tooltip delay={TOOLTIP_DELAY}>
               <ToggleButton
