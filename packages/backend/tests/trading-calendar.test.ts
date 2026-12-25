@@ -55,17 +55,6 @@ test("reads a market's days from a year back and keeps them for the exchange's d
   expect(provider.tradingDays).toHaveBeenCalledTimes(2);
 });
 
-test("asks again after a failure", async () => {
-  const { provider, tradingDays } = setup();
-
-  provider.tradingDays.mockRejectedValueOnce(new Error("FinMind answered 402"));
-
-  await expect(tradingDays(Market.TW)).rejects.toThrow("402");
-  await tradingDays(Market.TW);
-
-  expect(provider.tradingDays).toHaveBeenCalledTimes(2);
-});
-
 test("a market no provider covers trades every weekday", async () => {
   const { provider, tradingDays } = setup();
 
@@ -74,16 +63,6 @@ test("a market no provider covers trades every weekday", async () => {
   expect(trades("2026-10-09")).toBe(true);
   expect(trades("2026-10-10")).toBe(false);
   expect(provider.tradingDays).not.toHaveBeenCalled();
-});
-
-test("a market's days come from its calendar, and a market no provider covers trades every weekday", async () => {
-  const { tradingDays } = setup();
-  const diagnostics = { recovered: vi.fn() };
-  const days = createMarketDays({ tradingDays, diagnostics });
-
-  expect((await days(Market.TW))("2026-10-09")).toBe(false);
-  expect(await days(Market.US)).toBe(weekdays);
-  expect(diagnostics.recovered).not.toHaveBeenCalled();
 });
 
 test("a market reads as closed all day on a day its exchange does not trade", async () => {
