@@ -136,14 +136,6 @@ test("a server that cannot be reached is named too", async () => {
   await expect(bucket().list("a/")).rejects.toThrow(`${server.host}: `);
 });
 
-test("a clock the server would refuse is the caller's to set", async () => {
-  const at = new Date("2026-10-13T08:00:00Z");
-
-  server.objects.set("a/1", Buffer.from("x"));
-
-  await expect(bucket({ now: () => at }).list("a/")).resolves.toHaveLength(1);
-});
-
 test("AWS's endpoint is its region's", () => {
   expect(awsEndpoint("ap-northeast-1")).toBe(
     "https://s3.ap-northeast-1.amazonaws.com"

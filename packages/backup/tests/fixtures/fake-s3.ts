@@ -39,13 +39,6 @@ export async function startFakeS3(options: FakeS3Options) {
   const objects = new Map<string, Buffer>();
   const paths: string[] = [];
 
-  const signingKey = {
-    accessKeyId: options.accessKeyId,
-    secretAccessKey: options.secretAccessKey,
-    region: options.region,
-    service: "s3",
-  };
-
   const server = createServer((request, response) => {
     const chunks: Buffer[] = [];
 
@@ -87,7 +80,7 @@ export async function startFakeS3(options: FakeS3Options) {
           ),
           payloadHash,
         },
-        signingKey,
+        options,
         fromStamp(header(request, "x-amz-date"))
       );
 

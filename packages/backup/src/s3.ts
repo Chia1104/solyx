@@ -87,8 +87,6 @@ export interface BucketOptions {
   secretAccessKey: string;
   /** @default globalThis.fetch */
   fetch?: typeof globalThis.fetch;
-  /** @default the computer's clock, which the server refuses a request far from */
-  now?: () => Date;
 }
 
 export interface BucketObject {
@@ -102,16 +100,9 @@ export interface BucketObject {
  * caller's key, so nothing is read from the environment.
  */
 export function createBucket(options: BucketOptions) {
-  const { bucket, now = () => new Date() } = options;
+  const { bucket } = options;
   const endpoint = new URL(options.endpoint);
   const root = `${endpoint.origin}${trimEnd(endpoint.pathname, "/")}/${awsEncode(bucket)}`;
-
-  const signingKey = {
-    accessKeyId: options.accessKeyId,
-    secretAccessKey: options.secretAccessKey,
-    region: options.region,
-    service: "s3",
-  };
 
   const http = ky.create({
     fetch: options.fetch,
@@ -130,7 +121,7 @@ export function createBucket(options: BucketOptions) {
   }
 
   const signed = (method: string, url: URL, payloadHash: string) =>
-    signRequest({ method, url, payloadHash }, signingKey, now());
+    signRequest({ method, url, payloadHash }, options, new Date());
 
   return {
     /** Uploads a file as the object at `key`, over whatever is there. */
