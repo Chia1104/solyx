@@ -56,7 +56,7 @@ function setup() {
 test("reads each figure's periods oldest first, with the growth on the year the app computed", async () => {
   const { run, series } = setup();
 
-  const { text, details } = await run({});
+  const { text } = await run({});
 
   expect(series).toHaveBeenCalledExactlyOnceWith(Market.TW);
   expect(text.split("\n")).toEqual([
@@ -70,7 +70,6 @@ test("reads each figure's periods oldest first, with the growth on the year the 
     "period,value,on the year,expected",
     "2026-08,41,n/a,n/a",
   ]);
-  expect(details).toEqual({ market: Market.TW });
 });
 
 test("a market no source covers says so, which says nothing of its economy", async () => {

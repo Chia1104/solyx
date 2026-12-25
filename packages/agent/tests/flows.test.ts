@@ -124,7 +124,7 @@ function setup() {
 test("reads a listing's flows in lots and the market's in millions, as the app computed them", async () => {
   const { run, flows } = setup();
 
-  const { text, details } = await run({ symbol: TSMC });
+  const { text } = await run({ symbol: TSMC });
 
   expect(flows.listing).toHaveBeenCalledWith(TSMC);
   expect(flows.market).toHaveBeenCalledWith(Market.TW);
@@ -149,7 +149,6 @@ test("reads a listing's flows in lots and the market's in millions, as the app c
     "foreign,-83194,-5194,n/a,n/a",
     "investment trust,+76339,n/a,n/a,n/a",
   ]);
-  expect(details).toEqual({ market: Market.TW, symbol: TSMC });
 });
 
 test("without a listing it reads the market's alone, and outside Taiwan nothing", async () => {

@@ -256,7 +256,6 @@ export function createStrategyTools(strategies: StrategiesPort) {
           "",
           ...files,
         ].join("\n"),
-        details: { name, version: strategy.version },
       };
     },
   });
@@ -282,7 +281,6 @@ export function createStrategyTools(strategies: StrategiesPort) {
       return strategy.allowed
         ? {
             text: `${name} may already run as its files are.`,
-            details: { name, version },
           }
         : undefined;
     },
@@ -300,7 +298,6 @@ export function createStrategyTools(strategies: StrategiesPort) {
 
       return {
         text: `${name} may now run as its files are (version ${shortVersion(version)}), ${approval.outside ? "outside the sandbox" : "in the sandbox"}.`,
-        details: { name, version },
       };
     },
   });
@@ -329,7 +326,6 @@ export function createStrategyTools(strategies: StrategiesPort) {
       return listed?.allowed
         ? {
             text: `${name}'s files are already so, and that version may run.`,
-            details: { name, version: current },
           }
         : undefined;
     },
@@ -350,7 +346,6 @@ export function createStrategyTools(strategies: StrategiesPort) {
       if (!allows) {
         return {
           text: `Saved ${name} as version ${version}. Outside the sandbox beside a live account only the user allows a strategy's code, so it runs once they allow it themselves, in the backtest panel or answering allow_strategy.`,
-          details: { name, version },
         };
       }
 
@@ -358,7 +353,6 @@ export function createStrategyTools(strategies: StrategiesPort) {
 
       return {
         text: `Saved ${name} as version ${version}, which may now run ${where(reach)}.`,
-        details: { name, version },
       };
     },
   });

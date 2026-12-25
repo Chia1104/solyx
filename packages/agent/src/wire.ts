@@ -291,13 +291,6 @@ export const proposeOrderDetailsSchema = z.object({
 
 export type ProposeOrderDetails = z.infer<typeof proposeOrderDetailsSchema>;
 
-export const reviseReportDetailsSchema = z.object({
-  symbol: symbolRefSchema,
-  revision: z.number(),
-});
-
-export type ReviseReportDetails = z.infer<typeof reviseReportDetailsSchema>;
-
 /** What a forecast's call left: the forecast, unless the call was refused. */
 export const submitForecastDetailsSchema = z.object({
   symbol: symbolRefSchema,

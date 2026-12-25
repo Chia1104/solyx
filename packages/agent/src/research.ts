@@ -99,7 +99,7 @@ import type { MagiPort, Seats } from "./magi.ts";
 import { quoteChecker } from "./provenance.ts";
 import { eventDay, publishedTime } from "./tools.ts";
 import { AgentToolName } from "./wire.ts";
-import type { ReviseReportDetails, SubmitForecastDetails } from "./wire.ts";
+import type { SubmitForecastDetails } from "./wire.ts";
 
 export interface ResearchOptions {
   desk: ResearchDesk;
@@ -932,7 +932,6 @@ export function createResearch(options: ResearchOptions) {
             ]
               .flat()
               .join("\n"),
-            details: { symbol },
           };
         },
       }),
@@ -950,7 +949,6 @@ export function createResearch(options: ResearchOptions) {
           if (source === undefined) {
             return {
               text: `No source covers ${symbol.market} fundamentals yet, so ${listing} has none to read. That says nothing of what it files.`,
-              details: { symbol },
             };
           }
 
@@ -1174,7 +1172,6 @@ export function createResearch(options: ResearchOptions) {
                 `Cash gone ex in the year through ${today}: ${figure(trailingCash(dividends.rows, today))} per share.`,
               ]),
             ].join("\n"),
-            details: { symbol },
           };
         },
       }),
@@ -1216,7 +1213,6 @@ export function createResearch(options: ResearchOptions) {
           if (moves.length === 0) {
             return {
               text: `${listing} has no move of ${counted(horizon, "session")} in its daily bars since ${since}.`,
-              details: { symbol },
             };
           }
 
@@ -1242,7 +1238,6 @@ export function createResearch(options: ResearchOptions) {
                       "Base rates: none, since the bars hold too few moves of that length to say.",
                     ]),
             ].join("\n"),
-            details: { symbol },
           };
         },
       }),
@@ -1268,7 +1263,6 @@ export function createResearch(options: ResearchOptions) {
 
           return {
             text: `Kept revision ${number} of the ${symbolLabel(symbol)} report.`,
-            details: { symbol, revision: number } satisfies ReviseReportDetails,
           };
         },
       }),

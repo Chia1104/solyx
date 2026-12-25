@@ -132,7 +132,7 @@ test("a task is kept on the user's clock and runs its calls as auto unless told 
   expect(first.text).toMatch(
     /^Kept task \w+, "Morning brief": runs at 08:30 Asia\/Taipei, on days TW trades\.$/
   );
-  expect(again.details).toEqual(first.details);
+  expect(again.text).toBe(first.text);
   expect([...kept.values()]).toMatchObject([
     {
       name: "Morning brief",
@@ -324,7 +324,7 @@ test("tasks read with when they run, how their last run went and what they send"
     nextRunAt: taipei("2026-10-08T08:30:00"),
   });
 
-  const { text, details } = await run(AgentToolName.GetTasks, {});
+  const { text } = await run(AgentToolName.GetTasks, {});
 
   expect(text.split("\n")).toEqual([
     `## Morning brief (id ${id})`,
@@ -334,7 +334,6 @@ test("tasks read with when they run, how their last run went and what they send"
     "Sends:",
     "/watchlist-upkeep",
   ]);
-  expect(details).toEqual({ tasks: 1 });
 });
 
 const DRAFT: ScheduledTaskDraft = {
@@ -550,7 +549,6 @@ test("a task's run starts once the user allows it, and one that could not start 
 
   expect(await run(AgentToolName.RunTask, { id: "brief" })).toEqual({
     text: 'Started a run of "Morning brief" now, in a conversation of its own. It is under way; get_task_runs reads what it comes to.',
-    details: { id: "brief" },
   });
   expect(asked).toHaveBeenCalledWith({ id: "brief" });
   expect(start).toHaveBeenCalledWith("brief");

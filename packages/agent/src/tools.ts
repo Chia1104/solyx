@@ -754,7 +754,6 @@ function createTradingTools(
             "time,open,high,low,close,volume",
             ...rows,
           ].join("\n"),
-          details: { symbol, interval, bars: recent.length },
         };
       },
     }),
@@ -812,7 +811,6 @@ function createTradingTools(
               ? sessionLevels(symbol.market, interval, candles)
               : []),
           ].join("\n"),
-          details: { symbol, interval },
         };
       },
     }),
@@ -982,12 +980,6 @@ function createTradingTools(
                 ]
               : []),
           ].join("\n"),
-          details: {
-            symbols: listings,
-            days,
-            events: events.length + research.length,
-            releases: releases.length,
-          },
         };
       },
     }),
@@ -1158,7 +1150,6 @@ function createTradingTools(
           text: skill.folder
             ? `${skill.body}\n\nThis skill's files are in ${skill.folder}; run its scripts with bash from there.`
             : skill.body,
-          details: { name },
         };
       },
     }),
@@ -1260,7 +1251,6 @@ function createNewsTool(ports: TradingToolPorts) {
                 `The exchange's trading days could not be read (${calendar.failure}), so every weekday counted as a session.`,
               ]),
         ].join("\n"),
-        details: { symbol, stories: stories.length },
       };
     },
   });

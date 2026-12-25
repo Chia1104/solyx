@@ -684,7 +684,6 @@ export function createMcpHub(options: McpHubOptions) {
                 output: toLlmContent(result),
                 ...(outputSchema &&
                   structured.success && { structuredOutput: structured.data }),
-                details: { server, tool: tool.name },
                 isError: result.isError === true,
               };
             },

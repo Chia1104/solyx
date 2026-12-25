@@ -467,7 +467,6 @@ test("a revision is kept and read back with its sources and each part's age", as
 
   expect(await run(AgentToolName.ReviseReport, REPORT)).toEqual({
     text: "Kept revision 1 of the TW 2330 report.",
-    details: { symbol: TSMC, revision: 1 },
   });
 
   const { text } = await run(AgentToolName.GetResearch, { symbol: TSMC });
