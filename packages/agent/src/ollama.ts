@@ -25,6 +25,7 @@ import type {
   Usage,
 } from "@earendil-works/pi-ai";
 import { transformMessages } from "@earendil-works/pi-ai/api/transform-messages";
+import { withCauseDetail } from "@earendil-works/pi-ai/utils/error-body";
 import * as z from "zod";
 
 import { errorMessage } from "@solyx/utils/error";
@@ -154,7 +155,11 @@ async function request(
   try {
     response = await fetch(url, init);
   } catch (error) {
-    throw new Error(`${host}: ${errorMessage(error)}`);
+    // `fetch` says only that it failed; why is in its cause, which has no message for `localhost`.
+    throw new Error(
+      `${host}: ${error instanceof Error ? withCauseDetail(error) : errorMessage(error)}`,
+      { cause: error }
+    );
   }
 
   if (!response.ok) {
