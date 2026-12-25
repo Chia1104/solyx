@@ -11,7 +11,14 @@ import {
   createSession,
 } from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
-import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import {
+  afterEach,
+  beforeEach,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from "vite-plus/test";
 
 import { createAgentRuntime } from "@solyx/agent/runtime";
 import { Market } from "@solyx/core/market";
@@ -19,7 +26,10 @@ import { ScheduleApproval, ScheduleKind } from "@solyx/core/schedule";
 import type { ScheduleStore, ScheduledTask } from "@solyx/core/schedule";
 import { openAgentStore } from "@solyx/db/agent";
 
-import { convertConversations } from "../src/modules/agent/conversion.ts";
+import {
+  convertConversations,
+  startConversion,
+} from "../src/modules/agent/conversion.ts";
 
 let directory: string;
 
@@ -104,6 +114,9 @@ function setup() {
     },
     extensions: async () => [],
   });
+
+  // The next test's runtime writes the same instance, which only one may hold.
+  onTestFinished(() => runtime.close());
 
   const schedules = memoryStore();
   const workspaces = join(directory, "agent-workspaces");
@@ -204,4 +217,30 @@ test("a conversion cut off after its import goes on without importing again", as
   ).resolves.toBe("second");
   expect(schedules.get("followed")?.lastRun?.sessionId).toBe("10");
   expect(existsSync(path)).toBe(false);
+});
+
+test("a failed conversion holds back what waits on it, so the next start can still convert", async () => {
+  const { path } = await oldFile(2);
+  const { runtime, ...options } = setup();
+  const onConverted = vi.fn();
+  const report = vi.fn();
+
+  const start = () =>
+    startConversion({ file: path, ...options, onConverted, report });
+
+  options.importConversations.mockRejectedValueOnce(new Error("disk full"));
+
+  const failed = start();
+
+  await expect(failed.then(() => runtime.create())).rejects.toThrow(
+    "could not be carried over: disk full"
+  );
+  expect(report).toHaveBeenCalledTimes(1);
+  expect(onConverted).not.toHaveBeenCalled();
+  expect(existsSync(path)).toBe(true);
+
+  await start();
+
+  expect(onConverted).toHaveBeenCalledTimes(1);
+  await expect(runtime.sessions()).resolves.toHaveLength(2);
 });

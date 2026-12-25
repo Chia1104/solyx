@@ -460,6 +460,20 @@ test("no backup is made before the old conversations are converted", async () =>
   expect(shared.objects.size).toBe(1);
 });
 
+test("a backup fails with why while the old conversations could not be converted", async () => {
+  const shared = memoryBucket();
+  const conversion = Promise.reject(new Error("could not be carried over"));
+
+  conversion.catch(noop);
+
+  const desk = await computer("desk", shared, undefined, undefined, conversion);
+
+  await expect(desk.backups.backUp()).rejects.toThrow(
+    "could not be carried over"
+  );
+  expect(shared.objects.size).toBe(0);
+});
+
 test("a setting kept through a link is backed up as what it says, and a link inside a folder left out", async () => {
   const shared = memoryBucket();
   const desk = await computer("desk", shared);
