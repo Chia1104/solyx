@@ -367,5 +367,3 @@ export function createRunTraces(tracer: Tracer) {
     },
   };
 }
-
-export type RunTraces = ReturnType<typeof createRunTraces>;

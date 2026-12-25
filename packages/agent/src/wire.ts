@@ -259,10 +259,6 @@ export const allowStrategyArgumentsSchema = getStrategyArgumentsSchema.extend({
     .describe("The version get_strategy gave, which the files must still be"),
 });
 
-export type AllowStrategyArguments = z.infer<
-  typeof allowStrategyArgumentsSchema
->;
-
 export const saveStrategyArgumentsSchema = strategyChangeSchema.extend({
   name: strategyNameSchema.describe(
     "The strategy's name, its folder's: lowercase letters, digits and single hyphens"
@@ -455,7 +451,7 @@ export function taskSchedule({
   changeKinds,
   listings,
   themes,
-}: Omit<SaveTaskArguments, "id" | "name" | "prompt" | "approval" | "enabled">) {
+}: SaveTaskArguments) {
   switch (when) {
     case ScheduleKind.Interval:
       return { kind: when, everyMinutes };
