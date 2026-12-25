@@ -2,7 +2,9 @@ import { createHash } from "node:crypto";
 import { createServer } from "node:net";
 
 import type { OAuthCredential } from "@earendil-works/pi-ai";
-import { afterEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, expect, onTestFinished, test, vi } from "vite-plus/test";
+
+import { HOUR_MS, MINUTE_MS } from "@solyx/utils/date";
 
 import { chatgptOAuth } from "../src/chatgpt-oauth.ts";
 import { SignInOutcome } from "../src/sign-in-callback.ts";
@@ -229,7 +231,10 @@ test("cancelling closes the listener", async () => {
   await expect(globalThis.fetch(redirect)).rejects.toThrow();
 });
 
-test("a refresh rotates the tokens and keeps the issued client", async () => {
+test("a refresh rotates the tokens, keeps the issued client and has them lapse three minutes early", async () => {
+  vi.useFakeTimers({ now: 0, toFake: ["Date"] });
+  onTestFinished(() => void vi.useRealTimers());
+
   const { oauth, requests } = setup();
 
   const stored: OAuthCredential = {
@@ -246,8 +251,8 @@ test("a refresh rotates the tokens and keeps the issued client", async () => {
     access: "access",
     refresh: "refresh",
     clientId: "oaiapp_1",
+    expires: HOUR_MS - 3 * MINUTE_MS,
   });
-  expect(refreshed.expires).toBeGreaterThan(Date.now());
   expect(requests.at(-1)?.get("refresh_token")).toBe("old-refresh");
   await expect(
     oauth.refresh(

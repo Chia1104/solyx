@@ -1,11 +1,4 @@
-import { foldEvents } from "@chia1104/motoko-wire";
-import type { ToolItem } from "@chia1104/motoko-wire";
-import {
-  contentText,
-  fauxAssistantMessage,
-  fauxToolCall,
-} from "@earendil-works/pi-ai";
-import type { FauxResponseFactory, ToolCall } from "@earendil-works/pi-ai";
+import { contentText, fauxAssistantMessage } from "@earendil-works/pi-ai";
 import { expect, test, vi } from "vite-plus/test";
 
 import { BrokerMode } from "@solyx/core/broker";
@@ -82,20 +75,11 @@ function fakeNews(): Pick<NewsDesk, "collect"> {
   };
 }
 
-/** The agent with the web tools, and the trading tools for `get_news`, in a conversation set to `mode`. */
-function setup(vendor = fakeVendor()) {
+/** The agent with the web tools, and the trading tools for `get_news`. */
+function setup() {
+  const vendor = fakeVendor();
   /** What each tool returned to the model, as the final request carried it. */
   const results: string[] = [];
-
-  const done: FauxResponseFactory = (context) => {
-    for (const message of context.messages) {
-      if (message.role === "toolResult") {
-        results.push(contentText(message.content));
-      }
-    }
-
-    return fauxAssistantMessage("Done.");
-  };
 
   const trading = createTrading({
     marketData: { candles: vi.fn(), listing: vi.fn(async () => null) },
@@ -130,44 +114,23 @@ function setup(vendor = fakeVendor()) {
 
   const web = createWebTools({ vendor: async () => vendor, now: () => NOW });
 
-  const { runtime, faux, events, ended } = agentFixture({
+  const { runtime, calls, ended, start } = agentFixture({
     tools: [...trading.tools, ...web.tools],
     autoChecks: web.autoChecks,
     extensions: async () => [
       { extension: trading.extension },
       { extension: web.extension },
     ],
+    last(context) {
+      for (const message of context.messages) {
+        if (message.role === "toolResult") {
+          results.push(contentText(message.content));
+        }
+      }
+
+      return fauxAssistantMessage("Done.");
+    },
   });
-
-  const calls = () =>
-    foldEvents(events).items.filter(
-      (item): item is ToolItem => item.kind === "tool"
-    );
-
-  /** Starts a run whose replies call each tool in turn, in a conversation set to `mode`. */
-  async function start(
-    mode: ApprovalMode,
-    ...toolCalls: [AgentToolName, ToolCall["arguments"]][]
-  ) {
-    const { id } = await runtime.create({
-      model: null,
-      thinking: null,
-      approvalMode: mode,
-    });
-
-    faux.setResponses([
-      ...toolCalls.map(([name, args]) =>
-        fauxAssistantMessage(fauxToolCall(name, args), {
-          stopReason: "toolUse",
-        })
-      ),
-      done,
-    ]);
-
-    await runtime.send(id, { text: "Look it up", context: "" });
-
-    return id;
-  }
 
   return { runtime, vendor, results, calls, ended, start };
 }
