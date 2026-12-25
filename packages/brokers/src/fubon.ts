@@ -309,11 +309,7 @@ const CANCEL_COUNTS = /成功筆數:(\d+),失敗筆數:(\d+)/;
 // Fubon stamps a condition order to the second by its own clock, which may run behind this one.
 const CONDITION_SKEW_MS = 30_000;
 
-const quoteSchema = z.object({
-  referencePrice: z.number(),
-  limitupPrice: z.number(),
-  limitdownPrice: z.number(),
-});
+const quoteSchema = z.object({ limitdownPrice: z.number() });
 
 const settlementSchema = z.object({
   date: z.string(),
@@ -396,12 +392,6 @@ export interface FubonFill extends z.infer<typeof filledSchema> {
  * Each call names the stock account it is for by its `fubonAccountId`, and fails for one the
  * sign-in does not list, so no call reads or trades an account the user did not pick.
  */
-export interface FubonPriceLimits {
-  reference: number;
-  up: number;
-  down: number;
-}
-
 export interface FubonSession {
   accounts: FubonAccount[];
   /** Exchanges the session for a market data token. */
@@ -419,8 +409,8 @@ export interface FubonSession {
   place(account: string, order: FubonOrderObject): FubonOrder;
   /** Asks Fubon to cancel today's order `id`; throws where it did not take the request. */
   cancel(account: string, id: string): void;
-  /** The day's reference price and limits on `symbol`'s price, as Fubon quotes them. */
-  priceLimits(account: string, symbol: string): FubonPriceLimits;
+  /** The day's lower limit on `symbol`'s price, as Fubon quotes it. */
+  lowerLimit(account: string, symbol: string): number;
   /**
    * Has Fubon watch one leg of an exit, and answers with its guid or with why Fubon did not take
    * it, which a failed answer is only where Fubon then lists no such leg placed since. Throws where
@@ -850,19 +840,13 @@ export function openFubonSession(options: FubonSessionOptions): FubonSession {
       }
     },
 
-    priceLimits(id, symbol) {
-      const quote = query(
+    lowerLimit(id, symbol) {
+      return query(
         id,
         "quote query",
         (account) => sdk.stock.querySymbolQuote(account, symbol),
         quoteSchema
-      );
-
-      return {
-        reference: quote.referencePrice,
-        up: quote.limitupPrice,
-        down: quote.limitdownPrice,
-      };
+      ).limitdownPrice;
     },
 
     onChange(listener) {
