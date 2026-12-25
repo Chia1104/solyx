@@ -293,7 +293,7 @@ test("rejected proposals cannot be confirmed", async () => {
   const { id, status } = await proposeFromAgent(desk);
 
   expect(status).toBe(ProposalStatus.Rejected);
-  await expect(desk.confirm(id)).rejects.toThrow();
+  await expect(desk.confirm(id)).rejects.toThrow("can no longer change");
   expect(placeOrder).not.toHaveBeenCalled();
 });
 
@@ -307,7 +307,7 @@ test("a broker error leaves the outcome unknown, and is terminal", async () => {
     status: ProposalStatus.Failed,
     failure: { code: SubmissionFailureCode.Unknown, message: "timeout" },
   });
-  await expect(desk.confirm(id)).rejects.toThrow();
+  await expect(desk.confirm(id)).rejects.toThrow("can no longer change");
   expect(placeOrder).toHaveBeenCalledTimes(1);
 });
 
@@ -324,7 +324,7 @@ test("a broker's refusal says nothing was placed, and is terminal too", async ()
       message: "not enough cash",
     },
   });
-  await expect(desk.confirm(id)).rejects.toThrow();
+  await expect(desk.confirm(id)).rejects.toThrow("can no longer change");
 });
 
 function brokerOrder(
@@ -543,7 +543,9 @@ test("a submission cut off by an exit fails and is never resubmitted", async () 
       failure: { code: SubmissionFailureCode.Interrupted },
     },
   ]);
-  await expect(reopened.desk.confirm(id)).rejects.toThrow();
+  await expect(reopened.desk.confirm(id)).rejects.toThrow(
+    "can no longer change"
+  );
   expect(reopened.placeOrder).not.toHaveBeenCalled();
 });
 
@@ -581,7 +583,9 @@ test("a proposal that waited in a backup is dismissed, since it may have been co
     { id: waiting.id, status: ProposalStatus.Dismissed },
     { id: placed.id, status: ProposalStatus.Submitted },
   ]);
-  await expect(restored.desk.confirm(waiting.id)).rejects.toThrow();
+  await expect(restored.desk.confirm(waiting.id)).rejects.toThrow(
+    "can no longer change"
+  );
   expect(restored.placeOrder).not.toHaveBeenCalled();
 });
 
@@ -596,7 +600,9 @@ test("a proposal is made for the desk's broker, and one waiting for another is d
   expect(elsewhere.desk.list()).toMatchObject([
     { id: waiting.id, broker: "fake", status: ProposalStatus.Dismissed },
   ]);
-  await expect(elsewhere.desk.confirm(waiting.id)).rejects.toThrow();
+  await expect(elsewhere.desk.confirm(waiting.id)).rejects.toThrow(
+    "can no longer change"
+  );
   expect(elsewhere.placeOrder).not.toHaveBeenCalled();
 });
 
