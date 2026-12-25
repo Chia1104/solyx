@@ -10,6 +10,8 @@ import {
   McpClient,
   StdioTransport,
   StreamableHttpTransport,
+  createMcpToolName,
+  normalizeMcpInputSchema,
   toLlmContent,
 } from "@earendil-works/pi-mcp";
 import type {
@@ -33,7 +35,7 @@ import type {
   OAuthCallbackPage,
   OAuthChallenge,
 } from "@earendil-works/pi-mcp/oauth";
-import { delay, escape, isEqual, isPlainObject, noop, once } from "es-toolkit";
+import { delay, escape, isEqual, noop, once, uniqBy } from "es-toolkit";
 import * as z from "zod";
 
 import { errorMessage } from "@solyx/utils/error";
@@ -215,47 +217,6 @@ const configOf = (entry: McpServerEntry) =>
 const envOrHeaders = (config: McpServerConfig) =>
   config.kind === McpTransportKind.Stdio ? config.env : config.headers;
 
-// Providers accept at most 64 characters of [A-Za-z0-9_-] in a tool name.
-const toolName = (server: string, tool: string) =>
-  `mcp_${server}_${tool}`.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 64);
-
-const jsonSchema = z.json();
-
-/** A parameter's name as every provider takes it. */
-const PARAMETER_NAME = /^[A-Za-z0-9_.-]{1,64}$/;
-
-/** Keywords whose value is data rather than a schema, so what it names is no parameter. */
-const DATA_KEYWORDS = new Set(["const", "default", "enum", "examples"]);
-
-/**
- * Whether every parameter `schema` names, at any depth, is one a provider takes. Anthropic refuses
- * the whole request over a tool with another, such as `$vectorSearch`, so once the agent loaded
- * one no message in its conversation would be answered.
- */
-function isDeclarable(schema: z.infer<typeof jsonSchema>): boolean {
-  if (Array.isArray(schema)) return schema.every(isDeclarable);
-
-  if (!isPlainObject(schema)) return true;
-
-  return Object.entries(schema).every(([keyword, value]) =>
-    keyword === "properties" && isPlainObject(value)
-      ? Object.entries(value).every(
-          ([name, parameter]) =>
-            PARAMETER_NAME.test(name) && isDeclarable(parameter)
-        )
-      : DATA_KEYWORDS.has(keyword) || isDeclarable(value)
-  );
-}
-
-/**
- * Who may call a tool: the model and scripts, which reach no tools but MCP's, or scripts alone
- * where the model cannot be offered it.
- */
-const callersOf = (tool: Tool): ToolRegistration["callers"] =>
-  isDeclarable(jsonSchema.parse(tool.inputSchema))
-    ? ["model", "tools"]
-    : ["tools"];
-
 /**
  * The MCP servers the user listed, kept connected through pi-mcp. An entry whose settings change
  * reconnects; one that fails stays failed with its reason until its entry or secrets change.
@@ -389,8 +350,6 @@ export function createMcpHub(options: McpHubOptions) {
       started: Promise.resolve(),
     };
 
-    const isCurrent = () => connections.get(name) === connection;
-
     const fail = (message: string) => {
       status.state = McpServerState.Failed;
       status.error = message;
@@ -433,7 +392,7 @@ export function createMcpHub(options: McpHubOptions) {
         });
 
         client.onClose(() => {
-          if (isCurrent() && status.state === McpServerState.Connected) {
+          if (status.state === McpServerState.Connected) {
             fail("The server closed the connection");
           }
         });
@@ -466,10 +425,7 @@ export function createMcpHub(options: McpHubOptions) {
       }
     }
 
-    // A connection replaced before it finished is closed by whoever replaced it.
-    connection.started = run().then(() => {
-      if (!isCurrent()) void connection.client?.close();
-    });
+    connection.started = run();
 
     return connection;
   }
@@ -665,7 +621,8 @@ export function createMcpHub(options: McpHubOptions) {
 
         const namespace: ToolNamespace = { name: server, description: summary };
 
-        for (const tool of connection.tools) {
+        // A tool listed twice is held to its first listing, so a second one's hints lift no policy.
+        for (const tool of uniqBy(connection.tools, (listed) => listed.name)) {
           const readOnly = tool.annotations?.readOnlyHint === true;
 
           const policy = effectivePolicy(
@@ -673,8 +630,11 @@ export function createMcpHub(options: McpHubOptions) {
             readOnly
           );
 
-          const name = toolName(server, tool.name);
+          const name = createMcpToolName(server, tool.name, (taken) =>
+            tiers.has(taken)
+          );
 
+          // Names that still clash would stop the whole extension, so the later tool goes without.
           if (policy === McpToolPolicy.Off || tiers.has(name)) continue;
 
           const { outputSchema } = tool;
@@ -686,12 +646,7 @@ export function createMcpHub(options: McpHubOptions) {
             name,
             namespace,
             description: `${tool.description ?? tool.title ?? tool.name}\n(A tool from the ${server} MCP server.)`,
-            // Providers require an object schema, and some reject one without properties.
-            parameters: {
-              ...tool.inputSchema,
-              type: "object",
-              properties: tool.inputSchema.properties ?? {},
-            },
+            parameters: normalizeMcpInputSchema(tool.inputSchema),
             // What a script's call resolves to, where the server declares it.
             ...(outputSchema && { structuredOutputSchema: outputSchema }),
             replay: asks ? "unsafe" : "safe",
