@@ -103,34 +103,7 @@ If the stream goes quiet for 75 seconds it reconnects, waiting 1, 2, 5, 10 and t
 
 ## Plans and limits
 
-Solyx keeps one connection for each key and plan, and spaces its requests so they stay inside the plan. A request that comes back with HTTP 429 waits as long as the provider asks, up to 10 seconds.
-
-<Tabs items={["Fugle", "Fubon", "FinMind"]}>
-  <Tab value="Fugle">
-
-    | Plan      | Live subscriptions | Intraday requests / min | History requests / min |
-    | --------- | ------------------ | ----------------------- | ---------------------- |
-    | Basic     | 5                  | 60                      | 60                     |
-    | Developer | 300                | 600                     | 60                     |
-    | Advanced  | 2,000              | 2,000                   | 60                     |
-
-  </Tab>
-  <Tab value="Fubon">
-    Fubon's market data allows 300 live subscriptions, 300 intraday requests and
-    60 history requests a minute.
-  </Tab>
-  <Tab value="FinMind">
-
-    | Plan        | Requests / hour |
-    | ----------- | --------------- |
-    | No token    | 300             |
-    | Free        | 600             |
-    | Backer      | 1,600           |
-    | Sponsor     | 6,000           |
-    | Sponsor Pro | 20,000          |
-
-  </Tab>
-</Tabs>
+Solyx keeps one connection for each key and plan, and spaces its requests so they stay inside the plan. A request that comes back with HTTP 429 waits as long as the provider asks, up to 10 seconds. [Each plan's limits](/docs/setup/market-data).
 
 A book the stream has no room for is read every 5 seconds during the regular session, and once more as it ends, to catch the closing auction.
 
