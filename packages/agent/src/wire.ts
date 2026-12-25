@@ -353,7 +353,7 @@ export const saveThemeArgumentsSchema = themeDraftSchema.extend({
     "Why it may come to matter to what the user holds, in a few sentences, in their language"
   ),
   queries: themeDraftSchema.shape.queries.describe(
-    "What the app's daily news search asks for: a few words each, one per language the topic's news is written in"
+    "What the app's news search asks for: a few words each, one per language the topic's news is written in"
   ),
   signposts: themeDraftSchema.shape.signposts.describe(
     "What would show it coming closer, each one thing that happens and that a headline could state, such as a port suspending operations"

@@ -405,7 +405,7 @@ const BUILT_IN_SKILLS: readonly AgentSkill[] = [
       "",
       "## Themes",
       "- A theme is a topic in the world the user has the app watch because it could reach what they hold over quarters. The overview lists them, and the Themes tab is where they are written, searched now and removed. You may write one with save_theme once the user allows it; only they remove one.",
-      "- Each theme's queries are searched for news once a day through the web search vendor, so nothing is searched until its key is saved, and a decisions model reads what is found against the theme's signposts, so without one nothing is read. A theme stays quiet until an item reads as stating a signpost.",
+      "- Each theme's queries are searched for news on the app's schedule through the web search vendor, so nothing is searched until its key is saved, and a decisions model reads what is found against the theme's signposts, so without one nothing is read. A theme stays quiet until an item reads as stating a signpost.",
       "",
       "## Files the user writes for you",
       "- The config folder (get_setup gives its path) holds config.json, every setting as JSON with config.schema.json documenting each entry; a saved edit applies without a restart. Beside it: skills/<name>/SKILL.md for their own playbooks, which replace a built-in of the same name, and which user-invocable: false in the frontmatter keeps from being asked for with /name; AGENTS.md for standing instructions sent with every message; mcp.json for MCP servers.",
