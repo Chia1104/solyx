@@ -12,12 +12,10 @@ import { isEnumValue } from "@solyx/utils/is";
 import { WebSearchProvider } from "@solyx/web-search/provider";
 
 import { client, orpc } from "../../app/rpc.ts";
-import { ErrorAlert } from "../../components/error-alert.tsx";
-import { SectionLoadError } from "../../components/load-error.tsx";
+import { SectionLoadError, loadFailure } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { LogoMark } from "../../components/logo-mark.tsx";
 import type { Logo } from "../../components/logo-mark.tsx";
-import { OptionSelect } from "../../components/option-select.tsx";
 import { Section } from "../../components/section.tsx";
 
 import {
@@ -27,7 +25,7 @@ import {
   TileTone,
 } from "./provider-tile.tsx";
 import { SecretRow, SecretsUnavailable } from "./secret-row.tsx";
-import { SettingsList, SettingsRow } from "./settings-list.tsx";
+import { SaveError, SelectRow, SettingsList } from "./settings-list.tsx";
 import { secretsQuery, webSearchSettingsQuery } from "./settings-query.ts";
 
 const LOGOS: Record<WebSearchProvider, Logo> = {
@@ -52,18 +50,9 @@ export function WebSearchSettings() {
     orpc.settings.setWebSearchProvider.mutationOptions()
   );
 
-  const error = settings.error ?? secrets.error;
+  const failure = loadFailure(settings, secrets);
 
-  if (error) {
-    return (
-      <SectionLoadError
-        error={error}
-        onRetry={() =>
-          void Promise.all([settings.refetch(), secrets.refetch()])
-        }
-      />
-    );
-  }
+  if (failure) return <SectionLoadError {...failure} />;
 
   if (!settings.data || !secrets.data) return <LoadingState />;
 
@@ -71,7 +60,6 @@ export function WebSearchSettings() {
   const { available } = secrets.data;
   const providers = Object.values(WebSearchProvider);
   const selected = opened ?? provider;
-  const providerLabel = t("settings.web-search.provider");
   const keyLabel = t("settings.web-search.key");
 
   return (
@@ -151,35 +139,25 @@ export function WebSearchSettings() {
             {t("settings.web-search.in-use-description")}
           </p>
           <SettingsList>
-            <SettingsRow
-              label={providerLabel}
-              actions={
-                <OptionSelect
-                  aria-label={providerLabel}
-                  className="w-56"
-                  value={provider}
-                  isDisabled={setProvider.isPending}
-                  options={providers.map((each) => {
-                    const label = t(`settings.web-search.providers.${each}`);
+            <SelectRow
+              label={t("settings.web-search.provider")}
+              className="w-56"
+              value={provider}
+              isDisabled={setProvider.isPending}
+              options={providers.map((each) => {
+                const label = t(`settings.web-search.providers.${each}`);
 
-                    return {
-                      id: each,
-                      label,
-                      icon: <LogoMark logo={LOGOS[each]} name={label} />,
-                    };
-                  })}
-                  onChange={(next) => setProvider.mutate(next)}
-                />
-              }
+                return {
+                  id: each,
+                  label,
+                  icon: <LogoMark logo={LOGOS[each]} name={label} />,
+                };
+              })}
+              onChange={(next) => setProvider.mutate(next)}
             />
           </SettingsList>
         </div>
-        {setProvider.error ? (
-          <ErrorAlert
-            title={t("settings.save-failed")}
-            description={setProvider.error.message}
-          />
-        ) : null}
+        <SaveError error={setProvider.error} />
       </div>
     </Section>
   );

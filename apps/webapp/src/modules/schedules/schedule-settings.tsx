@@ -9,7 +9,6 @@ import {
   Label,
   Modal,
   NumberField,
-  Switch,
   TextArea,
   TextField,
 } from "@heroui/react";
@@ -50,7 +49,11 @@ import { LoadingState } from "../../components/loading-state.tsx";
 import { OptionSelect } from "../../components/option-select.tsx";
 import { Section } from "../../components/section.tsx";
 import { useAgentStore } from "../agent/agent-store.ts";
-import { SettingsList, SettingsRow } from "../settings/settings-list.tsx";
+import {
+  RowSwitch,
+  SettingsList,
+  SettingsRow,
+} from "../settings/settings-list.tsx";
 
 import {
   ChangeScopeFields,
@@ -415,19 +418,12 @@ function TaskRow({ task }: { task: ScheduledTaskView }) {
             }}>
             {t("settings.edit")}
           </Button>
-          <Switch
+          <RowSwitch
+            label={t("settings.schedules.enabled", { name: task.name })}
             isSelected={task.enabled}
             isDisabled={enable.isPending}
-            onChange={(enabled) => enable.mutate(enabled)}>
-            <Switch.Content>
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
-              <span className="sr-only">
-                {t("settings.schedules.enabled", { name: task.name })}
-              </span>
-            </Switch.Content>
-          </Switch>
+            onChange={(enabled) => enable.mutate(enabled)}
+          />
         </>
       }>
       <p className="line-clamp-2 text-xs whitespace-pre-wrap text-muted">
@@ -468,7 +464,6 @@ function TaskRow({ task }: { task: ScheduledTaskView }) {
 export function ScheduleSettings() {
   const { t } = useTranslation();
   const { data, error, refetch } = useQuery(schedulesQuery());
-  const [adding, setAdding] = useState(false);
 
   if (error) {
     return <SectionLoadError error={error} onRetry={() => void refetch()} />;
@@ -483,33 +478,26 @@ export function ScheduleSettings() {
         description={t("settings.schedules.collections.description")}>
         <CollectionList />
       </Section>
-      <TaskList tasks={data} adding={adding} setAdding={setAdding} />
+      <TaskList tasks={data} />
     </>
   );
 }
 
 /** The tasks the agent is sent, with a way to write another. */
-function TaskList({
-  tasks: data,
-  adding,
-  setAdding,
-}: {
-  tasks: ScheduledTaskView[];
-  adding: boolean;
-  setAdding: (adding: boolean) => void;
-}) {
+function TaskList({ tasks }: { tasks: ScheduledTaskView[] }) {
   const { t } = useTranslation();
+  const [adding, setAdding] = useState(false);
 
   return (
     <Section
       title={t("settings.schedules.title")}
       description={t("settings.schedules.description-text")}>
       <div className="flex flex-col gap-3">
-        {data.length === 0 ? (
+        {tasks.length === 0 ? (
           <p className="text-xs text-muted">{t("settings.schedules.empty")}</p>
         ) : (
           <SettingsList>
-            {data.map((task) => (
+            {tasks.map((task) => (
               <TaskRow key={task.id} task={task} />
             ))}
           </SettingsList>

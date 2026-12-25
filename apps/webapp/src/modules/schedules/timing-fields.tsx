@@ -10,6 +10,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
 import { parseTime } from "@internationalized/date";
+import { uniq } from "es-toolkit";
 import type { TFunction } from "i18next";
 import { TimeFieldStateContext } from "react-aria-components";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
@@ -244,8 +245,12 @@ export function TimingFields({
 }) {
   const { t } = useTranslation();
   const clock = useClock();
-  const { control } = useFormContext<TimingForm>();
+  const { control, formState } = useFormContext<TimingForm>();
   const kind = useWatch({ control, name: "kind" });
+
+  // The span kept joins the ones offered, since the agent or the config file may have set any.
+  const kept = formState.defaultValues?.everyMinutes ?? [];
+  const spans = uniq(intervals.concat(kept)).toSorted((a, b) => a - b);
 
   return (
     <div className="grid gap-3 @min-[40rem]/main:grid-cols-3">
@@ -342,7 +347,7 @@ export function TimingFields({
                   ? t("settings.schedules.on-change-description")
                   : undefined
               }
-              options={intervals.map((minutes) => ({
+              options={spans.map((minutes) => ({
                 id: String(minutes),
                 label: everyText(t, minutes),
               }))}

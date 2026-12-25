@@ -1,17 +1,16 @@
 import { useId, useState } from "react";
 import type { ReactNode } from "react";
 
-import { Button, ToggleButton, ToggleButtonGroup } from "@heroui/react";
-import type { Selection } from "@heroui/react";
+import { Button } from "@heroui/react";
 import { ArrowLeft01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { getDayOfWeek, parseDate } from "@internationalized/date";
 import { range } from "es-toolkit";
 import { useTranslation } from "react-i18next";
 
 import { shiftDate } from "@solyx/utils/date";
-import { isEnumValue } from "@solyx/utils/is";
 
 import { AgendaView, useLayoutStore } from "../../app/layout-store.ts";
+import { EnumToggle } from "../../components/enum-toggle.tsx";
 import { Icon } from "../../components/icon.tsx";
 
 import { AgendaDays, utcDay } from "./agenda-days.tsx";
@@ -116,14 +115,6 @@ export function Agenda({
           timeZone: "UTC",
         }).format(utcDay(page.start));
 
-  const selectView = (keys: Selection) => {
-    if (keys === "all") return;
-
-    const [next] = keys;
-
-    if (next !== view && isEnumValue(AgendaView, next)) setView(next);
-  };
-
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -133,20 +124,14 @@ export function Agenda({
           className="text-sm font-medium tabular-nums">
           {heading}
         </h3>
-        <ToggleButtonGroup
+        <EnumToggle
           aria-label={t("calendar.view")}
-          selectionMode="single"
-          disallowEmptySelection
-          size="sm"
           className="ml-auto shrink-0"
-          selectedKeys={[view]}
-          onSelectionChange={selectView}>
-          {Object.values(AgendaView).map((each) => (
-            <ToggleButton key={each} id={each}>
-              {t(`calendar.views.${each}`)}
-            </ToggleButton>
-          ))}
-        </ToggleButtonGroup>
+          options={Object.values(AgendaView)}
+          value={view}
+          labelOf={(each) => t(`calendar.views.${each}`)}
+          onChange={setView}
+        />
         <div className="flex shrink-0 items-center gap-1">
           <Button
             isIconOnly

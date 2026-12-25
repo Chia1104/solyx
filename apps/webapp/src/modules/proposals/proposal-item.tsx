@@ -456,7 +456,6 @@ function ProposalActions({ proposal }: { proposal: TradeProposal }) {
         <div className="flex gap-2 pt-1">
           {/* The app's only button that fills with ink, and only as it is held: signing is the one act that makes a trade real. */}
           <HoldButton
-            size="sm"
             isPending={confirm.isPending}
             // Locked orders would only be refused, which would end the proposal; a paired browser
             // without a passkey may not send one at all.

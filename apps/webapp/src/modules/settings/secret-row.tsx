@@ -52,7 +52,6 @@ export function SecretRow({
   available = true,
   onSave,
   onRemove,
-  onSettled,
 }: {
   label: ReactNode;
   /** The field's accessible name, since `label` sits outside it. */
@@ -63,8 +62,6 @@ export function SecretRow({
   available?: boolean;
   onSave: (value: string) => Promise<void>;
   onRemove: () => Promise<void>;
-  /** Refreshes what the change reaches that the settings push does not. */
-  onSettled?: () => Promise<void>;
 }) {
   const { t } = useTranslation();
   const schema = useSecretSchema();
@@ -82,10 +79,9 @@ export function SecretRow({
       form.reset();
       setEditing(false);
     },
-    onSettled,
   });
 
-  const remove = useMutation({ mutationFn: onRemove, onSettled });
+  const remove = useMutation({ mutationFn: onRemove });
 
   const submit = form.handleSubmit(({ value }) => save.mutate(value));
 

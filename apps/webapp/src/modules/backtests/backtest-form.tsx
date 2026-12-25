@@ -750,10 +750,6 @@ export function BacktestForm({
     if (stranded) leaveRules();
   }, [stranded]);
 
-  const pickYears = (years: number) => pickYearsOf(form, years);
-
-  const pickInterval = (next: Interval) => pickIntervalOf(form, template, next);
-
   return (
     <Form
       validationBehavior="aria"
@@ -785,7 +781,7 @@ export function BacktestForm({
             label: t(`chart.intervals.${id}`),
           }))}
           value={interval}
-          onChange={pickInterval}
+          onChange={(next) => pickIntervalOf(form, template, next)}
         />
         <Controller
           control={form.control}
@@ -798,7 +794,7 @@ export function BacktestForm({
                 label: t("backtests.form.years-option", { count: years }),
               }))}
               value={String(field.value)}
-              onChange={(next) => pickYears(Number(next))}
+              onChange={(next) => pickYearsOf(form, Number(next))}
             />
           )}
         />

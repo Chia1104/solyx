@@ -238,12 +238,10 @@ function PendingPreview({
 /** Picks files from the computer for the next message. */
 export function AttachButton({
   accepts,
-  isDisabled,
   onPick,
 }: {
   /** What the picker offers, which the files are read against again once picked. */
   accepts: readonly string[];
-  isDisabled?: boolean;
   onPick: (files: File[]) => void;
 }) {
   const { t } = useTranslation();
@@ -257,8 +255,7 @@ export function AttachButton({
         isIconOnly
         size="sm"
         variant="ghost"
-        aria-label={t("agent.attachments.add")}
-        isDisabled={isDisabled}>
+        aria-label={t("agent.attachments.add")}>
         <Icon icon={PlusSignIcon} />
       </Button>
     </FileTrigger>
