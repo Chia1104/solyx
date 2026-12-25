@@ -470,6 +470,8 @@ test("a book starts from its read and changes with each push, its session figure
   });
   expect(books[1]).toMatchObject({
     date: "2026-10-28",
+    // Pushes time no book, so it changed when the push arrived.
+    time: NOW.getTime(),
     reference: 98,
     last: 100.8,
     high: 102,
@@ -477,7 +479,6 @@ test("a book starts from its read and changes with each push, its session figure
     volume: 2_000,
     bids: [{ price: 100.7, shares: 200 }],
   });
-  expect(books[1].time).toBeGreaterThanOrEqual(books[0].time);
 });
 
 test("a push carries only what changed, so the session's other figures and the book's other levels stand", async () => {

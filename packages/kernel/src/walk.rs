@@ -4,7 +4,7 @@ use napi_derive::napi;
 use rayon::prelude::*;
 
 use crate::bars::{Bars, KernelBars, invalid};
-use crate::metrics::KernelMetrics;
+use crate::metrics::{KernelMetrics, average};
 use crate::rule::{KernelStrategy, Strategy};
 use crate::scan::{grid, plateau};
 use crate::simulate::simulate;
@@ -53,10 +53,7 @@ fn best(scores: &[Option<f64>]) -> Option<usize> {
         .iter()
         .enumerate()
         .filter_map(|(cell, score)| score.map(|score| (cell, score)))
-        .fold(None, |best: Option<(usize, f64)>, (cell, score)| match best {
-            Some((_, kept)) if kept >= score => best,
-            _ => Some((cell, score)),
-        })
+        .reduce(|kept, next| if kept.1 >= next.1 { kept } else { next })
         .map(|(cell, _)| cell)
 }
 
@@ -132,14 +129,13 @@ pub fn walk_forward(request: WalkForwardRequest) -> Result<WalkForwardRun> {
 
     let out_of_sample = bars.metrics(&path, first, last, request.permutations);
 
-    let trained: Vec<f64> = windows.iter().filter_map(|window| window.train_sharpe).collect();
-    let mean = trained.iter().sum::<f64>() / trained.len() as f64;
+    let trained = average(windows.iter().filter_map(|window| window.train_sharpe));
 
     Ok(WalkForwardRun {
         efficiency: out_of_sample
             .sharpe
-            .filter(|_| !trained.is_empty() && mean != 0.0)
-            .map(|sharpe| sharpe / mean),
+            .zip(trained.filter(|mean| *mean != 0.0))
+            .map(|(sharpe, mean)| sharpe / mean),
         out_of_sample,
         equity: Float64Array::new(path.equity),
         windows,

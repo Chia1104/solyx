@@ -31,10 +31,10 @@ import { Side } from "@solyx/core/order";
 import { useClock } from "../../app/clock.ts";
 import { orpc } from "../../app/rpc.ts";
 import { EditorFooter, EditorModal } from "../../components/editor-modal.tsx";
-import { ErrorAlert } from "../../components/error-alert.tsx";
 import { Section } from "../../components/section.tsx";
 import { numberFormats } from "../market/number-formats.ts";
 
+import { SaveError } from "./settings-list.tsx";
 import { tradingAccountLabel } from "./trading-account.ts";
 
 const Sides = {
@@ -290,10 +290,7 @@ function MandateForm({
         />
         {save.error ? (
           <div className="col-span-2">
-            <ErrorAlert
-              title={t("settings.save-failed")}
-              description={save.error.message}
-            />
+            <SaveError error={save.error} />
           </div>
         ) : null}
       </Modal.Body>
@@ -386,14 +383,9 @@ export function MandateSettings({ trading }: { trading: string }) {
         <MandateForm mandate={mandate} onDone={() => setEditing(false)} />
       </EditorModal>
       {mandate === null ? (
-        <div>
-          <Button
-            size="sm"
-            variant="secondary"
-            onPress={() => setEditing(true)}>
-            {t("mandate.set")}
-          </Button>
-        </div>
+        <Button size="sm" variant="secondary" onPress={() => setEditing(true)}>
+          {t("mandate.set")}
+        </Button>
       ) : (
         <div className="flex flex-col gap-3">
           <MandateSummary mandate={mandate} trading={trading} />
@@ -412,12 +404,7 @@ export function MandateSettings({ trading }: { trading: string }) {
               {t("mandate.revoke")}
             </Button>
           </div>
-          {revoke.error ? (
-            <ErrorAlert
-              title={t("settings.save-failed")}
-              description={revoke.error.message}
-            />
-          ) : null}
+          <SaveError error={revoke.error} />
         </div>
       )}
     </Section>

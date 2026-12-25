@@ -20,7 +20,7 @@ import { LoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { Section } from "../../components/section.tsx";
 import {
-  useOpenRecord,
+  useOpenBacktest,
   useRecordWords,
 } from "../backtests/backtest-history.tsx";
 import { historyQuery } from "../backtests/history-query.ts";
@@ -80,7 +80,7 @@ export function KeptRun({ record }: { record: BacktestRecord }) {
   const { t } = useTranslation();
   const clock = useClock();
   const words = useRecordWords();
-  const open = useOpenRecord();
+  const open = useOpenBacktest();
 
   return (
     <div className="flex items-start gap-3">
@@ -91,7 +91,7 @@ export function KeptRun({ record }: { record: BacktestRecord }) {
         </span>
         <span className="text-xs tabular-nums">{words.headline(record)}</span>
       </div>
-      <Button size="sm" variant="tertiary" onPress={() => open(record)}>
+      <Button size="sm" variant="tertiary" onPress={() => open(record.request)}>
         {t("backtests.history.open")}
       </Button>
     </div>

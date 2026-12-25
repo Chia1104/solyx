@@ -29,11 +29,7 @@ export function PositionList({ market }: { market: Market | null }) {
   );
 
   if (error) {
-    return (
-      <div>
-        <LoadError error={error} onRetry={() => void refetch()} />
-      </div>
-    );
+    return <LoadError error={error} onRetry={() => void refetch()} />;
   }
 
   if (!data) return <LoadingState />;
@@ -61,13 +57,10 @@ export function PositionList({ market }: { market: Market | null }) {
       {({ items }) => (
         <ul>
           {items.map((position) => {
-            const symbol = {
-              market: position.instrument.market,
-              symbol: position.instrument.symbol,
-            };
+            const { instrument: symbol } = position;
 
             return (
-              <li key={symbolKey(position.instrument)}>
+              <li key={symbolKey(symbol)}>
                 <SymbolRow
                   symbol={symbol}
                   name={<ListingName symbol={symbol} />}

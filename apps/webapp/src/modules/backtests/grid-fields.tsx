@@ -47,7 +47,7 @@ function AxisNumber({
           : { maximumFractionDigits: 4 }
       }
       value={value}
-      onChange={(next) => onChange(next ?? Number.NaN)}>
+      onChange={onChange}>
       <Label>{label}</Label>
       <NumberField.Group>
         <NumberField.Input className="text-center tabular-nums" />

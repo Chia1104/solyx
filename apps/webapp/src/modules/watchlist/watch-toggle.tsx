@@ -11,8 +11,6 @@ import { Icon } from "../../components/icon.tsx";
 
 import { watchlistQuery } from "./watchlist-query.ts";
 
-const TOOLTIP_DELAY = 600;
-
 /** Adds the open listing to the watchlist or takes it off; the star is filled while it is on. */
 export function WatchToggle({ symbol }: { symbol: SymbolRef }) {
   const { t } = useTranslation();
@@ -34,7 +32,7 @@ export function WatchToggle({ symbol }: { symbol: SymbolRef }) {
           {t("watchlist.update-failed")}
         </span>
       ) : null}
-      <Tooltip delay={TOOLTIP_DELAY}>
+      <Tooltip>
         <ToggleButton
           isIconOnly
           size="sm"

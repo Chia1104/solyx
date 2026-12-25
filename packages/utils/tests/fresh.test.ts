@@ -1,4 +1,3 @@
-import { noop } from "es-toolkit";
 import { expect, test, vi } from "vite-plus/test";
 
 import { HOUR_MS } from "../src/date.ts";
@@ -14,7 +13,7 @@ function setup() {
     id: (key: string) => key,
     ask,
     fresh: freshFor(HOUR_MS),
-    now: () => clock.now,
+    now: () => new Date(clock.now),
   });
 
   return { clock, answers, ask, read };
@@ -54,7 +53,7 @@ test("kept on failure, a stale answer serves while asking fails, and a key never
     ask,
     fresh: freshFor(HOUR_MS),
     keepOnFailure: true,
-    now: () => clock.now,
+    now: () => new Date(clock.now),
   });
 
   expect(await read("hello")).toBe("hello at 0");
@@ -66,10 +65,6 @@ test("kept on failure, a stale answer serves while asking fails, and a key never
   // Each read past the answer's freshness asks again, so the source is read once it answers.
   expect(ask).toHaveBeenCalledTimes(2);
   await expect(read("bye")).rejects.toThrow("offline");
-
-  read.forget();
-
-  await expect(read("hello")).rejects.toThrow("offline");
 
   ask.mockImplementation(async (key: string) => `${key} at ${clock.now}`);
 
@@ -97,32 +92,11 @@ test("an answer kept serves a later reader over the same store", async () => {
     id: (key: string) => key,
     ask,
     fresh: freshFor(HOUR_MS),
-    now: () => 0,
+    now: () => new Date(0),
   });
 
   expect(await later("hello")).toBe("hello at 0");
   expect(ask).toHaveBeenCalledOnce();
-});
-
-test("forgetting drops what is kept, and what an ask under way brings back", async () => {
-  const { ask, read } = setup();
-  let answer: () => void = noop;
-
-  ask.mockImplementationOnce(
-    (key) =>
-      new Promise((resolve) => {
-        answer = () => resolve(`${key} before forgetting`);
-      })
-  );
-
-  const underWay = read("hello");
-
-  read.forget();
-  answer();
-
-  expect(await underWay).toBe("hello before forgetting");
-  expect(await read("hello")).toBe("hello at 0");
-  expect(ask).toHaveBeenCalledTimes(2);
 });
 
 test("scopes keep their answers apart", async () => {
@@ -130,8 +104,7 @@ test("scopes keep their answers apart", async () => {
 
   answers<number>("a").write("key", { askedAt: 0, answer: 1 });
   answers<number>("b").write("key", { askedAt: 0, answer: 2 });
-  answers<number>("a").forget();
 
-  expect(answers<number>("a").read("key")).toBeUndefined();
+  expect(answers<number>("a").read("key")).toEqual({ askedAt: 0, answer: 1 });
   expect(answers<number>("b").read("key")).toEqual({ askedAt: 0, answer: 2 });
 });

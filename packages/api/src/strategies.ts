@@ -44,7 +44,6 @@ export interface StrategyVersionFiles {
 
 /** A strategy's files as they are now, beside those of the version allowed before them, if any. */
 export interface StrategyReview {
-  name: string;
   current: StrategyVersionFiles;
   previous: StrategyVersionFiles | null;
 }

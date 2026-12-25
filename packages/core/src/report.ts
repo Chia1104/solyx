@@ -104,10 +104,7 @@ export type AuditedClaim = Audited<Claim>;
  * implementation per decisions model (`@solyx/decisions/*`); it runs only in the main process.
  */
 export interface ClaimAuditor {
-  audit(
-    claim: Claim,
-    options?: { signal?: AbortSignal }
-  ): Promise<ClaimSupport>;
+  audit(claim: Claim): Promise<ClaimSupport>;
 }
 
 const valuationSchema = z.object({

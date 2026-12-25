@@ -12,7 +12,7 @@ export function ListingLink({ symbol }: { symbol: SymbolRef }) {
   return (
     <Link
       to="/symbol/$market/$symbol"
-      params={{ market: symbol.market, symbol: symbol.symbol }}
+      params={symbol}
       className="flex min-w-0 items-baseline gap-1.5 hover:underline">
       <span className="shrink-0 font-medium">{symbol.symbol}</span>
       <ListingName symbol={symbol} />

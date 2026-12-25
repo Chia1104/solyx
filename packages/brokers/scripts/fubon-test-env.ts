@@ -1,15 +1,17 @@
 /**
  * Reads a shared account in Fubon's test environment through `./fubon`, printing what the SDK
  * answered beside what the app reads of it, so a change to the module is checked against Fubon
- * itself. The test environment is open 9:30–19:00 Taipei time on weekdays.
+ * itself. The test environment is open 9:30–19:00 Taipei time on weekdays; its accounts' balances
+ * are not accurate, and their holdings reset each day.
  *
  *   vp exec node packages/brokers/scripts/fubon-test-env.ts <sdk folder> <test certificate> [--sell <code> <shares> <price>]
  *
  * The folder is one extracted from fubon-neo-<version>.tgz, and the certificate one from Fubon's
- * test environment package, named for the test account's ID number; its login and certificate
- * password is Fubon's published `12345678`. `--sell` also places a limit sale of what the test
- * account holds through the app's broker, lists it and cancels it, counting the reports Fubon
- * pushes meanwhile; a price past the day's limits shows how a refusal reads.
+ * test environment package, downloaded from https://www.fbs.com.tw/TradeAPI/docs/welcome/ and named
+ * for the test account's ID number; its login and certificate password is Fubon's published
+ * `12345678`. `--sell` also places a limit sale of what the test account holds through the app's
+ * broker, lists it and cancels it, counting the reports Fubon pushes meanwhile; a price past the
+ * day's limits shows how a refusal reads.
  */
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";

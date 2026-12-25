@@ -11,10 +11,7 @@ export interface Embedder {
    */
   readonly space: string;
   /** One vector per text, in the order given. */
-  embed(
-    texts: readonly string[],
-    options?: { signal?: AbortSignal }
-  ): Promise<Float32Array[]>;
+  embed(texts: readonly string[]): Promise<Float32Array[]>;
 }
 
 /** A text's vector and the space it lies in. */

@@ -320,43 +320,20 @@ function researchStore(db: NodeSQLiteDatabase): ResearchStore {
 
       if (match === null) return [];
 
-      const ranked = db.all<{ seq: number }>(
-        sql`SELECT seq FROM forecast_terms
-          JOIN forecasts ON forecasts.seq = forecast_terms.rowid
-          WHERE forecast_terms MATCH ${match} ${ofListing(symbol)}
-          ORDER BY bm25(forecast_terms), seq DESC
-          LIMIT ${limit}`
-      );
-
-      const found = keyBy(
-        db
-          .select()
-          .from(forecasts)
-          .where(
-            inArray(
-              forecasts.seq,
-              ranked.map((row) => row.seq)
-            )
-          )
-          .all(),
-        (row) => row.seq
-      );
-
-      return ranked.flatMap(({ seq }) => {
-        const row = found[seq];
-
-        return row ? [toForecast(row)] : [];
-      });
+      return db
+        .select({ forecast: forecasts })
+        .from(forecasts)
+        .innerJoin(
+          sql`forecast_terms`,
+          sql`forecast_terms.rowid = ${forecasts.seq}`
+        )
+        .where(sql`forecast_terms MATCH ${match} ${ofListing(symbol)}`)
+        .orderBy(sql`bm25(forecast_terms)`, desc(forecasts.seq))
+        .limit(limit)
+        .all()
+        .map(({ forecast }) => toForecast(forecast));
     },
   };
-}
-
-export interface ResearchUsage {
-  /** The file on disk, with its write-ahead log. */
-  bytes: number;
-  /** Listings with a report. */
-  reports: number;
-  forecasts: number;
 }
 
 /**
@@ -373,7 +350,7 @@ export function openResearch(path: string, migrationsFolder: string) {
   return {
     store: researchStore(db),
 
-    usage(): ResearchUsage {
+    usage() {
       return {
         bytes: databaseBytes(path),
         reports: db

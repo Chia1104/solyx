@@ -182,7 +182,7 @@ function QuoteBoard({ symbol, depth }: { symbol: SymbolRef; depth: Depth }) {
             className="flex h-1.5 overflow-hidden rounded-full bg-muted/40">
             <div
               className="bg-foreground/70"
-              style={{ width: `${(depth.volumeAtAsk / matched) * 100}%` }}
+              style={{ width: cssPercent(depth.volumeAtAsk / matched) }}
             />
           </div>
           <div className="flex justify-between tabular-nums">

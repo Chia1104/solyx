@@ -85,5 +85,3 @@ Not seen yet (Linear CHI-46):
   - The once-a-minute check stays as a backstop, and only for listings the stream does not cover.
 - **Smoke test** with a faked Fugle WebSocket in the wrapper's `main.mjs`, overriding `globalThis.WebSocket` with auth, subscribe, snapshot and `data` messages. It worked.
 - **Merge order:** … #242 → #243; all merged since.
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-exit-plans-decisions.md`, type `project`).

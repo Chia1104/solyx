@@ -63,19 +63,9 @@ const SOCIAL_NETWORK: Record<Market, SocialNetwork> = {
   },
 };
 
-const item = ({
-  url,
-  title,
-  snippet,
-  site,
-  published,
-}: WebResult): NewsItem => ({
-  id: url,
-  url,
-  title,
-  snippet,
-  site,
-  published,
+const item = (result: WebResult): NewsItem => ({
+  ...result,
+  id: result.url,
   votes: null,
 });
 

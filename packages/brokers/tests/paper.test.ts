@@ -238,34 +238,37 @@ test("lists each order it filled, whole, with the tag it was placed with", async
   ]);
 });
 
+// 10:00 in Taipei on 2026-10-19.
+const NOW = Date.UTC(2026, 9, 19, 2);
+
+const EXIT = { stop: 550, target: 700, until: "2026-11-18" };
+
+/** A paper account that bought 1,000 shares at 600, whose price stays there unless `options` say otherwise. */
+async function holding(options: Partial<PaperBrokerOptions> = {}) {
+  const broker = createPaperBroker({
+    cash: { TWD: 1_000_000 },
+    ledger: memoryLedger(),
+    getLastPrice: async () => 600,
+    now: () => NOW,
+    ...options,
+  });
+
+  await broker.placeOrder(limit(Side.Buy, 1000, 600), "BUY001");
+
+  if (!broker.exits) throw new Error("The paper account watches exits");
+
+  return { broker, exits: broker.exits };
+}
+
 describe("exits", () => {
-  // 10:00 in Taipei on 2026-10-19.
-  const NOW = Date.UTC(2026, 9, 19, 2);
-
-  async function holding(price: { last: number }) {
-    const ledger = memoryLedger();
-
-    const broker = createPaperBroker({
-      cash: { TWD: 1_000_000 },
-      ledger,
-      getLastPrice: async () => price.last,
-      now: () => NOW,
-    });
-
-    await broker.placeOrder(limit(Side.Buy, 1000, 600), "BUY001");
-
-    if (!broker.exits) throw new Error("The paper account watches exits");
-
-    return { broker, exits: broker.exits, ledger };
-  }
-
-  const exit = { stop: 550, target: 700, until: "2026-11-18" };
-
   test("watches each leg until the price reaches one, which sells the exit whole at that price and ends the other", async () => {
     const price = { last: 600 };
-    const { broker, exits } = await holding(price);
 
-    const refs = await exits.place(tsmc, 1000, exit, TAG);
+    const { broker, exits } = await holding({
+      getLastPrice: async () => price.last,
+    });
+
+    const refs = await exits.place(tsmc, 1000, EXIT, TAG);
 
     expect(refs).toEqual([`${TAG}:stop`, `${TAG}:target`]);
     expect(await exits.watching()).toEqual([
@@ -303,9 +306,12 @@ describe("exits", () => {
 
   test("a target reached sells too", async () => {
     const price = { last: 600 };
-    const { broker, exits } = await holding(price);
 
-    await exits.place(tsmc, 1000, { ...exit, stop: null }, TAG);
+    const { broker, exits } = await holding({
+      getLastPrice: async () => price.last,
+    });
+
+    await exits.place(tsmc, 1000, { ...EXIT, stop: null }, TAG);
     price.last = 705;
 
     expect(await exits.watching()).toEqual([]);
@@ -313,9 +319,9 @@ describe("exits", () => {
   });
 
   test("one whose last day has passed ends unsold", async () => {
-    const { broker, exits } = await holding({ last: 600 });
+    const { broker, exits } = await holding();
 
-    await exits.place(tsmc, 1000, { ...exit, until: "2026-10-18" }, TAG);
+    await exits.place(tsmc, 1000, { ...EXIT, until: "2026-10-18" }, TAG);
 
     expect(await exits.watching()).toEqual([]);
     expect((await broker.getAccount()).positions).toHaveLength(1);
@@ -323,9 +329,12 @@ describe("exits", () => {
 
   test("one whose shares were sold meanwhile ends unsold", async () => {
     const price = { last: 600 };
-    const { broker, exits } = await holding(price);
 
-    await exits.place(tsmc, 1000, exit, TAG);
+    const { broker, exits } = await holding({
+      getLastPrice: async () => price.last,
+    });
+
+    await exits.place(tsmc, 1000, EXIT, TAG);
     await broker.placeOrder(limit(Side.Sell, 1000, 600), "SELL01");
     price.last = 540;
 
@@ -334,9 +343,9 @@ describe("exits", () => {
   });
 
   test("a cancelled leg is no longer watched, and one it does not watch cannot be cancelled", async () => {
-    const { exits } = await holding({ last: 600 });
+    const { exits } = await holding();
 
-    await exits.place(tsmc, 1000, exit, TAG);
+    await exits.place(tsmc, 1000, EXIT, TAG);
     await exits.cancel(`${TAG}:stop`);
 
     expect((await exits.watching()).map(({ ref }) => ref)).toEqual([
@@ -349,7 +358,6 @@ describe("exits", () => {
 });
 
 describe("an exit on live bars", () => {
-  const NOW = Date.UTC(2026, 9, 19, 2);
   const minute = (n: number) => NOW / 1000 + n * 60;
 
   const bar = (
@@ -425,25 +433,10 @@ describe("an exit on live bars", () => {
 
   test("follows the listing while an exit is watched, sells on the first bar after it was placed that reaches a leg, and then stops following", async () => {
     const feed = liveFeed();
-    const getLastPrice = vi.fn(async () => 600);
     const onExitSold = vi.fn();
+    const { broker, exits } = await holding({ bars: feed.bars, onExitSold });
 
-    const broker = createPaperBroker({
-      cash: { TWD: 1_000_000 },
-      ledger: memoryLedger(),
-      getLastPrice,
-      bars: feed.bars,
-      onExitSold,
-      now: () => NOW,
-    });
-
-    await broker.placeOrder(limit(Side.Buy, 1000, 600), "BUY001");
-    await broker.exits?.place(
-      tsmc,
-      1000,
-      { stop: 550, target: 700, until: "2026-11-18" },
-      TAG
-    );
+    await exits.place(tsmc, 1000, EXIT, TAG);
 
     expect(feed.feeds.has(symbolKey(tsmc))).toBe(true);
 
@@ -463,37 +456,24 @@ describe("an exit on live bars", () => {
       realized: -50_000,
     });
     expect(feed.ended).toEqual([symbolKey(tsmc)]);
-    expect(await broker.exits?.watching()).toEqual([]);
+    expect(await exits.watching()).toEqual([]);
   });
 
   test("a price reached while the app was closed sells nothing once it follows the listing again", async () => {
     const feed = liveFeed();
     const ledger = memoryLedger();
-    const clock = { now: NOW };
+    const before = await holding({ ledger, bars: feed.bars });
 
-    const open = () =>
-      createPaperBroker({
-        cash: { TWD: 1_000_000 },
-        ledger,
-        getLastPrice: async () => 600,
-        bars: feed.bars,
-        now: () => clock.now,
-      });
-
-    const before = open();
-
-    await before.placeOrder(limit(Side.Buy, 1000, 600), "BUY001");
-    await before.exits?.place(
-      tsmc,
-      1000,
-      { stop: 550, target: 700, until: "2026-11-18" },
-      TAG
-    );
+    await before.exits.place(tsmc, 1000, EXIT, TAG);
 
     // The app is closed from minute 2 to minute 10, and opens again then.
-    clock.now = NOW + 10 * 60_000;
-
-    const after = open();
+    const after = createPaperBroker({
+      cash: { TWD: 1_000_000 },
+      ledger,
+      getLastPrice: async () => 600,
+      bars: feed.bars,
+      now: () => NOW + 10 * 60_000,
+    });
 
     await after.exits?.watching();
 
@@ -507,51 +487,28 @@ describe("an exit on live bars", () => {
     expect((await after.getAccount()).positions).toEqual([]);
   });
 
-  test("reads no price for a listing it follows live, and reads it once the stream no longer covers it", async () => {
-    const feed = liveFeed();
+  test("reads no price for a listing it follows live", async () => {
     const getLastPrice = vi.fn(async () => 600);
+    const { exits } = await holding({ getLastPrice, bars: liveFeed().bars });
 
-    const broker = createPaperBroker({
-      cash: { TWD: 1_000_000 },
-      ledger: memoryLedger(),
-      getLastPrice,
-      bars: feed.bars,
-      now: () => NOW,
-    });
-
-    await broker.placeOrder(limit(Side.Buy, 1000, 600), "BUY001");
-    await broker.exits?.place(
-      tsmc,
-      1000,
-      { stop: 550, target: 700, until: "2026-11-18" },
-      TAG
-    );
-    await broker.exits?.watching();
+    await exits.place(tsmc, 1000, EXIT, TAG);
+    await exits.watching();
 
     expect(getLastPrice).not.toHaveBeenCalled();
+  });
 
+  test("reads the last price of a listing no stream covers", async () => {
     // A stream past the plan's symbols ends as soon as it starts.
     async function* uncoveredBars(): AsyncGenerator<Candle[]> {
       // No stream covers the listing, so no bar comes.
     }
 
-    const uncovered = createPaperBroker({
-      cash: { TWD: 1_000_000 },
-      ledger: memoryLedger(),
-      getLastPrice,
-      bars: uncoveredBars,
-      now: () => NOW,
-    });
+    const getLastPrice = vi.fn(async () => 600);
+    const { exits } = await holding({ getLastPrice, bars: uncoveredBars });
 
-    await uncovered.placeOrder(limit(Side.Buy, 1000, 600), "BUY001");
-    await uncovered.exits?.place(
-      tsmc,
-      1000,
-      { stop: 550, target: 700, until: "2026-11-18" },
-      TAG
-    );
+    await exits.place(tsmc, 1000, EXIT, TAG);
     await new Promise((resolve) => setTimeout(resolve, 0));
-    await uncovered.exits?.watching();
+    await exits.watching();
 
     expect(getLastPrice).toHaveBeenCalledOnce();
   });

@@ -26,7 +26,7 @@ On 2026-10-08 three stacked PRs were opened: #28 trading days (FinMind `TaiwanSt
 - The user decided on 2026-10-09 to optimize Taiwan information only; US sources (FRED, FOMC) are off the table for now.
 - Not built yet, Taiwan side: collapsing per-listing deadline rows; weighting releases by importance (Linear CHI-33); earnings-call (法說會) dates, which need a MOPS source. Market closures from the trading calendar as calendar rows were built in #108.
 
-Related: [[solyx-commit-to-main]], [[solyx-research-forecast-design]]
+Related: [[solyx-research-forecast-design]]
 
 ## stat.gov.tw and macro values (built 2026-10-12)
 
@@ -52,5 +52,3 @@ The user reported macro figures unavailable. Cause: `nstatdb.dgbas.gov.tw` hangs
 ## Calendar read apart (2026-10-29)
 
 The user saw slow or rate-limited sources hold up the whole calendar and asked for several routes requested in parallel; they approved my proposal ("ok"). PR #383 (`perf/calendar-apart`, merged): `calendar.upcoming` procedure replaced by `listing` (per symbol, `{ events, whole }` as core `ListingEvents`), `research`, `releases` and `closures` (per market); the overview uses `useQueries` and shows "仍在讀取 …" for pending parts; research changes invalidate only `calendar.research` (staleTime Infinity); the backend keeps a composed `upcoming` for the agent's `get_calendar`. Left for later by my call: FinMind's hourly limiter queues a read until the window frees (a listing can stay pending for minutes) rather than failing fast, which would also affect research and flows. Smoke-run note: a FinMind answer held back past ky's 10 s timeout fails that listing alone, and a reload within the hold shares the in-flight read.
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-calendar-sources.md`, type `project`).

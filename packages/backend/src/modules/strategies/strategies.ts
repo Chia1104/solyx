@@ -242,7 +242,6 @@ export function createStrategies(options: StrategiesOptions) {
             : null;
 
       return {
-        name,
         current: { version: drafted.version, files: strategyTexts(drafted) },
         previous,
       };
@@ -323,7 +322,6 @@ export function createStrategies(options: StrategiesOptions) {
       );
 
       return {
-        name,
         current: { version: strategy.version, files: strategyTexts(strategy) },
         previous: before
           ? await options.snapshots.read(name, before.version)

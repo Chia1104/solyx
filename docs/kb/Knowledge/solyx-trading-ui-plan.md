@@ -98,5 +98,3 @@ On 2026-10-19 the user asked how Shioaji Pro's buy/sell UI flow and its trading 
 - **Band and the board:** `market.band` gives the band of the session an order goes to. After the close it is "–" until TWSE publishes the next limits, which is late in the evening.
 
 Related: [[solyx-shioaji-reference]], [[solyx-trend-layers]], [[solyx-exit-plans-decisions]], [[solyx-live-trading-plan]]
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-trading-ui-plan.md`, type `project`).

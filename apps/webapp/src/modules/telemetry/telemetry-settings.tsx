@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Secret, endpointSchema } from "@solyx/api/settings";
 
 import { client } from "../../app/rpc.ts";
-import { LoadError } from "../../components/load-error.tsx";
+import { LoadError, loadFailure } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { Section } from "../../components/section.tsx";
 import { matching } from "../settings/matching.ts";
@@ -27,20 +27,14 @@ export function TelemetrySettings() {
     [t]
   );
 
-  const failed = settings.error ?? secrets.error;
+  const failure = loadFailure(settings, secrets);
 
   return (
     <Section
       title={t("settings.telemetry.title")}
       description={t("settings.telemetry.description")}>
-      {failed ? (
-        <LoadError
-          error={failed}
-          onRetry={() => {
-            void settings.refetch();
-            void secrets.refetch();
-          }}
-        />
+      {failure ? (
+        <LoadError {...failure} />
       ) : !settings.data || !secrets.data ? (
         <LoadingState />
       ) : (

@@ -19,5 +19,3 @@ On 2026-10-21 the user asked for a terms of use and privacy policy. Their choice
 **Why:** the privacy policy was written from what the code sends, and that differs from older copy: electron-updater sends a persistent random `x-user-staging-id` (root AGENTS.md says the feed "is sent nothing about the user"); Sentry reports carry the error message, device context and sessions (in-app copy names only versions); PTT news searches reveal held/watched listing names by default; ChatGPT sign-in sends the installation id; Fubon SDK logs hold the ID number; uninstall leaves data.
 
 **How to apply:** when code starts sending something new, the privacy policy and its `updated` date change with it (rule in apps/website/AGENTS.md). The two copy mismatches above were flagged in #276, not fixed (Linear CHI-81; root AGENTS.md and the in-app crash-report copy still read the same on 2026-11-11). Related: [[solyx-website-docs-guides]], [[solyx-observability]].
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-legal-pages.md`, type `project`).

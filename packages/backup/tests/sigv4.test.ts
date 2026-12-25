@@ -8,7 +8,6 @@ const key = {
   accessKeyId: "AKIAIOSFODNN7EXAMPLE",
   secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
   region: "us-east-1",
-  service: "s3",
 };
 
 const at = new Date("2013-05-24T00:00:00Z");

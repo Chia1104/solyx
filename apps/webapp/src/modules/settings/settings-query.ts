@@ -35,12 +35,16 @@ export function useMarketSources() {
   });
 }
 
+/** What the settings say of `model`; `undefined` where no provider switched on offers it. */
+export const modelOption = (settings: AgentSettings, model: AgentModelRef) =>
+  settings.models.find(
+    (each) => each.provider === model.provider && each.id === model.id
+  );
+
 /** Whether the model's provider is switched on with its key saved or subscription signed in, so it can run. */
 export function isModelReady(settings: AgentSettings, model: AgentModelRef) {
   return (
-    settings.models.some(
-      (each) => each.provider === model.provider && each.id === model.id
-    ) &&
+    modelOption(settings, model) !== undefined &&
     settings.providers.some(
       (each) => each.provider === model.provider && each.usable
     )

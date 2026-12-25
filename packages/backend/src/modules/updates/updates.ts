@@ -98,5 +98,3 @@ export function createUpdates({
     },
   };
 }
-
-export type Updates = ReturnType<typeof createUpdates>;

@@ -1,6 +1,6 @@
 ---
 type: fact
-title: "2026-10-27 chat redesign, open as PR #348 — each turn's work folds under one heading that animates the current step; tool calls show from when the model starts writing them (`tool:draft`)"
+title: "2026-10-27 chat redesign, merged as PR #348 — each turn's work folds under one heading that animates the current step; tool calls show from when the model starts writing them (`tool:draft`)"
 status: active
 author: agent:import
 confidence: medium
@@ -12,7 +12,7 @@ approved_at: 2026-11-10
 approved_by: auto-approve
 ---
 
-# 2026-10-27 chat redesign, open as PR #348 — each turn's work folds under one heading that animates the current step; tool calls show from when the model starts writing them (`tool:draft`)
+# 2026-10-27 chat redesign, merged as PR #348 — each turn's work folds under one heading that animates the current step; tool calls show from when the model starts writing them (`tool:draft`)
 
 On 2026-10-27 the user asked for three things in the agent chat: an outer Disclosure around each reply's steps, a heading that animates the current step, and a loading state on every step. Their example was deep analysis's report writing, which showed nothing until it was done. The cause: the model streams `revise_report`'s arguments for a long time, and the runtime forwarded only text and thinking deltas.
 
@@ -28,6 +28,4 @@ PR #348 (`feat/agent-work-steps`):
 
 Testing: the /tmp/solyx-docs2 kit's patch.mjs now accepts `scene.json` `{ "turns": [...] }`, where the reply to the request holding n tool results is `turns[n]`. A turn can carry `text`, `tool {name, input, draftMs}`, `textWait` and `firstWait`, so slow drafting can be watched. After `ab reload`, `ab eval` can read a stale page while screenshots stay right; verify from screenshots.
 
-Related: [[solyx-card-redesign]], [[solyx-isolated-smoke-run]]
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-agent-work-steps.md`, type `project`).
+Related: [[solyx-card-redesign]]

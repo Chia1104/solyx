@@ -14,7 +14,7 @@ import { ChartMark } from "../../components/chart-mark.tsx";
 import { faded } from "../market/chart-palette.ts";
 import { numberFormats } from "../market/number-formats.ts";
 
-import { useParamWords } from "./backtest-params.ts";
+import { useCellName, useParamWords } from "./backtest-params.ts";
 import { RunWarnings, useLookAheadWarning } from "./run-warnings.tsx";
 import type { RunWarning } from "./run-warnings.tsx";
 import { MetricsTable, Stretch } from "./stretch-figures.tsx";
@@ -22,30 +22,6 @@ import type { StretchFigures } from "./stretch-figures.tsx";
 
 /** How faint the weakest cell and how deep the strongest is drawn. */
 const SHADE = { least: 0.08, most: 0.85 };
-
-/** A cell's name in the window's language: the value of each number it sets. */
-function useCellName(setup: ScanSetup) {
-  const { t } = useTranslation();
-  const words = useParamWords();
-  const rows = axisValues(setup.rows);
-  const columns = axisValues(setup.columns);
-
-  return (cell: number) =>
-    t("backtests.scan.cell", {
-      row: words.label(setup.rows.param, "name" in setup.strategy),
-      rowValue: words.value(
-        setup.rows.param,
-        rows[Math.floor(cell / columns.length)],
-        "name" in setup.strategy
-      ),
-      column: words.label(setup.columns.param, "name" in setup.strategy),
-      columnValue: words.value(
-        setup.columns.param,
-        columns[cell % columns.length],
-        "name" in setup.strategy
-      ),
-    });
-}
 
 /** What a cell's tooltip says of its in-sample stretch. */
 function CellTooltip({
@@ -266,18 +242,14 @@ export function ScanReport({
     warnings.push({ id: "edge", text: t("backtests.scan.edge") });
   }
 
-  const runPicked = () =>
+  const runPicked = () => {
+    const { rows, columns, ...single } = setup;
+
     onRunCell({
-      symbol: setup.symbol,
-      interval: setup.interval,
-      years: setup.years,
-      capital: setup.capital,
-      costs: setup.costs,
-      strategy: gridCellSetups(setup.strategy, setup.rows, setup.columns)[
-        picked
-      ],
-      split: setup.split,
+      ...single,
+      strategy: gridCellSetups(setup.strategy, rows, columns)[picked],
     });
+  };
 
   return (
     <div className="flex min-w-0 flex-col gap-4">

@@ -1,4 +1,6 @@
-import { expect, test, vi } from "vite-plus/test";
+import { fileURLToPath } from "node:url";
+
+import { expect, onTestFinished, test, vi } from "vite-plus/test";
 
 import type { AgentSession } from "@solyx/agent/wire";
 import { ApprovalMode } from "@solyx/agent/wire";
@@ -6,12 +8,9 @@ import { ChangeKind } from "@solyx/core/changes";
 import type { Change, ChangeScope } from "@solyx/core/changes";
 import { Market } from "@solyx/core/market";
 import { ScheduleApproval, ScheduleKind } from "@solyx/core/schedule";
-import type {
-  ScheduleStore,
-  ScheduledTask,
-  ScheduledTaskDraft,
-} from "@solyx/core/schedule";
+import type { ScheduledTask, ScheduledTaskDraft } from "@solyx/core/schedule";
 import { weekdays } from "@solyx/core/session";
+import { openUserData } from "@solyx/db/user";
 import { MINUTE_MS, HOUR_MS } from "@solyx/utils/date";
 
 import { createSchedules } from "../src/modules/schedules/schedules.ts";
@@ -36,20 +35,17 @@ const BRIEF: ScheduledTaskDraft = {
   enabled: true,
 };
 
-function memoryStore(): ScheduleStore {
-  const tasks = new Map<string, ScheduledTask>();
-
-  return {
-    list: () => [...tasks.values()].map((task) => structuredClone(task)),
-    get: (id) => structuredClone(tasks.get(id)),
-    save: (task) => void tasks.set(task.id, structuredClone(task)),
-    remove: (id) => void tasks.delete(id),
-  };
-}
+const MIGRATIONS = fileURLToPath(
+  new URL("../../db/migrations/user", import.meta.url)
+);
 
 function setup() {
   const clock = { now: START };
-  const store = memoryStore();
+  const user = openUserData(":memory:", MIGRATIONS);
+  const store = user.schedules;
+
+  onTestFinished(() => user.close());
+
   const going = new Set<string>();
   let sessions = 0;
 

@@ -7,17 +7,17 @@ import { useTranslation } from "react-i18next";
 
 import { BacktestMode } from "@solyx/api/backtests";
 import type { StrategyEntry } from "@solyx/api/strategies";
-import { Interval } from "@solyx/core/candles";
 import { Market, symbolKey } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
+import { strategyParams } from "@solyx/core/strategy";
 
 import { inWindow } from "../../app/device.ts";
 import { orpc } from "../../app/rpc.ts";
+import { ArmedButton } from "../../components/armed-button.tsx";
 import { ErrorAlert } from "../../components/error-alert.tsx";
-import { useAgentDraft } from "../agent/agent-draft.ts";
+import { DraftButton } from "../agent/draft-button.tsx";
 import { ownRun } from "../backtests/backtest-form-values.ts";
-import { useBacktestStore } from "../backtests/backtest-store.ts";
-import { LowerView } from "../market/lower-view.ts";
+import { useOpenBacktest } from "../backtests/backtest-history.tsx";
 import { useFollowed } from "../watchlist/use-followed.ts";
 
 // The listings offered as one press each, the rest typed.
@@ -29,30 +29,18 @@ const OFFERED_LISTINGS = 6;
  */
 export function BacktestOn({ strategy }: { strategy: StrategyEntry }) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const ask = useBacktestStore((state) => state.ask);
+  const open = useOpenBacktest();
   const followed = useFollowed(null).symbols.slice(0, OFFERED_LISTINGS);
   const [typed, setTyped] = useState("");
 
-  function run(symbol: SymbolRef) {
-    const params = Object.fromEntries(
-      Object.entries(strategy.params).map(([name, { initial }]) => [
-        name,
-        initial,
-      ])
-    );
-
-    ask({
+  const run = (symbol: SymbolRef) =>
+    open({
       mode: BacktestMode.Run,
-      setup: ownRun(symbol, { name: strategy.name, params }),
+      setup: ownRun(symbol, {
+        name: strategy.name,
+        params: strategyParams(strategy, {}),
+      }),
     });
-
-    void navigate({
-      to: "/symbol/$market/$symbol",
-      params: symbol,
-      search: { interval: Interval.OneDay, view: LowerView.Backtest },
-    });
-  }
 
   if (!strategy.allowed) {
     return (
@@ -99,51 +87,27 @@ export function BacktestOn({ strategy }: { strategy: StrategyEntry }) {
   );
 }
 
-/** Hands the agent's composer a request to change `name`, in a new conversation the user sends. */
+/** Drafts a request to the agent to change `name`. */
 export function ChangeWithAgent({ name }: { name: string }) {
   const { t } = useTranslation();
-  const draft = useAgentDraft();
 
   return (
-    <Button
-      size="sm"
-      variant="secondary"
-      onPress={() => draft(t("strategies.page.change-prompt", { name }))}>
-      {t("strategies.page.change")}
-    </Button>
+    <DraftButton
+      label={t("strategies.page.change")}
+      prompt={t("strategies.page.change-prompt", { name })}
+    />
   );
 }
 
-/** Hands the agent's composer the start of a request to write a strategy. */
+/** Drafts the start of a request to the agent to write a strategy. */
 export function WriteWithAgent() {
   const { t } = useTranslation();
-  const draft = useAgentDraft();
 
   return (
-    <Button
-      size="sm"
-      variant="secondary"
-      onPress={() => draft(t("strategies.page.write-prompt"))}>
-      {t("strategies.page.write")}
-    </Button>
-  );
-}
-
-/**
- * Hands the agent's composer a request to trade on `name`'s signals through a scheduled task,
- * which proposes each order for the user to confirm.
- */
-export function UseLive({ name }: { name: string }) {
-  const { t } = useTranslation();
-  const draft = useAgentDraft();
-
-  return (
-    <Button
-      size="sm"
-      variant="secondary"
-      onPress={() => draft(t("strategies.page.live-prompt", { name }))}>
-      {t("strategies.page.live")}
-    </Button>
+    <DraftButton
+      label={t("strategies.page.write")}
+      prompt={t("strategies.page.write-prompt")}
+    />
   );
 }
 
@@ -161,35 +125,6 @@ export function RevealStrategy({ name }: { name: string | null }) {
       isPending={reveal.isPending}
       onPress={() => reveal.mutate(name)}>
       {t("strategies.page.reveal")}
-    </Button>
-  );
-}
-
-/** A button that does what it names only when pressed a second time, since it cannot be undone. */
-function ArmedButton({
-  label,
-  confirm,
-  isPending,
-  onConfirm,
-}: {
-  label: string;
-  confirm: string;
-  isPending: boolean;
-  onConfirm: () => void;
-}) {
-  const [armed, setArmed] = useState(false);
-
-  return (
-    <Button
-      size="sm"
-      variant={armed ? "danger-soft" : "tertiary"}
-      isPending={isPending}
-      onPress={() => {
-        if (armed) onConfirm();
-        else setArmed(true);
-      }}
-      onBlur={() => setArmed(false)}>
-      {armed ? confirm : label}
     </Button>
   );
 }

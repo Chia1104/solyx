@@ -1,19 +1,14 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 
-import { getTableConfig } from "drizzle-orm/sqlite-core";
-import { afterEach, beforeEach, expect, test } from "vite-plus/test";
+import { expect, test } from "vite-plus/test";
 
 import { Market } from "@solyx/core/market";
 import { MemoryKind } from "@solyx/core/memory";
 import type { MemoryDraft } from "@solyx/core/memory";
 
-import { memories, memoryVectors } from "../src/memory-schema.ts";
 import { openMemory } from "../src/memory.ts";
-import type { MemoryData } from "../src/memory.ts";
+
+import { testDatabase } from "./database.ts";
 
 const MIGRATIONS = fileURLToPath(
   new URL("../migrations/memory", import.meta.url)
@@ -35,57 +30,8 @@ function draft(id: string, patch: Partial<MemoryDraft> = {}): MemoryDraft {
   };
 }
 
-let directory: string;
-
-let opened: MemoryData[];
-
-beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), "solyx-memory-"));
-  opened = [];
-});
-
-afterEach(async () => {
-  for (const memory of opened) memory.close();
-  await rm(directory, { recursive: true, force: true });
-});
-
-function open() {
-  const memory = openMemory(join(directory, "memory.sqlite"), MIGRATIONS);
-
-  opened.push(memory);
-
-  return memory;
-}
-
-// A schema change committed without `db:generate` fails here.
-test.each([memories, memoryVectors])(
-  "migrations build the table the schema describes",
-  (table) => {
-    open().close();
-    opened = [];
-
-    const db = new DatabaseSync(join(directory, "memory.sqlite"));
-    const config = getTableConfig(table);
-
-    const columns = db
-      .prepare(`SELECT name, type, "notnull" FROM pragma_table_info(?)`)
-      .all(config.name)
-      .map((column) => [
-        column.name,
-        String(column.type).toLowerCase(),
-        column.notnull === 1,
-      ]);
-
-    db.close();
-
-    expect(columns).toEqual(
-      config.columns.map((column) => [
-        column.name,
-        column.getSQLType(),
-        column.notNull && !column.primary,
-      ])
-    );
-  }
+const { open, reopen } = testDatabase("memory", (path) =>
+  openMemory(path, MIGRATIONS)
 );
 
 test("a memory is kept across opens, newest first, and read by id in the order asked", () => {
@@ -96,10 +42,8 @@ test("a memory is kept across opens, newest first, and read by id in the order a
     AT
   );
   first.store.save(draft("b"), AT + 1);
-  first.close();
-  opened = [];
 
-  const { store } = open();
+  const { store } = reopen();
 
   expect(store.list().map((memory) => memory.id)).toEqual(["b", "a"]);
   expect(store.read(["a", "gone", "b"]).map((memory) => memory.id)).toEqual([

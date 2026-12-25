@@ -190,7 +190,7 @@ test("a return without the sign-in's state does not end it", async () => {
 
   access.cancelSignIn();
 
-  await expect(signingIn).rejects.toThrow("Sign-in cancelled");
+  await expect(signingIn).resolves.toBeUndefined();
   expect(await saved()).toBeNull();
 });
 
@@ -203,7 +203,7 @@ test("a cancelled sign-in saves nothing and deletes the client it registered", a
 
   access.cancelSignIn();
 
-  await expect(signingIn).rejects.toThrow("Sign-in cancelled");
+  await expect(signingIn).resolves.toBeUndefined();
   expect(await saved()).toBeNull();
   expect(
     sent.filter(({ method }) => method === "DELETE").map(({ url }) => url)

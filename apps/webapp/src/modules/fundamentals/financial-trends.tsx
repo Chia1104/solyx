@@ -167,8 +167,8 @@ function MarginLines({
     .x((_, index) => x(index))
     .y((value) => y(value ?? 0));
 
-  const shown = (value: number | null) =>
-    value === null ? "–" : fineShare.format(value);
+  const shown = (value: number | null, format = fineShare) =>
+    value === null ? "–" : format.format(value);
 
   const last = quarters.length - 1;
 
@@ -187,7 +187,7 @@ function MarginLines({
                 style={{ backgroundColor: color }}
               />
               {t(`fundamentals.trends.margin.${key}`)}{" "}
-              {percent.format(values.at(-1) ?? 0)}
+              {shown(values.at(-1) ?? null, percent)}
             </span>
           ))}
         </span>

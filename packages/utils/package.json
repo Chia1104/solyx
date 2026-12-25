@@ -8,9 +8,11 @@
     "./error": "./src/error.ts",
     "./format": "./src/format.ts",
     "./fresh": "./src/fresh.ts",
+    "./http": "./src/http.ts",
     "./is": "./src/is.ts",
     "./json": "./src/json.ts",
     "./rate-limit": "./src/rate-limit.ts",
+    "./rows": "./src/rows.ts",
     "./search": "./src/search.ts",
     "./server": "./src/server.ts",
     "./stream": "./src/stream.ts",
@@ -21,6 +23,7 @@
   },
   "dependencies": {
     "es-toolkit": "catalog:",
+    "ky": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

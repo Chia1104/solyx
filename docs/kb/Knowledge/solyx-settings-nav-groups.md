@@ -27,5 +27,3 @@ Round 2 (same day, same branch): the user asked for an Observability section and
 Round 3: `OptionSelect` takes an icon per option. Brand logos go on the provider selects, plain icons on sign-in method, decision mode, schedule kind, days and approval. MAGI carries the user's `nerv.svg` as a text-coloured mask, kept out of red by the red/green rule.
 
 Docs and all 64 settings shots were updated in the same PR on 2026-10-27, along with an en plural fix for Fubon's account count ([[solyx-website-docs-guides]]).
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-settings-nav-groups.md`, type `project`).
