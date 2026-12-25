@@ -43,6 +43,7 @@ import { listingQuery } from "../market/listing-query.ts";
 import {
   agentSettingsQuery,
   isModelReady,
+  modelOption,
 } from "../settings/settings-query.ts";
 
 import { ApprovalModeMenu } from "./agent-approval-mode.tsx";
@@ -97,10 +98,7 @@ function ModelUnavailable({
 }) {
   const { t } = useTranslation();
 
-  const name =
-    settings.models.find(
-      (each) => each.provider === model.provider && each.id === model.id
-    )?.name ?? model.id;
+  const name = modelOption(settings, model)?.name ?? model.id;
 
   const provider =
     settings.providers.find((each) => each.provider === model.provider)?.name ??
@@ -242,19 +240,6 @@ function menuKey(
   return false;
 }
 
-/** The settings' option for the model a run would use, once both are known. */
-function optionOf(
-  settings: AgentSettings | undefined,
-  model: AgentModelRef | undefined
-) {
-  return (
-    model &&
-    settings?.models.find(
-      (each) => each.provider === model.provider && each.id === model.id
-    )
-  );
-}
-
 /** The model's name where it sees no images, which then keep a message from going. */
 const blindName = (option: AgentModelOption | undefined) =>
   option && !option.images ? option.name : null;
@@ -336,7 +321,7 @@ function useConversationSetup(sessionId: string | null) {
   }
 
   // The next run's model, whose window the context has to fit and which may see no images.
-  const option = optionOf(settings, model);
+  const option = settings && model && modelOption(settings, model);
 
   return {
     settings,

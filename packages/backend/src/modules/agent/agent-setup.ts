@@ -7,6 +7,7 @@ import { SANDBOX_SUPPORTED } from "@solyx/agent/sandbox";
 import type { SetupArea, SetupPort, SetupSetting } from "@solyx/agent/setup";
 import { SkillSource } from "@solyx/agent/skill-source";
 import type { SkillCatalog } from "@solyx/agent/skills";
+import { whenText } from "@solyx/agent/tasks";
 import type { SettingChange } from "@solyx/agent/wire";
 import { RETENTION_DAYS } from "@solyx/api/news";
 import { ColorScheme, Palette } from "@solyx/api/palette";
@@ -34,7 +35,7 @@ import { Currency, Market, symbolLabel } from "@solyx/core/market";
 import type { MemoryStore } from "@solyx/core/memory";
 import { NewsVoice } from "@solyx/core/news";
 import { CollectionJob, ScheduleKind } from "@solyx/core/schedule";
-import type { Schedule, ScheduleStore } from "@solyx/core/schedule";
+import type { ScheduleStore } from "@solyx/core/schedule";
 import type { ThemeStore } from "@solyx/core/theme";
 import { DecisionsProvider } from "@solyx/decisions/provider";
 import { EmbeddingsProvider } from "@solyx/embeddings/provider";
@@ -50,7 +51,7 @@ import type { Embeddings } from "../embeddings/embeddings.ts";
 import type { MarketDataModule } from "../market/market-data.ts";
 import type { AppearanceSettings } from "../settings/appearance.ts";
 import { entryDescription } from "../settings/config-file.ts";
-import type { ConfigFile } from "../settings/config-file.ts";
+import type { ConfigFile, ConfigPath } from "../settings/config-file.ts";
 import type { SecretStore } from "../settings/secret-store.ts";
 import type { StorageApi } from "../storage/storage-api.ts";
 import type { WebSearchModule } from "../web-search/web-search.ts";
@@ -498,7 +499,7 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
         missing: isWebSearchReady(webSearch)
           ? []
           : [
-              `${webSearch.provider} has no key saved, so you have no web_search or read_page, and news searches only its sources that need no key.`,
+              `${webSearch.provider} has no key saved, so the agent has no web_search or read_page, and news searches only its sources that need no key.`,
             ],
         settings: [
           entry(["webSearch", "provider"], webSearch.provider),
@@ -629,18 +630,6 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
     };
   }
 
-  /** When a scheduled task runs, in words. */
-  function when(schedule: Schedule, timeZone: string): string {
-    switch (schedule.kind) {
-      case ScheduleKind.Interval:
-        return `every ${schedule.everyMinutes} minutes`;
-      case ScheduleKind.FixedTime:
-        return `at ${schedule.time} ${timeZone}${schedule.tradingDaysOf === null ? "" : ` on days ${schedule.tradingDaysOf} trades`}`;
-      case ScheduleKind.OnChange:
-        return `when something the app watches changed, at most every ${schedule.atMostEveryMinutes} minutes`;
-    }
-  }
-
   function schedules(): SetupArea {
     const tasks = options.schedules.list();
     const plans = config.read().collection;
@@ -653,7 +642,7 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
         ...Object.values(CollectionJob).map((job) =>
           entry(
             ["collection", job],
-            `${when(plans[job].schedule, plans[job].timeZone)}, ${onOff(plans[job].enabled)}`
+            `${whenText(plans[job].schedule, plans[job].timeZone)}, ${onOff(plans[job].enabled)}`
           )
         ),
         ...(tasks.length === 0
@@ -661,7 +650,7 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
           : tasks.map(({ name, schedule, timeZone, approval, enabled }) => ({
               name: `task "${name}"`,
               value: [
-                when(schedule, timeZone),
+                whenText(schedule, timeZone),
                 onOff(enabled),
                 `calls that must ask: ${approval}`,
               ].join(", "),
@@ -693,7 +682,7 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
     ]);
 
     const missing = [
-      ...(error ? [`mcp.json does not parse: ${error}`] : []),
+      ...(error ? [`mcp.json could not be read: ${error}`] : []),
       ...servers.flatMap((server) => {
         const unsaved = server.secrets.filter(
           (name) => !saved.includes(mcpSecretKey(name))
@@ -802,9 +791,8 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
   }
 
   /**
-   * The settings the agent may change, through the writers the settings page uses. A key, a
-   * sign-in, a provider switched on, an endpoint, the shell and its sandbox, MCP tools, shared
-   * skills, memory and the tray stay the user's alone, since each would widen what the agent reaches.
+   * The settings the agent may change, through the writers the settings page uses; one that would
+   * widen what the agent reaches, or touch orders, is left out.
    */
   async function changeables(): Promise<Map<string, Changeable>> {
     const models = await options.models.settings();
@@ -850,6 +838,15 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
       },
     });
 
+    /** A setting named by its path in the config file, which takes one of `values`. */
+    const saved = (
+      path: ConfigPath,
+      values: readonly string[]
+    ): [string, Changeable] => [
+      path.join("."),
+      choice(values, (value) => config.set(path, value)),
+    ];
+
     return new Map([
       [
         "appearance.theme",
@@ -891,30 +888,15 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
           },
         },
       ],
-      [
-        "marketData.TW",
-        choice(taiwanMarketDataSourceSchema.options, (source) =>
-          config.set(["marketData", Market.TW], source)
-        ),
-      ],
-      [
-        "providers.fugle.plan",
-        choice(Object.values(FuglePlan), (plan) =>
-          config.set(["providers", "fugle", "plan"], plan)
-        ),
-      ],
-      [
-        "providers.finmind.plan",
-        choice(Object.values(FinMindPlan), (plan) =>
-          config.set(["providers", "finmind", "plan"], plan)
-        ),
-      ],
+      saved(["marketData", Market.TW], taiwanMarketDataSourceSchema.options),
+      saved(["providers", "fugle", "plan"], Object.values(FuglePlan)),
+      saved(["providers", "finmind", "plan"], Object.values(FinMindPlan)),
       [
         "agent.provider",
         choice(
           usable,
           (provider) => options.models.setDefaultProvider(provider),
-          `${oneOf(usable)}, the providers with a key saved or a subscription signed in; it starts on the provider's default model`
+          `${oneOf(usable)}, the providers that can run now; it starts on the provider's default model`
         ),
       ],
       [
@@ -927,43 +909,18 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
             : oneOf(modelIds)
         ),
       ],
-      [
-        "agent.thinking",
-        choice(Object.values(AgentThinking), (thinking) =>
-          config.set(["agent", "thinking"], thinking)
-        ),
-      ],
-      [
-        "agent.decisionMode",
-        choice(Object.values(DecisionMode), (mode) =>
-          config.set(["agent", "decisionMode"], mode)
-        ),
-      ],
+      saved(["agent", "thinking"], Object.values(AgentThinking)),
+      saved(["agent", "decisionMode"], Object.values(DecisionMode)),
       ...Object.values(CollectionJob).map(
         (job) => [`collection.${job}`, collection(job)] as const
       ),
-      [
-        "webSearch.provider",
-        choice(Object.values(WebSearchProvider), (provider) =>
-          config.set(["webSearch", "provider"], provider)
-        ),
-      ],
-      [
-        "decisions.provider",
-        choice(Object.values(DecisionsProvider), (provider) =>
-          config.set(["decisions", "provider"], provider)
-        ),
-      ],
+      saved(["webSearch", "provider"], Object.values(WebSearchProvider)),
+      saved(["decisions", "provider"], Object.values(DecisionsProvider)),
       [
         "embeddings.enabled",
         flag((enabled) => config.set(["embeddings", "enabled"], enabled)),
       ],
-      [
-        "embeddings.provider",
-        choice(Object.values(EmbeddingsProvider), (provider) =>
-          config.set(["embeddings", "provider"], provider)
-        ),
-      ],
+      saved(["embeddings", "provider"], Object.values(EmbeddingsProvider)),
       [
         "updates.check",
         flag((check) => config.set(["updates", "check"], check)),

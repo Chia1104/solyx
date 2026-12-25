@@ -108,11 +108,6 @@ export function MarketFlows({ market }: { market: Market }) {
           trades={data.trades}
           format={signedAmount}
         />
-        {data.trades.some(
-          ({ investor }) => investor === Investor.DealerHedging
-        ) ? (
-          <p className="text-xs text-muted">{t("flows.hedging-note")}</p>
-        ) : null}
       </div>
       <TrendTable
         title={t("flows.balances")}

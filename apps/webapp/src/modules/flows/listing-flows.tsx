@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
-import { Investor, balanceTrend } from "@solyx/core/flows";
+import { balanceTrend } from "@solyx/core/flows";
 import type { ListingFlows } from "@solyx/core/flows";
 import type { SymbolRef } from "@solyx/core/market";
 import { twLots } from "@solyx/core/rules/tw";
@@ -100,17 +100,12 @@ function ListingFlowsView({ flows }: { flows: ListingFlows }) {
   return (
     // Side by side where the main view is wide; narrower, the balances follow the net buying.
     <div className="grid gap-6 px-4 py-4 @min-[56rem]/main:grid-cols-2">
-      <div className="flex flex-col gap-1.5">
+      <div>
         <NetBuyingTable
           title={t("flows.net-lots")}
           trades={flows.trades}
           format={signedLots}
         />
-        {flows.trades.some(
-          ({ investor }) => investor === Investor.DealerHedging
-        ) ? (
-          <p className="text-xs text-muted">{t("flows.hedging-note")}</p>
-        ) : null}
       </div>
       <TrendTable
         title={t("flows.balances")}

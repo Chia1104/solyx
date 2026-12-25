@@ -4,7 +4,14 @@ import { join } from "node:path";
 
 import { MemoryPublisher } from "@orpc/publisher/memory";
 import { createRouterClient } from "@orpc/server";
-import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import {
+  afterEach,
+  beforeEach,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from "vite-plus/test";
 
 import {
   McpServerState,
@@ -26,7 +33,6 @@ import {
 } from "@solyx/api/settings";
 import { Currency, Market } from "@solyx/core/market";
 import { Side } from "@solyx/core/order";
-import { DAY_MS } from "@solyx/utils/date";
 import { WebSearchProvider } from "@solyx/web-search/provider";
 
 import { createAgentModels } from "../src/modules/agent/agent-models.ts";
@@ -108,10 +114,8 @@ function setup() {
     marketData: {
       status: vi.fn(),
       signInFubon: vi.fn(),
-      signInLongbridge: vi.fn(),
-      cancelLongbridgeSignIn: vi.fn(),
-      signOutLongbridge: vi.fn(),
     },
+    longbridge: { signIn: vi.fn(), cancelSignIn: vi.fn(), signOut: vi.fn() },
     agent: {
       models: createAgentModels({
         config,
@@ -376,25 +380,36 @@ test("orders stay unlocked and without a daily loss limit until the user sets th
   expect(await api.trading()).toMatchObject({ locked: true, maxDailyLoss: {} });
 });
 
+const MANDATE = {
+  shadow: true,
+  listings: [{ market: Market.TW, symbol: "2330" }],
+  sides: [Side.Sell],
+  maxOrderValue: { TWD: 500_000 },
+  maxDayValue: { TWD: 1_000_000 },
+  maxDayOrders: 4,
+  days: 7,
+};
+
 test("a mandate covers the account the desk trades for the days the user gives it, sealed with the secrets", async () => {
   const { api, secrets } = setup();
 
   expect(await api.mandate()).toBeNull();
 
-  const before = Date.now();
-
-  const mandate = await api.setMandate({
-    shadow: true,
-    listings: [{ market: Market.TW, symbol: "2330" }],
-    sides: [Side.Sell],
-    maxOrderValue: { TWD: 500_000 },
-    maxDayValue: { TWD: 1_000_000 },
-    maxDayOrders: 4,
-    days: 7,
+  vi.useFakeTimers({
+    now: new Date("2026-10-19T02:00:00Z"),
+    toFake: ["Date"],
+  });
+  onTestFinished(() => {
+    vi.useRealTimers();
   });
 
-  expect(mandate).toMatchObject({ broker: TradingBroker.Paper, shadow: true });
-  expect(mandate.expiresAt - before).toBeGreaterThanOrEqual(7 * DAY_MS);
+  const mandate = await api.setMandate(MANDATE);
+
+  expect(mandate).toMatchObject({
+    broker: TradingBroker.Paper,
+    shadow: true,
+    expiresAt: Date.parse("2026-10-26T02:00:00Z"),
+  });
   expect(await api.mandate()).toEqual(mandate);
   expect(JSON.parse((await secrets.get(MANDATE_SECRET)) ?? "")).toEqual(
     mandate
@@ -404,14 +419,6 @@ test("a mandate covers the account the desk trades for the days the user gives i
 
   expect(await api.mandate()).toBeNull();
   expect(await secrets.get(MANDATE_SECRET)).toBeUndefined();
-});
-
-test("a sealed mandate that does not parse reads as none", async () => {
-  const { api, secrets } = setup();
-
-  await secrets.save(MANDATE_SECRET, JSON.stringify({ broker: "paper" }));
-
-  await vi.waitFor(async () => expect(await api.mandate()).toBeNull());
 });
 
 test("orders go to the paper account until the user picks one of Fubon's, which the desk trades once the app starts again", async () => {

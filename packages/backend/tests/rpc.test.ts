@@ -80,7 +80,14 @@ function paperDesk() {
       allowedSessions: Object.values(Session),
     },
     tradingDays: async () => weekdays,
+    priceLimits: async () => null,
+    lastPrice: async () => null,
+    locked: () => false,
+    mandate: () => null,
+    lockOrders: noop,
+    maxDailyLoss: () => ({}),
     restored: false,
+    basis: () => ({ report: null, forecast: null }),
     onChange: noop,
   });
 }
@@ -289,15 +296,7 @@ test("a paired device starts only conversations that ask, and its messages' runs
       ...setup,
       schedule: null,
     }),
-    send: async (
-      id,
-      _text,
-      attachments,
-      _screen,
-      _locale,
-      _timeZone,
-      asksEveryCall
-    ) => {
+    send: async (id, _text, { attachments = [], asksEveryCall }) => {
       sent.push({
         id,
         asksEveryCall,

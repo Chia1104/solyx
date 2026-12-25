@@ -62,10 +62,7 @@ function TodaysMoves({ market }: { market: Market | null }) {
       id: "positions",
       label: t("account.positions"),
       tiles: positions.map((position) => ({
-        symbol: {
-          market: position.instrument.market,
-          symbol: position.instrument.symbol,
-        },
+        symbol: position.instrument,
         shares: position.quantity,
       })),
     },
@@ -97,10 +94,7 @@ function TodaysMoves({ market }: { market: Market | null }) {
   );
 }
 
-/**
- * A section about what the user holds and watches in `market`, held first and each once, which
- * asks for some while there are none. An account that fails to read leaves the watchlist.
- */
+/** A section about what the user holds and watches in `market`, which asks for some while there are none. */
 function FollowedSection({
   market,
   title,

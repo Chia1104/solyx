@@ -1,9 +1,4 @@
-import {
-  createHash,
-  randomBytes,
-  randomUUID,
-  timingSafeEqual,
-} from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 
 import { Mutex } from "es-toolkit";
 import * as z from "zod";
@@ -11,6 +6,7 @@ import * as z from "zod";
 import type { PairedDevice } from "@solyx/api/devices";
 import { PAIRED_DEVICES_SECRET } from "@solyx/api/settings";
 import { parseJson } from "@solyx/utils/json";
+import { randomToken } from "@solyx/utils/server";
 
 import type { SecretStore } from "../settings/secret-store.ts";
 
@@ -56,7 +52,7 @@ const shown = ({
 /**
  * The devices paired with this computer, sealed with the secrets and held decrypted here, so a
  * connection is checked without waiting. None is held until it has been read, so a device that
- * connects as the app starts is turned away. Follows the store, whoever changed it.
+ * connects as the app starts is turned away.
  */
 export function createDeviceRegistry(secrets: SecretStore) {
   // One read or change at a time, each from what the one before kept, so none writes back a
@@ -94,10 +90,6 @@ export function createDeviceRegistry(secrets: SecretStore) {
     }
   }
 
-  secrets.onChange((secret) => {
-    if (secret === PAIRED_DEVICES_SECRET) void load();
-  });
-
   void load();
 
   return {
@@ -105,7 +97,7 @@ export function createDeviceRegistry(secrets: SecretStore) {
 
     /** Pairs a device named `name` and answers with the token it connects with, told only once. */
     async pair(name: string) {
-      const token = randomBytes(32).toString("base64url");
+      const token = randomToken();
 
       const device: StoredDevice = {
         id: randomUUID(),

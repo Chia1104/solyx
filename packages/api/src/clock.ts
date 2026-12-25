@@ -11,11 +11,7 @@ export interface Clock {
   date(at: number): string;
 }
 
-export function clock(
-  locale: string,
-  timeZone: TimeZone,
-  now: () => Date = () => new Date()
-): Clock {
+export function clock(locale: string, timeZone: TimeZone): Clock {
   const format = (options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(locale, { timeZone, ...options });
 
@@ -29,7 +25,7 @@ export function clock(
   return {
     timeZone,
     time: (at) =>
-      day.format(at) === day.format(now())
+      day.format(at) === day.format(Date.now())
         ? time.format(at)
         : dateTime.format(at),
     fullTime: (at) => fullTime.format(at),

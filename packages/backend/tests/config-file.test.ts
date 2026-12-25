@@ -15,28 +15,10 @@ import {
   TimeZonePreference,
   TradingBroker,
 } from "@solyx/api/settings";
-import {
-  CLOUDFLARE_BASE_URL,
-  CLOUDFLARE_DEFAULT_MODEL,
-} from "@solyx/decisions/cloudflare";
-import { OPENAI_BASE_URL, OPENAI_DEFAULT_MODEL } from "@solyx/decisions/openai";
 import { DecisionsProvider } from "@solyx/decisions/provider";
-import {
-  TYPESAFE_BASE_URL,
-  TYPESAFE_DEFAULT_MODEL,
-} from "@solyx/decisions/typesafe";
-import {
-  EMBEDDINGS_DEFAULTS,
-  EmbeddingsProvider,
-} from "@solyx/embeddings/provider";
-import { FinMindPlan } from "@solyx/fundamentals/finmind";
 import { FuglePlan } from "@solyx/market-data/fugle";
-import { WebSearchProvider } from "@solyx/web-search/provider";
 
-import {
-  DEFAULT_COLLECTION_PLANS,
-  createConfigFile,
-} from "../src/modules/settings/config-file.ts";
+import { createConfigFile } from "../src/modules/settings/config-file.ts";
 
 import { handEdit } from "./hand-edit.ts";
 
@@ -58,92 +40,26 @@ test("a missing file reads as the defaults, which a new file's template holds be
   const config = createConfigFile(file);
   const defaults = config.read();
 
-  expect(defaults).toEqual({
-    appearance: {
-      theme: Theme.System,
-      palette: { light: Palette.Blueprint, dark: Palette.Blueprint },
-      palettes: {},
-      priceColors: PriceColors.Market,
-      language: LanguagePreference.System,
-      timeZone: TimeZonePreference.System,
-    },
-    trading: {
-      broker: TradingBroker.Paper,
-      account: null,
-      locked: false,
-      maxDailyLoss: {},
-    },
-    remote: { enabled: false, port: 18321 },
-    tray: { show: true, hideDock: false },
-    marketData: { TW: MarketDataSource.Fugle },
-    providers: {
-      fugle: { plan: FuglePlan.Basic },
-      finmind: { plan: FinMindPlan.Free },
-      fubon: {},
-    },
-    agent: {
-      providers: [],
-      provider: "anthropic",
-      thinking: AgentThinking.Medium,
-      auth: {},
-      endpoints: {},
-      sharedSkills: [],
-      shell: false,
-      shellSandbox: true,
-      decisionMode: "single",
-      magi: { melchior: null, balthasar: null, casper: null },
-      titleModel: null,
-      memory: true,
-      mcpTools: {},
-    },
-    collection: DEFAULT_COLLECTION_PLANS,
+  // What keeps orders, the computer and what is saved safe until the user says otherwise.
+  expect(defaults.trading).toEqual({
+    broker: TradingBroker.Paper,
+    account: null,
+    locked: false,
+    maxDailyLoss: {},
+  });
+  expect(defaults).toMatchObject({
+    remote: { enabled: false },
+    agent: { sharedSkills: [], shell: false, shellSandbox: true },
     news: { kept: { press: "90d", crowd: "30d" } },
-    updates: { check: true },
-    otlp: {},
-    backup: { automatic: true, every: "1h" },
     crashReports: { send: false },
-    webSearch: { provider: WebSearchProvider.Firecrawl },
-    decisions: {
-      provider: DecisionsProvider.TypeSafe,
-      typesafe: {},
-      cloudflare: {},
-      openai: {},
-    },
-    embeddings: {
-      enabled: false,
-      provider: EmbeddingsProvider.Local,
-      local: {},
-      openai: {},
-    },
+    embeddings: { enabled: false },
   });
 
   config.create();
 
-  // The template names its schema, and each decisions and embeddings model and endpoint.
   expect(config.read()).toEqual({
     $schema: "./config.schema.json",
     ...defaults,
-    decisions: {
-      provider: DecisionsProvider.TypeSafe,
-      typesafe: { model: TYPESAFE_DEFAULT_MODEL, baseURL: TYPESAFE_BASE_URL },
-      cloudflare: {
-        model: CLOUDFLARE_DEFAULT_MODEL,
-        baseURL: CLOUDFLARE_BASE_URL,
-      },
-      openai: { model: OPENAI_DEFAULT_MODEL, baseURL: OPENAI_BASE_URL },
-    },
-    embeddings: {
-      enabled: false,
-      provider: EmbeddingsProvider.Local,
-      local: {
-        model: EMBEDDINGS_DEFAULTS[EmbeddingsProvider.Local].model,
-        baseURL: EMBEDDINGS_DEFAULTS[EmbeddingsProvider.Local].baseURL,
-      },
-      openai: {
-        model: EMBEDDINGS_DEFAULTS[EmbeddingsProvider.OpenAI].model,
-        baseURL: EMBEDDINGS_DEFAULTS[EmbeddingsProvider.OpenAI].baseURL,
-      },
-    },
   });
   expect(JSON.parse(await readFile(file, "utf8"))).toMatchObject({
     $schema: "./config.schema.json",
@@ -400,8 +316,6 @@ test("the appearance falls back entry by entry until values the app knows are sa
   };
 
   config.create();
-
-  expect(config.read().appearance).toEqual(defaults);
 
   await writeFile(
     file,

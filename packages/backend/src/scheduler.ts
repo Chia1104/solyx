@@ -7,9 +7,6 @@ import type { Telemetry } from "./modules/telemetry/telemetry.ts";
 // A minute places each pass closely enough for work due every half hour or less often.
 const TICK_MS = MINUTE_MS;
 
-// Lets the app finish starting before the first pass.
-const FIRST_TICK_MS = MINUTE_MS;
-
 /** Work the main process does on its own while the app runs. */
 export interface ScheduledWork {
   /** How long after a pass starts the next is due. */
@@ -46,7 +43,7 @@ export function createScheduler({
   now = Date.now,
 }: SchedulerOptions) {
   const registrations = new Map<string, Registration>();
-  let timers: NodeJS.Timeout[] = [];
+  let timer: NodeJS.Timeout | undefined;
 
   function tick() {
     const at = now();
@@ -85,13 +82,11 @@ export function createScheduler({
     tick,
 
     start() {
-      timers = [setTimeout(tick, FIRST_TICK_MS), setInterval(tick, TICK_MS)];
+      timer = setInterval(tick, TICK_MS);
     },
 
     stop() {
-      for (const timer of timers) clearTimeout(timer);
-
-      timers = [];
+      clearInterval(timer);
     },
   };
 }

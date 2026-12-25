@@ -609,13 +609,10 @@ export class ResearchDesk {
     const { store, now = Date.now } = this.#options;
     const { symbol } = report;
 
-    const embedded = uniqBy(
-      news(embedder.space).flatMap((record) =>
-        record.embedding?.space === embedder.space
-          ? [{ record, values: record.embedding.values }]
-          : []
-      ),
-      ({ record }) => `${record.source}:${record.item.id}`
+    const embedded = news(embedder.space).flatMap((record) =>
+      record.embedding?.space === embedder.space
+        ? [{ record, values: record.embedding.values }]
+        : []
     );
 
     if (embedded.length === 0) return { items: 0, unread: 0 };
@@ -681,21 +678,9 @@ export class ResearchDesk {
   }
 
   async trackRecord(): Promise<ForecastRecord> {
-    const listings = Object.values(
-      groupBy(this.#options.store.forecasts(), ({ instrument }) =>
-        symbolKey(instrument)
-      )
+    return forecastRecord(
+      await this.#settleAll(this.#options.store.forecasts())
     );
-
-    const settled = (
-      await Promise.all(
-        listings.map((forecasts) =>
-          this.#settle(forecasts[0].instrument, forecasts)
-        )
-      )
-    ).flat();
-
-    return forecastRecord(settled);
   }
 
   /**
@@ -725,13 +710,7 @@ export class ResearchDesk {
     ).slice(0, limit);
 
     const settled = keyBy(
-      (
-        await Promise.all(
-          Object.values(
-            groupBy(found, ({ instrument }) => symbolKey(instrument))
-          ).map((forecasts) => this.#settle(forecasts[0].instrument, forecasts))
-        )
-      ).flat(),
+      await this.#settleAll(found),
       (forecast) => forecast.id
     );
 
@@ -740,7 +719,7 @@ export class ResearchDesk {
         report,
         newest: store.report(report.symbol)?.revision ?? report.revision,
       })),
-      forecasts: found.map((forecast) => settled[forecast.id] ?? forecast),
+      forecasts: found.map((forecast) => settled[forecast.id]),
     };
   }
 
@@ -876,6 +855,19 @@ export class ResearchDesk {
       // Bars or the index can be out of reach; the report still reads without how its stance has done.
       return [];
     }
+  }
+
+  /** Settles forecasts of several listings, each listing's together, and answers them grouped by listing. */
+  async #settleAll(forecasts: Forecast[]): Promise<Forecast[]> {
+    const listings = Object.values(
+      groupBy(forecasts, ({ instrument }) => symbolKey(instrument))
+    );
+
+    const settled = await Promise.all(
+      listings.map((theirs) => this.#settle(theirs[0].instrument, theirs))
+    );
+
+    return settled.flat();
   }
 
   /** Judges a listing's forecasts whose horizon has passed and keeps each outcome. */

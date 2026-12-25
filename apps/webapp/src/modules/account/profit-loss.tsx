@@ -1,4 +1,4 @@
-import { Button, ButtonGroup, cn } from "@heroui/react";
+import { cn } from "@heroui/react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -16,8 +16,6 @@ import { numberFormats } from "../market/number-formats.ts";
 import { useDirectionColors } from "../market/price-colors.ts";
 import { directionOf } from "../market/quote-figures.tsx";
 import { quoteQuery } from "../market/quote-query.ts";
-import { useOpenSale } from "../proposals/show-ticket.ts";
-import { TicketTab } from "../proposals/ticket-store.ts";
 
 import { ListingLink } from "./listing-link.tsx";
 import {
@@ -25,7 +23,7 @@ import {
   PositionLast,
   PositionReturn,
 } from "./position-figures.tsx";
-import { WatchedExits, sellableOf } from "./positions-table.tsx";
+import { PositionActions, WatchedExits } from "./positions-table.tsx";
 import { RealizedTrend } from "./realized-trend.tsx";
 import { TwdTotal } from "./twd-total.tsx";
 
@@ -118,14 +116,7 @@ function CurrencyTotals({
 function HoldingRow({ position }: { position: Position }) {
   const { t, i18n } = useTranslation();
   const format = numberFormats(i18n.language);
-  const openSale = useOpenSale();
-
-  const symbol = {
-    market: position.instrument.market,
-    symbol: position.instrument.symbol,
-  };
-
-  const shares = sellableOf(position);
+  const { instrument: symbol } = position;
 
   return (
     <li className="flex flex-col gap-1 px-4 py-2.5 text-sm">
@@ -153,14 +144,7 @@ function HoldingRow({ position }: { position: Position }) {
         <span className="min-w-0 flex-1 truncate text-xs text-muted tabular-nums">
           {t("account.exits")} <WatchedExits symbol={symbol} />
         </span>
-        <ButtonGroup size="sm" variant="tertiary" className="shrink-0">
-          <Button onPress={() => openSale(symbol, shares, TicketTab.Order)}>
-            {t("account.sell")}
-          </Button>
-          <Button onPress={() => openSale(symbol, shares, TicketTab.Exit)}>
-            {t("account.set-exit")}
-          </Button>
-        </ButtonGroup>
+        <PositionActions position={position} className="shrink-0" />
       </div>
     </li>
   );

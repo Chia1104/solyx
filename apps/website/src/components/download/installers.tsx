@@ -10,14 +10,12 @@ import { useVisitorPlatform } from "../../lib/platform.ts";
 import { Platform } from "../../lib/releases.ts";
 import type { Release } from "../../lib/releases.ts";
 import { Badge } from "../ui/badge.tsx";
-import { buttonVariants } from "../ui/button.tsx";
+import { buttonVariants, pill } from "../ui/button.tsx";
 
 const LOGOS = {
   [Platform.MacOS]: apple,
   [Platform.Windows]: microsoft,
 };
-
-const PILL = "h-12 rounded-full px-6 text-base";
 
 const megabytes = (bytes: number) => Math.round(bytes / 1e6);
 
@@ -52,13 +50,7 @@ export function QuickDownload({ release }: { release: Release }) {
     <div className="mt-8 flex min-h-[4.75rem] flex-col items-center gap-3">
       {installer ? (
         <>
-          <a
-            href={installer.url}
-            className={cn(
-              buttonVariants({ variant: "foreground", size: "lg" }),
-              PILL,
-              "gap-2.5"
-            )}>
+          <a href={installer.url} className={cn(pill("foreground"), "gap-2.5")}>
             <SystemLogo platform={installer.platform} />
             {t("download.for", {
               system: t(`download.system.${installer.platform}.name`),

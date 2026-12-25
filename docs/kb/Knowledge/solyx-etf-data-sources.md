@@ -1,6 +1,6 @@
 ---
 type: fact
-title: "Exchange open data in Solyx: #102–#104 merged, #106→#107→#108 stacked plus #109, #110 open 2026-10-12; TWSE's websites forbid automated downloads, so NAV comes from issuer pages via the agent"
+title: "Exchange open data in Solyx: #102–#104 and #106–#110 merged 2026-10-12; TWSE's websites forbid automated downloads, so NAV comes from SITCA's open data (#189)"
 status: active
 author: agent:import
 confidence: medium
@@ -12,7 +12,7 @@ approved_at: 2026-11-10
 approved_by: auto-approve
 ---
 
-# Exchange open data in Solyx: #102–#104 merged, #106→#107→#108 stacked plus #109, #110 open 2026-10-12; TWSE's websites forbid automated downloads, so NAV comes from issuer pages via the agent
+# Exchange open data in Solyx: #102–#104 and #106–#110 merged 2026-10-12; TWSE's websites forbid automated downloads, so NAV comes from SITCA's open data (#189)
 
 On 2026-10-12 the user asked whether `https://openapi.twse.com.tw/` could supply the ETF data the app lacks, then had it built in two rounds.
 
@@ -41,6 +41,4 @@ Round two, all merged into `develop` by 2026-10-12 ("當初評估還沒做的先
 - Not read yet: `t187ap13` (transfers declared and not made), `t187ap02_L` (holders above 10%), `t187ap38_L` (proposed dividends, TWSE only). Read since: attention stocks (`/announcement/notice`, #222) and `t187ap09_L` (directors' pledges, #225), both in `packages/fundamentals/src/tw-exchanges.ts`.
 - Seen 2026-10-12: `www.stat.gov.tw` fails from Node and curl, so the macro calendar read nothing; cause and fix are in [[solyx-calendar-sources]].
 
-Related: [[solyx-agent-autonomy]], [[solyx-calendar-sources]], [[solyx-investor-flows]], [[solyx-test-run-quirks]], [[solyx-isolated-smoke-run]]
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-etf-data-sources.md`, type `project`).
+Related: [[solyx-agent-autonomy]], [[solyx-calendar-sources]], [[solyx-investor-flows]], [[solyx-test-run-quirks]]

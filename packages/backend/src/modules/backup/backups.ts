@@ -11,11 +11,7 @@ import {
   backupPrefixSchema,
   backupRegionSchema,
 } from "@solyx/api/backup";
-import type {
-  BackupSettings,
-  BackupStatus,
-  StoredBackup,
-} from "@solyx/api/backup";
+import type { StoredBackup } from "@solyx/api/backup";
 import { Secret, SecretState, endpointSchema } from "@solyx/api/settings";
 import { DEFAULT_REGION, awsEndpoint } from "@solyx/backup/s3";
 import { MINUTE_MS, HOUR_MS, DAY_MS } from "@solyx/utils/date";
@@ -104,19 +100,6 @@ export interface BackupsOptions {
   now?: () => number;
 }
 
-/** What the backup tab asks of the module, as `backupContract` documents it, and its scheduled pass. */
-export interface Backups {
-  settings(): Promise<BackupSettings>;
-  set(setting: BackupSetting, value: string | null): Promise<void>;
-  setAutomatic(automatic: boolean): Promise<void>;
-  setEvery(every: BackupInterval): Promise<void>;
-  status(): Promise<BackupStatus>;
-  backUp(): Promise<StoredBackup>;
-  list(): Promise<StoredBackup[]>;
-  restore(key: string): Promise<void>;
-  work: ScheduledWork;
-}
-
 /**
  * Backups of what the app keeps, in the bucket the user set up: each one object, sealed under the
  * user's passphrase before it leaves this computer. This side only decides: it reads the settings
@@ -139,7 +122,7 @@ export function createBackups({
   diagnostics,
   onChange,
   now = Date.now,
-}: BackupsOptions): Backups {
+}: BackupsOptions) {
   const state = createBackupState(join(folders.dataDir, "backup.json"));
 
   let activity: BackupActivity | null = null;
@@ -335,15 +318,15 @@ export function createBackups({
       };
     },
 
-    async setAutomatic(automatic) {
+    async setAutomatic(automatic: boolean) {
       config.set(["backup", "automatic"], automatic);
     },
 
-    async setEvery(every) {
+    async setEvery(every: BackupInterval) {
       config.set(["backup", "every"], every);
     },
 
-    async set(setting, value) {
+    async set(setting: BackupSetting, value: string | null) {
       config.set(
         ["backup", setting],
         value === null ? undefined : SETTING_SCHEMAS[setting].parse(value)
@@ -371,7 +354,7 @@ export function createBackups({
     list: async () =>
       engine.list({ to: await destination(), installation: installation() }),
 
-    async restore(key) {
+    async restore(key: string) {
       begin(BackupActivity.Restoring);
 
       try {

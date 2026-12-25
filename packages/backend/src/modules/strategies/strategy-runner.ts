@@ -234,12 +234,8 @@ export function createStrategyRunner(options: StrategyRunnerOptions) {
     command: string,
     own: Record<string, string>,
     timeout: number,
-    signal: AbortSignal | undefined
+    signal?: AbortSignal
   ) {
-    const tmp = join(folder, ".tmp");
-
-    await mkdir(tmp, { recursive: true });
-
     const path = await options.path();
     const sandbox = options.sandboxed() ? options.sandbox : undefined;
 
@@ -247,14 +243,14 @@ export function createStrategyRunner(options: StrategyRunnerOptions) {
       ...inheritedEnv(),
       ...(path && { PATH: path }),
       // Tools read and keep their settings in HOME, which the sandbox hides.
-      ...(sandbox && { HOME: folder, TMPDIR: tmp }),
+      ...(sandbox && { HOME: folder }),
       ...own,
     };
 
     const wrapped = sandbox
       ? await sandbox.wrap(
           command,
-          { workspace: folder, tmp, readable: [], path },
+          { workspace: folder, readable: [], path },
           signal
         )
       : command;
@@ -264,11 +260,7 @@ export function createStrategyRunner(options: StrategyRunnerOptions) {
 
   return {
     /** Each of `input`'s jobs' lines as `strategy`'s code works them out, in the jobs' order. */
-    run: (
-      strategy: Strategy,
-      input: StrategyInput,
-      signal?: AbortSignal
-    ): Promise<StrategyLines[]> =>
+    run: (strategy: Strategy, input: StrategyInput): Promise<StrategyLines[]> =>
       inFolder(strategy.manifest.name, async (folder) => {
         const code = join(folder, "code");
         const inputFile = join(folder, "input.json");
@@ -292,8 +284,7 @@ export function createStrategyRunner(options: StrategyRunnerOptions) {
             SOLYX_STRATEGY_INPUT: inputFile,
             SOLYX_STRATEGY_OUTPUT: outputFile,
           },
-          timeoutMs,
-          signal
+          timeoutMs
         );
 
         let bytes: number;

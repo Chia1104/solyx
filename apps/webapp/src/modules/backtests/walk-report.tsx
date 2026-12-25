@@ -3,14 +3,13 @@ import { useTranslation } from "react-i18next";
 
 import type { Warned, WalkForwardSetup } from "@solyx/api/backtests";
 import type { WalkForwardResult } from "@solyx/core/backtest";
-import { axisValues } from "@solyx/core/strategy-templates";
 import { dateEpochDay } from "@solyx/utils/date";
 
 import { usePaletteColors } from "../../app/theme.ts";
 import { faded } from "../market/chart-palette.ts";
 import { numberFormats } from "../market/number-formats.ts";
 
-import { useParamWords } from "./backtest-params.ts";
+import { useCellName } from "./backtest-params.ts";
 import { EquityChart } from "./equity-chart.tsx";
 import {
   RunWarnings,
@@ -36,12 +35,10 @@ export function WalkReport({
 }) {
   const { t, i18n } = useTranslation();
   const colors = usePaletteColors();
-  const words = useParamWords();
+  const cellName = useCellName(setup);
   const format = numberFormats(i18n.language);
   const stretchWarnings = useStretchWarnings();
   const lookAheadWarning = useLookAheadWarning();
-  const rows = axisValues(setup.rows);
-  const columns = axisValues(setup.columns);
   const stretch = { stretch: Stretch.OutOfSample, metrics: walk.outOfSample };
 
   const warnings = [
@@ -73,22 +70,7 @@ export function WalkReport({
   });
 
   const pick = (cell: number | null) =>
-    cell === null
-      ? t("backtests.walk.no-pick")
-      : t("backtests.scan.cell", {
-          row: words.label(setup.rows.param, "name" in setup.strategy),
-          rowValue: words.value(
-            setup.rows.param,
-            rows[Math.floor(cell / columns.length)],
-            "name" in setup.strategy
-          ),
-          column: words.label(setup.columns.param, "name" in setup.strategy),
-          columnValue: words.value(
-            setup.columns.param,
-            columns[cell % columns.length],
-            "name" in setup.strategy
-          ),
-        });
+    cell === null ? t("backtests.walk.no-pick") : cellName(cell);
 
   return (
     <div className="flex min-w-0 flex-col gap-4">

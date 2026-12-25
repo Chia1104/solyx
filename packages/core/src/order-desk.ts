@@ -41,7 +41,7 @@ import type {
   RiskLimits,
   RiskViolation,
 } from "./risk.ts";
-import { getSession, sessionDayAt, weekdays } from "./session.ts";
+import { getSession, sessionDayAt } from "./session.ts";
 import type { TradingDays } from "./session.ts";
 
 export const ProposalSource = {
@@ -107,7 +107,7 @@ export interface TradeProposal {
   source: ProposalSource;
   /** Why this trade: the agent's argument or the user's note. Kept for the review log. */
   rationale: string;
-  /** The research it was made under; `null` where the desk had none to read. */
+  /** The research it was made under; `null` where the desk kept none. */
   basis: ProposalBasis | null;
   /** What the market stood at as it was made; `null` where the desk kept none, which no confirmation accepts. */
   premise: OrderPremise | null;
@@ -162,61 +162,56 @@ export interface OrderDeskOptions {
   /**
    * The days a market trades, so an order on a holiday is checked against a closed session. It
    * must answer even while the exchange's days cannot be read.
-   * @default every weekday trades
    */
-  tradingDays?: (market: Market) => Promise<TradingDays>;
+  tradingDays: (market: Market) => Promise<TradingDays>;
   /**
    * A listing's price limits as its exchange last set them, which a limit price is checked against
-   * and a market order sized by. It must answer even while the exchange's lists cannot be read.
-   * @default none are known: no limit price is checked against a band, and every market order is refused
+   * and a market order sized by. It must answer even while the exchange's lists cannot be read,
+   * with `null`: then no limit price is checked against a band, and every market order is refused.
    */
-  priceLimits?: (symbol: SymbolRef) => Promise<PriceLimits | null>;
+  priceLimits: (symbol: SymbolRef) => Promise<PriceLimits | null>;
   /**
    * A listing's last price, which a proposal keeps as part of its premise and confirming it reads
-   * again. It must answer even while quotes cannot be read, with `null`.
-   * @default none is read, so only the session a proposal was made for is checked
+   * again. It must answer even while quotes cannot be read, with `null`: then an order's
+   * premise holds by its session alone, and every exit is refused.
    */
-  lastPrice?: (symbol: SymbolRef) => Promise<number | null>;
+  lastPrice: (symbol: SymbolRef) => Promise<number | null>;
   /**
    * Whether the user locked orders, read at every check, so a lock refuses proposals and stops
    * those waiting from being sent until it is lifted.
-   * @default never locked
    */
-  locked?: () => boolean;
+  locked: () => boolean;
   /**
-   * The user's mandate, read at every agent proposal and again as one it covers is sent.
-   * @default none, so every proposal waits for the user
+   * The user's mandate, read at every agent proposal and again as one it covers is sent; `null`
+   * while the user has none, so every proposal waits for them.
    */
-  mandate?: () => Mandate | null;
+  mandate: () => Mandate | null;
   /**
    * Locks orders as the user's lock does, which the desk asks for once an order it sent under the
    * mandate went unanswered, since whether the account holds it is not known. The host reports a
    * lock it cannot save rather than throwing: the desk sends nothing more under the mandate anyway
    * until it knows.
    */
-  lockOrders?: () => void;
+  lockOrders: () => void;
   /**
    * The most the user lets the account's sales lose in a market's day, per currency, read at
-   * every check: once the day's loss reaches it, buys in that currency are refused.
-   * @default no limit
+   * every check: once the day's loss reaches it, buys in that currency are refused. A currency left
+   * out has no limit.
    */
-  maxDailyLoss?: () => Partial<Record<Currency, number>>;
+  maxDailyLoss: () => Partial<Record<Currency, number>>;
   /**
    * The store was put back from a backup. A proposal that waits in it may have been confirmed
    * since the backup was made, so the desk dismisses each as it opens.
-   * @default false
    */
-  restored?: boolean;
+  restored: boolean;
   /**
    * What research holds of a listing, which the desk keeps with each proposal for it, so neither
    * the agent nor the user picks what a proposal is reviewed against.
-   * @default none is read, and proposals keep no basis
    */
-  basis?: (symbol: SymbolRef) => ProposalBasis;
+  basis: (symbol: SymbolRef) => ProposalBasis;
   /** Called after every change to a proposal or the account the desk hears of, so whoever shows them can refresh. */
-  onChange?: () => void;
+  onChange: () => void;
   now?: () => number;
-  createId?: () => string;
 }
 
 /** The desk as an agent may use it: proposing and reading, never confirming, dismissing or cancelling. */
@@ -253,7 +248,9 @@ export function mandateSending(proposal: TradeProposal): MandateSending | null {
     case ProposalStatus.Submitted:
     case ProposalStatus.Failed:
       return MandateSending.Sent;
-    default:
+    case ProposalStatus.AwaitingConfirmation:
+    case ProposalStatus.Rejected:
+    case ProposalStatus.Dismissed:
       return MandateSending.Stopped;
   }
 }
@@ -262,7 +259,7 @@ export function mandateSending(proposal: TradeProposal): MandateSending | null {
 const PLACED_SKEW_MS = 60_000;
 
 /** A failure that leaves whether the broker holds the order unknown, until the desk finds it. */
-function mayBeHeld({ status, failure }: TradeProposal): boolean {
+export function mayBeHeld({ status, failure }: TradeProposal): boolean {
   return (
     status === ProposalStatus.Failed &&
     (failure?.code === SubmissionFailureCode.Unknown ||
@@ -294,7 +291,7 @@ export class OrderDesk {
         });
 
         // As for one unanswered: nothing more goes until the user has looked at the account.
-        if (sentByMandate(proposal)) options.lockOrders?.();
+        if (sentByMandate(proposal)) options.lockOrders();
       } else if (
         proposal.status === ProposalStatus.Confirming ||
         proposal.status === ProposalStatus.AwaitingConfirmation
@@ -338,11 +335,6 @@ export class OrderDesk {
     return this.#options.broker.getFills(since);
   }
 
-  /** The account's orders placed from `since`, UTC milliseconds, on, oldest first. */
-  orders(since: number): Promise<BrokerOrder[]> {
-    return this.#options.broker.getOrders(since);
-  }
-
   /**
    * Asks the broker to cancel the account's order `orderId`, whoever placed it; the account's
    * orders then tell what came of it. Only a user action reaches it.
@@ -352,7 +344,7 @@ export class OrderDesk {
       await this.#options.broker.cancelOrder(orderId);
     } finally {
       // Whatever the broker answered, the account may have changed.
-      this.#options.onChange?.();
+      this.#options.onChange();
     }
   }
 
@@ -361,7 +353,7 @@ export class OrderDesk {
    * the account anew, and the desk looks for the orders of proposals whose sending went unanswered.
    */
   async brokerChanged(): Promise<void> {
-    this.#options.onChange?.();
+    this.#options.onChange();
     await this.reconcile();
   }
 
@@ -450,7 +442,7 @@ export class OrderDesk {
     at: Date
   ): Promise<boolean> {
     const { market } = order.instrument;
-    const trades = (await this.#options.tradingDays?.(market)) ?? weekdays;
+    const trades = await this.#options.tradingDays(market);
 
     return (
       premise !== null && sessionDayAt(market, at, trades) > premise.session
@@ -580,7 +572,7 @@ export class OrderDesk {
       });
     } finally {
       // Whatever the broker answered, what it watches may have changed.
-      this.#options.onChange?.();
+      this.#options.onChange();
     }
   }
 
@@ -590,7 +582,7 @@ export class OrderDesk {
    * instead of a second one.
    */
   async propose({
-    id,
+    id = crypto.randomUUID(),
     ...input
   }: {
     id?: string;
@@ -600,46 +592,37 @@ export class OrderDesk {
     | { order: OrderRequest }
     | { exit: ExitRequest }
   )): Promise<TradeProposal> {
-    const {
-      store,
-      basis,
-      now = Date.now,
-      createId = () => crypto.randomUUID(),
-    } = this.#options;
-
-    const made = id === undefined ? undefined : store.get(id);
+    const { store, basis, lastPrice, now = Date.now } = this.#options;
+    const made = store.get(id);
 
     if (made) return made;
 
-    if ("exit" in input) {
-      return this.#proposeExit(id ?? createId(), input);
-    }
+    if ("exit" in input) return this.#proposeExit(id, input);
 
     const [{ violations, session, band }, price] = await Promise.all([
       this.#checked(input.order),
-      this.#lastPrice(input.order.instrument),
+      lastPrice(input.order.instrument),
     ]);
 
     const passed = violations.length === 0;
     const fromAgent = passed && input.source === ProposalSource.Agent;
-    const proposalId = id ?? createId();
 
     // Nothing is awaited from here until the proposal is kept, so one made meanwhile counts in its day.
     const placed =
-      fromAgent && this.#options.mandate?.()
+      fromAgent && this.#options.mandate()
         ? await this.#placedThatDay(input.order.instrument.market)
         : [];
 
     const createdAt = now();
 
     const proposal: TradeProposal = {
-      id: proposalId,
+      id,
       broker: this.#options.broker.id,
       ...input,
-      basis: basis?.(input.order.instrument) ?? null,
+      basis: basis(input.order.instrument),
       premise: { session, price, band },
       mandate: fromAgent
-        ? this.#verdict(proposalId, input.order, createdAt, placed)
+        ? this.#verdict(id, input.order, createdAt, placed)
         : null,
       createdAt,
       status: passed
@@ -649,7 +632,7 @@ export class OrderDesk {
     };
 
     store.add(proposal);
-    this.#options.onChange?.();
+    this.#options.onChange();
 
     if (!sentByMandate(proposal)) return proposal;
 
@@ -677,7 +660,7 @@ export class OrderDesk {
       order: { instrument, side: Side.Sell, quantity, type: OrderType.Market },
       exit: { stop, target, until },
       ...input,
-      basis: basis?.(instrument) ?? null,
+      basis: basis(instrument),
       premise: { session, price, band: null },
       // The mandate sends no exit: each waits for the user.
       mandate: null,
@@ -690,7 +673,7 @@ export class OrderDesk {
     };
 
     store.add(proposal);
-    this.#options.onChange?.();
+    this.#options.onChange();
 
     return proposal;
   }
@@ -715,7 +698,7 @@ export class OrderDesk {
     at: number,
     placed: BrokerOrder[] | null
   ): MandateVerdict | null {
-    const mandate = this.#options.mandate?.();
+    const mandate = this.#options.mandate();
 
     if (!mandate) return null;
 
@@ -723,7 +706,6 @@ export class OrderDesk {
       shadow: mandate.shadow,
       violations: mandateViolations(mandate, {
         order,
-        fromAgent: true,
         broker: this.#options.broker.id,
         currency: currencyOf(order.instrument.market),
         now: at,
@@ -817,9 +799,7 @@ export class OrderDesk {
     pending: TradeProposal,
     byMandate: boolean
   ): Promise<TradeProposal> {
-    if (pending.exit) return this.#sendExit(pending, pending.exit);
-
-    const { broker, now = Date.now } = this.#options;
+    const { now = Date.now } = this.#options;
 
     if (byMandate) {
       const placed = await this.#placedThatDay(pending.order.instrument.market);
@@ -839,19 +819,7 @@ export class OrderDesk {
     let violations: RiskViolation[];
 
     try {
-      // Prices and sessions move between propose and confirm; check again.
-      const [checked, price] = await Promise.all([
-        this.#checked(pending.order),
-        this.#lastPrice(pending.order.instrument),
-      ]);
-
-      violations = [
-        ...premiseViolations(pending.premise, {
-          session: checked.session,
-          price,
-        }),
-        ...checked.violations,
-      ];
+      violations = await this.#recheck(pending);
     } catch (error) {
       this.#save(pending);
 
@@ -879,24 +847,22 @@ export class OrderDesk {
     this.#save(sending);
 
     try {
-      const { orderId } = await broker.placeOrder(
-        sending.order,
-        orderTag(sending.id)
-      );
+      const placed = await this.#place(sending);
 
       return this.#save({
         ...sending,
         status: ProposalStatus.Submitted,
-        brokerOrderId: orderId,
+        ...placed,
       });
     } catch (error) {
       const failed = this.#failed(sending, error);
 
       if (mayBeHeld(failed)) {
         // Nothing more goes until the user has looked at what the account holds.
-        if (byMandate) this.#options.lockOrders?.();
+        if (byMandate) this.#options.lockOrders();
 
-        // The broker may list the order already; where it cannot be read, the failure stands.
+        // The broker may list the order, or watch the exit, already; where that cannot be read, the
+        // failure stands.
         void this.reconcile().catch(noop);
       }
 
@@ -905,69 +871,61 @@ export class OrderDesk {
   }
 
   /**
-   * Checks the exit again against the session and price now, refusing it as an order is refused
-   * once either has moved past its premise, and has the broker watch it.
+   * What refuses `pending` as it is sent: prices and sessions move after it was proposed, so its
+   * premise and every check are read again.
    */
-  async #sendExit(pending: TradeProposal, exit: Exit): Promise<TradeProposal> {
-    const { broker } = this.#options;
-    const { instrument, quantity } = pending.order;
-    let violations: RiskViolation[];
+  async #recheck({
+    id,
+    order,
+    exit,
+    premise,
+  }: TradeProposal): Promise<RiskViolation[]> {
+    const { instrument, quantity } = order;
 
-    try {
-      const checked = await this.#checkedExit(pending.id, {
+    if (exit) {
+      const checked = await this.#checkedExit(id, {
         ...exit,
         instrument,
         quantity,
       });
 
-      violations = [
-        ...premiseViolations(pending.premise, checked),
-        ...checked.violations,
-      ];
-    } catch (error) {
-      this.#save(pending);
-
-      throw error;
+      return [...premiseViolations(premise, checked), ...checked.violations];
     }
 
-    violations = this.#lockedMeanwhile(violations);
+    const [{ session, violations }, price] = await Promise.all([
+      this.#checked(order),
+      this.#options.lastPrice(instrument),
+    ]);
 
-    if (violations.length > 0 || !broker.exits) {
-      return this.#save({
-        ...pending,
-        status: ProposalStatus.Rejected,
-        violations,
-      });
+    return [...premiseViolations(premise, { session, price }), ...violations];
+  }
+
+  /** Has the broker take the order, or watch the exit, and answers with what it is known by there. */
+  async #place({
+    id,
+    order,
+    exit,
+  }: TradeProposal): Promise<
+    Pick<TradeProposal, "brokerOrderId" | "exitRefs">
+  > {
+    const { broker } = this.#options;
+    const tag = orderTag(id);
+
+    if (!exit) {
+      return { brokerOrderId: (await broker.placeOrder(order, tag)).orderId };
     }
 
-    const sending: TradeProposal = {
-      ...pending,
-      status: ProposalStatus.Submitting,
-      violations,
-    };
+    // The checks refuse an exit where the broker watches none.
+    if (!broker.exits) throw new OrderRefusedError("The broker takes no exits");
 
-    this.#save(sending);
-
-    try {
-      const refs = await broker.exits.place(
-        instrument,
-        quantity,
+    return {
+      exitRefs: await broker.exits.place(
+        order.instrument,
+        order.quantity,
         exit,
-        orderTag(sending.id)
-      );
-
-      return this.#save({
-        ...sending,
-        status: ProposalStatus.Submitted,
-        exitRefs: refs,
-      });
-    } catch (error) {
-      const failed = this.#failed(sending, error);
-
-      if (mayBeHeld(failed)) void this.reconcile().catch(noop);
-
-      return failed;
-    }
+        tag
+      ),
+    };
   }
 
   /** Whether an order the mandate sent went unanswered and has not been found or ruled out at the broker yet. */
@@ -987,7 +945,7 @@ export class OrderDesk {
   /** `violations`, led by `OrdersLocked` where the user locked orders while the checks waited on the broker and the quote. */
   #lockedMeanwhile(violations: RiskViolation[]): RiskViolation[] {
     const locked =
-      this.#options.locked?.() &&
+      this.#options.locked() &&
       !violations.some(({ code }) => code === RiskViolationCode.OrdersLocked);
 
     return locked
@@ -1019,17 +977,18 @@ export class OrderDesk {
       broker,
       store,
       tradingDays,
+      lastPrice,
       locked,
       now = Date.now,
     } = this.#options;
 
     const { instrument } = request;
     const at = new Date(now());
-    const trades = (await tradingDays?.(instrument.market)) ?? weekdays;
+    const trades = await tradingDays(instrument.market);
 
     const [account, price] = await Promise.all([
       broker.getAccount(),
-      this.#lastPrice(instrument),
+      lastPrice(instrument),
     ]);
 
     // Shares the broker may already sell for the listing's other exits.
@@ -1053,7 +1012,7 @@ export class OrderDesk {
       violations: checkExit(request, {
         markets: broker.markets,
         account,
-        locked: locked?.() ?? false,
+        locked: locked(),
         watches: broker.exits !== undefined,
         price,
         today: exchangeDate(instrument.market, at),
@@ -1093,11 +1052,11 @@ export class OrderDesk {
 
     const { instrument } = order;
     const at = new Date(now());
-    const trades = (await tradingDays?.(instrument.market)) ?? weekdays;
+    const trades = await tradingDays(instrument.market);
 
     const [account, listed, dailyLoss] = await Promise.all([
       broker.getAccount(),
-      priceLimits?.(instrument) ?? null,
+      priceLimits(instrument),
       this.#dailyLoss(order, at),
     ]);
 
@@ -1108,7 +1067,7 @@ export class OrderDesk {
         session: getSession(instrument.market, at, trades),
         markets: broker.markets,
         account,
-        locked: locked?.() ?? false,
+        locked: locked(),
         dailyLoss,
         priceBand,
       }),
@@ -1117,14 +1076,10 @@ export class OrderDesk {
     };
   }
 
-  async #lastPrice(symbol: SymbolRef): Promise<number | null> {
-    return (await this.#options.lastPrice?.(symbol)) ?? null;
-  }
-
   /** The day's loss against its limit, read from the broker only for a buy that has one. */
   async #dailyLoss({ instrument, side }: OrderRequest, at: Date) {
     const currency = currencyOf(instrument.market);
-    const max = this.#options.maxDailyLoss?.()[currency];
+    const max = this.#options.maxDailyLoss()[currency];
 
     if (side !== Side.Buy || max === undefined) return undefined;
 
@@ -1140,7 +1095,7 @@ export class OrderDesk {
 
   #save(proposal: TradeProposal): TradeProposal {
     this.#options.store.update(proposal);
-    this.#options.onChange?.();
+    this.#options.onChange();
 
     return proposal;
   }

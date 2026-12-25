@@ -4,12 +4,10 @@ import { lookbackRange } from "@solyx/core/candles";
 import { exchangeDate } from "@solyx/core/market";
 import { dateEpochDay } from "@solyx/utils/date";
 
-import { SPLITS } from "./backtest-form-values.ts";
+import { DEFAULT_SPLIT, SPLITS } from "./backtest-form-values.ts";
 import { yearChoices } from "./backtest-years.ts";
 
 const DAYS_A_YEAR = 365.25;
-
-const DEFAULT_SPLIT = 2 / 3;
 
 /** The choice nearest `value`. */
 const nearest = (choices: readonly number[], value: number) =>

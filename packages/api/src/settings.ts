@@ -17,6 +17,7 @@ import { mandateSchema } from "@solyx/core/mandate";
 import { Market } from "@solyx/core/market";
 import type { Currency } from "@solyx/core/market";
 import type { MarketDataPlan } from "@solyx/core/market-data";
+import { timeZoneSchema } from "@solyx/core/schedule";
 import type { DecisionsProvider } from "@solyx/decisions/provider";
 import type { EmbeddingsProvider } from "@solyx/embeddings/provider";
 import type {
@@ -24,7 +25,6 @@ import type {
   FinMindPlanLimits,
 } from "@solyx/fundamentals/finmind";
 import type { FuglePlan } from "@solyx/market-data/fugle";
-import { isTimeZone } from "@solyx/utils/is";
 import type { WebSearchProvider } from "@solyx/web-search/provider";
 
 import type { ColorScheme, CustomPalette } from "./palette.ts";
@@ -62,10 +62,7 @@ export const Secret = {
 
 export type Secret = (typeof Secret)[keyof typeof Secret];
 
-/** The secrets a person types in, which the renderer may save or delete; a sign-in saves its own tokens. */
-export const enteredSecretSchema = z.enum(Secret);
-
-export type EnteredSecret = z.infer<typeof enteredSecretSchema>;
+export const secretSchema = z.enum(Secret);
 
 /** A secret an mcp.json entry names as `secret:NAME`, saved under `mcp:NAME`. */
 export type McpSecretKey = `mcp:${string}`;
@@ -230,11 +227,7 @@ export function resolveLocale(
   return system.toLowerCase().startsWith("zh") ? Locale.ZhTW : Locale.EnUS;
 }
 
-/** A time zone as an IANA name, such as `Asia/Taipei`, which the user's own clock follows. */
-export const timeZoneSchema = z
-  .string()
-  .refine(isTimeZone, { error: "Not a time zone this computer knows" });
-
+/** A time zone as an IANA name, which the user's own clock follows. */
 export type TimeZone = z.infer<typeof timeZoneSchema>;
 
 /** The time zone the user picked: an IANA name, or `system` to follow the computer's clock. */
@@ -585,8 +578,6 @@ export interface AgentSkillInfo {
   offered: boolean;
   /** The user may ask for it by starting a message with `/name`. */
   userInvocable: boolean;
-  /** Shared skills, which the user switches on one by one. */
-  switchable: boolean;
 }
 
 export interface AgentSkills {
@@ -642,7 +633,7 @@ export interface McpServerSetting {
 export interface McpSettings {
   /** Shown with the home folder as `~`. */
   path: string;
-  /** Why mcp.json does not parse; the servers already running keep going. */
+  /** Why mcp.json could not be read; the servers already running keep going. */
   error?: string;
   servers: McpServerSetting[];
 }

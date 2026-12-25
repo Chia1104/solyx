@@ -23,13 +23,11 @@ export function MarketFilter({
   value,
   onChange,
   every = true,
-  className,
 }: {
   value: Market | null;
   onChange: (market: Market | null) => void;
   /** @default true */
   every?: boolean;
-  className?: string;
 }) {
   const { t } = useTranslation();
 
@@ -40,7 +38,7 @@ export function MarketFilter({
       disallowEmptySelection
       size="sm"
       isDetached
-      className={cn(SEGMENT_TRACK, "gap-0", className)}
+      className={cn(SEGMENT_TRACK, "gap-0")}
       selectedKeys={[value ?? EVERY_MARKET]}
       onSelectionChange={(keys) => {
         const [key] = keys;

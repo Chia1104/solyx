@@ -112,7 +112,7 @@ export type StrategyParams = Record<string, number>;
  */
 export function strategyParams(
   manifest: StrategyManifest,
-  given: Readonly<StrategyParams> = {}
+  given: Readonly<StrategyParams>
 ): StrategyParams {
   const params = new Map(Object.entries(manifest.params));
 
@@ -170,6 +170,13 @@ export interface StrategyReach {
   sandboxed: boolean;
   /** Beside a live account at a broker. */
   live: boolean;
+}
+
+/** Why a folder among the strategies holds none the app can run. */
+export interface StrategyProblem {
+  /** The folder's name; `null` where the strategies' own folder could not be read. */
+  folder: string | null;
+  message: string;
 }
 
 /** An interpreter a strategy's code finds on its PATH where it would run now. */
@@ -307,7 +314,8 @@ export function readStrategyOutput(
     json = JSON.parse(text.replace(NOT_A_NUMBER, "null"));
   } catch (error) {
     throw new Error(
-      `The strategy's code wrote what does not read as JSON: ${errorMessage(error)}`
+      `The strategy's code wrote what does not read as JSON: ${errorMessage(error)}`,
+      { cause: error }
     );
   }
 
@@ -358,12 +366,7 @@ export interface LookAheadAt {
 const SAME_VALUE = 1e-9;
 
 const sameValue = (left: number | null, right: number | null) => {
-  if (left === null || right === null || !Number.isFinite(left + right)) {
-    return (
-      (left === null || !Number.isFinite(left)) ===
-      (right === null || !Number.isFinite(right))
-    );
-  }
+  if (left === null || right === null) return left === right;
 
   return (
     Math.abs(left - right) <=

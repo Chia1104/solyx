@@ -18,8 +18,6 @@ import { cssPercent } from "@solyx/utils/format";
 
 import { NEWS_DAYS, newsCoverageQuery } from "./news-query.ts";
 
-const TOOLTIP_DELAY = 600;
-
 /** The gauge's coldest and hottest ends, whose colours a day leaning that way takes. */
 const COLD = "#60a5fa";
 
@@ -156,7 +154,7 @@ function Coverage({
           : t("news.coverage.never")}
       </span>
       {failing.length === 0 ? null : (
-        <Tooltip delay={TOOLTIP_DELAY}>
+        <Tooltip>
           <Tooltip.Trigger className="cursor-help text-warning underline decoration-dashed underline-offset-2">
             {t("news.coverage.failing", { count: failing.length })}
           </Tooltip.Trigger>
@@ -198,23 +196,21 @@ function Coverage({
  */
 export function SentimentGauge({
   symbol,
-  gauge,
-  daily,
+  reading,
   scoring,
 }: {
   symbol: SymbolRef;
   /** `undefined` until the listing's news is read. */
-  gauge: NewsReading["gauge"] | undefined;
-  daily: NewsReading["daily"] | undefined;
+  reading: NewsReading | undefined;
   /** Whether a decisions model scores the news. */
   scoring: boolean;
 }) {
   const { t } = useTranslation();
   const { data: coverage } = useQuery(newsCoverageQuery(symbol));
 
-  if (!gauge) return null;
+  if (!reading) return null;
 
-  const { overall, voices } = gauge;
+  const { overall, voices } = reading.gauge;
   const stale = overall.score !== null && !overall.recent;
 
   return (
@@ -225,11 +221,9 @@ export function SentimentGauge({
           title={t("news.gauge.hint", { days: NEWS_DAYS })}>
           <span>{t("news.gauge.overall", { score: shown(overall) })}</span>
           <GaugeBar score={overall.recent ? overall.score : null} />
-          {daily ? (
-            <span className="hidden @min-[44rem]/main:flex">
-              <DailyStance market={symbol.market} days={daily} />
-            </span>
-          ) : null}
+          <span className="hidden @min-[44rem]/main:flex">
+            <DailyStance market={symbol.market} days={reading.daily} />
+          </span>
           {stale && overall.latest ? (
             <span
               title={t("news.gauge.latest", {

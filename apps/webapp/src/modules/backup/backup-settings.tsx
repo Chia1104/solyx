@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 
-import { Alert, AlertDialog, Button, Switch } from "@heroui/react";
+import { Alert, Button } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import * as z from "zod";
@@ -18,14 +18,24 @@ import { formatBytes } from "@solyx/utils/format";
 
 import { useClock } from "../../app/clock.ts";
 import { client, orpc } from "../../app/rpc.ts";
+import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
 import { ErrorAlert } from "../../components/error-alert.tsx";
-import { LoadError, SectionLoadError } from "../../components/load-error.tsx";
+import {
+  LoadError,
+  SectionLoadError,
+  loadFailure,
+} from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
-import { OptionSelect } from "../../components/option-select.tsx";
 import { Section } from "../../components/section.tsx";
 import { matching } from "../settings/matching.ts";
 import { AppSecretRow, SecretsUnavailable } from "../settings/secret-row.tsx";
-import { SettingsList, SettingsRow } from "../settings/settings-list.tsx";
+import {
+  RowSwitch,
+  SaveError,
+  SelectRow,
+  SettingsList,
+  SettingsRow,
+} from "../settings/settings-list.tsx";
 import { secretsQuery } from "../settings/settings-query.ts";
 import { TextSettingRow } from "../settings/text-setting-row.tsx";
 
@@ -64,19 +74,14 @@ function BackupDestination() {
     [t]
   );
 
-  const failed = settings.error ?? secrets.error;
+  const failure = loadFailure(settings, secrets);
 
   return (
     <Section
       title={t("settings.backup.destination.title")}
       description={t("settings.backup.destination.description")}>
-      {failed ? (
-        <LoadError
-          error={failed}
-          onRetry={() =>
-            void Promise.all([settings.refetch(), secrets.refetch()])
-          }
-        />
+      {failure ? (
+        <LoadError {...failure} />
       ) : !settings.data || !secrets.data ? (
         <LoadingState />
       ) : (
@@ -189,37 +194,25 @@ function BackupNow({ status }: { status: BackupStatus }) {
                 label={t("settings.backup.now.automatic")}
                 description={t("settings.backup.now.automatic-description")}
                 actions={
-                  <Switch
+                  <RowSwitch
+                    label={t("settings.backup.now.automatic")}
                     isSelected={settings.data.automatic}
                     isDisabled={automatic.isPending}
-                    onChange={(on) => automatic.mutate(on)}>
-                    <Switch.Content>
-                      <Switch.Control>
-                        <Switch.Thumb />
-                      </Switch.Control>
-                      <span className="sr-only">
-                        {t("settings.backup.now.automatic")}
-                      </span>
-                    </Switch.Content>
-                  </Switch>
-                }
-              />
-              <SettingsRow
-                label={t("settings.backup.now.every")}
-                description={t("settings.backup.now.every-description")}
-                actions={
-                  <OptionSelect
-                    aria-label={t("settings.backup.now.every")}
-                    className="w-44"
-                    value={settings.data.every}
-                    isDisabled={!settings.data.automatic || every.isPending}
-                    options={Object.values(BackupInterval).map((id) => ({
-                      id,
-                      label: t(`settings.backup.now.every-options.${id}`),
-                    }))}
-                    onChange={(next) => every.mutate(next)}
+                    onChange={(on) => automatic.mutate(on)}
                   />
                 }
+              />
+              <SelectRow
+                label={t("settings.backup.now.every")}
+                description={t("settings.backup.now.every-description")}
+                className="w-44"
+                value={settings.data.every}
+                isDisabled={!settings.data.automatic || every.isPending}
+                options={Object.values(BackupInterval).map((id) => ({
+                  id,
+                  label: t(`settings.backup.now.every-options.${id}`),
+                }))}
+                onChange={(next) => every.mutate(next)}
               />
             </>
           ) : null}
@@ -241,12 +234,7 @@ function BackupNow({ status }: { status: BackupStatus }) {
             />
           ) : null}
         </SettingsList>
-        {saveFailed ? (
-          <ErrorAlert
-            title={t("settings.save-failed")}
-            description={saveFailed.message}
-          />
-        ) : null}
+        <SaveError error={saveFailed} />
         {status.failure === null ? null : (
           <ErrorAlert
             title={t("settings.backup.now.background-failed")}
@@ -306,48 +294,25 @@ function RestoreButton({
   });
 
   return (
-    <AlertDialog isOpen={confirming} onOpenChange={setConfirming}>
-      <Button size="sm" variant="secondary" isDisabled={isDisabled}>
-        {t("settings.backup.restore.action")}
-      </Button>
-      <AlertDialog.Backdrop>
-        <AlertDialog.Container>
-          <AlertDialog.Dialog className="sm:max-w-100">
-            <AlertDialog.Header>
-              <AlertDialog.Heading>
-                {t("settings.backup.restore.confirm-title", {
-                  time: clock.time(backup.createdAt),
-                })}
-              </AlertDialog.Heading>
-            </AlertDialog.Header>
-            <AlertDialog.Body className="flex flex-col gap-3">
-              <p>{t("settings.backup.restore.confirm-body")}</p>
-              {restore.error ? (
-                <ErrorAlert
-                  title={t("settings.backup.restore.failed")}
-                  description={restore.error.message}
-                />
-              ) : null}
-            </AlertDialog.Body>
-            <AlertDialog.Footer>
-              <Button
-                slot="close"
-                variant="tertiary"
-                isDisabled={restore.isPending}>
-                {t("common.cancel")}
-              </Button>
-              {/* Still pending once it succeeds, since the app is restarting. */}
-              <Button
-                variant="danger"
-                isPending={restore.isPending || restore.isSuccess}
-                onPress={() => restore.mutate()}>
-                {t("settings.backup.restore.confirm")}
-              </Button>
-            </AlertDialog.Footer>
-          </AlertDialog.Dialog>
-        </AlertDialog.Container>
-      </AlertDialog.Backdrop>
-    </AlertDialog>
+    <ConfirmDialog
+      trigger={
+        <Button size="sm" variant="secondary" isDisabled={isDisabled}>
+          {t("settings.backup.restore.action")}
+        </Button>
+      }
+      isOpen={confirming}
+      onOpenChange={setConfirming}
+      title={t("settings.backup.restore.confirm-title", {
+        time: clock.time(backup.createdAt),
+      })}
+      confirmLabel={t("settings.backup.restore.confirm")}
+      // Still pending once it succeeds, since the app is restarting.
+      isPending={restore.isPending || restore.isSuccess}
+      error={restore.error}
+      errorTitle={t("settings.backup.restore.failed")}
+      onConfirm={() => restore.mutate()}>
+      <p>{t("settings.backup.restore.confirm-body")}</p>
+    </ConfirmDialog>
   );
 }
 
@@ -366,19 +331,17 @@ function BackupRestore({
       title={t("settings.backup.restore.title")}
       description={t("settings.backup.restore.description")}>
       <div className="flex flex-col gap-3">
-        <div>
-          <Button
-            size="sm"
-            variant="secondary"
-            isDisabled={!ready}
-            isPending={backups.isFetching}
-            onPress={() => {
-              if (shown) void backups.refetch();
-              else setShown(true);
-            }}>
-            {t("settings.backup.restore.show")}
-          </Button>
-        </div>
+        <Button
+          size="sm"
+          variant="secondary"
+          isDisabled={!ready}
+          isPending={backups.isFetching}
+          onPress={() => {
+            if (shown) void backups.refetch();
+            else setShown(true);
+          }}>
+          {t("settings.backup.restore.show")}
+        </Button>
         {backups.error ? (
           <LoadError
             error={backups.error}

@@ -105,6 +105,7 @@ interface Ripple {
 /** The app's two marks side by side: a sheet of pencilled drafts, and one order signed in ink. */
 export function Legend() {
   const { t } = useTranslation();
+  const { t: app } = useTranslation("desktop");
   const draftsRef = useRef<HTMLDivElement>(null);
   const inkRef = useRef<HTMLElement>(null);
   const signedRef = useRef<HTMLParagraphElement>(null);
@@ -200,8 +201,8 @@ export function Legend() {
             ref={signedRef}
             className="bg-primary-foreground relative flex items-center gap-3 rounded-full px-5 py-3 text-[0.9375rem] font-medium text-foreground">
             <Check aria-hidden="true" className="text-primary size-4" />
-            {t("legend.signed")}
-            <span className="text-primary">{t("legend.submitted")}</span>
+            {t("legend.drafts.buy-2454")}
+            <span className="text-primary">{app("status.submitted")}</span>
           </p>
         </div>
         <p className="text-primary-foreground/85 relative mt-auto max-w-[31em] leading-relaxed">

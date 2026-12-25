@@ -120,10 +120,13 @@ export function createStrategies(options: StrategiesOptions) {
 
     if (strategy) return strategy;
 
-    const own = join(options.folder, name, "STRATEGY.md");
-    const problem = problems.find((each) => each.startsWith(`${own}:`));
+    const problem = problems.find((each) => each.folder === name);
 
-    throw new Error(problem ?? `No strategy is named ${name}`);
+    throw new Error(
+      problem
+        ? `${name}/STRATEGY.md: ${problem.message}`
+        : `No strategy is named ${name}`
+    );
   }
 
   /**
@@ -239,7 +242,6 @@ export function createStrategies(options: StrategiesOptions) {
             : null;
 
       return {
-        name,
         current: { version: drafted.version, files: strategyTexts(drafted) },
         previous,
       };
@@ -320,7 +322,6 @@ export function createStrategies(options: StrategiesOptions) {
       );
 
       return {
-        name,
         current: { version: strategy.version, files: strategyTexts(strategy) },
         previous: before
           ? await options.snapshots.read(name, before.version)
@@ -339,8 +340,7 @@ export function createStrategies(options: StrategiesOptions) {
       symbol: SymbolRef,
       candles: readonly Candle[],
       bars: Pick<BacktestOptions, "interval" | "daily">,
-      given: readonly Readonly<StrategyParams>[],
-      signal?: AbortSignal
+      given: readonly Readonly<StrategyParams>[]
     ) {
       const strategy = await find(name);
       const reach = options.reach();
@@ -363,7 +363,7 @@ export function createStrategies(options: StrategiesOptions) {
         [...runs, ...cuts]
       );
 
-      const output = await options.runner.run(strategy, input, signal);
+      const output = await options.runner.run(strategy, input);
       const breach = lookAhead(output[0], output.slice(runs.length));
 
       return {

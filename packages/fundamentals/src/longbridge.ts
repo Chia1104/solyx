@@ -10,8 +10,7 @@ import type {
 import { Market, exchangeDate } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
 import type { Longbridge } from "@solyx/longbridge/client";
-
-import { readRows } from "./rows.ts";
+import { readRows } from "@solyx/utils/rows";
 
 // The latest a quarter's figures are due, a 10-Q's for the smallest filers, and a fiscal year's 10-K.
 const QUARTER_DUE_DAYS = 45;

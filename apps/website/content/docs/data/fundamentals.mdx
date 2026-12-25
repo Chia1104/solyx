@@ -7,14 +7,14 @@ The app works out every growth rate, margin and multiple itself, so the agent qu
 
 ## Statements
 
-FinMind supplies the statements, monthly revenue and dividends.
+FinMind supplies Taiwan listings' statements, monthly revenue and dividends. US listings' statements and distributions come from Longbridge while you are signed in; US companies report no monthly revenue.
 
 | What                          | How far back | Kept for |
 | ----------------------------- | ------------ | -------- |
 | Income statements             | 5 years      | 12 hours |
 | Balance sheets and cash flows | 3 years      | 12 hours |
 | Monthly revenue               | 36 months    | 12 hours |
-| Dividends                     | 5 years      | 12 hours |
+| Dividends                     | 10 years     | 12 hours |
 
 ### Cleaning the rows
 
@@ -26,7 +26,7 @@ FinMind supplies the statements, monthly revenue and dividends.
 
 ### When a figure became public
 
-Each quarter is taken as known from its filing deadline, so a past multiple uses only what had been published by that day.
+Each Taiwan quarter is taken as known from its filing deadline, so a past multiple uses only what had been published by that day. A US quarter is taken as known from the day its results came out or its filing deadline, whichever is first: 45 days after the quarter ends, or 90 for the last of a fiscal year.
 
 | Quarter         | Deadline                   |
 | --------------- | -------------------------- |
@@ -155,11 +155,12 @@ While you are signed in to Longbridge, the US's releases and figures come from i
 
 The overview's calendar gathers, for the next 90 days:
 
-- **Filings,** quarterly reports by their deadline and monthly revenue by the 10th, for Taiwan listings;
+- **Filings,** quarterly reports by their deadline and monthly revenue by the 10th, for Taiwan listings, and the days US listings' results are expected;
 - **Distributions,** their ex-dividend, payment and ex-rights days, and the exchanges' own ex notices where a distribution gives no day;
 - **Shareholders' meetings,** regular or special, and whether directors are elected;
 - **Trading restrictions,** from their first day, or today while in force;
-- **Market closures** and **economic releases,** which stay listed for seven days after their day;
+- **Market closures,** Taiwan's only;
+- **Economic releases,** which stay listed for seven days after their day;
 - **Events in your reports.**
 
 Each event is set, due by a deadline, or expected. The agent reads 30 days ahead unless it asks for up to 90.

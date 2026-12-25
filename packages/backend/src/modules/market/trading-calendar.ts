@@ -53,7 +53,7 @@ export function createTradingCalendar({
     fresh: ({ market }, askedAt, at) =>
       exchangeDate(market, new Date(askedAt)) ===
       exchangeDate(market, new Date(at)),
-    now: () => now().getTime(),
+    now,
   });
 
   /** Rejects when its provider fails, and asks again on the next call. */

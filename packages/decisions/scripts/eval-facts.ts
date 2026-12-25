@@ -1,5 +1,3 @@
-import { chunk, meanBy } from "es-toolkit";
-
 /**
  * Measures how the fact reader reads facts that are good, bad or neutral for a share price,
  * against the decisions API on a real key. Run from the repository root, for TypeSafe, Cloudflare
@@ -9,62 +7,15 @@ import { chunk, meanBy } from "es-toolkit";
  *   DECISIONS_PROVIDER=cloudflare node --env-file=.env packages/decisions/scripts/eval-facts.ts
  *   DECISIONS_PROVIDER=openai node --env-file=.env packages/decisions/scripts/eval-facts.ts
  */
+import { mapAsync, meanBy } from "es-toolkit";
+
 import { EVIDENCE_LEAN_LINE } from "@solyx/core/forecast";
-import type { FactReader } from "@solyx/core/forecast";
 import { stanceValue } from "@solyx/core/sentiment";
 
-import {
-  CLOUDFLARE_BASE_URL,
-  CLOUDFLARE_DEFAULT_MODEL,
-  createCloudflareFactReader,
-} from "../src/cloudflare.ts";
-import {
-  OPENAI_BASE_URL,
-  OPENAI_DEFAULT_MODEL,
-  createOpenAIFactReader,
-} from "../src/openai.ts";
-import { DecisionsProvider } from "../src/provider.ts";
-import {
-  TYPESAFE_BASE_URL,
-  TYPESAFE_DEFAULT_MODEL,
-  createTypeSafeFactReader,
-} from "../src/typesafe.ts";
-
+import { modelFromEnv } from "./env-model.ts";
 import { FACT_SAMPLES, FactBearing } from "./fact-samples.ts";
 
-function required(name: string): string {
-  const value = process.env[name];
-
-  if (!value) throw new Error(`Set ${name}`);
-
-  return value;
-}
-
-function readerFor(provider: string | undefined): FactReader {
-  switch (provider) {
-    case DecisionsProvider.Cloudflare:
-      return createCloudflareFactReader({
-        apiKey: required("CLOUDFLARE_AI_API_KEY"),
-        accountId: required("CLOUDFLARE_ACCOUNT_ID"),
-        model: process.env.DECISIONS_MODEL ?? CLOUDFLARE_DEFAULT_MODEL,
-        baseURL: CLOUDFLARE_BASE_URL,
-      });
-    case DecisionsProvider.OpenAI:
-      return createOpenAIFactReader({
-        apiKey: required("OPENAI_API_KEY"),
-        model: process.env.DECISIONS_MODEL ?? OPENAI_DEFAULT_MODEL,
-        baseURL: OPENAI_BASE_URL,
-      });
-    default:
-      return createTypeSafeFactReader({
-        apiKey: required("DECISIONS_API_KEY"),
-        model: process.env.DECISIONS_MODEL ?? TYPESAFE_DEFAULT_MODEL,
-        baseURL: TYPESAFE_BASE_URL,
-      });
-  }
-}
-
-const reader = readerFor(process.env.DECISIONS_PROVIDER);
+const { factReader } = modelFromEnv();
 
 const LINES = [0.1, 0.15, 0.2, EVIDENCE_LEAN_LINE, 0.3, 0.4];
 
@@ -77,30 +28,21 @@ const reads = (bearing: FactBearing, lean: number, line: number) => {
   return bearing === FactBearing.Bad ? lean <= -line : Math.abs(lean) < line;
 };
 
-const results: {
-  fact: string;
-  bearing: FactBearing;
-  model: string;
-  lean: number;
-}[] = [];
-
 const started = performance.now();
 
-for (const batch of chunk(FACT_SAMPLES, CONCURRENCY)) {
-  results.push(
-    ...(await Promise.all(
-      batch.map(async ({ fact, quote, bearing }) => {
-        const { model, stance } = await reader.read({
-          text: fact,
-          source: "sample",
-          quote,
-        });
+const results = await mapAsync(
+  FACT_SAMPLES,
+  async ({ fact, quote, bearing }) => {
+    const { model, stance } = await factReader.read({
+      text: fact,
+      source: "sample",
+      quote,
+    });
 
-        return { fact, bearing, model, lean: stanceValue(stance) };
-      })
-    ))
-  );
-}
+    return { fact, bearing, model, lean: stanceValue(stance) };
+  },
+  { concurrency: CONCURRENCY }
+);
 
 const seconds = (performance.now() - started) / 1000;
 

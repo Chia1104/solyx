@@ -1,6 +1,6 @@
 ---
 type: fact
-title: "2026-10-27 agent composer file upload — #350, #351, #353 merged (images, text, PDFs); #354 preview modal + icon-only sent files open; the oRPC multipart boundary patch"
+title: "2026-10-27 agent composer file upload — #350, #351, #353 (images, text, PDFs) and #354 (preview modal + icon-only sent files) merged; the oRPC multipart boundary patch"
 status: active
 author: agent:import
 confidence: medium
@@ -12,7 +12,7 @@ approved_at: 2026-11-10
 approved_by: auto-approve
 ---
 
-# 2026-10-27 agent composer file upload — #350, #351, #353 merged (images, text, PDFs); #354 preview modal + icon-only sent files open; the oRPC multipart boundary patch
+# 2026-10-27 agent composer file upload — #350, #351, #353 (images, text, PDFs) and #354 (preview modal + icon-only sent files) merged; the oRPC multipart boundary patch
 
 On 2026-10-27 the user approved the design for file upload in the agent composer:
 
@@ -56,5 +56,3 @@ Background facts:
 - oRPC carrying a `Blob` over the window's three MessagePort hops was not yet verified when the design was approved; the built-app check above showed it works once the multipart patch is in.
 
 Related: [[solyx-composer-attachments]], [[solyx-agent-work-steps]]
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-chat-file-upload.md`, type `project`).

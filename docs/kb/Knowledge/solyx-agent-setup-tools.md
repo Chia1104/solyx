@@ -24,5 +24,3 @@ User decisions: `agent.decisionMode` may be changed both ways; `bypass` lets `ch
 **Why:** these choices came from the user, not the code; a later change could otherwise drop or widen them.
 
 **How to apply:** New changeable settings go in the `changeables()` map, and the AGENTS.md rule in `apps/desktop` listed them (moved since).
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-agent-setup-tools.md`, type `project`).

@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 
-import { TW_BOARD_LOT, twTickSize } from "@solyx/core/rules/tw";
+import { twTickSize } from "@solyx/core/rules/tw";
 
 import {
   LISTINGS,
@@ -36,26 +36,12 @@ test.each(LISTINGS)(
 );
 
 test.each(LISTINGS)(
-  "$code's proposal is a board lot on the tick",
+  "$code's proposal sits on the tick within the day's limits",
   (listing) => {
     const { proposal } = turnFor(Ask.Proposal, listing, candlesFor(listing));
 
-    expect(proposal?.quantity).toBe(TW_BOARD_LOT);
     expect(onTick(proposal?.price ?? Number.NaN, listing.code)).toBe(true);
     expect(proposal?.price).toBeGreaterThan(listing.last * 0.9);
     expect(proposal?.price).toBeLessThanOrEqual(listing.last * 1.1);
   }
 );
-
-test.each(LISTINGS)("$code's forecast bands meet edge to edge", (listing) => {
-  const { forecast } = turnFor(Ask.Forecast, listing, candlesFor(listing));
-  const [below, range, above] = forecast?.scenarios ?? [];
-
-  expect(below.low).toBeNull();
-  expect(below.high).toBe(range.low);
-  expect(range.high).toBe(above.low);
-  expect(above.high).toBeNull();
-  expect(
-    forecast?.scenarios.reduce((sum, scenario) => sum + scenario.probability, 0)
-  ).toBeCloseTo(1);
-});

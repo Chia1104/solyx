@@ -1,8 +1,9 @@
 import type { Candle } from "@solyx/core/candles";
-import { TW_BOARD_LOT, twTickSize } from "@solyx/core/rules/tw";
+import { Market } from "@solyx/core/market";
+import { nearestTick } from "@solyx/core/risk";
+import { TW_BOARD_LOT, twPriceLimits, twTickSize } from "@solyx/core/rules/tw";
 import type desktopEnUS from "@solyx/i18n/desktop/en-US.json";
 
-import { roundToTick } from "./listings.ts";
 import type { Listing } from "./listings.ts";
 
 /**
@@ -94,17 +95,15 @@ export interface Turn {
 
 /** Support and resistance as the demo reads them: the month's low and the fortnight's high. */
 function levels(listing: Listing, candles: readonly Candle[]) {
+  const symbol = { market: Market.TW, symbol: listing.code };
   const month = candles.slice(-20);
   const fortnight = candles.slice(-10);
 
   return {
-    support: roundToTick(
-      Math.min(...month.map((bar) => bar.low)),
-      listing.code
-    ),
-    resistance: roundToTick(
-      Math.max(...fortnight.map((bar) => bar.high)),
-      listing.code
+    support: nearestTick(symbol, Math.min(...month.map((bar) => bar.low))),
+    resistance: nearestTick(
+      symbol,
+      Math.max(...fortnight.map((bar) => bar.high))
     ),
   };
 }
@@ -157,9 +156,12 @@ export function turnFor(
     };
   }
 
-  // The next session's limits are 10% either side of the last close, rounded inward to the tick.
-  const bandLow = roundToTick(listing.last * 0.9, listing.code, Math.ceil);
-  const bandHigh = roundToTick(listing.last * 1.1, listing.code, Math.floor);
+  // The next session's limits move from the last close.
+  const { low: bandLow, high: bandHigh } = twPriceLimits(
+    listing.last,
+    listing.code
+  );
+
   const limit = Math.max(support, bandLow);
 
   return {

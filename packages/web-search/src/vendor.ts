@@ -1,5 +1,5 @@
 import { uniqBy } from "es-toolkit";
-import ky, { isHTTPError } from "ky";
+import ky from "ky";
 import type { KyInstance } from "ky";
 import * as z from "zod";
 
@@ -9,6 +9,7 @@ import { TimePrecision } from "@solyx/core/news";
 import type { Published } from "@solyx/core/news";
 import type { WebResult, WebSearchQuery } from "@solyx/core/web-search";
 import { MINUTE_MS } from "@solyx/utils/date";
+import { failuresOf } from "@solyx/utils/http";
 
 // Vendors search and render pages on their side, which takes longer than ky's default allows.
 const VENDOR_TIMEOUT_MS = MINUTE_MS;
@@ -34,23 +35,7 @@ export function vendorHttp(vendor: string, options: VendorOptions): KyInstance {
   return ky.create({
     ...options,
     timeout: VENDOR_TIMEOUT_MS,
-    hooks: {
-      beforeError: [
-        ({ error }) => {
-          if (!isHTTPError(error)) {
-            error.message = `${vendor}: ${error.message}`;
-
-            return error;
-          }
-
-          const reason = failureSchema.safeParse(error.data).data;
-
-          error.message = `${vendor} answered ${error.response.status}${reason ? `: ${reason}` : ""}`;
-
-          return error;
-        },
-      ],
-    },
+    hooks: failuresOf(vendor, failureSchema),
   });
 }
 

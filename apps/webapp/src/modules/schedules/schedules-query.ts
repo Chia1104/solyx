@@ -12,9 +12,8 @@ export const collectionsQuery = () =>
 
 /**
  * Refetches the scheduled tasks and the collections' plans whenever one is saved, removed or run,
- * and the conversations with them, since a run starts one of its own; and the collections as news
- * or a theme's search brings something in. A run ending frees its task, which `followAgentEvents`
- * reads again.
+ * and the collections as news or a theme's search brings something in. A run ending frees its
+ * task, which `followAgentEvents` reads again.
  */
 export function followScheduleChanges(queryClient: QueryClient) {
   const collected = () =>
@@ -24,9 +23,6 @@ export function followScheduleChanges(queryClient: QueryClient) {
 
   void forEachEvent(client.schedules.changes(), () => {
     void queryClient.invalidateQueries({ queryKey: orpc.schedules.key() });
-    void queryClient.invalidateQueries({
-      queryKey: orpc.agent.sessions.key(),
-    });
   });
 
   void forEachEvent(client.news.changes(), collected);

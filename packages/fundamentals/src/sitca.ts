@@ -1,5 +1,5 @@
 import { zipObject } from "es-toolkit";
-import ky, { isHTTPError } from "ky";
+import ky from "ky";
 import type { KyInstance } from "ky";
 import * as z from "zod";
 
@@ -10,6 +10,8 @@ import type {
   NetAssetValue,
 } from "@solyx/core/fundamentals";
 import { Market, currencyOf } from "@solyx/core/market";
+import { failuresOf } from "@solyx/utils/http";
+import { readRows } from "@solyx/utils/rows";
 
 // Where SITCA keeps the files it publishes as government open data.
 const SITCA_FILES_URL = "https://www.sitca.org.tw/MemberK0000/F/03/";
@@ -99,23 +101,13 @@ async function rows<Row>(
 
   const names = header.split(",").map((name) => name.trim());
 
-  const read = lines.flatMap((line) => {
+  const fieldsByName = lines.map((line) => {
     const fields = line.split(",");
 
-    if (fields.length !== names.length) return [];
-
-    const parsed = schema.safeParse(zipObject(names, fields));
-
-    return parsed.success ? [parsed.data] : [];
+    return fields.length === names.length ? zipObject(names, fields) : null;
   });
 
-  if (lines.length > 0 && read.length === 0) {
-    throw new Error(
-      `SITCA: none of the ${lines.length} rows of ${file} read as expected`
-    );
-  }
-
-  return read;
+  return readRows(fieldsByName, schema, "SITCA", file);
 }
 
 const listed = (navs: readonly NavRow[]) =>
@@ -138,17 +130,7 @@ export function createSitca(options: SitcaOptions = {}): FundReportsProvider {
   const api = ky.create({
     baseUrl: SITCA_FILES_URL,
     fetch: options.fetch,
-    hooks: {
-      beforeError: [
-        ({ error }) => {
-          error.message = isHTTPError(error)
-            ? `SITCA answered ${error.response.status}`
-            : `SITCA: ${error.message}`;
-
-          return error;
-        },
-      ],
-    },
+    hooks: failuresOf("SITCA"),
   });
 
   return {

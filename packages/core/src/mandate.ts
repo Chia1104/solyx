@@ -34,8 +34,6 @@ export type Mandate = z.infer<typeof mandateSchema>;
 export const MandateViolationCode = {
   Expired: "expired",
   OtherBroker: "other-broker",
-  /** The user's own proposals wait for them, as they made them to be confirmed. */
-  NotAgent: "not-agent",
   Listing: "listing",
   Side: "side",
   /** A market order's price is not known until it fills, so no value can be held to a limit. */
@@ -56,7 +54,6 @@ export type MandateViolation =
       code:
         | typeof MandateViolationCode.Expired
         | typeof MandateViolationCode.OtherBroker
-        | typeof MandateViolationCode.NotAgent
         | typeof MandateViolationCode.Listing
         | typeof MandateViolationCode.Side
         | typeof MandateViolationCode.MarketOrder
@@ -88,22 +85,20 @@ export interface MandateDay {
 }
 
 /**
- * Why `mandate` does not cover an order the agent or the user proposed to `broker` at `now`,
- * with what the mandate already covered in the order's market day, `null` where that could not be
- * read; empty where it does.
+ * Why `mandate` does not cover an order the agent proposed to `broker` at `now`, with what the
+ * mandate already covered in the order's market day, `null` where that could not be read; empty
+ * where it does.
  */
 export function mandateViolations(
   mandate: Mandate,
   {
     order,
-    fromAgent,
     broker,
     currency,
     now,
     day,
   }: {
     order: OrderRequest;
-    fromAgent: boolean;
     broker: string;
     currency: Currency;
     now: number;
@@ -119,8 +114,6 @@ export function mandateViolations(
   if (mandate.broker !== broker) {
     violations.push({ code: MandateViolationCode.OtherBroker });
   }
-
-  if (!fromAgent) violations.push({ code: MandateViolationCode.NotAgent });
 
   if (
     !mandate.listings.some(

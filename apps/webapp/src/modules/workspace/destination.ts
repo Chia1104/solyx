@@ -5,6 +5,7 @@ import type { Destination } from "@solyx/api/workspace";
 
 import { Pane, useLayoutStore } from "../../app/layout-store.ts";
 import { client, forEachEvent } from "../../app/rpc.ts";
+import { showConversation } from "../agent/agent-draft.ts";
 import { AgentTab, useAgentStore } from "../agent/agent-store.ts";
 
 /**
@@ -21,9 +22,7 @@ export function showDestination(
       useAgentStore.getState().showTab(AgentTab.Proposals);
       break;
     case DestinationKind.Conversation:
-      useLayoutStore.getState().show(Pane.Agent);
-      useAgentStore.getState().select(destination.sessionId);
-      useAgentStore.getState().showTab(AgentTab.Chat);
+      showConversation(destination.sessionId);
       break;
     case DestinationKind.Settings:
       void navigate({

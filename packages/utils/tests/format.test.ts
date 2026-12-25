@@ -13,7 +13,7 @@ test.each([
 });
 
 test("a size reads in the locale's own way", () => {
-  expect(formatBytes(3_100_000, "zh-TW")).toBe("3.1 MB");
+  expect(formatBytes(400, "zh-TW")).toBe("400 byte");
 });
 
 test("a fraction of a box reads as a CSS percentage", () => {

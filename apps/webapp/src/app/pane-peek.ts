@@ -6,7 +6,7 @@ import type { Pane } from "./layout-store.ts";
 import { useLayoutStore } from "./layout-store.ts";
 
 /** How long the pointer rests on a closed pane's edge or toggle before the pane shows over the page. */
-export const PEEK_DELAY = 90;
+const PEEK_DELAY = 90;
 
 /** How long a pane shown over the page stays once the pointer leaves it, so passing beside it keeps it. */
 const LEAVE_GRACE = 240;
@@ -17,8 +17,8 @@ interface PeekState {
 }
 
 interface PeekActions {
-  /** Shows a closed pane over the page after `delay`, unless the pointer leaves first. */
-  peek: (pane: Pane, delay: number) => void;
+  /** Shows a closed pane over the page after `PEEK_DELAY`, unless the pointer leaves first. */
+  peek: (pane: Pane) => void;
   /** Hides the pane shown after a grace, or cancels one about to show. */
   leave: () => void;
   /** Keeps the pane shown, cancelling a hide under way. */
@@ -32,12 +32,13 @@ let hiding: ReturnType<typeof setTimeout> | undefined;
 
 export const usePeekStore = create<PeekState & PeekActions>()((set, get) => ({
   pane: null,
-  peek: (pane, delay) => {
+  peek: (pane) => {
     clearTimeout(hiding);
     hiding = undefined;
     clearTimeout(showing);
 
-    if (get().pane !== pane) showing = setTimeout(() => set({ pane }), delay);
+    if (get().pane !== pane)
+      showing = setTimeout(() => set({ pane }), PEEK_DELAY);
   },
   leave: () => {
     clearTimeout(showing);

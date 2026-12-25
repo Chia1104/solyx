@@ -1,4 +1,4 @@
-import { Button, Switch } from "@heroui/react";
+import { Button } from "@heroui/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -6,7 +6,12 @@ import { useClock } from "../../app/clock.ts";
 import { orpc } from "../../app/rpc.ts";
 import { ErrorAlert } from "../../components/error-alert.tsx";
 import { Section } from "../../components/section.tsx";
-import { SettingsList, SettingsRow } from "../settings/settings-list.tsx";
+import {
+  RowSwitch,
+  SaveError,
+  SettingsList,
+  SettingsRow,
+} from "../settings/settings-list.tsx";
 
 import { pairedDevicesQuery, remoteAccessQuery } from "./devices-query.ts";
 
@@ -24,30 +29,20 @@ export function DevicesSettings() {
   if (!access) return null;
 
   return (
-    <Section title={t("settings.devices.title")}>
+    <Section title={t("settings.sections.devices")}>
       <SettingsList>
         <SettingsRow
           label={t("settings.devices.enabled")}
           description={t("settings.devices.enabled-description")}
           actions={
-            <Switch
+            <RowSwitch
+              label={t("settings.devices.enabled")}
               isSelected={access.enabled}
               isDisabled={enable.isPending}
-              onChange={(enabled) => enable.mutate(enabled)}>
-              <Switch.Content>
-                <Switch.Control>
-                  <Switch.Thumb />
-                </Switch.Control>
-                <span className="sr-only">{t("settings.devices.enabled")}</span>
-              </Switch.Content>
-            </Switch>
-          }>
-          {enable.error ? (
-            <ErrorAlert
-              title={t("settings.save-failed")}
-              description={enable.error.message}
+              onChange={(enabled) => enable.mutate(enabled)}
             />
-          ) : null}
+          }>
+          <SaveError error={enable.error} />
           {access.error ? (
             <ErrorAlert
               title={t("settings.devices.listen-failed")}
@@ -91,12 +86,7 @@ export function DevicesSettings() {
                 </span>
               </p>
             ) : null}
-            {pairing.error ? (
-              <ErrorAlert
-                title={t("settings.save-failed")}
-                description={pairing.error.message}
-              />
-            ) : null}
+            <SaveError error={pairing.error} />
           </SettingsRow>
         ) : null}
         {devices?.map((device) => (
@@ -121,12 +111,7 @@ export function DevicesSettings() {
           />
         ))}
       </SettingsList>
-      {remove.error ? (
-        <ErrorAlert
-          title={t("settings.save-failed")}
-          description={remove.error.message}
-        />
-      ) : null}
+      <SaveError error={remove.error} />
     </Section>
   );
 }

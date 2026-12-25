@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 
-import { Switch } from "@heroui/react";
 import ollama from "@lobehub/icons-static-svg/icons/ollama.svg?no-inline";
 import openai from "@lobehub/icons-static-svg/icons/openai.svg?no-inline";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -12,21 +11,24 @@ import {
   EMBEDDINGS_DEFAULTS,
   EmbeddingsProvider,
 } from "@solyx/embeddings/provider";
-import { isEnumValue } from "@solyx/utils/is";
 
 import { client } from "../../app/rpc.ts";
-import { ErrorAlert } from "../../components/error-alert.tsx";
-import { SectionLoadError } from "../../components/load-error.tsx";
+import { SectionLoadError, loadFailure } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { LogoMark } from "../../components/logo-mark.tsx";
 import type { Logo } from "../../components/logo-mark.tsx";
-import { OptionSelect } from "../../components/option-select.tsx";
 import { Section } from "../../components/section.tsx";
 import { LocalModelRow } from "../embeddings/local-model-row.tsx";
 
 import { matching } from "./matching.ts";
 import { AppSecretRow, SecretsUnavailable } from "./secret-row.tsx";
-import { SettingsList, SettingsRow } from "./settings-list.tsx";
+import {
+  RowSwitch,
+  SaveError,
+  SelectRow,
+  SettingsList,
+  SettingsRow,
+} from "./settings-list.tsx";
 import { embeddingsSettingsQuery, secretsQuery } from "./settings-query.ts";
 import { TextSettingRow } from "./text-setting-row.tsx";
 
@@ -51,25 +53,15 @@ export function EmbeddingsSettings() {
     [t]
   );
 
-  const error = settings.error ?? secrets.error;
+  const failure = loadFailure(settings, secrets);
 
-  if (error) {
-    return (
-      <SectionLoadError
-        error={error}
-        onRetry={() =>
-          void Promise.all([settings.refetch(), secrets.refetch()])
-        }
-      />
-    );
-  }
+  if (failure) return <SectionLoadError {...failure} />;
 
   if (!settings.data || !secrets.data) return <LoadingState />;
 
   const { enabled, provider, space, measured, ollamaBaseURL } = settings.data;
   const { available, states } = secrets.data;
   const enabledLabel = t("settings.embeddings.enabled");
-  const providerLabel = t("settings.embeddings.provider");
 
   return (
     <Section
@@ -81,23 +73,18 @@ export function EmbeddingsSettings() {
             label={enabledLabel}
             description={t("settings.embeddings.enabled-description")}
             actions={
-              <Switch
+              <RowSwitch
+                label={enabledLabel}
                 isSelected={enabled}
                 isDisabled={save.isPending}
                 onChange={(next) =>
                   save.mutate(() => client.settings.setEmbeddingsEnabled(next))
-                }>
-                <Switch.Content>
-                  <Switch.Control>
-                    <Switch.Thumb />
-                  </Switch.Control>
-                  <span className="sr-only">{enabledLabel}</span>
-                </Switch.Content>
-              </Switch>
+                }
+              />
             }
           />
-          <SettingsRow
-            label={providerLabel}
+          <SelectRow
+            label={t("settings.embeddings.provider")}
             description={
               provider === EmbeddingsProvider.Local &&
               !onThisComputer(ollamaBaseURL)
@@ -106,29 +93,20 @@ export function EmbeddingsSettings() {
                   })
                 : t(`settings.embeddings.provider-descriptions.${provider}`)
             }
-            actions={
-              <OptionSelect
-                aria-label={providerLabel}
-                className="w-44"
-                value={provider}
-                isDisabled={save.isPending}
-                options={Object.values(EmbeddingsProvider).map((each) => {
-                  const label = t(`settings.embeddings.providers.${each}`);
+            className="w-44"
+            value={provider}
+            isDisabled={save.isPending}
+            options={Object.values(EmbeddingsProvider).map((each) => {
+              const label = t(`settings.embeddings.providers.${each}`);
 
-                  return {
-                    id: each,
-                    label,
-                    icon: <LogoMark logo={LOGOS[each]} name={label} />,
-                  };
-                })}
-                onChange={(next) => {
-                  if (!isEnumValue(EmbeddingsProvider, next)) return;
-
-                  save.mutate(() =>
-                    client.settings.setEmbeddingsProvider(next)
-                  );
-                }}
-              />
+              return {
+                id: each,
+                label,
+                icon: <LogoMark logo={LOGOS[each]} name={label} />,
+              };
+            })}
+            onChange={(next) =>
+              save.mutate(() => client.settings.setEmbeddingsProvider(next))
             }
           />
           <SettingsRow
@@ -176,12 +154,7 @@ export function EmbeddingsSettings() {
             )
           ) : null}
         </SettingsList>
-        {save.error ? (
-          <ErrorAlert
-            title={t("settings.save-failed")}
-            description={save.error.message}
-          />
-        ) : null}
+        <SaveError error={save.error} />
       </div>
     </Section>
   );

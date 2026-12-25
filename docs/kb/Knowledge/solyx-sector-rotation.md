@@ -38,7 +38,7 @@ approved_by: auto-approve
 
 **Stack #316 → #317 → #319, 2026-10-25 (all merged):**
 
-- #317 `weekUnderWay(market, at, trades = weekdays)` in core: a week stays under way while a regular session of it has yet to close. `rotationPaths` takes `openWeek: string | null`, and `RotationClock` holds `at`.
+- #317 `weekUnderWay(market, at, trades = weekdays)` in core: a week stays under way while a regular session of it has yet to close. `rotationPaths` takes `openWeek: string | null`.
 - #319 builds two reader sets with `spanReaders`:
   - `bars` covers listings, the TAIEX and a sector index read alone; it reads its own intraday bars.
   - `sectorBars` covers the sector set: closed sessions through yesterday, plus the quote from `marketData.sectors()`, appended only when newer.
@@ -52,5 +52,3 @@ approved_by: auto-approve
 **Why:** the user may ask to extend or revisit these picks; [[solyx-chart-d3-tooltips]] holds the ChartMark pattern the chart follows.
 
 **How to apply:** weekly rotation is built (#268); TPEx sector indices do exist in Fugle's data (IX0044–IX0059, IX0075, IX0099, IX0100, IX0189–IX0191, seen in a snapshot on 2026-10-30); whether historical candles serve them is unchecked.
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-sector-rotation.md`, type `project`).

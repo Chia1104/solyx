@@ -1,18 +1,15 @@
-import { expect, test, vi } from "vite-plus/test";
+import { fileURLToPath } from "node:url";
+
+import { expect, onTestFinished, test, vi } from "vite-plus/test";
 
 import { Market } from "@solyx/core/market";
 import { ScheduleKind } from "@solyx/core/schedule";
 import type { CollectionPlan } from "@solyx/core/schedule";
 import { weekdays } from "@solyx/core/session";
-import type {
-  SignpostReading,
-  Theme,
-  ThemeDraft,
-  ThemeItem,
-  ThemeStore,
-} from "@solyx/core/theme";
+import type { ThemeDraft } from "@solyx/core/theme";
 import { WebSearchKind } from "@solyx/core/web-search";
 import type { WebResult, WebSearch } from "@solyx/core/web-search";
+import { openUserData } from "@solyx/db/user";
 import { HOUR_MS, DAY_MS, DAY_MINUTES } from "@solyx/utils/date";
 
 import { createThemes } from "../src/modules/themes/themes.ts";
@@ -32,34 +29,9 @@ const OUTBREAK: ThemeDraft = {
   ],
 };
 
-function memoryStore(): ThemeStore {
-  const themes = new Map<string, Theme>();
-  const items = new Map<string, ThemeItem[]>();
-  const readings = new Map<string, SignpostReading[]>();
-  const collected = new Map<string, number>();
-
-  return {
-    list: () => [...themes.values()],
-    get: (id) => themes.get(id),
-    save: (theme) => void themes.set(theme.id, theme),
-    remove: (id) => void themes.delete(id),
-    items: (themeId, limit) =>
-      (items.get(themeId) ?? []).toReversed().slice(0, limit),
-    addItems(themeId, found) {
-      const kept = items.get(themeId) ?? [];
-
-      items.set(themeId, [
-        ...kept,
-        ...found.filter((each) => !kept.some(({ id }) => id === each.id)),
-      ]);
-    },
-    readings: (themeId) => readings.get(themeId) ?? [],
-    addReading: (themeId, reading) =>
-      void readings.set(themeId, [...(readings.get(themeId) ?? []), reading]),
-    collectedAt: (themeId) => collected.get(themeId) ?? null,
-    markCollected: (themeId, at) => void collected.set(themeId, at),
-  };
-}
+const MIGRATIONS = fileURLToPath(
+  new URL("../../db/migrations/user", import.meta.url)
+);
 
 const DAILY: CollectionPlan = {
   enabled: true,
@@ -77,7 +49,10 @@ const page = (name: string): WebResult => ({
 
 function setup() {
   const clock = { now: START };
-  const store = memoryStore();
+  const user = openUserData(":memory:", MIGRATIONS);
+  const store = user.themes;
+
+  onTestFinished(() => user.close());
 
   const search = vi.fn<WebSearch["search"]>(async ({ text }) => [
     page(`${text} one`),

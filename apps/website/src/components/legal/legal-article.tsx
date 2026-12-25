@@ -8,7 +8,7 @@ import type { LegalPage } from "../../lib/legal.ts";
 import { legal } from "../../lib/source.ts";
 import { Sheet, SheetRow } from "../landing/sheet.tsx";
 import { SiteFooter } from "../landing/site-footer.tsx";
-import { useMDXComponents } from "../mdx.tsx";
+import { mdxComponents } from "../mdx.tsx";
 
 /** A legal page on the drafting sheet: its title, lede and last change, then its text. */
 export function LegalArticle({ page }: { page: LegalPage }) {
@@ -39,7 +39,7 @@ export function LegalArticle({ page }: { page: LegalPage }) {
           </SheetRow>
           <SheetRow className="px-6 py-12 md:px-10">
             <article className="prose mx-auto max-w-3xl">
-              <MDX components={useMDXComponents()} />
+              <MDX components={mdxComponents} />
             </article>
           </SheetRow>
         </Sheet>

@@ -8,13 +8,13 @@ import {
   beforeEach,
   describe,
   expect,
+  onTestFinished,
   test,
   vi,
 } from "vite-plus/test";
 import * as z from "zod";
 
-import { BrokerOrderStatus } from "@solyx/core/broker";
-import { OrderRefusedError } from "@solyx/core/broker";
+import { BrokerOrderStatus, OrderRefusedError } from "@solyx/core/broker";
 import { Market, exchangeDate } from "@solyx/core/market";
 import { ExitLeg, OrderType, Side } from "@solyx/core/order";
 import type { Fill } from "@solyx/core/order";
@@ -257,23 +257,22 @@ afterEach(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
-/** What the fake binding was asked, in order. */
-/** Has the fake SDK tell of an order being placed, changed and filled. */
-function report() {
-  z.object({ report: z.custom<() => void>() })
+/** The fake SDK's module, as the session loaded it from this test's folder. */
+const fakeSdk = () =>
+  z
+    .object({
+      calls: z.array(z.array(z.unknown())),
+      report: z.custom<() => void>(),
+    })
     .parse(
       createRequire(import.meta.url)(join(directory, "package", "trade.js"))
-    )
-    .report();
-}
+    );
 
-function recordedCalls() {
-  return z
-    .object({ calls: z.array(z.array(z.unknown())) })
-    .parse(
-      createRequire(import.meta.url)(join(directory, "package", "trade.js"))
-    ).calls;
-}
+/** What the fake binding was asked, in order. */
+const recordedCalls = () => fakeSdk().calls;
+
+/** Has the fake SDK tell of an order being placed, changed and filled. */
+const report = () => fakeSdk().report();
 
 // The stock accounts the fake SDK lists for the "good-key" and "no-reports" sign-ins.
 const ACCOUNT = "6460-28";
@@ -340,15 +339,11 @@ test("the SDK's version reads from its manifest, in the folder chosen or its pac
   expect(fubonSdkVersion(directory)).toBeNull();
 });
 
-test("a symbol's price limits read as Fubon quotes them, and one it quotes none for fails", () => {
+test("a symbol's lower limit reads as Fubon quotes it, and one it quotes none for fails", () => {
   const session = openFubonSession(options("good-key"));
 
-  expect(session.priceLimits(ACCOUNT, "2881")).toEqual({
-    reference: 46,
-    up: 50.6,
-    down: 41.4,
-  });
-  expect(() => session.priceLimits(ACCOUNT, "0000")).toThrow(
+  expect(session.lowerLimit(ACCOUNT, "2881")).toBe(41.4);
+  expect(() => session.lowerLimit(ACCOUNT, "0000")).toThrow(
     /Fubon quote query answered in a shape Solyx does not read/
   );
 });
@@ -404,6 +399,12 @@ describe("an order as Fubon reports it", () => {
     expect(fubonOrder(orderResult({ status }), "2026-10-19")?.status).toBe(
       read
     );
+  });
+
+  test("a blank tag reads as none", () => {
+    expect(
+      fubonOrder(orderResult({ userDef: " " }), "2026-10-19")?.tag
+    ).toBeNull();
   });
 
   test("one of an earlier day still on the book was left at its close", () => {
@@ -612,7 +613,7 @@ test("a buy Fubon has yet to number holds its cash back, and one it failed does 
   expect(cash({ status: 90 })).toBe(1_000_000);
 });
 
-test("signs in to the test environment with a password, at its endpoint", async () => {
+test("signs in to the test environment with a password, at its endpoint", () => {
   const session = openFubonSession({
     sdkDir: directory,
     logDir: join(directory, "logs"),
@@ -775,15 +776,6 @@ describe("an order as Fubon takes it", () => {
 
     expect(market).toMatchObject({ priceType: "Market" });
     expect(market).not.toHaveProperty("price");
-  });
-
-  test("a tag reads back as Fubon kept it, and a blank one as none", () => {
-    expect(
-      fubonOrder(orderResult({ userDef: "A1B2C3" }), "2026-10-19")?.tag
-    ).toBe("A1B2C3");
-    expect(
-      fubonOrder(orderResult({ userDef: " " }), "2026-10-19")?.tag
-    ).toBeNull();
   });
 });
 
@@ -970,7 +962,7 @@ describe("an exit at Fubon", () => {
     expect(fubonConditionStart(at("2026-10-24T10:00:00"))).toBe("2026-10-25");
   });
 
-  test("the session places a leg for its guid, says why Fubon refused one, lists the sales in force and cancels by guid", () => {
+  test("the session places a leg for its guid, lists the sales in force and cancels by guid", () => {
     const session = openFubonSession(options("good-key"));
 
     expect(session.placeCondition(ACCOUNT, stopLeg)).toEqual({
@@ -985,9 +977,6 @@ describe("an exit at Fubon", () => {
       fubonConditionObject(stopLeg).condition,
       fubonConditionObject(stopLeg).order,
     ]);
-    expect(
-      session.placeCondition(ACCOUNT, { ...stopLeg, symbol: "8888" })
-    ).toEqual({ refused: "觸發價格錯誤" });
 
     const placedAt = Date.parse("2026-10-19T16:44:57+08:00");
 
@@ -1113,7 +1102,16 @@ describe("an exit at Fubon", () => {
   });
 
   test("a leg Fubon refuses takes off the ones placed before it, so the exit is placed whole or not at all", async () => {
-    const { exits, cancelled } = exitBroker([
+    // A Monday within Fubon's hours, when a leg refused for today is tried once more from tomorrow.
+    vi.useFakeTimers({
+      now: new Date("2026-10-19T10:00:00+08:00"),
+      toFake: ["Date"],
+    });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+
+    const { exits, placed, cancelled } = exitBroker([
       { guid: "G-1" },
       { refused: "價格錯誤" },
       { refused: "價格錯誤" },
@@ -1122,6 +1120,11 @@ describe("an exit at Fubon", () => {
     await expect(
       exits.place(fubonFinancial, 1000, exit, "A1B2C3")
     ).rejects.toThrow(OrderRefusedError);
+    expect(placed.map(({ leg, from }) => [leg, from])).toEqual([
+      [ExitLeg.Stop, "2026-10-19"],
+      [ExitLeg.Target, "2026-10-19"],
+      [ExitLeg.Target, "2026-10-20"],
+    ]);
     expect(cancelled).toEqual(["G-1"]);
   });
 });

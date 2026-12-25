@@ -6,10 +6,8 @@ import type { Tracer } from "@opentelemetry/api";
 import { omit, sum } from "es-toolkit";
 
 import { createAnalysis } from "@solyx/agent/analysis";
-import type { AnalysisPorts } from "@solyx/agent/analysis";
 import { createFlowTools } from "@solyx/agent/flows";
 import { createHeadlineTools } from "@solyx/agent/headlines";
-import type { HeadlineToolsOptions } from "@solyx/agent/headlines";
 import { createHistory } from "@solyx/agent/history";
 import { createMacroTools } from "@solyx/agent/macro";
 import { createMagi } from "@solyx/agent/magi";
@@ -19,14 +17,12 @@ import { createMemory } from "@solyx/agent/memory";
 import { AppPlace, formatContext } from "@solyx/agent/prompt";
 import type { AgentModelPick } from "@solyx/agent/providers";
 import { createQuoteTools } from "@solyx/agent/quotes";
-import type { QuoteToolsOptions } from "@solyx/agent/quotes";
 import { createAttachmentTools } from "@solyx/agent/read-attachment";
 import { createResearch } from "@solyx/agent/research";
 import { createAgentRuntime } from "@solyx/agent/runtime";
 import type { Sandbox } from "@solyx/agent/sandbox";
 import { createScriptRunner } from "@solyx/agent/script-runner";
 import { createSectorTools } from "@solyx/agent/sectors";
-import type { SectorToolsOptions } from "@solyx/agent/sectors";
 import { createSetupTools } from "@solyx/agent/setup";
 import { createShell } from "@solyx/agent/shell";
 import type { ShellOptions } from "@solyx/agent/shell";
@@ -48,10 +44,9 @@ import type {
   AgentSessionSetup,
   AgentWireEvent,
 } from "@solyx/agent/wire";
-import { previewText } from "@solyx/api/agent";
+import { ScreenKind, previewText } from "@solyx/api/agent";
 import type { AgentScreen, AgentUpdate } from "@solyx/api/agent";
 import { OverviewTab, overviewLink } from "@solyx/api/overview-tab";
-import type { Locale, TimeZone } from "@solyx/api/settings";
 import type { ConversationsUsage } from "@solyx/api/storage";
 import { strategiesLink } from "@solyx/api/strategies";
 import { symbolLink } from "@solyx/api/symbol-link";
@@ -77,11 +72,14 @@ import { isErrnoError } from "@solyx/utils/error";
 
 import type { Calendar } from "../calendar/calendar.ts";
 import type { Macro } from "../macro/macro.ts";
+import type { MarketDataModule } from "../market/market-data.ts";
+import type { Rotations } from "../market/rotations.ts";
 import { marketSessions } from "../market/trading-calendar.ts";
 import type {
   MarketDays,
   TradingCalendar,
 } from "../market/trading-calendar.ts";
+import type { News } from "../news/news.ts";
 import type { Diagnostics } from "../telemetry/diagnostics.ts";
 
 import { createAgentModels } from "./agent-models.ts";
@@ -118,16 +116,16 @@ interface AgentServiceOptions extends AgentModelsOptions {
   /** Where conversations persist, opening as the app starts. */
   conversations: Promise<AgentStore>;
   diagnostics: Pick<Diagnostics, "report">;
-  marketData: MarketData;
+  /** The market data, with what the overview reads of a listing or a market. */
+  marketData: MarketData &
+    Pick<MarketDataModule, "quote" | "sectors" | "candlesSince">;
   /** The app's listing search, the one the workspace's search opens. */
   searchListings: (input: {
     query: string;
     market: Market | null;
   }) => Promise<ListingSearch>;
   watchlist: WatchlistPort;
-  news: NewsDesk;
-  /** The heaviest headlines about some listings, as the overview ranks them from the news kept. */
-  headlines: HeadlineToolsOptions["headlines"];
+  news: NewsDesk & Pick<News, "headlines">;
   tradingDays: TradingCalendar;
   /** The days each market trades for telling its session, which answers even while they cannot be read. */
   marketDays: MarketDays;
@@ -149,16 +147,8 @@ interface AgentServiceOptions extends AgentModelsOptions {
   flows: Flows;
   /** Each market's indicators' figures, for the agent's own read of them. */
   macro: Pick<Macro, "series" | "exchangeRate" | "yields">;
-  /** Taiwan's sector indices, as the overview's map reads them. */
-  sectors: SectorToolsOptions["sectors"];
-  /** Those indices' rotation against the TAIEX, as the overview's chart reads it. */
-  rotations: SectorToolsOptions["rotations"];
-  /** Listings' rotation against their market's index, as the overview's chart reads it. */
-  listingRotations: SectorToolsOptions["listingRotations"];
-  /** A listing's newest session, as the overview's moves read it. */
-  quote: QuoteToolsOptions["quote"];
-  /** A listing's bars from a day on, for a script that needs more than the lookback. */
-  candlesSince: AnalysisPorts["candlesSince"];
+  /** The sectors' and listings' rotation, as the overview's chart reads it. */
+  rotations: Pick<Rotations, "sectors" | "listings">;
   /** Runs the backtests a script declares. */
   kernel: BacktestKernel;
   /** What the agent reads of the rest of the app's settings. */
@@ -277,7 +267,7 @@ export function createAgentService(options: AgentServiceOptions) {
 
   const shell = createShell({
     workspace,
-    path: loginShellPath(),
+    path: loginShellPath,
     judge: options.judgeCommand,
     sandbox: {
       box: options.sandbox,
@@ -345,9 +335,9 @@ export function createAgentService(options: AgentServiceOptions) {
     marketData: options.marketData,
     watchlist: options.watchlist.list,
     desk: options.desk,
-    candlesSince: options.candlesSince,
-    quote: options.quote,
-    sectors: options.sectors,
+    candlesSince: options.marketData.candlesSince,
+    quote: options.marketData.quote,
+    sectors: options.marketData.sectors,
     flows: options.flows,
     fundamentals: options.fundamentals,
     strategies: options.strategies,
@@ -358,7 +348,7 @@ export function createAgentService(options: AgentServiceOptions) {
   const strategyTools = createStrategyTools(options.strategies);
 
   const quotes = createQuoteTools({
-    quote: options.quote,
+    quote: options.marketData.quote,
     marketData: options.marketData,
     watchlist: options.watchlist.list,
     desk: options.desk,
@@ -388,9 +378,9 @@ export function createAgentService(options: AgentServiceOptions) {
   });
 
   const sectors = createSectorTools({
-    sectors: options.sectors,
-    rotations: options.rotations,
-    listingRotations: options.listingRotations,
+    sectors: options.marketData.sectors,
+    rotations: options.rotations.sectors,
+    listingRotations: options.rotations.listings,
     movers: (sector) => options.fundamentals.sectorMovers(sector),
     marketData: options.marketData,
   });
@@ -421,7 +411,7 @@ export function createAgentService(options: AgentServiceOptions) {
   });
 
   const headlines = createHeadlineTools({
-    headlines: options.headlines,
+    headlines: options.news.headlines,
     watchlist: options.watchlist.list,
     desk: options.desk,
     tradingDays: options.tradingDays,
@@ -549,7 +539,6 @@ export function createAgentService(options: AgentServiceOptions) {
     }
   ) {
     const now = new Date();
-    const shown = screenContext(screen, now);
 
     const kept = await keepAttachments(
       workspace(id),
@@ -559,7 +548,7 @@ export function createAgentService(options: AgentServiceOptions) {
     );
 
     const { mentions, skill } = await messageContext(text, {
-      focus: shown.focus ?? null,
+      focus: screen?.kind === ScreenKind.Listing ? screen : null,
       watchlist: options.watchlist.list,
       holdings: async () =>
         (await options.desk.account()).positions.map(
@@ -583,7 +572,7 @@ export function createAgentService(options: AgentServiceOptions) {
           now,
           sessions: await marketSessions(options.marketDays, now),
           brokerMode: options.desk.mode,
-          ...shown,
+          ...screenContext(screen, now),
           mentions,
           skill,
           locale,
@@ -671,22 +660,7 @@ export function createAgentService(options: AgentServiceOptions) {
       await options.mcp.close();
     },
 
-    send: (
-      id: string,
-      text: string,
-      attachments: readonly File[],
-      screen: AgentScreen | null,
-      locale: Locale,
-      timeZone: TimeZone,
-      asksEveryCall: boolean
-    ) =>
-      send(id, text, {
-        screen,
-        locale,
-        timeZone,
-        asksEveryCall,
-        attachments,
-      }),
+    send,
 
     /** The image a message carried as its `index`th file, as scaled for the model, for its thumbnail. */
     async attachmentImage(id: string, messageId: string, index: number) {
@@ -735,42 +709,25 @@ export function createAgentService(options: AgentServiceOptions) {
      * behind.
      */
     async runScheduled(
-      {
-        id,
-        name,
-        prompt,
-        approval,
-        maxTurns,
-        locale,
-        timeZone,
-      }: Pick<
-        ScheduledTask,
-        | "id"
-        | "name"
-        | "prompt"
-        | "approval"
-        | "maxTurns"
-        | "locale"
-        | "timeZone"
-      >,
-      changes: readonly Change[] = []
+      task: ScheduledTask,
+      changes: readonly Change[]
     ): Promise<AgentSession> {
       const session = await runtime.create(
         {
           model: null,
           thinking: null,
-          approvalMode: UNATTENDED_MODE[approval],
+          approvalMode: UNATTENDED_MODE[task.approval],
         },
-        { id, name },
-        maxTurns
+        { id: task.id, name: task.name },
+        task.maxTurns
       );
 
       try {
-        await send(session.id, prompt, {
+        await send(session.id, task.prompt, {
           screen: null,
-          locale,
-          timeZone,
-          scheduled: name,
+          locale: task.locale,
+          timeZone: task.timeZone,
+          scheduled: task.name,
           changes,
           asksEveryCall: false,
         });

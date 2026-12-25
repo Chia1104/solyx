@@ -5,7 +5,6 @@ import { useSyncExternalStore } from "react";
  * the canvases and the demo's chart.
  */
 export interface SheetColors {
-  card: string;
   foreground: string;
   mutedForeground: string;
   border: string;
@@ -26,7 +25,6 @@ function read(): SheetColors {
   const value = (property: string) => style.getPropertyValue(property).trim();
 
   const colors: SheetColors = {
-    card: value("--card"),
     foreground: value("--foreground"),
     mutedForeground: value("--muted-foreground"),
     border: value("--border"),

@@ -9,7 +9,6 @@ import {
   Label,
   Modal,
   NumberField,
-  Switch,
   TextArea,
   TextField,
 } from "@heroui/react";
@@ -40,7 +39,6 @@ import { isEnumValue } from "@solyx/utils/is";
 
 import { currentTimeZone, useClock } from "../../app/clock.ts";
 import { currentLocale } from "../../app/i18n.ts";
-import { Pane, useLayoutStore } from "../../app/layout-store.ts";
 import { client, orpc } from "../../app/rpc.ts";
 import { EditorFooter, EditorModal } from "../../components/editor-modal.tsx";
 import { ErrorAlert } from "../../components/error-alert.tsx";
@@ -49,8 +47,12 @@ import { SectionLoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { OptionSelect } from "../../components/option-select.tsx";
 import { Section } from "../../components/section.tsx";
-import { useAgentStore } from "../agent/agent-store.ts";
-import { SettingsList, SettingsRow } from "../settings/settings-list.tsx";
+import { showConversation } from "../agent/agent-draft.ts";
+import {
+  RowSwitch,
+  SettingsList,
+  SettingsRow,
+} from "../settings/settings-list.tsx";
 
 import {
   ChangeScopeFields,
@@ -302,9 +304,6 @@ function TaskEditor({
 function LastRun({ task }: { task: ScheduledTaskView }) {
   const { t } = useTranslation();
   const clock = useClock();
-  const select = useAgentStore((state) => state.select);
-  const agentOpen = useLayoutStore((state) => state.panes[Pane.Agent].open);
-  const toggle = useLayoutStore((state) => state.toggle);
   const { lastRun } = task;
 
   if (!lastRun) return null;
@@ -333,11 +332,7 @@ function LastRun({ task }: { task: ScheduledTaskView }) {
         size="sm"
         variant="ghost"
         className="h-auto px-1 py-0 text-xs font-normal underline"
-        onPress={() => {
-          if (!agentOpen) toggle(Pane.Agent);
-
-          select(sessionId);
-        }}>
+        onPress={() => showConversation(sessionId)}>
         {t("settings.schedules.open-run")}
       </Button>
     </span>
@@ -415,19 +410,12 @@ function TaskRow({ task }: { task: ScheduledTaskView }) {
             }}>
             {t("settings.edit")}
           </Button>
-          <Switch
+          <RowSwitch
+            label={t("settings.schedules.enabled", { name: task.name })}
             isSelected={task.enabled}
             isDisabled={enable.isPending}
-            onChange={(enabled) => enable.mutate(enabled)}>
-            <Switch.Content>
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
-              <span className="sr-only">
-                {t("settings.schedules.enabled", { name: task.name })}
-              </span>
-            </Switch.Content>
-          </Switch>
+            onChange={(enabled) => enable.mutate(enabled)}
+          />
         </>
       }>
       <p className="line-clamp-2 text-xs whitespace-pre-wrap text-muted">
@@ -468,7 +456,6 @@ function TaskRow({ task }: { task: ScheduledTaskView }) {
 export function ScheduleSettings() {
   const { t } = useTranslation();
   const { data, error, refetch } = useQuery(schedulesQuery());
-  const [adding, setAdding] = useState(false);
 
   if (error) {
     return <SectionLoadError error={error} onRetry={() => void refetch()} />;
@@ -483,41 +470,31 @@ export function ScheduleSettings() {
         description={t("settings.schedules.collections.description")}>
         <CollectionList />
       </Section>
-      <TaskList tasks={data} adding={adding} setAdding={setAdding} />
+      <TaskList tasks={data} />
     </>
   );
 }
 
 /** The tasks the agent is sent, with a way to write another. */
-function TaskList({
-  tasks: data,
-  adding,
-  setAdding,
-}: {
-  tasks: ScheduledTaskView[];
-  adding: boolean;
-  setAdding: (adding: boolean) => void;
-}) {
+function TaskList({ tasks }: { tasks: ScheduledTaskView[] }) {
   const { t } = useTranslation();
+  const [adding, setAdding] = useState(false);
 
   return (
     <Section
       title={t("settings.schedules.title")}
       description={t("settings.schedules.description-text")}>
       <div className="flex flex-col gap-3">
-        {data.length === 0 ? (
+        {tasks.length === 0 ? (
           <p className="text-xs text-muted">{t("settings.schedules.empty")}</p>
         ) : (
           <SettingsList>
-            {data.map((task) => (
+            {tasks.map((task) => (
               <TaskRow key={task.id} task={task} />
             ))}
           </SettingsList>
         )}
-        <Button
-          variant="secondary"
-          className="self-start"
-          onPress={() => setAdding(true)}>
+        <Button variant="secondary" onPress={() => setAdding(true)}>
           {t("settings.schedules.add")}
         </Button>
         <EditorModal

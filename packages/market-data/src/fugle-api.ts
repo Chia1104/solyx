@@ -80,8 +80,8 @@ const barSchema = z.object({
   close: z.number(),
   volume: z.number(),
   /**
-   * The close less the exchange's reference price; daily bars only. Fugle sends `null` for the odd
-   * session, even an ex-dividend one, which then carries no reference.
+   * The close less the exchange's reference price; daily bars only. Fugle sends `null` for an
+   * occasional session, even an ex-dividend one, which then carries no reference.
    */
   change: z
     .number()
@@ -207,7 +207,7 @@ function splitRange(from: string, to: string): [string, string][] {
 /** Taiwan stocks and ETFs from Fugle's market data API; bars stop at yesterday's close plus today's session. */
 export function createFugleApiProvider(
   access: FugleApiAccess,
-  options: FugleApiOptions = {}
+  options: FugleApiOptions
 ): MarketDataProvider {
   const api = ky.create({
     baseUrl: `${access.restBaseUrl}/${API_VERSION}/stock/`,
@@ -650,7 +650,6 @@ export function createFugleApiStream(
   }
 
   return {
-    id: access.id,
     markets: [Market.TW],
 
     watchMinutes: (symbol, listener) =>

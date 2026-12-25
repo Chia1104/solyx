@@ -25,6 +25,7 @@ export function RealizedTrend({
   trips,
   market,
 }: {
+  /** Oldest first, by when each closed. */
   trips: readonly RoundTrip[];
   market: Market;
 }) {
@@ -32,22 +33,19 @@ export function RealizedTrend({
   const { signedAmount } = numberFormats(i18n.language);
   const direction = useDirectionColors(market);
 
-  const closed = trips
-    .flatMap(({ realized, ...trip }) =>
-      realized === null ? [] : { ...trip, realized }
-    )
-    .toSorted((a, b) => a.closedAt - b.closedAt);
+  const closed = trips.flatMap(({ realized, ...trip }) =>
+    realized === null ? [] : { ...trip, realized }
+  );
 
   if (closed.length < 2) return null;
 
   // The running total from zero, by when each trip closed.
-  const points = [{ time: closed[0].openedAt, value: 0 }];
+  let total = 0;
+  const points = [{ time: closed[0].openedAt, value: total }];
 
-  for (const trip of closed) {
-    points.push({
-      time: trip.closedAt,
-      value: (points.at(-1)?.value ?? 0) + trip.realized,
-    });
+  for (const { closedAt, realized } of closed) {
+    total += realized;
+    points.push({ time: closedAt, value: total });
   }
 
   const shown = closed.slice(-COLUMNS);
@@ -67,7 +65,7 @@ export function RealizedTrend({
       <Sparkline
         points={points}
         from={closed[0].openedAt}
-        to={closed.at(-1)?.closedAt ?? closed[0].closedAt}
+        to={closed[closed.length - 1].closedAt}
         baseline={0}
         color="var(--accent)"
         className="h-12 w-full"

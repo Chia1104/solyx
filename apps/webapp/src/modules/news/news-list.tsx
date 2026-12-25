@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { ListLayout, Virtualizer, cn } from "@heroui/react";
 import { NewsIcon } from "@hugeicons/core-free-icons";
+import { useQuery } from "@tanstack/react-query";
 import { uniq } from "es-toolkit";
 import { GridList, GridListItem } from "react-aria-components";
 import { useTranslation } from "react-i18next";
@@ -23,7 +24,7 @@ import { LoadingState } from "../../components/loading-state.tsx";
 import { ToggleMenu } from "../../components/toggle-menu.tsx";
 import { useDecisionsReady } from "../settings/settings-query.ts";
 
-import { useNewsReading } from "./news-query.ts";
+import { newsReadingQuery } from "./news-query.ts";
 import { GaugeBar, SentimentGauge } from "./sentiment-gauge.tsx";
 
 /** A publication time no more exact than its source tells it, without the year. */
@@ -132,11 +133,13 @@ export function NewsList({
   heading,
 }: {
   symbol: SymbolRef;
-  /** What leads the header row in place of the title, such as a switch to another view. */
-  heading?: ReactNode;
+  /** What leads the header row, such as a switch to another view. */
+  heading: ReactNode;
 }) {
   const { t } = useTranslation();
-  const { reading, error, refetch } = useNewsReading(symbol);
+
+  const { data: reading, error, refetch } = useQuery(newsReadingQuery(symbol));
+
   const scoring = useDecisionsReady();
 
   const [channels, setChannels] = useState<NewsChannel[]>(() =>
@@ -185,9 +188,7 @@ export function NewsList({
       className="flex h-full flex-col overflow-hidden">
       {/* 40px, so the news collapses to this row and its readout. */}
       <div className="flex h-10 shrink-0 items-center gap-3 px-4">
-        {heading ?? (
-          <h2 className="shrink-0 text-sm font-medium">{t("news.title")}</h2>
-        )}
+        {heading}
         <ToggleMenu
           label={t("news.channels-label")}
           icon={NewsIcon}
@@ -200,12 +201,7 @@ export function NewsList({
           disallowEmptySelection
         />
         <div className="ml-auto flex">
-          <SentimentGauge
-            symbol={symbol}
-            gauge={reading?.gauge}
-            daily={reading?.daily}
-            scoring={scoring}
-          />
+          <SentimentGauge symbol={symbol} reading={reading} scoring={scoring} />
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">{body}</div>

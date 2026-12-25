@@ -70,8 +70,7 @@ export function volumeProfile(daily: readonly Candle[]): VolumeSlice[] {
 
   if (bars.length === 0) return [];
 
-  const low = Math.min(...bars.map((bar) => bar.low));
-  const high = Math.max(...bars.map((bar) => bar.high));
+  const { low, high } = rangeOf(bars);
 
   if (high === low) {
     return [{ low, high, volume: sumBy(bars, (bar) => bar.volume) }];

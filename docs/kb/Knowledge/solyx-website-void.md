@@ -89,5 +89,3 @@ On 2026-10-17 the website was put on Void (voidzero's `void` 1.1.11) in framewor
 - 2026-10-17 DNS: usesolyx.trade is on Cloudflare NS; the apex and www have no records.
 
 Workers Free fits this site: the Worker is about 1.06 MiB uncompressed against a 64 MiB limit, there are 55 static files against a 20,000 limit, and requests for static assets are free and unlimited. Only requests that match no file count toward the 100k/day limit and the 10 ms CPU limit. Whether the SSR 404 page stays under 10 ms has not been measured (Linear CHI-45). A custom domain is added with `void domain add <host>`. It needs the zone to be active in the same Cloudflare account, and the hostname must not already have a CNAME. The command writes a route into `void.config.ts`, which then needs committing.
-
-> Imported from Claude Code memory (`/Users/chia1104/.claude/projects/-Users-chia1104-Documents-GitHub-solyx/memory/solyx-website-void.md`, type `project`).

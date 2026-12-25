@@ -5,13 +5,14 @@ description: How Solyx collects news, groups it into stories, reads who speaks a
 
 ## Sources
 
-| Source                    | What it brings                                        | Needs            |
-| ------------------------- | ----------------------------------------------------- | ---------------- |
-| MOPS material information | What Taiwan companies file, to the minute             | Nothing          |
-| Insider transfers         | Share transfers insiders declare                      | Nothing          |
-| PTT's Stock board         | Posts naming the listing, with their pushes           | Nothing          |
-| News outlets              | Articles naming the listing                           | A web search key |
-| Threads and X             | Posts on Taiwan listings (Threads) and US tickers (X) | A web search key |
+| Source                    | What it brings                                        | Needs                |
+| ------------------------- | ----------------------------------------------------- | -------------------- |
+| MOPS material information | What Taiwan companies file, to the minute             | Nothing              |
+| Insider transfers         | Share transfers insiders declare                      | Nothing              |
+| PTT's Stock board         | Posts naming the listing, with their pushes           | Nothing              |
+| News outlets              | Articles naming a Taiwan listing                      | A web search key     |
+| Threads and X             | Posts on Taiwan listings (Threads) and US tickers (X) | A web search key     |
+| Longbridge                | US listings' SEC filings, news and community posts    | A Longbridge sign-in |
 
 On PTT, a 爆 counts as +100 pushes, an XX as −100 and X1 to X9 as −10 to −90.
 
@@ -117,7 +118,7 @@ The press's items are kept 90 days and the crowd's 30 by default. You can keep e
 
 ## Themes
 
-A theme searches the news daily for up to four queries, reaching back 14 days the first time and overlapping a day after that. The decisions model reads each of the newest 20 items once against each signpost; at 0.6 or more, the item marks a development. The agent may search a theme at most once an hour.
+A theme searches the news, daily by default, for up to four queries, reaching back 14 days the first time and overlapping a day after that. The decisions model reads each of the newest 20 items once against each signpost; at 0.6 or more, the item marks a development. The agent may search a theme at most once an hour.
 
 ## Search by meaning
 
@@ -128,7 +129,7 @@ With an embedder, Solyx searches news, reports, forecasts and memories by meanin
 | A news item   | Its title and the first 500 characters of its snippet                                         |
 | A memory      | Its description and body                                                                      |
 | A report      | Its thesis, each driver, risk, falsifier, valuation and event, and each sentence of its prose |
-| A forecast    | Each sentence of its rationale and contrary case, and each claim                              |
+| A forecast    | Each sentence of its rationale, its contrary case and each claim                              |
 
 <Callout title="Your own words go only to the local embedder">
   News may be embedded by OpenAI or by Ollama. Reports, falsifiers, memories and

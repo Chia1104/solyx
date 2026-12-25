@@ -96,7 +96,7 @@ interface LayoutActions {
   setNewsHeight: (height: number) => void;
   setBookWidth: (width: number) => void;
   setAgendaView: (view: AgendaView) => void;
-  toggleTradeRail: () => void;
+  setTradeRail: (tradeRail: boolean) => void;
   setSymbolsMarket: (market: Market | null) => void;
   setCategoryIcon: (category: string, icon: CategoryIcon) => void;
 }
@@ -179,7 +179,7 @@ export const useLayoutStore = create<LayoutStore>()(
       setNewsHeight: (height) => set({ newsHeight: clampNewsHeight(height) }),
       setBookWidth: (width) => set({ bookWidth: clampBookWidth(width) }),
       setAgendaView: (agendaView) => set({ agendaView }),
-      toggleTradeRail: () => set((state) => ({ tradeRail: !state.tradeRail })),
+      setTradeRail: (tradeRail) => set({ tradeRail }),
       setSymbolsMarket: (symbolsMarket) => set({ symbolsMarket }),
       setCategoryIcon: (category, icon) =>
         set((state) => ({

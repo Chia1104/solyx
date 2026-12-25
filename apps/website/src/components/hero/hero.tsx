@@ -1,11 +1,10 @@
 import { Suspense, lazy, useLayoutEffect, useRef, useState } from "react";
 
 import { ClientOnly, Link } from "@tanstack/react-router";
-import { cn } from "cn";
 import { useTranslation } from "react-i18next";
 
 import { langParam, useLocale } from "../../lib/i18n.ts";
-import { buttonVariants } from "../ui/button.tsx";
+import { pill } from "../ui/button.tsx";
 
 import { PencilHalf } from "./pencil-half.tsx";
 import { StillHorizon } from "./still-horizon.tsx";
@@ -117,19 +116,13 @@ export function Hero() {
             <Link
               to="/{-$lang}/download"
               params={{ lang: langParam(locale) }}
-              className={cn(
-                buttonVariants({ variant: "foreground", size: "lg" }),
-                "h-12 rounded-full px-6 text-base"
-              )}>
+              className={pill("foreground")}>
               {t("hero.download")}
             </Link>
             <Link
               to="/{-$lang}/docs/$"
               params={{ lang: langParam(locale), _splat: "" }}
-              className={cn(
-                buttonVariants({ variant: "outline", size: "lg" }),
-                "h-12 rounded-full px-6 text-base"
-              )}>
+              className={pill("outline")}>
               {t("hero.docs")}
             </Link>
           </div>

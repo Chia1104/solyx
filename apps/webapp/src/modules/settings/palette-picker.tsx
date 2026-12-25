@@ -21,11 +21,11 @@ import {
 import type { Appearance } from "@solyx/api/settings";
 
 import { client, orpc } from "../../app/rpc.ts";
-import { ErrorAlert } from "../../components/error-alert.tsx";
 import { Icon } from "../../components/icon.tsx";
 
 import { PaletteEditor } from "./palette-editor.tsx";
 import { usePaletteName } from "./palette-name.ts";
+import { SaveError } from "./settings-list.tsx";
 import { appearanceQuery } from "./settings-query.ts";
 
 const SCHEME_ICON = {
@@ -200,12 +200,7 @@ export function PalettePicker({ editable = true }: { editable?: boolean }) {
       <Description id={descriptionId}>
         {t("settings.palette-description")}
       </Description>
-      {error ? (
-        <ErrorAlert
-          title={t("settings.save-failed")}
-          description={error.message}
-        />
-      ) : null}
+      <SaveError error={error} />
       {data && editing && isCustomPalette(editing, data.palettes) ? (
         <PaletteEditor
           key={editing}

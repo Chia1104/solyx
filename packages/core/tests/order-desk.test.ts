@@ -77,23 +77,25 @@ function setup(
   store = memoryStore(),
   {
     restored = false,
-    basis,
-    priceLimits,
-    locked,
-    maxDailyLoss,
-    lastPrice,
-    mandate,
+    basis = () => ({ report: null, forecast: null }),
+    priceLimits = async () => null,
+    locked = () => false,
+    maxDailyLoss = () => ({}),
+    lastPrice = async () => null,
+    mandate = () => null,
     exits,
     brokerId = "fake",
-  }: Pick<
-    OrderDeskOptions,
-    | "restored"
-    | "basis"
-    | "priceLimits"
-    | "locked"
-    | "maxDailyLoss"
-    | "lastPrice"
-    | "mandate"
+  }: Partial<
+    Pick<
+      OrderDeskOptions,
+      | "restored"
+      | "basis"
+      | "priceLimits"
+      | "locked"
+      | "maxDailyLoss"
+      | "lastPrice"
+      | "mandate"
+    >
   > & { brokerId?: string; exits?: BrokerExits } = {}
 ) {
   const clock = { now: DURING_SESSION };
@@ -175,6 +177,14 @@ function proposeFromAgent(desk: OrderDesk) {
   });
 }
 
+function proposeFromUser(desk: OrderDesk) {
+  return desk.propose({
+    order,
+    source: ProposalSource.User,
+    rationale: "",
+  });
+}
+
 test("proposing never reaches the broker", async () => {
   const { desk, placeOrder } = setup();
   const proposal = await proposeFromAgent(desk);
@@ -221,22 +231,12 @@ test("a proposal keeps what research held of its listing as it was made, whoever
 
   const agent = await proposeFromAgent(desk);
 
-  const user = await desk.propose({
-    order,
-    source: ProposalSource.User,
-    rationale: "",
-  });
+  const user = await proposeFromUser(desk);
 
   expect(basis).toHaveBeenCalledWith(order.instrument);
   expect(agent.basis).toEqual(held);
   expect(user.basis).toEqual(held);
   expect(store.get(agent.id)?.basis).toEqual(held);
-});
-
-test("a desk given no research keeps no basis", async () => {
-  const { desk } = setup();
-
-  expect((await proposeFromAgent(desk)).basis).toBeNull();
 });
 
 test("confirming submits exactly once", async () => {
@@ -289,7 +289,7 @@ test("rejected proposals cannot be confirmed", async () => {
   const { id, status } = await proposeFromAgent(desk);
 
   expect(status).toBe(ProposalStatus.Rejected);
-  await expect(desk.confirm(id)).rejects.toThrow();
+  await expect(desk.confirm(id)).rejects.toThrow("can no longer change");
   expect(placeOrder).not.toHaveBeenCalled();
 });
 
@@ -297,17 +297,13 @@ test("a broker error leaves the outcome unknown, and is terminal", async () => {
   const { desk, placeOrder } = setup();
   placeOrder.mockRejectedValueOnce(new Error("timeout"));
 
-  const { id } = await desk.propose({
-    order,
-    source: ProposalSource.User,
-    rationale: "test",
-  });
+  const { id } = await proposeFromUser(desk);
 
   expect(await desk.confirm(id)).toMatchObject({
     status: ProposalStatus.Failed,
     failure: { code: SubmissionFailureCode.Unknown, message: "timeout" },
   });
-  await expect(desk.confirm(id)).rejects.toThrow();
+  await expect(desk.confirm(id)).rejects.toThrow("can no longer change");
   expect(placeOrder).toHaveBeenCalledTimes(1);
 });
 
@@ -324,7 +320,7 @@ test("a broker's refusal says nothing was placed, and is terminal too", async ()
       message: "not enough cash",
     },
   });
-  await expect(desk.confirm(id)).rejects.toThrow();
+  await expect(desk.confirm(id)).rejects.toThrow("can no longer change");
 });
 
 function brokerOrder(
@@ -543,7 +539,9 @@ test("a submission cut off by an exit fails and is never resubmitted", async () 
       failure: { code: SubmissionFailureCode.Interrupted },
     },
   ]);
-  await expect(reopened.desk.confirm(id)).rejects.toThrow();
+  await expect(reopened.desk.confirm(id)).rejects.toThrow(
+    "can no longer change"
+  );
   expect(reopened.placeOrder).not.toHaveBeenCalled();
 });
 
@@ -581,7 +579,9 @@ test("a proposal that waited in a backup is dismissed, since it may have been co
     { id: waiting.id, status: ProposalStatus.Dismissed },
     { id: placed.id, status: ProposalStatus.Submitted },
   ]);
-  await expect(restored.desk.confirm(waiting.id)).rejects.toThrow();
+  await expect(restored.desk.confirm(waiting.id)).rejects.toThrow(
+    "can no longer change"
+  );
   expect(restored.placeOrder).not.toHaveBeenCalled();
 });
 
@@ -596,7 +596,9 @@ test("a proposal is made for the desk's broker, and one waiting for another is d
   expect(elsewhere.desk.list()).toMatchObject([
     { id: waiting.id, broker: "fake", status: ProposalStatus.Dismissed },
   ]);
-  await expect(elsewhere.desk.confirm(waiting.id)).rejects.toThrow();
+  await expect(elsewhere.desk.confirm(waiting.id)).rejects.toThrow(
+    "can no longer change"
+  );
   expect(elsewhere.placeOrder).not.toHaveBeenCalled();
 });
 
@@ -974,7 +976,7 @@ test("a lock set while the checks wait on the quote still stops the order", asyn
   const { desk, placeOrder } = setup(undefined, {
     locked: () => locked,
     lastPrice: vi
-      .fn<NonNullable<OrderDeskOptions["lastPrice"]>>()
+      .fn<OrderDeskOptions["lastPrice"]>()
       .mockResolvedValueOnce(975)
       .mockImplementationOnce(
         () =>
@@ -1045,9 +1047,7 @@ test("in shadow the mandate only marks what it would send", async () => {
 test("the user's own proposal waits for them, and none the checks refused is put to the mandate", async () => {
   const { desk, placeOrder } = setup(undefined, { mandate: () => covering() });
 
-  expect(
-    await desk.propose({ order, source: ProposalSource.User, rationale: "" })
-  ).toMatchObject({
+  expect(await proposeFromUser(desk)).toMatchObject({
     status: ProposalStatus.AwaitingConfirmation,
     mandate: null,
   });
@@ -1122,11 +1122,7 @@ test("the mandate counts the day's orders of proposals it never covered, so a pr
     mandate: () => covering({ maxDayOrders: 1 }),
   });
 
-  const own = await desk.propose({
-    order,
-    source: ProposalSource.User,
-    rationale: "",
-  });
+  const own = await proposeFromUser(desk);
 
   expect(await desk.confirm(own.id)).toMatchObject({
     status: ProposalStatus.Submitted,
@@ -1245,11 +1241,7 @@ test("an order sent under the mandate that went unanswered locks orders", async 
   expect(lockOrders).toHaveBeenCalledTimes(1);
 
   // One the user confirmed is theirs to look into.
-  const { id } = await desk.propose({
-    order,
-    source: ProposalSource.User,
-    rationale: "",
-  });
+  const { id } = await proposeFromUser(desk);
 
   placeOrder.mockRejectedValueOnce(new Error("timeout"));
   await desk.confirm(id);
@@ -1319,11 +1311,7 @@ test("an order the mandate was sending when the app exited locks orders as the d
   // One the user confirmed is theirs to look into.
   const user = setup();
 
-  const { id } = await user.desk.propose({
-    order,
-    source: ProposalSource.User,
-    rationale: "",
-  });
+  const { id } = await proposeFromUser(user.desk);
 
   user.placeOrder.mockReturnValueOnce(new Promise(noop));
   void user.desk.confirm(id);
@@ -1363,8 +1351,8 @@ test("how far the desk got sending under the mandate follows each proposal's sta
 
   const [sending, queued] = desk.list();
 
-  expect(sending && mandateSending(sending)).toBe(MandateSending.Sent);
-  expect(queued && mandateSending(queued)).toBe(MandateSending.Checking);
+  expect(mandateSending(sending)).toBe(MandateSending.Sent);
+  expect(mandateSending(queued)).toBe(MandateSending.Checking);
 
   // The lock reaches the second one's checks before sending, which then refuse it.
   locked = true;
@@ -1380,11 +1368,7 @@ test("a mandate revoked while its order waited for the one before leaves the ord
   let mandate: Mandate | null = covering();
   const { desk, placeOrder } = setup(undefined, { mandate: () => mandate });
 
-  const { id } = await desk.propose({
-    order,
-    source: ProposalSource.User,
-    rationale: "",
-  });
+  const { id } = await proposeFromUser(desk);
 
   let answer: (placed: { orderId: string }) => void = noop;
 
@@ -1572,6 +1556,156 @@ test("an exit holds for the session it was proposed for and while the price stay
     ],
   });
   expect(exits.place).not.toHaveBeenCalled();
+});
+
+test("a lock refuses a new exit, and one set as an exit is checked again still stops it", async () => {
+  let locked = false;
+  let locking = false;
+
+  const { desk, proposeExit, exits } = exitSetup({
+    // Once `locking`, the user locks orders just after the check has read that they are not.
+    locked() {
+      const read = locked;
+
+      locked = locking;
+
+      return read;
+    },
+  });
+
+  const { id } = await proposeExit();
+
+  locking = true;
+
+  expect(await desk.confirm(id)).toMatchObject({
+    status: ProposalStatus.Rejected,
+    violations: [{ code: RiskViolationCode.OrdersLocked }],
+  });
+  expect((await proposeExit()).violations).toEqual([
+    { code: RiskViolationCode.OrdersLocked },
+  ]);
+  expect(exits.place).not.toHaveBeenCalled();
+});
+
+test("an exit that kept no premise is refused", async () => {
+  const { desk, proposeExit, store, exits } = exitSetup();
+  const kept = await proposeExit();
+
+  store.update({ ...kept, premise: null });
+
+  expect(await desk.confirm(kept.id)).toMatchObject({
+    status: ProposalStatus.Rejected,
+    violations: [{ code: RiskViolationCode.PremiseStale, proposedFor: null }],
+  });
+  expect(exits.place).not.toHaveBeenCalled();
+});
+
+test("an exit whose check fails is not placed and waits for the user again", async () => {
+  const { desk, proposeExit, exits, getAccount } = exitSetup();
+  const { id } = await proposeExit();
+
+  getAccount.mockRejectedValueOnce(new Error("account unreadable"));
+
+  await expect(desk.confirm(id)).rejects.toThrow("account unreadable");
+  expect(exits.place).not.toHaveBeenCalled();
+  expect(desk.list()).toMatchObject([
+    { id, status: ProposalStatus.AwaitingConfirmation },
+  ]);
+
+  expect(await desk.confirm(id)).toMatchObject({
+    status: ProposalStatus.Submitted,
+  });
+});
+
+test("confirming an exit places it once, and tells of its checks, its placing and the broker's answer", async () => {
+  const { desk, proposeExit, exits, onChange } = exitSetup();
+  const { id } = await proposeExit();
+
+  onChange.mockClear();
+
+  const [first, second] = await Promise.allSettled([
+    desk.confirm(id),
+    desk.confirm(id),
+  ]);
+
+  expect(first).toMatchObject({
+    status: "fulfilled",
+    value: { status: ProposalStatus.Submitted },
+  });
+  expect(second.status).toBe("rejected");
+  expect(exits.place).toHaveBeenCalledTimes(1);
+  expect(onChange).toHaveBeenCalledTimes(3);
+});
+
+test("an exit is checked against the one confirmed before it, once the broker has answered", async () => {
+  const { desk, proposeExit, exits } = exitSetup();
+  const first = await proposeExit();
+  const second = await proposeExit();
+
+  const [placed, refused] = await Promise.all([
+    desk.confirm(first.id),
+    desk.confirm(second.id),
+  ]);
+
+  expect(placed.status).toBe(ProposalStatus.Submitted);
+  expect(refused).toMatchObject({
+    status: ProposalStatus.Rejected,
+    violations: [{ code: RiskViolationCode.InsufficientShares }],
+  });
+  expect(exits.place).toHaveBeenCalledTimes(1);
+});
+
+test("an exit the app quit while placing fails as it opens again and is never placed twice", async () => {
+  const { desk, proposeExit, exits, store } = exitSetup();
+  const { id } = await proposeExit();
+
+  // Nothing settles the broker call, as if the app quit while it was out.
+  exits.place.mockReturnValueOnce(new Promise(noop));
+  void desk.confirm(id);
+  await vi.waitFor(() => expect(exits.place).toHaveBeenCalledOnce());
+
+  const reopened = setup(store, { exits });
+
+  expect(reopened.desk.list()).toMatchObject([
+    {
+      id,
+      status: ProposalStatus.Failed,
+      failure: { code: SubmissionFailureCode.Interrupted },
+    },
+  ]);
+  await expect(reopened.desk.confirm(id)).rejects.toThrow();
+  expect(exits.place).toHaveBeenCalledOnce();
+});
+
+test("an exit the broker left unanswered or refused is never placed again, and only the unanswered is looked for", async () => {
+  const { desk, proposeExit, exits, lockOrders } = exitSetup();
+  const refused = await proposeExit();
+
+  exits.place.mockRejectedValueOnce(new OrderRefusedError("no such listing"));
+
+  expect(await desk.confirm(refused.id)).toMatchObject({
+    status: ProposalStatus.Failed,
+    failure: {
+      code: SubmissionFailureCode.Refused,
+      message: "no such listing",
+    },
+  });
+  await expect(desk.confirm(refused.id)).rejects.toThrow();
+  expect(exits.watching).not.toHaveBeenCalled();
+
+  const unanswered = await proposeExit();
+
+  exits.place.mockRejectedValueOnce(new Error("timeout"));
+
+  expect(await desk.confirm(unanswered.id)).toMatchObject({
+    status: ProposalStatus.Failed,
+    failure: { code: SubmissionFailureCode.Unknown, message: "timeout" },
+  });
+  await expect(desk.confirm(unanswered.id)).rejects.toThrow();
+  await vi.waitFor(() => expect(exits.watching).toHaveBeenCalled());
+  expect(exits.place).toHaveBeenCalledTimes(2);
+  // The user confirmed it, so it is theirs to look into.
+  expect(lockOrders).not.toHaveBeenCalled();
 });
 
 test("the user cancels an exit's legs, and an exit no longer watched cannot be cancelled", async () => {

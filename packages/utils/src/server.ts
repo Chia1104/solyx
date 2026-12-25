@@ -106,7 +106,7 @@ export function writeFileAtomicSync(
   renameSync(temporary, file);
 }
 
-/** 32 random bytes in base64url, for a sign-in's state, nonce or PKCE verifier. */
+/** 32 random bytes in base64url, for a device's token or a sign-in's state, nonce or PKCE verifier. */
 export const randomToken = () => randomBytes(32).toString("base64url");
 
 /** The `S256` challenge PKCE sends for `verifier`. */

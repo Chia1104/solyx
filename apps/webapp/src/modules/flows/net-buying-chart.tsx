@@ -4,15 +4,12 @@ import { stack, stackOffsetDiverging } from "d3-shape";
 import { sumBy, uniq } from "es-toolkit";
 import { useTranslation } from "react-i18next";
 
-import { Investor } from "@solyx/core/flows";
+import { Investor, MONTH_SESSIONS } from "@solyx/core/flows";
 import type { InvestorTrades } from "@solyx/core/flows";
 import { cssPercent } from "@solyx/utils/format";
 
 import { ChartMark } from "../../components/chart-mark.tsx";
 import { LINE_COLORS } from "../market/chart-palette.ts";
-
-/** About a month of sessions. */
-const SESSIONS = 20;
 
 /** The groups stacked, in the colours their panes take under a listing's chart. */
 const GROUPS: { id: Investor; investors: Investor[]; color: string }[] = [
@@ -50,7 +47,7 @@ export function NetBuyingChart({
 
   const dates = uniq(trades.map(({ date }) => date))
     .toSorted()
-    .slice(-SESSIONS);
+    .slice(-MONTH_SESSIONS);
 
   if (dates.length < 2) return null;
 

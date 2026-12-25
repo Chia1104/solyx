@@ -292,7 +292,16 @@ export interface BacktestMetrics extends KernelMetrics {
   to: string;
 }
 
-export interface BacktestResult {
+/** A strategy's figures over all the bars, and before and from the split where there is one. */
+export interface BacktestStretches {
+  all: BacktestMetrics;
+  /** Before `split`, the stretch a strategy may be fitted on; `null` without a split. */
+  inSample: BacktestMetrics | null;
+  /** From `split` on, the stretch that says whether it holds; `null` without a split. */
+  outOfSample: BacktestMetrics | null;
+}
+
+export interface BacktestResult extends BacktestStretches {
   interval: Interval;
   /** How many bars it ran over. */
   bars: number;
@@ -307,18 +316,6 @@ export interface BacktestResult {
    * went ex, as `buyAndHold` reads it.
    */
   holding: { date: string; value: number }[];
-  all: BacktestMetrics;
-  /** Before `split`, the stretch a strategy may be fitted on; `null` without a split. */
-  inSample: BacktestMetrics | null;
-  /** From `split` on, the stretch that says whether it holds; `null` without a split. */
-  outOfSample: BacktestMetrics | null;
-}
-
-/** A strategy's figures over all the bars, and before and from the split where there is one. */
-export interface BacktestStretches {
-  all: BacktestMetrics;
-  inSample: BacktestMetrics | null;
-  outOfSample: BacktestMetrics | null;
 }
 
 /** Strategies run each on its own over one listing's bars. */

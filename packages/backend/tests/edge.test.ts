@@ -85,8 +85,7 @@ async function start() {
     port,
     webRoot,
     verify: (token) => (token === TOKEN ? DEVICE : null),
-    pair: async ({ code }) =>
-      code === "RIGHT" ? { token: TOKEN, device: DEVICE } : null,
+    pair: async ({ code }) => (code === "RIGHT" ? { token: TOKEN } : null),
     serve: (_socket, device) => served.push(device),
   });
 
@@ -130,7 +129,7 @@ test("pairs only from its own page and only with the code shown", async () => {
   const paired = await pairing("RIGHT", origin);
 
   expect(paired.status).toBe(200);
-  expect(JSON.parse(paired.body)).toEqual({ token: TOKEN, device: DEVICE });
+  expect(JSON.parse(paired.body)).toEqual({ token: TOKEN });
 });
 
 /** Opens `/rpc` as a browser would, and resolves with how the socket opened or closed. */

@@ -50,11 +50,6 @@ export interface CalendarOptions {
   now?: () => Date;
 }
 
-interface Ask<Provider> {
-  market: Market;
-  provider: Provider;
-}
-
 const readOrNone = <Answer>(read: PromiseSettledResult<Answer[]>) =>
   read.status === "fulfilled" ? read.value : [];
 
@@ -71,12 +66,15 @@ export function createCalendar({
   answers,
   now = () => new Date(),
 }: CalendarOptions) {
-  const closed = keepFresh<Ask<ClosuresProvider>, MarketClosure[]>({
+  const closed = keepFresh<
+    { market: Market; provider: ClosuresProvider },
+    MarketClosure[]
+  >({
     store: answers("market-closures"),
     id: ({ market, provider }) => `${provider.id}:${market}`,
     ask: ({ market, provider }) => provider.getClosures(market),
     fresh: freshFor(CLOSURES_FRESH_MS),
-    now: () => now().getTime(),
+    now,
   });
 
   /** Whether a day falls from `back` days before a market's today through `days` after it. */
@@ -95,15 +93,7 @@ export function createCalendar({
     symbol: SymbolRef,
     days: number
   ): Promise<ListingEvents> {
-    const [
-      statements,
-      reportDates,
-      monthlyRevenue,
-      dividends,
-      restrictions,
-      notices,
-      meetings,
-    ] = await Promise.allSettled([
+    const reads = await Promise.allSettled([
       fundamentals.statements(symbol),
       fundamentals.reportDates(symbol),
       fundamentals.monthlyRevenue(symbol),
@@ -113,18 +103,20 @@ export function createCalendar({
       fundamentals.meetings(symbol),
     ]);
 
+    const [
+      statements,
+      reportDates,
+      monthlyRevenue,
+      dividends,
+      restrictions,
+      notices,
+      meetings,
+    ] = reads;
+
     const today = exchangeDate(symbol.market, now());
 
     return {
-      whole: [
-        statements,
-        reportDates,
-        monthlyRevenue,
-        dividends,
-        restrictions,
-        notices,
-        meetings,
-      ].every(({ status }) => status === "fulfilled"),
+      whole: reads.every(({ status }) => status === "fulfilled"),
       events: upcomingEvents(
         symbol,
         {
