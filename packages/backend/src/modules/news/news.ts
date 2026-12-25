@@ -1,4 +1,4 @@
-import { groupBy, mapAsync, omit, uniqBy } from "es-toolkit";
+import { groupBy, mapAsync, omit } from "es-toolkit";
 
 import type { NewsCoverage } from "@solyx/api/news";
 import type { Embedder } from "@solyx/core/embedding";
@@ -98,10 +98,7 @@ export function createNews(options: NewsOptions) {
 
     if (!embedder) return records;
 
-    const missing = uniqBy(
-      records.filter((record) => !record.embedding),
-      ({ source, item }) => `${source}:${item.id}`
-    );
+    const missing = records.filter((record) => !record.embedding);
 
     if (missing.length === 0) return records;
 
