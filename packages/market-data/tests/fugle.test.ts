@@ -15,12 +15,12 @@ interface Route {
   path: string;
   /** @default 200 */
   status?: number;
-  /** JSON text, so malformed payloads can be expressed too. */
-  body: string;
+  /** @default { data: [] } */
+  body?: unknown;
 }
 
-/** Answers Fugle paths with canned bodies and records every request. */
-function fakeFugle(routes: Route[]) {
+/** The provider during the session, over a Fugle that answers paths with canned bodies and records every request. */
+function setup(routes: Route[]) {
   const requests: URL[] = [];
 
   const fetch = async (input: string | URL | Request) => {
@@ -34,13 +34,18 @@ function fakeFugle(routes: Route[]) {
       url.pathname.endsWith(candidate.path)
     );
 
-    return new Response(route?.body ?? JSON.stringify({ data: [] }), {
+    return Response.json(route?.body ?? { data: [] }, {
       status: route?.status,
-      headers: { "Content-Type": "application/json" },
     });
   };
 
-  return { fetch, requests };
+  const provider = createFugleMarketData({
+    apiKey: "test-key",
+    fetch,
+    now: () => DURING_SESSION,
+  });
+
+  return { provider, requests };
 }
 
 /** Requests run in parallel, so they are found by endpoint rather than by order. */
@@ -53,18 +58,12 @@ function bar(date: string, close: number, volume: number) {
 }
 
 test("daily bars open at Taipei midnight and keep share volume", async () => {
-  const { fetch } = fakeFugle([
+  const { provider } = setup([
     {
       path: "/historical/candles/2330",
-      body: JSON.stringify({ data: [bar("2026-09-23", 2500, 22_817_873)] }),
+      body: { data: [bar("2026-09-23", 2500, 22_817_873)] },
     },
   ]);
-
-  const provider = createFugleMarketData({
-    apiKey: "test-key",
-    fetch,
-    now: () => DURING_SESSION,
-  });
 
   const candles = await provider.getCandles({
     symbol: TSMC,
@@ -86,10 +85,10 @@ test("daily bars open at Taipei midnight and keep share volume", async () => {
 });
 
 test("a daily bar carries the exchange's reference, its close less the change", async () => {
-  const { fetch, requests } = fakeFugle([
+  const { provider, requests } = setup([
     {
       path: "/historical/candles/0050",
-      body: JSON.stringify({
+      body: {
         data: [
           { ...bar("2026-09-21", 188.65, 1000), change: 1.15 },
           // Split one to four: the change counts from a quarter of the close before.
@@ -97,15 +96,9 @@ test("a daily bar carries the exchange's reference, its close less the change", 
           // Went ex of 12.77, which leaves the reference a float would put off by a hair.
           { ...bar("2026-09-23", 35.6, 1000), change: 0.87 },
         ],
-      }),
+      },
     },
   ]);
-
-  const provider = createFugleMarketData({
-    apiKey: "test-key",
-    fetch,
-    now: () => DURING_SESSION,
-  });
 
   const candles = await provider.getCandles({
     symbol: { market: Market.TW, symbol: "0050" },
@@ -123,25 +116,19 @@ test("a daily bar carries the exchange's reference, its close less the change", 
 });
 
 test("a daily bar whose change is null carries no reference", async () => {
-  const { fetch } = fakeFugle([
+  const { provider } = setup([
     {
       path: "/historical/candles/00679B",
-      body: JSON.stringify({
+      body: {
         data: [
           { ...bar("2026-08-20", 26.36, 1000), change: 0.38 },
           // An ex-dividend session Fugle sent no change for.
           { ...bar("2026-08-21", 25.84, 1000), change: null },
           { ...bar("2026-08-24", 25.83, 1000), change: -0.01 },
         ],
-      }),
+      },
     },
   ]);
-
-  const provider = createFugleMarketData({
-    apiKey: "test-key",
-    fetch,
-    now: () => DURING_SESSION,
-  });
 
   const candles = await provider.getCandles({
     symbol: { market: Market.TW, symbol: "00679B" },
@@ -158,33 +145,27 @@ test("a daily bar whose change is null carries no reference", async () => {
 });
 
 test("minute bars convert board lots to shares and append today's session", async () => {
-  const { fetch, requests } = fakeFugle([
+  const { provider, requests } = setup([
     {
       path: "/historical/candles/2330",
-      body: JSON.stringify({
+      body: {
         data: [
           bar("2026-09-24T13:25:00.000+08:00", 2480, 400),
           bar("2026-09-24T13:30:00.000+08:00", 2475, 2165),
         ],
-      }),
+      },
     },
     {
       path: "/intraday/candles/2330",
-      body: JSON.stringify({
+      body: {
         date: "2026-09-29",
         data: [
           bar("2026-09-29T09:00:00.000+08:00", 2475, 5651),
           bar("2026-09-29T09:05:00.000+08:00", 2485, 505),
         ],
-      }),
+      },
     },
   ]);
-
-  const provider = createFugleMarketData({
-    apiKey: "test-key",
-    fetch,
-    now: () => DURING_SESSION,
-  });
 
   const candles = await provider.getCandles({
     symbol: TSMC,
@@ -209,14 +190,14 @@ test("minute bars convert board lots to shares and append today's session", asyn
 });
 
 test("today's daily bar is built from the session's hourly bars", async () => {
-  const { fetch, requests } = fakeFugle([
+  const { provider, requests } = setup([
     {
       path: "/historical/candles/2330",
-      body: JSON.stringify({ data: [bar("2026-09-24", 2475, 14_557_662)] }),
+      body: { data: [bar("2026-09-24", 2475, 14_557_662)] },
     },
     {
       path: "/intraday/candles/2330",
-      body: JSON.stringify({
+      body: {
         date: "2026-09-29",
         data: [
           {
@@ -236,15 +217,9 @@ test("today's daily bar is built from the session's hourly bars", async () => {
             volume: 3000,
           },
         ],
-      }),
+      },
     },
   ]);
-
-  const provider = createFugleMarketData({
-    apiKey: "test-key",
-    fetch,
-    now: () => DURING_SESSION,
-  });
 
   const candles = await provider.getCandles({
     symbol: TSMC,
@@ -267,30 +242,24 @@ test("today's daily bar is built from the session's hourly bars", async () => {
 });
 
 test("today's bars already in the history are not repeated", async () => {
-  const { fetch } = fakeFugle([
+  const { provider } = setup([
     {
       path: "/historical/candles/2330",
-      body: JSON.stringify({
+      body: {
         data: [bar("2026-09-29T09:00:00.000+08:00", 2475, 5651)],
-      }),
+      },
     },
     {
       path: "/intraday/candles/2330",
-      body: JSON.stringify({
+      body: {
         date: "2026-09-29",
         data: [
           bar("2026-09-29T09:00:00.000+08:00", 2475, 5651),
           bar("2026-09-29T09:05:00.000+08:00", 2485, 505),
         ],
-      }),
+      },
     },
   ]);
-
-  const provider = createFugleMarketData({
-    apiKey: "test-key",
-    fetch,
-    now: () => DURING_SESSION,
-  });
 
   const candles = await provider.getCandles({
     symbol: TSMC,
@@ -303,21 +272,15 @@ test("today's bars already in the history are not repeated", async () => {
 });
 
 test("a range that starts today asks only for the session", async () => {
-  const { fetch, requests } = fakeFugle([
+  const { provider, requests } = setup([
     {
       path: "/intraday/candles/2330",
-      body: JSON.stringify({
+      body: {
         date: "2026-09-29",
         data: [bar("2026-09-29T09:00:00.000+08:00", 2475, 5651)],
-      }),
+      },
     },
   ]);
-
-  const provider = createFugleMarketData({
-    apiKey: "test-key",
-    fetch,
-    now: () => DURING_SESSION,
-  });
 
   await provider.getCandles({
     symbol: TSMC,
@@ -332,13 +295,7 @@ test("a range that starts today asks only for the session", async () => {
 });
 
 test("ranges of a year or more are split into shorter requests", async () => {
-  const { fetch, requests } = fakeFugle([]);
-
-  const provider = createFugleMarketData({
-    apiKey: "test-key",
-    fetch,
-    now: () => DURING_SESSION,
-  });
+  const { provider, requests } = setup([]);
 
   await provider.getCandles({
     symbol: TSMC,
@@ -359,18 +316,12 @@ test("ranges of a year or more are split into shorter requests", async () => {
 });
 
 test("unexpected payloads are rejected at the boundary", async () => {
-  const { fetch } = fakeFugle([
+  const { provider } = setup([
     {
       path: "/historical/candles/2330",
-      body: JSON.stringify({ data: [{ date: "2026-09-24", close: "2475" }] }),
+      body: { data: [{ date: "2026-09-24", close: "2475" }] },
     },
   ]);
-
-  const provider = createFugleMarketData({
-    apiKey: "test-key",
-    fetch,
-    now: () => DURING_SESSION,
-  });
 
   await expect(
     provider.getCandles({
@@ -383,24 +334,16 @@ test("unexpected payloads are rejected at the boundary", async () => {
 });
 
 test("symbols Fugle does not list have no candles", async () => {
-  const { fetch } = fakeFugle([
+  const { provider } = setup([
     {
       path: "/historical/candles/ZZZZ",
       status: 404,
-      body: JSON.stringify({ statusCode: 404, message: "Resource Not Found" }),
     },
     {
       path: "/intraday/candles/ZZZZ",
       status: 404,
-      body: JSON.stringify({ statusCode: 404, message: "Resource Not Found" }),
     },
   ]);
-
-  const provider = createFugleMarketData({
-    apiKey: "test-key",
-    fetch,
-    now: () => DURING_SESSION,
-  });
 
   const candles = await provider.getCandles({
     symbol: { market: Market.TW, symbol: "ZZZZ" },
@@ -413,26 +356,19 @@ test("symbols Fugle does not list have no candles", async () => {
 });
 
 test("a range without sessions still returns today's bars", async () => {
-  const { fetch } = fakeFugle([
+  const { provider } = setup([
     {
       path: "/historical/candles/2330",
       status: 404,
-      body: JSON.stringify({ statusCode: 404, message: "Resource Not Found" }),
     },
     {
       path: "/intraday/candles/2330",
-      body: JSON.stringify({
+      body: {
         date: "2026-09-29",
         data: [bar("2026-09-29T09:00:00.000+08:00", 2475, 5651)],
-      }),
+      },
     },
   ]);
-
-  const provider = createFugleMarketData({
-    apiKey: "test-key",
-    fetch,
-    now: () => DURING_SESSION,
-  });
 
   // The weekend of 2026-09-26 has no sessions, which Fugle answers with 404.
   const candles = await provider.getCandles({
@@ -449,13 +385,7 @@ test("history requests past the plan's budget wait for the window to slide", asy
   vi.useFakeTimers({ now: DURING_SESSION });
 
   try {
-    const { fetch, requests } = fakeFugle([]);
-
-    const provider = createFugleMarketData({
-      apiKey: "test-key",
-      fetch,
-      now: () => DURING_SESSION,
-    });
+    const { provider, requests } = setup([]);
 
     const loads = Array.from({ length: 61 }, () =>
       provider.getCandles({
@@ -481,24 +411,18 @@ test("history requests past the plan's budget wait for the window to slide", asy
 });
 
 test("a listing is named from the intraday ticker", async () => {
-  const { fetch, requests } = fakeFugle([
+  const { provider, requests } = setup([
     {
       path: "/intraday/ticker/2330",
-      body: JSON.stringify({
+      body: {
         date: "2026-09-29",
         type: "EQUITY",
         symbol: "2330",
         name: "台積電",
         referencePrice: 2475,
-      }),
+      },
     },
   ]);
-
-  const provider = createFugleMarketData({
-    apiKey: "test-key",
-    fetch,
-    now: () => DURING_SESSION,
-  });
 
   expect(await provider.getListing(TSMC)).toEqual({
     name: "台積電",
@@ -508,19 +432,12 @@ test("a listing is named from the intraday ticker", async () => {
 });
 
 test("a symbol Fugle does not list has no listing", async () => {
-  const { fetch } = fakeFugle([
+  const { provider } = setup([
     {
       path: "/intraday/ticker/9999",
       status: 404,
-      body: JSON.stringify({ statusCode: 404, message: "Resource Not Found" }),
     },
   ]);
-
-  const provider = createFugleMarketData({
-    apiKey: "test-key",
-    fetch,
-    now: () => DURING_SESSION,
-  });
 
   expect(
     await provider.getListing({ market: Market.TW, symbol: "9999" })
@@ -528,10 +445,10 @@ test("a symbol Fugle does not list has no listing", async () => {
 });
 
 test("an index is quoted against its last close, with the value traded so far", async () => {
-  const { fetch, requests } = fakeFugle([
+  const { provider, requests } = setup([
     {
       path: "/intraday/quote/IX0028",
-      body: JSON.stringify({
+      body: {
         date: "2026-09-29",
         type: "INDEX",
         symbol: "IX0028",
@@ -541,15 +458,9 @@ test("an index is quoted against its last close, with the value traded so far", 
         change: 11.75,
         changePercent: 0.98,
         total: { tradeValue: 182030000000, tradeVolume: 410000 },
-      }),
+      },
     },
   ]);
-
-  const provider = createFugleMarketData({
-    apiKey: "test-key",
-    fetch,
-    now: () => DURING_SESSION,
-  });
 
   expect(
     await provider.getQuote({ market: Market.TW, symbol: "IX0028" })
@@ -563,46 +474,33 @@ test("an index is quoted against its last close, with the value traded so far", 
 });
 
 test("a stock is quoted against its reference price, which ex-dividend days lower", async () => {
-  const { fetch } = fakeFugle([
+  const { provider } = setup([
     {
       path: "/intraday/quote/2330",
-      body: JSON.stringify({
+      body: {
         date: "2026-09-29",
         referencePrice: 2460,
         previousClose: 2475,
         closePrice: 2480,
         total: { tradeValue: 31019803000 },
-      }),
+      },
     },
   ]);
-
-  const provider = createFugleMarketData({
-    apiKey: "test-key",
-    fetch,
-    now: () => DURING_SESSION,
-  });
 
   expect((await provider.getQuote(TSMC))?.reference).toBe(2460);
 });
 
 test("a symbol without trades or a listing has no quote", async () => {
-  const { fetch } = fakeFugle([
+  const { provider } = setup([
     {
       path: "/intraday/quote/2330",
-      body: JSON.stringify({ date: "2026-09-29", referencePrice: 2475 }),
+      body: { date: "2026-09-29", referencePrice: 2475 },
     },
     {
       path: "/intraday/quote/9999",
       status: 404,
-      body: JSON.stringify({ statusCode: 404, message: "Resource Not Found" }),
     },
   ]);
-
-  const provider = createFugleMarketData({
-    apiKey: "test-key",
-    fetch,
-    now: () => DURING_SESSION,
-  });
 
   expect(await provider.getQuote(TSMC)).toBeNull();
   expect(
@@ -611,10 +509,10 @@ test("a symbol without trades or a listing has no quote", async () => {
 });
 
 test("depth counts the book and the volume in shares, and is null before the open's trial or for an index", async () => {
-  const { fetch } = fakeFugle([
+  const { provider } = setup([
     {
       path: "/intraday/quote/2330",
-      body: JSON.stringify({
+      body: {
         date: "2026-09-29",
         referencePrice: 2460,
         previousClose: 2475,
@@ -632,25 +530,19 @@ test("depth counts the book and the volume in shares, and is null before the ope
         },
         isTrial: true,
         lastUpdated: 1_790_643_000_000_000,
-      }),
+      },
     },
     {
       path: "/intraday/quote/IX0028",
-      body: JSON.stringify({
+      body: {
         date: "2026-09-29",
         type: "INDEX",
         previousClose: 1200.5,
         closePrice: 1212.25,
         lastUpdated: 1_790_643_000_000_000,
-      }),
+      },
     },
   ]);
-
-  const provider = createFugleMarketData({
-    apiKey: "test-key",
-    fetch,
-    now: () => DURING_SESSION,
-  });
 
   expect(await provider.getDepth(TSMC)).toEqual({
     date: "2026-09-29",
