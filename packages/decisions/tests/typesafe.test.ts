@@ -9,10 +9,7 @@ import {
   TextTopic,
 } from "@solyx/core/sentiment";
 
-import {
-  TYPESAFE_DEFAULT_MODEL,
-  createTypeSafeScorer,
-} from "../src/typesafe.ts";
+import { TYPESAFE_DEFAULT_MODEL, createTypeSafe } from "../src/typesafe.ts";
 
 import { readSent } from "./fixtures/sent.ts";
 
@@ -128,7 +125,7 @@ afterEach(() => {
 test("asks about the listing and maps the answers onto the scale", async () => {
   const { fetch, requests } = fakeTypeSafe();
 
-  const scorer = createTypeSafeScorer({
+  const { scorer } = createTypeSafe({
     apiKey: "test-key",
     model: TYPESAFE_DEFAULT_MODEL,
     baseURL: BASE_URL,
@@ -196,7 +193,7 @@ test("never takes the key, endpoint or model from the environment", async () => 
 
   const { fetch, requests } = fakeTypeSafe();
 
-  const scorer = createTypeSafeScorer({
+  const { scorer } = createTypeSafe({
     apiKey: "test-key",
     model: "jev-preview",
     baseURL: BASE_URL,
@@ -215,7 +212,7 @@ test("never takes the key, endpoint or model from the environment", async () => 
 test("cuts long texts to what the model reads", async () => {
   const { fetch, requests } = fakeTypeSafe();
 
-  const scorer = createTypeSafeScorer({
+  const { scorer } = createTypeSafe({
     apiKey: "test-key",
     model: TYPESAFE_DEFAULT_MODEL,
     baseURL: BASE_URL,

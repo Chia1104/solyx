@@ -1,10 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import * as z from "zod";
 
-import {
-  TYPESAFE_DEFAULT_MODEL,
-  createTypeSafeClaimAuditor,
-} from "../src/typesafe.ts";
+import { TYPESAFE_DEFAULT_MODEL, createTypeSafe } from "../src/typesafe.ts";
 
 import { readSent } from "./fixtures/sent.ts";
 
@@ -38,14 +35,14 @@ test("asks whether the quote states the claim and reads the likelihood", async (
     });
   };
 
-  const auditor = createTypeSafeClaimAuditor({
+  const { claimAuditor } = createTypeSafe({
     apiKey: "test-key",
     model: TYPESAFE_DEFAULT_MODEL,
     baseURL: BASE_URL,
     fetch,
   });
 
-  expect(await auditor.audit(CLAIM)).toEqual({
+  expect(await claimAuditor.audit(CLAIM)).toEqual({
     model: "jev-1.13.0",
     supported: 0.96,
   });

@@ -11,60 +11,11 @@ import { chunk, maxBy } from "es-toolkit";
 
 import { CHANNEL_SPEAKER, SPEAKER_CONFIDENCE } from "@solyx/core/news";
 import { TextSpeaker } from "@solyx/core/sentiment";
-import type { SentimentScorer } from "@solyx/core/sentiment";
 
-import {
-  CLOUDFLARE_BASE_URL,
-  CLOUDFLARE_DEFAULT_MODEL,
-  createCloudflareScorer,
-} from "../src/cloudflare.ts";
-import {
-  OPENAI_BASE_URL,
-  OPENAI_DEFAULT_MODEL,
-  createOpenAIScorer,
-} from "../src/openai.ts";
-import { DecisionsProvider } from "../src/provider.ts";
-import {
-  TYPESAFE_BASE_URL,
-  TYPESAFE_DEFAULT_MODEL,
-  createTypeSafeScorer,
-} from "../src/typesafe.ts";
-
+import { modelFromEnv } from "./env-model.ts";
 import { SPEAKER_SAMPLES } from "./speaker-samples.ts";
 
-function required(name: string): string {
-  const value = process.env[name];
-
-  if (!value) throw new Error(`Set ${name}`);
-
-  return value;
-}
-
-function scorerFor(provider: string | undefined): SentimentScorer {
-  switch (provider) {
-    case DecisionsProvider.Cloudflare:
-      return createCloudflareScorer({
-        apiKey: required("CLOUDFLARE_AI_API_KEY"),
-        accountId: required("CLOUDFLARE_ACCOUNT_ID"),
-        model: process.env.DECISIONS_MODEL ?? CLOUDFLARE_DEFAULT_MODEL,
-        baseURL: CLOUDFLARE_BASE_URL,
-      });
-    case DecisionsProvider.OpenAI:
-      return createOpenAIScorer({
-        apiKey: required("OPENAI_API_KEY"),
-        model: process.env.DECISIONS_MODEL ?? OPENAI_DEFAULT_MODEL,
-        baseURL: OPENAI_BASE_URL,
-      });
-    default:
-      return createTypeSafeScorer({
-        apiKey: required("DECISIONS_API_KEY"),
-        model: process.env.DECISIONS_MODEL ?? TYPESAFE_DEFAULT_MODEL,
-        baseURL: TYPESAFE_BASE_URL,
-      });
-  }
-}
-
-const scorer = scorerFor(process.env.DECISIONS_PROVIDER);
+const { scorer } = modelFromEnv();
 
 const FLOORS = [0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7];
 

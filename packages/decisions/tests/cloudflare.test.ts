@@ -11,8 +11,7 @@ import {
 
 import {
   CLOUDFLARE_DEFAULT_MODEL,
-  createCloudflareCommandJudge,
-  createCloudflareScorer,
+  createCloudflare,
 } from "../src/cloudflare.ts";
 
 const OPTIONS = {
@@ -156,7 +155,7 @@ const commandSentSchema = z.object({
 
 test("asks the account's model about the listing and maps the answers onto the scale", async () => {
   const { fetch, requests } = fakeCloudflare(ANSWERS);
-  const scorer = createCloudflareScorer({ ...OPTIONS, fetch });
+  const { scorer } = createCloudflare({ ...OPTIONS, fetch });
 
   const score = await scorer.score({
     ...TSMC,
@@ -214,7 +213,7 @@ test("asks the account's model about the listing and maps the answers onto the s
 
 test("cuts long texts to what a score covers", async () => {
   const { fetch, requests } = fakeCloudflare(ANSWERS);
-  const scorer = createCloudflareScorer({ ...OPTIONS, fetch });
+  const { scorer } = createCloudflare({ ...OPTIONS, fetch });
 
   await scorer.score({ ...TSMC, listing: null, text: "漲".repeat(20_000) });
 
@@ -233,13 +232,15 @@ test("cuts long texts to what a score covers", async () => {
 test("judges a command on the model the settings name", async () => {
   const { fetch, requests } = fakeCloudflare(COMMAND_ANSWERS);
 
-  const judge = createCloudflareCommandJudge({
+  const { commandJudge } = createCloudflare({
     ...OPTIONS,
     model: "clef-flash",
     fetch,
   });
 
-  expect(await judge.judge({ command: "ls -la", shell: "bash" })).toEqual({
+  expect(
+    await commandJudge.judge({ command: "ls -la", shell: "bash" })
+  ).toEqual({
     model: "clef",
     changes: 0.01,
     network: 0.02,
@@ -259,7 +260,7 @@ test("judges a command on the model the settings name", async () => {
 });
 
 test("fails with Cloudflare's reason and without the token", async () => {
-  const scorer = createCloudflareScorer({
+  const { scorer } = createCloudflare({
     ...OPTIONS,
     fetch: async () =>
       Response.json(
@@ -282,7 +283,7 @@ test("fails with Cloudflare's reason and without the token", async () => {
 
 test("fails on answers of another shape", async () => {
   const { fetch } = fakeCloudflare({ relevance: { type: "noul", noul: 1 } });
-  const scorer = createCloudflareScorer({ ...OPTIONS, fetch });
+  const { scorer } = createCloudflare({ ...OPTIONS, fetch });
 
   await expect(scorer.score({ ...TSMC, text: "台積電" })).rejects.toThrow();
 });

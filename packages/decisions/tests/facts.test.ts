@@ -3,10 +3,7 @@ import * as z from "zod";
 
 import { Stance } from "@solyx/core/sentiment";
 
-import {
-  TYPESAFE_DEFAULT_MODEL,
-  createTypeSafeFactReader,
-} from "../src/typesafe.ts";
+import { TYPESAFE_DEFAULT_MODEL, createTypeSafe } from "../src/typesafe.ts";
 
 import { readSent } from "./fixtures/sent.ts";
 
@@ -49,14 +46,14 @@ test("asks how the fact bears on the share price and reads its five levels from 
     });
   };
 
-  const reader = createTypeSafeFactReader({
+  const { factReader } = createTypeSafe({
     apiKey: "test-key",
     model: TYPESAFE_DEFAULT_MODEL,
     baseURL: BASE_URL,
     fetch,
   });
 
-  expect(await reader.read(FACT)).toEqual({
+  expect(await factReader.read(FACT)).toEqual({
     model: "jev-1.13.0",
     stance: {
       [Stance.Negative]: 0.01,
