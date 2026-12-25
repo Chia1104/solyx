@@ -34,18 +34,6 @@ const docsUrl = createGetUrl("/docs");
 
 const contentDir = join(import.meta.dirname, "content");
 
-// The crawler only follows links, and the language switcher is a button, so every page in every
-// locale is listed for the prerender as well. A translated page is `name.<locale>.mdx`, whose URL
-// takes the locale's prefix; English takes none.
-const pages = [
-  { path: "/api/search" },
-  { path: "/zh-TW" },
-  { path: "/download" },
-  { path: "/zh-TW/download" },
-  { path: "/changelog" },
-  { path: "/zh-TW/changelog" },
-];
-
 // The landing page's card carries the hero's two lines, since the site's name is already its footer.
 const cards: { path: string; title: string; description?: string }[] = [
   { prefix: "", copy: websiteEnUS },
@@ -76,7 +64,6 @@ for (const { path: file, data } of content.docs) {
   const url = docsUrl(getSlugs(`${name}.mdx`));
   const path = locale ? `/${locale}${url}` : url;
 
-  pages.push({ path });
   cards.push({ path, title: data.title, description: data.description });
 }
 
@@ -86,7 +73,6 @@ for (const { path: file, data } of content.legal) {
 
   const path = locale ? `/${locale}/${name}` : `/${name}`;
 
-  pages.push({ path });
   cards.push({ path, title: data.title, description: data.description });
 }
 
@@ -253,7 +239,9 @@ export default defineConfig({
     tailwindcss(),
     tanstackStart({
       prerender: { enabled: true, crawlLinks: true, failOnError: true },
-      pages,
+      // The crawler only follows links, and the language switcher is a button, so every page in
+      // every locale is listed as well.
+      pages: [{ path: "/api/search" }, ...cards.map(({ path }) => ({ path }))],
     }),
     react(),
     contentData,

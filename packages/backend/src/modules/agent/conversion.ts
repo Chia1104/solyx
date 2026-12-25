@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import { noop } from "es-toolkit";
@@ -10,6 +10,7 @@ import type { ImportedConversation } from "@solyx/agent/runtime";
 import type { ScheduleStore } from "@solyx/core/schedule";
 import { removeDatabase } from "@solyx/db/database-file";
 import { errorMessage } from "@solyx/utils/error";
+import { writeFileAtomic } from "@solyx/utils/server";
 
 export interface ConversionOptions {
   /** The file the app kept its conversations in before it ran on Motoko. */
@@ -39,12 +40,6 @@ async function readProgress(path: string): Promise<Progress | undefined> {
   if (!existsSync(path)) return undefined;
 
   return progressSchema.parse(JSON.parse(await readFile(path, "utf8")));
-}
-
-/** Writes the progress whole or not at all. */
-async function saveProgress(path: string, progress: Progress) {
-  await writeFile(`${path}.tmp`, JSON.stringify(progress));
-  await rename(`${path}.tmp`, path);
 }
 
 /**
@@ -125,19 +120,19 @@ export async function convertConversations(
       schedules: false,
     };
 
-    await saveProgress(options.progress, progress);
+    await writeFileAtomic(options.progress, JSON.stringify(progress));
   }
 
   if (!progress.folders) {
     await moveFolders(workspaces, progress.sessionIds);
     progress = { ...progress, folders: true };
-    await saveProgress(options.progress, progress);
+    await writeFileAtomic(options.progress, JSON.stringify(progress));
   }
 
   if (!progress.schedules) {
     moveLastRuns(schedules, progress);
     progress = { ...progress, schedules: true };
-    await saveProgress(options.progress, progress);
+    await writeFileAtomic(options.progress, JSON.stringify(progress));
   }
 
   await rm(`${workspaces}.old`, { recursive: true, force: true });

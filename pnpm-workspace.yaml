@@ -153,12 +153,11 @@ catalogs:
     void: 1.19.1
 
 # esbuild (through drizzle-kit) and workerd (through Void) run from their platform packages; their
-# install scripts only verify them, or download one when it is missing. pi-ai's Google SDK and
-# protobufjs only print notices from theirs. electron-winstaller's picks 7-Zip for electron-builder's
-# Squirrel.Windows target, which Solyx does not build. Void loads better-sqlite3 only for a local
-# database, which the website does not have.
+# install scripts only verify them, or download one when it is missing. protobufjs only prints a
+# notice from its own. electron-winstaller's picks 7-Zip for electron-builder's Squirrel.Windows
+# target, which Solyx does not build. Void loads better-sqlite3 only for a local database, which the
+# website does not have.
 allowBuilds:
-  "@google/genai": false
   better-sqlite3: false
   electron-winstaller: false
   esbuild: false
@@ -183,11 +182,8 @@ overrides:
   "@chia1104/motoko-node": "file:../motoko-tgz/5632246/chia1104-motoko-node-0.1.0.tgz"
   "@chia1104/motoko-pi": "file:../motoko-tgz/5632246/chia1104-motoko-pi-0.1.0.tgz"
   "@chia1104/motoko-wire": "file:../motoko-tgz/5632246/chia1104-motoko-wire-0.1.0.tgz"
-# Chord names the one ws release its own servers were tested on, and Solyx starts none of them:
-# the agent takes only Chord's types, and the backend's edge runs on the ws of the server catalog.
 peerDependencyRules:
   allowAny:
     - vite
   allowedVersions:
     vite: "*"
-    "@earendil-works/chord>ws": "8"

@@ -31,14 +31,14 @@ import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite
 import { unescape } from "es-toolkit";
 import * as z from "zod";
 
+import { truncate } from "@solyx/utils/text";
+
 import { ToolTier } from "./approval.ts";
 import type { AttachmentView } from "./attachment.ts";
 import { agentModelRefSchema, agentThinkingSchema } from "./providers.ts";
 import type { AgentModelRef, AgentThinking } from "./providers.ts";
 import type { ImportedConversation } from "./runtime.ts";
 import { ApprovalMode, approvalModeSchema } from "./wire.ts";
-
-const context = BACKGROUND_CONTEXT;
 
 const PAGE = 200;
 
@@ -213,9 +213,6 @@ type RunEnd = Omit<Extract<HistoryEntry, { type: "end" }>, "type" | "at">;
 
 const INTERRUPTED: RunEnd = { reason: "interrupted", code: "interrupted" };
 
-const clip = (text: string) =>
-  text.length > 500 ? `${text.slice(0, 500)}…` : text;
-
 // pi-ai keeps no code on a failed reply, and this text alone says no credential was found.
 const modelErrorCode = (error: string | undefined) =>
   error?.startsWith("Provider is not configured: ")
@@ -234,7 +231,7 @@ function replyEnd(message: AssistantMessage): RunEnd | undefined {
         reason: "error",
         code: modelErrorCode(message.errorMessage),
         ...(message.errorMessage !== undefined && {
-          error: clip(message.errorMessage),
+          error: truncate(message.errorMessage, 500),
         }),
       };
     case "aborted":
@@ -246,7 +243,7 @@ function replyEnd(message: AssistantMessage): RunEnd | undefined {
 
 /** How a run that ended without an answer ended, as Motoko tells it. */
 function failureEnd({ reason, detail }: RunFailure): RunEnd {
-  const error = detail === undefined ? {} : { error: clip(detail) };
+  const error = detail === undefined ? {} : { error: truncate(detail, 500) };
 
   switch (reason) {
     case "aborted":
@@ -517,11 +514,11 @@ async function conversationOf(
   id: ConversationId
 ): Promise<ImportedConversation> {
   const [kept, approvals, origin, agent, live, entries] = await Promise.all([
-    session.snapshot(SessionDoc, id, context),
-    session.snapshot(ApprovalDoc, id, context),
-    session.snapshot(OriginDoc, id, context),
-    session.snapshot(AgentDoc, id, context),
-    session.snapshot(LiveDoc, id, context),
+    session.snapshot(SessionDoc, id, BACKGROUND_CONTEXT),
+    session.snapshot(ApprovalDoc, id, BACKGROUND_CONTEXT),
+    session.snapshot(OriginDoc, id, BACKGROUND_CONTEXT),
+    session.snapshot(AgentDoc, id, BACKGROUND_CONTEXT),
+    session.snapshot(LiveDoc, id, BACKGROUND_CONTEXT),
     session.commit(
       (tx) =>
         readAll((cursor) =>
@@ -531,7 +528,7 @@ async function conversationOf(
             cursor
           )
         ),
-      context
+      BACKGROUND_CONTEXT
     ),
   ]);
 
@@ -576,7 +573,7 @@ export async function readOldConversations(
   try {
     const records = await session.commit(
       (tx) => readAll((cursor) => tx.scanConversations({}, PAGE, cursor)),
-      context
+      BACKGROUND_CONTEXT
     );
 
     const conversations: ImportedConversation[] = [];
@@ -590,6 +587,6 @@ export async function readOldConversations(
 
     return conversations;
   } finally {
-    await session.close(context);
+    await session.close(BACKGROUND_CONTEXT);
   }
 }

@@ -43,7 +43,6 @@ import {
   symbolLabel,
 } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
-import type { Memory } from "@solyx/core/memory";
 import { ScheduleKind, scheduleSchema } from "@solyx/core/schedule";
 import type { ScheduledTaskDraft } from "@solyx/core/schedule";
 import type { ThemeDraft } from "@solyx/core/theme";
@@ -195,25 +194,6 @@ function ProposalCard({ id }: { id: string }) {
   return proposal ? <ProposalItem proposal={proposal} /> : null;
 }
 
-/** A memory the agent asks to save or forget, as the user would read it. */
-function memoryChange(tool: CallRequest, memories: readonly Memory[]) {
-  if (tool.toolName === AgentToolName.Remember) {
-    const memory = rememberArgumentsSchema.safeParse(tool.args).data;
-
-    return (
-      memory && [memory.description, memory.body].filter(Boolean).join("\n\n")
-    );
-  }
-
-  if (tool.toolName === AgentToolName.Forget) {
-    const id = forgetArgumentsSchema.safeParse(tool.args).data?.id;
-
-    return memories.find((memory) => memory.id === id)?.description ?? id;
-  }
-
-  return undefined;
-}
-
 /** A theme the agent asks to save, as the user reads it on the themes page. */
 function themeText(theme: ThemeDraft) {
   return [
@@ -307,52 +287,6 @@ interface ApprovalRequest {
   body: ReactNode;
   /** What to read before allowing it, such as what it changes in a strategy's files. */
   review?: ReactNode;
-}
-
-/**
- * What a call to allow or save a strategy would let run, with the files it would let run beside the
- * version allowed before; `undefined` where its arguments do not parse.
- */
-function strategyRequest(
-  t: TFunction,
-  tool: CallRequest
-): ApprovalRequest | undefined {
-  const allowing =
-    tool.toolName === AgentToolName.AllowStrategy
-      ? allowStrategyArgumentsSchema.safeParse(tool.args).data
-      : undefined;
-
-  if (allowing) {
-    return {
-      description: t("agent.approval.allow-strategy-description", {
-        name: allowing.name,
-      }),
-      body: `${allowing.name} · ${shortVersion(allowing.version)}`,
-      review: (
-        <StrategyChanges name={allowing.name} version={allowing.version} />
-      ),
-    };
-  }
-
-  const saving =
-    tool.toolName === AgentToolName.SaveStrategy
-      ? saveStrategyArgumentsSchema.safeParse(tool.args).data
-      : undefined;
-
-  if (!saving) return undefined;
-
-  return {
-    description: t(
-      saving.version
-        ? "agent.approval.save-strategy-change-description"
-        : "agent.approval.save-strategy-description",
-      { name: saving.name }
-    ),
-    body: saving.version
-      ? `${saving.name} · ${shortVersion(saving.version)}`
-      : saving.name,
-    review: <StrategyDraftChanges saving={saving} />,
-  };
 }
 
 /**
@@ -457,24 +391,38 @@ function useApprovalRequest(tool: CallRequest): ApprovalRequest {
       }));
 
     case AgentToolName.AllowStrategy:
+      return asked(allowStrategyArgumentsSchema, ({ name, version }) => ({
+        description: t("agent.approval.allow-strategy-description", { name }),
+        body: `${name} · ${shortVersion(version)}`,
+        review: <StrategyChanges name={name} version={version} />,
+      }));
+
     case AgentToolName.SaveStrategy:
-      return strategyRequest(t, tool) ?? asSent;
+      return asked(saveStrategyArgumentsSchema, (saving) => ({
+        description: t(
+          saving.version
+            ? "agent.approval.save-strategy-change-description"
+            : "agent.approval.save-strategy-description",
+          { name: saving.name }
+        ),
+        body: saving.version
+          ? `${saving.name} · ${shortVersion(saving.version)}`
+          : saving.name,
+        review: <StrategyDraftChanges saving={saving} />,
+      }));
 
     case AgentToolName.Remember:
-    case AgentToolName.Forget: {
-      const memory = memoryChange(tool, memories.data ?? []);
+      return asked(rememberArgumentsSchema, ({ description, body }) => ({
+        description: t("agent.approval.remember-description"),
+        body: [description, body].filter(Boolean).join("\n\n"),
+      }));
 
-      if (memory === undefined) return asSent;
-
-      return {
-        description: t(
-          tool.toolName === AgentToolName.Forget
-            ? "agent.approval.forget-description"
-            : "agent.approval.remember-description"
-        ),
-        body: memory,
-      };
-    }
+    case AgentToolName.Forget:
+      return asked(forgetArgumentsSchema, ({ id }) => ({
+        description: t("agent.approval.forget-description"),
+        body:
+          memories.data?.find((memory) => memory.id === id)?.description ?? id,
+      }));
 
     default:
       return asSent;
