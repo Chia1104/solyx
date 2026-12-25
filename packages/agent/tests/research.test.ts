@@ -280,8 +280,12 @@ interface Filed {
   governance?: GovernanceRecord[];
 }
 
-/** `read` is what the conversation read, which quotes are then held to; without it none is checked, as under a host with no transcript. */
-function setup(councils?: Council[], read?: string[], watched = false) {
+/** `read` is what the conversation read, which quotes are held to: unless given, the sources the fixtures quote. */
+function setup(
+  councils?: Council[],
+  read = ["去年同月增減 53.32%", "3Q26 Earnings Conference: October 16, 2026"],
+  watched = false
+) {
   const clock = { now: AT_ANCHOR };
   const motions: string[] = [];
   const bars = { daily: [ANCHOR_BAR], failure: "" };
@@ -375,13 +379,13 @@ function setup(councils?: Council[], read?: string[], watched = false) {
     now: () => clock.now,
   });
 
-  const conversation = { read: read ?? [] };
+  const conversation = { read };
 
   const { tools, extension } = createResearch({
     desk,
     fundamentals,
     marketData,
-    read: read && (async () => conversation.read),
+    read: async () => conversation.read,
     now: () => new Date(clock.now),
   });
 

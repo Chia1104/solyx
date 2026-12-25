@@ -106,11 +106,8 @@ export interface ResearchOptions {
   desk: ResearchDesk;
   fundamentals: Fundamentals;
   marketData: Pick<MarketData, "candles">;
-  /**
-   * Everything a conversation's tools returned and its user wrote, which a new quote must be the
-   * words of; without it no quote is checked.
-   */
-  read?: (api: HookApi, context: Context) => Promise<string[]>;
+  /** Everything a conversation's tools returned and its user wrote, which a new quote must be the words of. */
+  read: (api: HookApi, context: Context) => Promise<string[]>;
   /** @default () => new Date() */
   now?: () => Date;
 }
@@ -843,7 +840,7 @@ const readQuotes = ({ desk, read }: Pick<ResearchOptions, "desk" | "read">) =>
     async beforeTool(call, api, context) {
       const quoting = QUOTING.get(call.name)?.(call.arguments);
 
-      if (!read || !quoting) return undefined;
+      if (!quoting) return undefined;
 
       const report = desk.report(quoting.symbol);
 
