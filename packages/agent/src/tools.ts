@@ -5,7 +5,7 @@ import type {
   ToolResult,
 } from "@chia1104/motoko-core";
 import { defineExtension } from "@earendil-works/pi-durable";
-import { maxBy, sumBy, takeRight, uniq, uniqBy } from "es-toolkit";
+import { maxBy, sumBy, takeRight, uniq } from "es-toolkit";
 import * as z from "zod";
 
 import type { BrokerOrder } from "@solyx/core/broker";
@@ -69,7 +69,6 @@ import {
   exchangeMidnight,
   exchangeTime,
   marketSchema,
-  symbolKey,
   symbolRefSchema,
   symbolLabel,
 } from "@solyx/core/market";
@@ -89,7 +88,12 @@ import type {
   Published,
   SentimentReading,
 } from "@solyx/core/news";
-import { OrderType, exitLegs, sideSchema } from "@solyx/core/order";
+import {
+  OrderType,
+  exitLegs,
+  heldThenWatched,
+  sideSchema,
+} from "@solyx/core/order";
 import type { AccountSnapshot, Exit, OrderRequest } from "@solyx/core/order";
 import {
   MandateSending,
@@ -905,14 +909,9 @@ function createTradingTools(
       execute: async ({ symbols, days }) => {
         const listings =
           symbols ??
-          uniqBy(
-            [
-              ...(await ports.desk.account()).positions.map(
-                ({ instrument: { market, symbol } }) => ({ market, symbol })
-              ),
-              ...ports.watchlist(),
-            ],
-            symbolKey
+          heldThenWatched(
+            (await ports.desk.account()).positions,
+            ports.watchlist()
           );
 
         const markets = uniq(listings.map(({ market }) => market));
