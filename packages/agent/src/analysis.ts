@@ -145,7 +145,6 @@ const indicators: CodemodeTool[] = [
     spread: true,
     signature: `(values: number[], period: number): Promise<${LINE}>`,
     input: z.tuple([valuesSchema, z.number().int().positive()]),
-    output: lineSchema,
     run: ([values, period]) => sma(values, period),
   }),
   scriptFunction({
@@ -154,7 +153,6 @@ const indicators: CodemodeTool[] = [
     spread: true,
     signature: `(values: number[], period: number): Promise<${LINE}>`,
     input: z.tuple([valuesSchema, z.number().int().positive()]),
-    output: lineSchema,
     run: ([values, period]) => ema(values, period),
   }),
   scriptFunction({
@@ -164,7 +162,6 @@ const indicators: CodemodeTool[] = [
     spread: true,
     signature: `(volumes: number[]): Promise<${LINE}>`,
     input: z.tuple([valuesSchema]),
-    output: lineSchema,
     run: ([volumes]) => volumeRatio(volumes),
   }),
   scriptFunction({
@@ -174,7 +171,6 @@ const indicators: CodemodeTool[] = [
     spread: true,
     signature: `(values: number[], benchmark: (number | null)[], period: number): Promise<${LINE}>`,
     input: z.tuple([valuesSchema, lineSchema, z.number().int().positive()]),
-    output: lineSchema,
     run: ([values, benchmark, period]) =>
       relativeReturn(values, benchmark, period),
   }),
@@ -184,7 +180,6 @@ const indicators: CodemodeTool[] = [
     spread: true,
     signature: `(values: number[]): Promise<${LINE}>`,
     input: z.tuple([valuesSchema]),
-    output: lineSchema,
     run: ([values]) => rsi(values),
   }),
   scriptFunction({
@@ -194,11 +189,6 @@ const indicators: CodemodeTool[] = [
     spread: true,
     signature: `(values: number[]): Promise<{ macd: ${LINE}; signal: ${LINE}; histogram: ${LINE} }>`,
     input: z.tuple([valuesSchema]),
-    output: z.object({
-      macd: lineSchema,
-      signal: lineSchema,
-      histogram: lineSchema,
-    }),
     run: ([values]) => macd(values),
   }),
   scriptFunction({
@@ -207,11 +197,6 @@ const indicators: CodemodeTool[] = [
     spread: true,
     signature: `(values: number[]): Promise<{ upper: ${LINE}; middle: ${LINE}; lower: ${LINE} }>`,
     input: z.tuple([valuesSchema]),
-    output: z.object({
-      upper: lineSchema,
-      middle: lineSchema,
-      lower: lineSchema,
-    }),
     run: ([values]) => bollinger(values),
   }),
   scriptFunction({
@@ -221,7 +206,6 @@ const indicators: CodemodeTool[] = [
     spread: true,
     signature: `(market: "TW" | "US", bars: Bar[]): Promise<${LINE}>`,
     input: z.tuple([marketSchema, z.array(barSchema)]),
-    output: lineSchema,
     run: ([market, bars]) =>
       vwap(
         market,
@@ -234,7 +218,6 @@ const indicators: CodemodeTool[] = [
     spread: true,
     signature: `(bars: Bar[]): Promise<{ k: ${LINE}; d: ${LINE} }>`,
     input: z.tuple([z.array(barSchema)]),
-    output: z.object({ k: lineSchema, d: lineSchema }),
     run: ([bars]) =>
       kd(bars.map((bar) => ({ ...omit(bar, ["epoch"]), time: bar.epoch }))),
   }),
@@ -245,7 +228,6 @@ const indicators: CodemodeTool[] = [
     spread: true,
     signature: "(bars: Bar[]): Promise<number[]>",
     input: z.tuple([z.array(barSchema)]),
-    output: valuesSchema,
     run: ([bars]) =>
       adjustmentFactors(
         bars.map((bar) => ({ ...omit(bar, ["epoch"]), time: bar.epoch }))
@@ -253,112 +235,34 @@ const indicators: CodemodeTool[] = [
   }),
 ];
 
-const metricsSchema = z.object({
-  from: z.string(),
-  to: z.string(),
-  totalReturn: z.number(),
-  annualReturn: z.number().nullable(),
-  maxDrawdown: z.number(),
-  sharpe: z.number().nullable(),
-  pValue: z.number().nullable(),
-  trades: z.number(),
-  winRate: z.number().nullable(),
-  payoffRatio: z.number().nullable(),
-  exposure: z.number(),
-  buyAndHold: z.number(),
-  buyAndHoldDrawdown: z.number(),
-});
-
-const stretchesSchema = z.object({
-  all: metricsSchema,
-  inSample: metricsSchema.nullable(),
-  outOfSample: metricsSchema.nullable(),
-});
-
-const scanSchema = z.object({
-  interval: intervalSchema,
-  bars: z.number(),
-  cells: z.array(stretchesSchema),
-  plateau: z
-    .object({ cell: z.number(), sharpe: z.number(), edge: z.boolean() })
-    .nullable(),
-});
-
-const periodSchema = z.object({ from: z.string(), to: z.string() });
-
-const walkForwardSchema = z.object({
-  interval: intervalSchema,
-  bars: z.number(),
-  windows: z.array(
-    z.object({
-      train: periodSchema,
-      test: periodSchema,
-      cell: z.number().nullable(),
-      trainSharpe: z.number().nullable(),
-    })
-  ),
-  outOfSample: metricsSchema,
-  efficiency: z.number().nullable(),
-  equity: z.array(z.object({ date: z.string(), value: z.number() })),
-});
-
-const spreadSchema = z.object({
-  p10: z.number(),
-  median: z.number(),
-  p90: z.number(),
-});
-
-const rollingSchema = z.object({
-  interval: intervalSchema,
-  bars: z.number(),
-  capital: z.number(),
-  months: z.number(),
-  step: z.number(),
-  windows: z.array(metricsSchema),
-  summary: z.object({
-    windows: z.number(),
-    apart: z.number(),
-    beatHolding: z.number(),
-    gained: z.number(),
-    returns: spreadSchema,
-    holding: spreadSchema,
-    excess: spreadSchema,
-    worstDrawdown: z.number(),
-    thin: z.number(),
-  }),
-});
-
-const backtestSchema = z.object({
-  interval: intervalSchema,
-  bars: z.number(),
-  capital: z.number(),
-  costs: tradeCostsSchema,
-  trades: z.array(
-    z.object({
-      entryTime: z.string(),
-      entryPrice: z.number(),
-      exitTime: z.string().nullable(),
-      exitPrice: z.number(),
-      shares: z.number(),
-      profit: z.number(),
-      return: z.number(),
-      bars: z.number(),
-    })
-  ),
-  equity: z.array(z.object({ date: z.string(), value: z.number() })),
-  all: metricsSchema,
-  inSample: metricsSchema.nullable(),
-  outOfSample: metricsSchema.nullable(),
-});
-
 const paramsSchema = z.record(z.string(), z.number());
 
-const lookAheadSchema = z
-  .object({ line: z.string(), time: z.string() })
-  .nullable();
+const strategiesSchema = z
+  .array(ruleStrategySchema)
+  .min(1)
+  .max(MAX_SCAN_STRATEGIES);
+
+const columnsSchema = z.number().int().positive().optional();
+
+const sessionsSchema = z.number().int().positive().optional();
+
+// Parsed into the split as core reads it: a day, or a share of the sessions.
+const splitSchema = z
+  .union([
+    z.iso.date().transform((day) => ({ day })),
+    z
+      .number()
+      .gt(0)
+      .lt(1)
+      .transform((share) => ({ share })),
+  ])
+  .optional();
+
+const reading =
+  "reads the listing's bars as backtest.rules does: interval's bars, daily unless named, over the app's own history or from since on";
 
 /** The rule language a backtest reads, declared for the model by hand, since a condition nests in itself. */
-export const BACKTEST_TYPES = [
+const BACKTEST_TYPES = [
   `type Interval = ${Object.values(Interval)
     .map((interval) => JSON.stringify(interval))
     .join(" | ")};`,
@@ -447,35 +351,6 @@ const backtests = (
     dividends: (symbol) => ports.fundamentals.dividends(symbol),
   };
 
-  const strategiesSchema = z
-    .array(ruleStrategySchema)
-    .min(1)
-    .max(MAX_SCAN_STRATEGIES);
-
-  const columnsSchema = z
-    .number()
-    .int()
-    .positive()
-    .optional()
-    .describe("How many strategies a row of their grid holds, row by row");
-
-  const sessionsSchema = z.number().int().positive().optional();
-
-  // Parsed into the split as core reads it: a day, or a share of the sessions.
-  const splitSchema = z
-    .union([
-      z.iso.date().transform((day) => ({ day })),
-      z
-        .number()
-        .gt(0)
-        .lt(1)
-        .transform((share) => ({ share })),
-    ])
-    .optional();
-
-  const reading =
-    "reads the listing's bars as backtest.rules does: interval's bars, daily unless named, over the app's own history or from since on";
-
   return [
     scriptFunction({
       name: "backtest.rules",
@@ -494,7 +369,6 @@ const backtests = (
           split: splitSchema,
         }),
       ]),
-      output: backtestSchema,
       async run([
         { symbol, interval = Interval.OneDay, since, strategy, ...options },
       ]) {
@@ -531,7 +405,6 @@ const backtests = (
           split: splitSchema,
         }),
       ]),
-      output: scanSchema,
       async run([
         { symbol, interval = Interval.OneDay, since, strategies, ...options },
       ]) {
@@ -553,15 +426,12 @@ const backtests = (
           since: z.iso.date().optional(),
           strategies: strategiesSchema,
           columns: columnsSchema,
-          train: sessionsSchema.describe("Sessions each window trains on"),
-          test: sessionsSchema.describe(
-            "Sessions each window then tests on, and moves on by"
-          ),
+          train: sessionsSchema,
+          test: sessionsSchema,
           capital: z.number().positive().optional(),
           costs: tradeCostsSchema.partial().optional(),
         }),
       ]),
-      output: walkForwardSchema,
       async run([
         { symbol, interval = Interval.OneDay, since, strategies, ...options },
       ]) {
@@ -586,20 +456,12 @@ const backtests = (
             .number()
             .int()
             .min(1)
-            .max(HISTORY_YEARS * 12)
-            .describe("Calendar months each window runs"),
-          step: z
-            .number()
-            .int()
-            .min(1)
-            .max(12)
-            .optional()
-            .describe("Months from one window's start to the next's"),
+            .max(HISTORY_YEARS * 12),
+          step: z.number().int().min(1).max(12).optional(),
           capital: z.number().positive().optional(),
           costs: tradeCostsSchema.partial().optional(),
         }),
       ]),
-      output: rollingSchema,
       async run([
         { symbol, interval = Interval.OneDay, since, strategy, ...options },
       ]) {
@@ -609,26 +471,10 @@ const backtests = (
       },
     }),
     ...(ports.strategies
-      ? strategyBacktests(ports.strategies, kernel, source, {
-          columnsSchema,
-          sessionsSchema,
-          splitSchema,
-          reading,
-        })
+      ? strategyBacktests(ports.strategies, kernel, source)
       : []),
   ];
 };
-
-/** What `backtests` shares with the strategies' functions. */
-interface Shared {
-  columnsSchema: z.ZodType<number | undefined>;
-  sessionsSchema: z.ZodOptional<z.ZodNumber>;
-  splitSchema: z.ZodType<
-    { day: string } | { share: number } | undefined,
-    string | number | undefined
-  >;
-  reading: string;
-}
 
 /**
  * The backtests of the user's strategies: each reads the listing's bars as `backtest.rules` does,
@@ -638,11 +484,10 @@ interface Shared {
 function strategyBacktests(
   strategies: Pick<StrategiesPort, "lines">,
   kernel: BacktestKernel,
-  source: BacktestBarsSource,
-  { columnsSchema, sessionsSchema, splitSchema, reading }: Shared
+  source: BacktestBarsSource
 ): CodemodeTool[] {
   const listed = {
-    strategy: z.string().describe("A strategy's name, as the prompt lists it"),
+    strategy: z.string(),
     symbol: symbolRefSchema,
     interval: intervalSchema.optional(),
     since: z.iso.date().optional(),
@@ -694,19 +539,6 @@ function strategyBacktests(
       input: z.tuple([
         z.strictObject({ ...listed, params: paramsSchema.optional() }),
       ]),
-      output: z.object({
-        bars: z.object({
-          time: z.array(z.string()),
-          open: z.array(z.number()),
-          high: z.array(z.number()),
-          low: z.array(z.number()),
-          close: z.array(z.number()),
-          volume: z.array(z.number()),
-        }),
-        lines: z.record(z.string(), z.array(z.number().nullable()).readonly()),
-        params: paramsSchema,
-        lookAhead: lookAheadSchema,
-      }),
       async run([{ strategy, symbol, interval, since, params }]) {
         const run = await worked(
           { strategy, symbol, interval, since },
@@ -742,10 +574,6 @@ function strategyBacktests(
           split: splitSchema,
         }),
       ]),
-      output: backtestSchema.extend({
-        params: paramsSchema,
-        lookAhead: lookAheadSchema,
-      }),
       async run([{ strategy, symbol, interval, since, params, ...options }]) {
         const run = await worked(
           { strategy, symbol, interval, since },
@@ -777,10 +605,6 @@ function strategyBacktests(
           split: splitSchema,
         }),
       ]),
-      output: scanSchema.extend({
-        params: z.array(paramsSchema),
-        lookAhead: lookAheadSchema,
-      }),
       async run([{ strategy, symbol, interval, since, params, ...options }]) {
         const run = await worked(
           { strategy, symbol, interval, since },
@@ -810,18 +634,12 @@ function strategyBacktests(
           ...listed,
           params: paramsListSchema,
           columns: columnsSchema,
-          train: sessionsSchema.describe("Sessions each window trains on"),
-          test: sessionsSchema.describe(
-            "Sessions each window then tests on, and moves on by"
-          ),
+          train: sessionsSchema,
+          test: sessionsSchema,
           capital: z.number().positive().optional(),
           costs: tradeCostsSchema.partial().optional(),
         }),
       ]),
-      output: walkForwardSchema.extend({
-        params: z.array(paramsSchema),
-        lookAhead: lookAheadSchema,
-      }),
       async run([{ strategy, symbol, interval, since, params, ...options }]) {
         const run = await worked(
           { strategy, symbol, interval, since },
@@ -860,10 +678,6 @@ function strategyBacktests(
           costs: tradeCostsSchema.partial().optional(),
         }),
       ]),
-      output: rollingSchema.extend({
-        params: paramsSchema,
-        lookAhead: lookAheadSchema,
-      }),
       async run([{ strategy, symbol, interval, since, params, ...options }]) {
         const run = await worked(
           { strategy, symbol, interval, since },
@@ -894,14 +708,6 @@ function strategyBacktests(
       input: z.tuple([
         z.strictObject({ ...listed, params: paramsSchema.optional() }),
       ]),
-      output: z.object({
-        time: z.string(),
-        entry: z.boolean(),
-        exit: z.boolean(),
-        holding: z.object({ since: z.string(), price: z.number() }).nullable(),
-        params: paramsSchema,
-        lookAhead: lookAheadSchema,
-      }),
       async run([{ strategy, symbol, interval, since, params }]) {
         const run = await worked(
           { strategy, symbol, interval, since },
