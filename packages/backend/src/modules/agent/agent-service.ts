@@ -51,7 +51,6 @@ import type {
 import { ScreenKind, previewText } from "@solyx/api/agent";
 import type { AgentScreen, AgentUpdate } from "@solyx/api/agent";
 import { OverviewTab, overviewLink } from "@solyx/api/overview-tab";
-import type { Locale, TimeZone } from "@solyx/api/settings";
 import type { ConversationsUsage } from "@solyx/api/storage";
 import { strategiesLink } from "@solyx/api/strategies";
 import { symbolLink } from "@solyx/api/symbol-link";
@@ -670,22 +669,7 @@ export function createAgentService(options: AgentServiceOptions) {
       await options.mcp.close();
     },
 
-    send: (
-      id: string,
-      text: string,
-      attachments: readonly File[],
-      screen: AgentScreen | null,
-      locale: Locale,
-      timeZone: TimeZone,
-      asksEveryCall: boolean
-    ) =>
-      send(id, text, {
-        screen,
-        locale,
-        timeZone,
-        asksEveryCall,
-        attachments,
-      }),
+    send,
 
     /** The image a message carried as its `index`th file, as scaled for the model, for its thumbnail. */
     async attachmentImage(id: string, messageId: string, index: number) {
