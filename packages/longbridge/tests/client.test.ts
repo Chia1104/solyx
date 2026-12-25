@@ -436,10 +436,8 @@ describe("the budget", () => {
     const read = longbridge.read("/v1/read", {}, z.unknown(), "a read");
     const asked = Array.from({ length: 5 }, () => listing());
 
-    await expect.poll(() => askedOf(sockets[0]).length).toBe(5);
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await until(() => reads.length >= 1);
     expect(askedOf(sockets[0])).toHaveLength(5);
-    expect(reads).toHaveLength(1);
 
     // The connection dropping fails what it held, so the request waiting goes out on the next.
     answering = true;

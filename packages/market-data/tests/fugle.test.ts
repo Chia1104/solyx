@@ -319,7 +319,7 @@ test("unexpected payloads are rejected at the boundary", async () => {
   const { provider } = setup([
     {
       path: "/historical/candles/2330",
-      body: { data: [{ date: "2026-09-24", close: "2475" }] },
+      body: { data: [{ ...bar("2026-09-24", 2475, 1000), close: "2475" }] },
     },
   ]);
 
@@ -330,7 +330,7 @@ test("unexpected payloads are rejected at the boundary", async () => {
       from: "2026-09-01",
       to: "2026-09-24",
     })
-  ).rejects.toThrow();
+  ).rejects.toThrow(/"close"/);
 });
 
 test("symbols Fugle does not list have no candles", async () => {

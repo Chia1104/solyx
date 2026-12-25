@@ -104,11 +104,21 @@ test("a key with a `.` or `..` segment is refused before any request, since a UR
 });
 
 test("a server under a path keeps it before the bucket", async () => {
-  const under = bucket({ endpoint: `${server.endpoint}/` });
+  const asked: string[] = [];
 
-  server.objects.set("a/1", Buffer.from("x"));
+  const under = bucket({
+    endpoint: "https://storage.test/s3/",
+    fetch: async (input, init) => {
+      asked.push(new URL(new Request(input, init).url).pathname);
 
-  await expect(under.list("a/")).resolves.toHaveLength(1);
+      return new Response(
+        "<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>"
+      );
+    },
+  });
+
+  await expect(under.list("a/")).resolves.toEqual([]);
+  expect(asked).toEqual(["/s3/solyx-backups"]);
 });
 
 test("a refusal names the server and the reason it gives", async () => {
