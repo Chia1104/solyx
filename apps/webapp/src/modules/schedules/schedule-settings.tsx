@@ -40,7 +40,6 @@ import { isEnumValue } from "@solyx/utils/is";
 
 import { currentTimeZone, useClock } from "../../app/clock.ts";
 import { currentLocale } from "../../app/i18n.ts";
-import { Pane, useLayoutStore } from "../../app/layout-store.ts";
 import { client, orpc } from "../../app/rpc.ts";
 import { EditorFooter, EditorModal } from "../../components/editor-modal.tsx";
 import { ErrorAlert } from "../../components/error-alert.tsx";
@@ -49,7 +48,7 @@ import { SectionLoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { OptionSelect } from "../../components/option-select.tsx";
 import { Section } from "../../components/section.tsx";
-import { useAgentStore } from "../agent/agent-store.ts";
+import { showConversation } from "../agent/agent-draft.ts";
 import { SettingsList, SettingsRow } from "../settings/settings-list.tsx";
 
 import {
@@ -302,9 +301,6 @@ function TaskEditor({
 function LastRun({ task }: { task: ScheduledTaskView }) {
   const { t } = useTranslation();
   const clock = useClock();
-  const select = useAgentStore((state) => state.select);
-  const agentOpen = useLayoutStore((state) => state.panes[Pane.Agent].open);
-  const toggle = useLayoutStore((state) => state.toggle);
   const { lastRun } = task;
 
   if (!lastRun) return null;
@@ -333,11 +329,7 @@ function LastRun({ task }: { task: ScheduledTaskView }) {
         size="sm"
         variant="ghost"
         className="h-auto px-1 py-0 text-xs font-normal underline"
-        onPress={() => {
-          if (!agentOpen) toggle(Pane.Agent);
-
-          select(sessionId);
-        }}>
+        onPress={() => showConversation(sessionId)}>
         {t("settings.schedules.open-run")}
       </Button>
     </span>

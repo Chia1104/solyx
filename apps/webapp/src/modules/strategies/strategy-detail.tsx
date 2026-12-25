@@ -8,6 +8,7 @@ import { inWindow } from "../../app/device.ts";
 import { LoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { Section } from "../../components/section.tsx";
+import { DraftButton } from "../agent/draft-button.tsx";
 
 import { strategiesQuery, strategyReviewQuery } from "./strategies-query.ts";
 import {
@@ -16,7 +17,6 @@ import {
   RevealStrategy,
   RevokeStrategy,
   TrashStrategy,
-  UseLive,
 } from "./strategy-actions.tsx";
 import { StrategyAllow } from "./strategy-allow.tsx";
 import { shortVersion } from "./strategy-changes.tsx";
@@ -78,7 +78,10 @@ export function StrategyDetail({ name }: { name: string }) {
         title={t("strategies.page.live-title")}
         description={t("strategies.page.live-description")}>
         <div>
-          <UseLive name={name} />
+          <DraftButton
+            label={t("strategies.page.live")}
+            prompt={t("strategies.page.live-prompt", { name })}
+          />
         </div>
       </Section>
     </>

@@ -23,6 +23,7 @@ import type { BacktestRequest } from "@solyx/api/backtests";
 import type { StrategyEntry } from "@solyx/api/strategies";
 import { MAX_SCAN_SERIES } from "@solyx/core/backtest";
 import { Interval } from "@solyx/core/candles";
+import { symbolLabel } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
 import {
   EXIT_PARAMS,
@@ -37,10 +38,10 @@ import type { TemplateParam } from "@solyx/core/strategy-templates";
 import { isEnumValue } from "@solyx/utils/is";
 
 import { OptionSelect } from "../../components/option-select.tsx";
+import { DraftButton } from "../agent/draft-button.tsx";
 import { strategiesQuery } from "../strategies/strategies-query.ts";
 import { StrategyAllow } from "../strategies/strategy-allow.tsx";
 
-import { WriteStrategy } from "./agent-bridge.tsx";
 import {
   ROLLING_STEPS,
   SPLITS,
@@ -575,7 +576,12 @@ function OwnStrategyPicker({
       <div className="flex flex-col items-start gap-2">
         <p className="text-xs text-muted">{t("backtests.form.own-none")}</p>
         <div className="flex flex-wrap items-center gap-2">
-          <WriteStrategy symbol={symbol} />
+          <DraftButton
+            label={t("backtests.bridge.write")}
+            prompt={t("backtests.bridge.write-prompt", {
+              symbol: symbolLabel(symbol),
+            })}
+          />
           <Link
             to="/strategies"
             className="text-xs text-accent underline underline-offset-2">

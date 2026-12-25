@@ -15,7 +15,7 @@ import type { SymbolRef } from "@solyx/core/market";
 import { inWindow } from "../../app/device.ts";
 import { orpc } from "../../app/rpc.ts";
 import { ErrorAlert } from "../../components/error-alert.tsx";
-import { useAgentDraft } from "../agent/agent-draft.ts";
+import { DraftButton } from "../agent/draft-button.tsx";
 import { ownRun } from "../backtests/backtest-form-values.ts";
 import { useBacktestStore } from "../backtests/backtest-store.ts";
 import { LowerView } from "../market/lower-view.ts";
@@ -116,51 +116,27 @@ export function BacktestOn({ strategy }: { strategy: StrategyEntry }) {
   );
 }
 
-/** Hands the agent's composer a request to change `name`, in a new conversation the user sends. */
+/** Drafts a request to the agent to change `name`. */
 export function ChangeWithAgent({ name }: { name: string }) {
   const { t } = useTranslation();
-  const draft = useAgentDraft();
 
   return (
-    <Button
-      size="sm"
-      variant="secondary"
-      onPress={() => draft(t("strategies.page.change-prompt", { name }))}>
-      {t("strategies.page.change")}
-    </Button>
+    <DraftButton
+      label={t("strategies.page.change")}
+      prompt={t("strategies.page.change-prompt", { name })}
+    />
   );
 }
 
-/** Hands the agent's composer the start of a request to write a strategy. */
+/** Drafts the start of a request to the agent to write a strategy. */
 export function WriteWithAgent() {
   const { t } = useTranslation();
-  const draft = useAgentDraft();
 
   return (
-    <Button
-      size="sm"
-      variant="secondary"
-      onPress={() => draft(t("strategies.page.write-prompt"))}>
-      {t("strategies.page.write")}
-    </Button>
-  );
-}
-
-/**
- * Hands the agent's composer a request to trade on `name`'s signals through a scheduled task,
- * which proposes each order for the user to confirm.
- */
-export function UseLive({ name }: { name: string }) {
-  const { t } = useTranslation();
-  const draft = useAgentDraft();
-
-  return (
-    <Button
-      size="sm"
-      variant="secondary"
-      onPress={() => draft(t("strategies.page.live-prompt", { name }))}>
-      {t("strategies.page.live")}
-    </Button>
+    <DraftButton
+      label={t("strategies.page.write")}
+      prompt={t("strategies.page.write-prompt")}
+    />
   );
 }
 
