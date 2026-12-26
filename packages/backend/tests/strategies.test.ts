@@ -328,6 +328,23 @@ describe("an approval", () => {
       "other",
     ]);
   });
+
+  test("given while another strategy's are taken back leaves both changes kept", async () => {
+    const { approvals } = setup();
+
+    await approvals.approve(approval(StrategyApprover.User, false));
+    await Promise.all([
+      approvals.approve({
+        ...approval(StrategyApprover.Check, false),
+        name: "other",
+      }),
+      approvals.revoke("crossing"),
+    ]);
+
+    expect((await approvals.list()).map((each) => each.name)).toEqual([
+      "other",
+    ]);
+  });
 });
 
 describe("a strategy's lines", () => {
