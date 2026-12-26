@@ -72,6 +72,7 @@ import type {
   ResearchDesk,
 } from "@solyx/core/research";
 import { regularHours } from "@solyx/core/session";
+import type { TradingDays } from "@solyx/core/session";
 import { errorMessage } from "@solyx/utils/error";
 import { counted, truncate } from "@solyx/utils/text";
 
@@ -100,6 +101,8 @@ export interface ResearchOptions {
   desk: ResearchDesk;
   fundamentals: Fundamentals;
   marketData: Pick<MarketData, "candles">;
+  /** The days a market trades, which tell whether its session has closed. */
+  tradingDays: (market: Market) => Promise<TradingDays>;
   /** Puts each forecast to a vote while the user has decisions go to the MAGI. */
   magi?: MagiPort;
   /**
@@ -657,7 +660,7 @@ function peersText(peers: PeerStanding): string {
 async function sharesText(
   symbol: SymbolRef,
   { shares }: Company,
-  { marketData }: ResearchOptions,
+  { marketData, tradingDays }: ResearchOptions,
   now: Date
 ): Promise<string> {
   if (shares === null) {
@@ -676,10 +679,15 @@ async function sharesText(
 
   const today = exchangeDate(symbol.market, now);
 
+  const { close } = regularHours(
+    symbol.market,
+    today,
+    await tradingDays(symbol.market)
+  );
+
   const closed = daily.filter(
     ({ time }) =>
-      candleDate(symbol.market, time) < today ||
-      now.getTime() >= regularHours(symbol.market, today).close * 1000
+      candleDate(symbol.market, time) < today || now.getTime() >= close * 1000
   );
 
   const bar = closed.at(-1);

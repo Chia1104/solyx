@@ -475,6 +475,7 @@ export function createServices(config: ConfigFile, host: Host) {
     researchData,
     {
       marketData,
+      tradingDays: (market) => marketDays(market),
       marketReturns,
       fundamentals,
       auditor: () => decisions.claimAuditor(),

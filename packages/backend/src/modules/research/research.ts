@@ -12,6 +12,7 @@ import type { ResearchData } from "@solyx/db/research";
 import { DAY_MS, MINUTE_MS } from "@solyx/utils/date";
 
 import type { ScheduledWork } from "../../scheduler.ts";
+import type { MarketDays } from "../market/trading-calendar.ts";
 import type { Diagnostics } from "../telemetry/diagnostics.ts";
 
 // The news a report's falsifiers are watched against: what a collection reaches back for.
@@ -37,6 +38,7 @@ export function createResearch(
     ...sources
   }: {
     marketData: Pick<MarketData, "candles">;
+    tradingDays: MarketDays;
     marketReturns: Pick<MarketReturns, "closes">;
     fundamentals: Pick<Fundamentals, "statements">;
     auditor: () => Promise<ClaimAuditor | undefined>;

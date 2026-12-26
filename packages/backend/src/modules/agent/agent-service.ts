@@ -364,6 +364,7 @@ export function createAgentService(options: AgentServiceOptions) {
     desk: options.research,
     fundamentals: options.fundamentals,
     marketData: options.marketData,
+    tradingDays: options.marketDays,
     magi,
     read: (conversationId) => runtime.read(String(conversationId)),
   });

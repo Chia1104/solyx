@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 
 import { Market } from "@solyx/core/market";
-import { Session } from "@solyx/core/session";
+import { Session, weekdays } from "@solyx/core/session";
 import { openResearch } from "@solyx/db/research";
 import type { ResearchData } from "@solyx/db/research";
 
@@ -35,6 +35,7 @@ test("windows are told as each exchange's day turns and its regular session open
     data,
     {
       marketData: { candles: async () => [] },
+      tradingDays: async () => weekdays,
       marketReturns: { closes: async () => [] },
       fundamentals: { statements: async () => [] },
       auditor: async () => undefined,
