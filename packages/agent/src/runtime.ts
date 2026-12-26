@@ -1334,6 +1334,8 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
         session.model = pick.model;
         session.thinking = pick.thinking;
       }, BACKGROUND_CONTEXT);
+
+      onEvent(sessionId, { type: AgentEventType.Changed });
     },
 
     /** Sets how the conversation's calls that must ask get past the gate, from its next call on. */
@@ -1343,6 +1345,8 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
       await conversation.commit(async (tx) => {
         (await tx.doc(ApprovalDoc, conversation.id)).mode = mode;
       }, BACKGROUND_CONTEXT);
+
+      onEvent(sessionId, { type: AgentEventType.Changed });
     },
 
     /** The file a user message carried as its `index`th, as the one copy kept of it. */
@@ -1517,6 +1521,7 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
       await detach(conversation.id);
       await store.deleteConversation(conversation.id);
       erased.add(sessionId);
+      onEvent(sessionId, { type: AgentEventType.Changed });
     },
 
     /** Closes the store as the app quits; runs still going continue at the next start. */

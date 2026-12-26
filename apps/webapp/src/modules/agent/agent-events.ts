@@ -38,12 +38,14 @@ export function followAgentEvents(queryClient: QueryClient) {
 
       const events = batch.map((update) => update.event);
 
-      // A run renames and reorders conversations as it starts, and its answer may have one named.
+      // A run renames and reorders conversations as it starts, its answer may have one named, and
+      // any window may change or delete one.
       if (
         events.some(
           (event) =>
             event.type === AgentEventType.RunStart ||
-            event.type === AgentEventType.Named
+            event.type === AgentEventType.Named ||
+            event.type === AgentEventType.Changed
         )
       ) {
         void queryClient.invalidateQueries({

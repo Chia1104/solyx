@@ -1066,7 +1066,10 @@ test("deleting a conversation stops its run before erasing it", async () => {
   await runtime.send(id, { text: "hi", context: "" });
   await runtime.delete(id);
 
-  expect(events.at(-1)).toMatchObject({ reason: RunEndReason.Aborted });
+  expect(events.slice(-2)).toEqual([
+    { type: AgentEventType.RunEnd, reason: RunEndReason.Aborted },
+    { type: AgentEventType.Changed },
+  ]);
   expect(store.deleteConversation).toHaveBeenCalledWith(Number(id));
 
   await runtime.close();
@@ -1836,6 +1839,23 @@ test("a window the agent's prompt fills by half still holds several messages bet
 
   await untilSummary();
   expect(await untilSummary()).toBeGreaterThan(3);
+
+  await runtime.close();
+});
+
+test("a change to how a conversation is listed is told to every window", async () => {
+  const { runtime, events } = setup();
+  const { id } = await runtime.create();
+
+  await runtime.setModel(id, { model: null, thinking: AgentThinking.High });
+  expect(events).toEqual([{ type: AgentEventType.Changed }]);
+
+  await runtime.setApprovalMode(id, ApprovalMode.Auto);
+  expect(events).toHaveLength(2);
+
+  await runtime.delete(id);
+  expect(events).toHaveLength(3);
+  expect(events.at(-1)).toEqual({ type: AgentEventType.Changed });
 
   await runtime.close();
 });
