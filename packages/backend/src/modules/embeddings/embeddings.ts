@@ -125,7 +125,7 @@ export function createEmbeddings({
 
       return apiKey === undefined
         ? undefined
-        : createOpenAICompatibleEmbedder({ ...endpoint, apiKey });
+        : createOpenAICompatibleEmbedder({ ...endpoint, apiKey, fetch });
     },
 
     /**
