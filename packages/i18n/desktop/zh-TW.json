@@ -184,7 +184,8 @@
         "value": "成交值",
         "share": "成交比重"
       },
-      "unavailable": "到設定完成行情來源後，這裡會顯示上市類股。"
+      "unavailable": "到設定完成行情來源後，這裡會顯示上市類股。",
+      "refresh-failed": "無法更新類股：{{reason}}"
     },
     "index-funds": {
       "title": "大盤 ETF",

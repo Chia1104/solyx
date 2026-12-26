@@ -6,7 +6,7 @@ import { SECTOR_GROUPS, sectorMoves } from "@solyx/core/sectors";
 import type { SectorQuote } from "@solyx/core/sectors";
 
 import { HeatMap } from "../../components/heat-map.tsx";
-import { LoadError } from "../../components/load-error.tsx";
+import { LoadError, LoadErrorLine } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 
 import { numberFormats } from "./number-formats.ts";
@@ -97,9 +97,13 @@ export function SectorHeatMap({ market }: { market: Market }) {
   const { t } = useTranslation();
   const { data, error, refetch } = useQuery(sectorsQuery(market));
 
-  if (error) return <LoadError error={error} onRetry={() => void refetch()} />;
-
-  if (data === undefined) return <LoadingState />;
+  if (data === undefined) {
+    return error ? (
+      <LoadError error={error} onRetry={() => void refetch()} />
+    ) : (
+      <LoadingState />
+    );
+  }
 
   if (data === null) {
     return (
@@ -113,5 +117,17 @@ export function SectorHeatMap({ market }: { market: Market }) {
     );
   }
 
-  return <SectorMap market={market} sectors={data} />;
+  return (
+    <div className="flex flex-col gap-2">
+      <SectorMap market={market} sectors={data} />
+      {error ? (
+        <LoadErrorLine
+          message={t("heat-map.sectors.refresh-failed", {
+            reason: error.message,
+          })}
+          onRetry={() => void refetch()}
+        />
+      ) : null}
+    </div>
+  );
 }

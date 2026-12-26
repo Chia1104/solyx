@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { Alert, Button, EmptyState, Skeleton, Spinner } from "@heroui/react";
+import { Alert, EmptyState, Skeleton, Spinner } from "@heroui/react";
 import { buttonVariants } from "@heroui/styles";
 import { CatchBoundary, Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -14,7 +14,7 @@ import type { SymbolRef } from "@solyx/core/market";
 
 import { ErrorFallback } from "../../components/error-fallback.tsx";
 import { FallbackFrame } from "../../components/fallback-frame.tsx";
-import { LoadError } from "../../components/load-error.tsx";
+import { LoadError, LoadErrorLine } from "../../components/load-error.tsx";
 
 import { ChartKind } from "./chart-kind.ts";
 import { PriceChart } from "./price-chart.tsx";
@@ -62,20 +62,11 @@ function LoadOverlay({
     <>
       {error ? (
         // Clear of the chart's attribution in the corner.
-        <div
-          role="status"
-          className="absolute bottom-8 left-14 z-20 flex max-w-[calc(100%-8rem)] items-center gap-2 rounded bg-surface py-1 pr-1 pl-3 text-xs">
-          <span className="truncate" title={error.message}>
-            {t("chart.refresh-failed", { reason: error.message })}
-          </span>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="shrink-0"
-            onPress={retry}>
-            {t("common.retry")}
-          </Button>
-        </div>
+        <LoadErrorLine
+          message={t("chart.refresh-failed", { reason: error.message })}
+          onRetry={retry}
+          className="absolute bottom-8 left-14 z-20 max-w-[calc(100%-8rem)] rounded bg-surface py-1 pr-1 pl-3"
+        />
       ) : null}
       {isFetchingNextPage ? (
         <Spinner

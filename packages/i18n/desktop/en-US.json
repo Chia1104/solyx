@@ -184,7 +184,8 @@
         "value": "Value traded",
         "share": "Share of trading"
       },
-      "unavailable": "Set up a market data source in Settings to see the sectors."
+      "unavailable": "Set up a market data source in Settings to see the sectors.",
+      "refresh-failed": "Couldn't update the sectors: {{reason}}"
     },
     "index-funds": {
       "title": "Index funds",
