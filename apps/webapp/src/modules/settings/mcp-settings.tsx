@@ -123,6 +123,12 @@ export function McpSettings({ server }: { server?: string }) {
         <Button size="sm" variant="secondary" onPress={() => open.mutate()}>
           {t("settings.mcp.open-file")}
         </Button>
+        {open.error ? (
+          <ErrorAlert
+            title={t("common.error-title")}
+            description={open.error.message}
+          />
+        ) : null}
       </div>
       <EditorModal
         title={opened?.name}
