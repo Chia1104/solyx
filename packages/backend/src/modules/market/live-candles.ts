@@ -235,13 +235,22 @@ export function createLiveCandles(options: LiveCandlesOptions) {
     live.delete(symbolKey(symbol));
   }
 
+  let restarts = 0;
+
   // Every symbol is watched again on the new stream, and one it refuses stops being live, which ends its watches.
   stream.onRestart(async () => {
+    restarts += 1;
+
+    const restart = restarts;
+
     for (const state of live.values()) state.stop();
 
     if (live.size === 0) return;
 
     const opened = await stream.ensure();
+
+    // A restart since watches every symbol itself.
+    if (restart !== restarts) return;
 
     for (const [key, state] of live) {
       const stop = opened && listen(state, opened);

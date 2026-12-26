@@ -114,7 +114,7 @@ export function SymbolPage() {
   const setTicketSymbol = useTicketStore((state) => state.setSymbol);
   const pickingOnChart = useTicketStore((state) => state.pickingOnChart);
   const setPickingOnChart = useTicketStore((state) => state.setPickingOnChart);
-  const depth = useDepth(tradeRail || session ? symbol : null);
+  const { depth, error } = useDepth(tradeRail || session ? symbol : null);
   const { market, symbol: code } = symbol;
 
   // The order panel trades the listing on screen until the user names another.
@@ -300,7 +300,12 @@ export function SymbolPage() {
                 <CatchBoundary
                   getResetKey={() => symbolKey(symbol)}
                   errorComponent={ErrorFallback}>
-                  <DepthPanel symbol={symbol} depth={depth} onPick={pick} />
+                  <DepthPanel
+                    symbol={symbol}
+                    depth={depth}
+                    error={error}
+                    onPick={pick}
+                  />
                 </CatchBoundary>
                 <ListingPosition symbol={symbol} />
               </div>

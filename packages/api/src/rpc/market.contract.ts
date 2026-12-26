@@ -5,7 +5,7 @@ import { intervalSchema } from "@solyx/core/candles";
 import type { Candle } from "@solyx/core/candles";
 import { marketSchema, symbolRefSchema } from "@solyx/core/market";
 import type { Market } from "@solyx/core/market";
-import type { Depth, Listing, ListingSearch } from "@solyx/core/market-data";
+import type { Listing, ListingSearch } from "@solyx/core/market-data";
 import type { SessionQuote } from "@solyx/core/quote";
 import type { PriceBand } from "@solyx/core/risk";
 import {
@@ -20,7 +20,7 @@ import type {
 import type { SectorQuote } from "@solyx/core/sectors";
 import type { Session } from "@solyx/core/session";
 
-import type { CandleSet, ListingRotationView } from "../market.ts";
+import type { CandleSet, DepthState, ListingRotationView } from "../market.ts";
 
 import { deviceOc } from "./access.ts";
 import { changesContract } from "./changes.ts";
@@ -32,6 +32,10 @@ const seriesSchema = z.object({
 
 export const marketContract = {
   sessions: deviceOc.output(type<Record<Market, Session>>()),
+  /** The UTC seconds at which the regular session of a day, `YYYY-MM-DD` on the exchange's calendar, opens and closes, early closes among them. */
+  sessionHours: deviceOc
+    .input(z.object({ market: marketSchema, date: z.iso.date() }))
+    .output(type<{ open: number; close: number }>()),
   /** `null` when no source covers the market or the source does not list the symbol. */
   listing: deviceOc.input(symbolRefSchema).output(type<Listing | null>()),
   /**
@@ -104,11 +108,12 @@ export const marketContract = {
   /**
    * The listing's depth as it changes: where it stands first, `null` when no source covers the
    * market or the source keeps no book for the symbol, then each change, pushed by the live stream
-   * where it takes the symbol and read every few seconds through the regular session where not.
+   * where it takes the symbol and read every few seconds through the regular session where not. A
+   * source that cannot be read says why, and is read again until it answers.
    */
   depth: deviceOc
     .input(symbolRefSchema)
-    .output(asyncIteratorObject(type<Depth | null>())),
+    .output(asyncIteratorObject(type<DepthState>())),
   /**
    * The prices the listing may trade between in the session an order placed now goes to; `null`
    * where it trades without limits or the exchange's list for that session is not out or not read.

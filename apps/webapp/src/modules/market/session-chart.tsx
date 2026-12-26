@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import type { ReactNode } from "react";
 
+import { useQuery } from "@tanstack/react-query";
 import {
   BaselineSeries,
   HistogramSeries,
@@ -40,6 +41,7 @@ import {
   chartTheme,
   toLine,
 } from "./chart-series.ts";
+import { sessionHoursQuery } from "./market-sessions-query.ts";
 import { useDirectionColors } from "./price-colors.ts";
 
 const MINUTE_S = 60;
@@ -66,13 +68,13 @@ function newestSession(market: Market, candles: Candle[]) {
   };
 }
 
-/** Shows the whole session from the open to the close, and keeps it there. */
-function FitSession({ date }: { date: string }) {
+/** Shows the whole session from the open to its `close`, and keeps it there. */
+function FitSession({ close }: { close: number }) {
   const chart = useChart();
 
   useEffect(() => {
     chart.timeScale().fitContent();
-  }, [chart, date]);
+  }, [chart, close]);
 
   return null;
 }
@@ -104,6 +106,11 @@ export function SessionChart({
     () => newestSession(market, candles),
     [market, candles]
   );
+
+  const { data: hours } = useQuery({
+    ...sessionHoursQuery(market, session?.date ?? ""),
+    enabled: session !== null,
+  });
 
   const base =
     reference ?? session?.previousClose ?? session?.bars[0]?.open ?? null;
@@ -189,7 +196,9 @@ export function SessionChart({
     const { bars, date } = session;
     const times = bars.map((bar) => utcTimestamp(bar.time));
     const average = vwap(market, bars);
-    const { close } = regularHours(market, date);
+
+    // A full day's until the exchange's own hours are read.
+    const close = hours?.close ?? regularHours(market, date).close;
 
     // Minutes still to trade hold the axis open to the close.
     const rest = [];
@@ -204,6 +213,7 @@ export function SessionChart({
 
     return {
       bars,
+      close,
       average,
       price: [
         ...bars.map((bar, i) => ({ time: times[i], value: bar.close })),
@@ -217,7 +227,7 @@ export function SessionChart({
           bar.close >= bar.open ? direction.rise.faded : direction.fall.faded,
       })),
     };
-  }, [session, market, direction]);
+  }, [session, market, hours, direction]);
 
   if (!session || !series || !priceOptions) return null;
 
@@ -243,7 +253,7 @@ export function SessionChart({
         pane={1}
         paneStretch={LOWER_PANE_STRETCH}
       />
-      <FitSession date={session.date} />
+      <FitSession close={series.close} />
       <ChartLegend
         candles={series.bars}
         lines={[

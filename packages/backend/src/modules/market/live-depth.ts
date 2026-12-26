@@ -1,9 +1,11 @@
 import { MemoryPublisher } from "@orpc/publisher/memory";
 import { noop, throttle } from "es-toolkit";
 
+import type { DepthState } from "@solyx/api/market";
 import { symbolKey } from "@solyx/core/market";
 import type { Market, SymbolRef } from "@solyx/core/market";
 import type { Depth } from "@solyx/core/market-data";
+import { errorMessage } from "@solyx/utils/error";
 
 import type { Diagnostics } from "../telemetry/diagnostics.ts";
 
@@ -12,7 +14,10 @@ import type { LiveStream } from "./live-stream.ts";
 // A busy book changes several times a second; windows hear about it at most four times.
 const FLUSH_MS = 250;
 
-/** How often a book the stream cannot take is read instead, through its market's regular session. */
+/**
+ * How often a book the stream cannot take is read instead, through its market's regular session,
+ * and how long after a first read that failed the source is asked again.
+ */
 export const DEPTH_POLL_MS = 5_000;
 
 interface LiveDepthOptions {
@@ -27,9 +32,13 @@ interface LiveDepthOptions {
 
 interface Followed {
   symbol: SymbolRef;
-  /** `undefined` until the first read or push. */
-  depth: Depth | null | undefined;
-  senders: Set<(depth: Depth | null) => void>;
+  /** `undefined` until the first read or push, or read that fails. */
+  now: DepthState | undefined;
+  /** Asks again after a read that failed with no book known yet. */
+  retry: ReturnType<typeof setTimeout> | undefined;
+  senders: Set<(state: DepthState) => void>;
+  /** How often its watch was started, so a start a later one overtook watches nothing. */
+  starts: number;
   stop: () => void;
   flush: () => void;
 }
@@ -42,11 +51,21 @@ export function createLiveDepth(options: LiveDepthOptions) {
   const { stream } = options;
   const followed = new Map<string, Followed>();
 
-  function update(state: Followed, depth: Depth | null) {
-    // A read that lands after a newer push leaves the push.
-    if (depth && state.depth && depth.time < state.depth.time) return;
+  const isFollowed = (state: Followed) =>
+    followed.get(symbolKey(state.symbol)) === state;
 
-    state.depth = depth;
+  /** The book last known; `null` where the source keeps none, and `undefined` until it is read. */
+  const known = ({ now }: Followed) =>
+    now && "depth" in now ? now.depth : undefined;
+
+  function update(state: Followed, depth: Depth | null) {
+    const before = known(state);
+
+    // A read that lands after a newer push leaves the push.
+    if (depth && before && depth.time < before.time) return;
+
+    clearTimeout(state.retry);
+    state.now = { depth };
     state.flush();
   }
 
@@ -57,6 +76,13 @@ export function createLiveDepth(options: LiveDepthOptions) {
       options.diagnostics.recovered(error, "market.depth", {
         "solyx.listing": symbolKey(state.symbol),
       });
+
+      if (known(state) !== undefined || !isFollowed(state)) return;
+
+      state.now = { error: errorMessage(error) };
+      state.flush();
+      clearTimeout(state.retry);
+      state.retry = setTimeout(() => void read(state), DEPTH_POLL_MS);
     }
   }
 
@@ -65,8 +91,11 @@ export function createLiveDepth(options: LiveDepthOptions) {
 
     const timer = setInterval(() => {
       void options.trading(state.symbol.market).then((trading) => {
-        // The read as the session ends brings in its closing auction.
-        if (trading || wasTrading) void read(state);
+        // The read as the session ends brings in its closing auction. Until a first read answers,
+        // the reads that follow a failure stand in for these.
+        if ((trading || wasTrading) && known(state) !== undefined) {
+          void read(state);
+        }
 
         wasTrading = trading;
       });
@@ -76,6 +105,10 @@ export function createLiveDepth(options: LiveDepthOptions) {
   }
 
   async function start(state: Followed) {
+    state.starts += 1;
+
+    const { starts } = state;
+
     const opened = await stream.ensure().catch((error) => {
       options.diagnostics.recovered(error, "market.depth.stream", {
         "solyx.listing": symbolKey(state.symbol),
@@ -84,10 +117,11 @@ export function createLiveDepth(options: LiveDepthOptions) {
       return undefined;
     });
 
-    // Every window stopped following while the stream opened.
-    if (followed.get(symbolKey(state.symbol)) !== state) return;
+    // Every window stopped following, or a restart started it over, while the stream opened.
+    if (state.starts !== starts || !isFollowed(state)) return;
 
     // Depth replays nothing as it is subscribed, so the source is read once for where it stands now.
+    clearTimeout(state.retry);
     void read(state);
 
     state.stop =
@@ -107,37 +141,38 @@ export function createLiveDepth(options: LiveDepthOptions) {
 
   return {
     /**
-     * `symbol`'s depth as it changes: where it stands first, then each change, until `signal`
-     * aborts or the caller stops reading.
+     * `symbol`'s depth as it changes: where it stands first, or why it could not be read while it
+     * is read again, then each change, until `signal` aborts or the caller stops reading.
      */
     async *follow(
       symbol: SymbolRef,
       signal?: AbortSignal
-    ): AsyncGenerator<Depth | null> {
+    ): AsyncGenerator<DepthState> {
       const key = symbolKey(symbol);
-      const pushes = new MemoryPublisher<{ depth: { depth: Depth | null } }>();
+      const pushes = new MemoryPublisher<{ state: DepthState }>();
 
-      const sender = (depth: Depth | null) =>
-        void pushes.publish("depth", { depth });
+      const sender = (now: DepthState) => void pushes.publish("state", now);
 
       // Read from before the watch, whose first push may come at once.
-      const pushed = pushes.subscribe("depth", { signal });
+      const pushed = pushes.subscribe("state", { signal });
       let state = followed.get(key);
 
       if (state) {
         state.senders.add(sender);
 
-        if (state.depth !== undefined) sender(state.depth);
+        if (state.now) sender(state.now);
       } else {
         const created: Followed = {
           symbol,
-          depth: undefined,
+          now: undefined,
+          retry: undefined,
           senders: new Set([sender]),
+          starts: 0,
           stop: noop,
           flush: throttle(() => {
-            if (created.depth === undefined) return;
+            if (!created.now) return;
 
-            for (const send of created.senders) send(created.depth);
+            for (const send of created.senders) send(created.now);
           }, FLUSH_MS),
         };
 
@@ -149,12 +184,13 @@ export function createLiveDepth(options: LiveDepthOptions) {
       const following = state;
 
       try {
-        for await (const { depth } of pushed) yield depth;
+        for await (const now of pushed) yield now;
       } finally {
         following.senders.delete(sender);
 
         if (following.senders.size === 0) {
           following.stop();
+          clearTimeout(following.retry);
           followed.delete(key);
         }
 

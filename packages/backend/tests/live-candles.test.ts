@@ -367,4 +367,18 @@ describe("createLiveCandles", () => {
     expect(streams[0].listeners.has("2330")).toBe(false);
     expect(streams[1].listeners.has("2330")).toBe(true);
   });
+
+  test("restarts that overlap watch a symbol once on the stream they end on", async () => {
+    const { live, restart, streams } = setup();
+
+    await openWindow(live, Interval.OneMinute);
+
+    const next = fakeStream();
+    const watchMinutes = vi.spyOn(next.stream, "watchMinutes");
+
+    streams.push(next);
+    await Promise.all([restart(), restart()]);
+
+    expect(watchMinutes).toHaveBeenCalledOnce();
+  });
 });

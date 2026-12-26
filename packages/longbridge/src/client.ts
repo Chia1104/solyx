@@ -2,8 +2,8 @@ import { noop } from "es-toolkit";
 import ky from "ky";
 import * as z from "zod";
 
-import { createBudget } from "./budget.ts";
-import type { Lane } from "./budget.ts";
+import { Withdrawn, createBudget } from "./budget.ts";
+import type { Lane, RunOptions } from "./budget.ts";
 import { longbridgeDataCenter } from "./sign-in.ts";
 import {
   Command,
@@ -79,9 +79,14 @@ export class LongbridgeError extends Error {
     {
       rateLimited = false,
       retryAfterMs = null,
-    }: { rateLimited?: boolean; retryAfterMs?: number | null } = {}
+      cause,
+    }: {
+      rateLimited?: boolean;
+      retryAfterMs?: number | null;
+      cause?: unknown;
+    } = {}
   ) {
-    super(message);
+    super(message, { cause });
     this.name = "LongbridgeError";
     this.code = code;
     this.rateLimited = rateLimited;
@@ -184,6 +189,8 @@ export type LongbridgePushListener = (
 interface Connection {
   call(command: Command, body: Uint8Array): Promise<Uint8Array>;
   close(): void;
+  /** Aborts as the connection drops. */
+  dropped: AbortSignal;
 }
 
 /**
@@ -248,10 +255,14 @@ export function createLongbridge({
    * holds every request of its kind back for the pause Longbridge names, or else a growing one,
    * since the next would be refused too.
    */
-  async function paced<T>(lane: Lane, attempt: () => Promise<T>): Promise<T> {
+  async function paced<T>(
+    lane: Lane,
+    attempt: () => Promise<T>,
+    options?: RunOptions
+  ): Promise<T> {
     for (let tries = 0; ; tries += 1) {
       try {
-        return await budget.run(lane, attempt);
+        return await budget.run(lane, attempt, options);
       } catch (error) {
         if (
           !(error instanceof LongbridgeError) ||
@@ -321,7 +332,11 @@ export function createLongbridge({
     const read = schema.safeParse(envelope.data);
 
     if (!read.success) {
-      throw new LongbridgeError(`Longbridge's ${what} did not read`);
+      throw new LongbridgeError(
+        `Longbridge's answer for ${what} did not read`,
+        null,
+        { cause: read.error }
+      );
     }
 
     return read.data;
@@ -333,11 +348,11 @@ export function createLongbridge({
   ): Promise<Connection> {
     const token = await accessToken();
 
-    const { otp } = await get(
-      "v1/socket/token",
-      token,
-      otpSchema,
-      "the sign-in"
+    // Every request to the quote server waits for it, so it goes ahead of the reads waiting.
+    const { otp } = await paced(
+      httpLane,
+      () => get("v1/socket/token", token, otpSchema, "the sign-in"),
+      { first: true }
     );
 
     const socket = connect(QUOTE_URL, {
@@ -355,6 +370,7 @@ export function createLongbridge({
       }
     >();
 
+    const gone = new AbortController();
     let nextId = 1;
     let dropped: Error | undefined;
     let refuseOpening: ((reason: Error) => void) | undefined;
@@ -365,6 +381,7 @@ export function createLongbridge({
       if (dropped) return;
 
       dropped = reason;
+      gone.abort();
       clearInterval(heartbeat);
 
       for (const { reject, timer } of pending.values()) {
@@ -536,6 +553,7 @@ export function createLongbridge({
       call,
       close: () =>
         drop(new LongbridgeError("The Longbridge connection closed")),
+      dropped: gone.signal,
     };
   }
 
@@ -578,13 +596,22 @@ export function createLongbridge({
       );
     },
 
-    // The connection opens first, since it tells each command's pace.
+    // The connection opens before a request waits for its slot, since it tells each command's pace
+    // and its password needs a slot of its own; one still waiting as it drops goes out on the next.
     async request(command, body) {
-      await connection();
+      for (;;) {
+        const opened = await connection();
 
-      return paced(laneOf(command), async () =>
-        (await connection()).call(command, body)
-      );
+        try {
+          return await paced(
+            laneOf(command),
+            () => opened.call(command, body),
+            { signal: opened.dropped }
+          );
+        } catch (error) {
+          if (!(error instanceof Withdrawn)) throw error;
+        }
+      }
     },
 
     onPush: (listener) => listen(pushListeners, listener),

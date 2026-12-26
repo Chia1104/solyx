@@ -33,7 +33,7 @@ const SECTORS_FRESH_MS = MINUTE_MS;
 
 interface MarketDataOptions {
   sources: MarketDataSources;
-  /** The days each market trades, which tell when a book is read again. */
+  /** The days each market trades, which tell a session's hours and when a book is read again. */
   marketDays: MarketDays;
   /** Where the sectors' answer is kept between reads. */
   answers: AnswerStores;
@@ -191,10 +191,12 @@ export function createMarketData({
       const interval = Interval.FiveMinutes;
       const { from, to } = lookbackRange(symbol.market, interval, now());
 
-      return sessionQuote(
-        symbol.market,
-        await provider.getCandles({ symbol, interval, from, to })
-      );
+      const [candles, trades] = await Promise.all([
+        provider.getCandles({ symbol, interval, from, to }),
+        marketDays(symbol.market),
+      ]);
+
+      return sessionQuote(symbol.market, candles, trades);
     },
 
     /** Every sector index's or fund's session so far in `market`; `null` when no source covers it. */

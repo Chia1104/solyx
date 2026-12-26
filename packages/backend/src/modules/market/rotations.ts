@@ -42,6 +42,8 @@ import { Session, getSession, weekdays } from "@solyx/core/session";
 import { MINUTE_MS, shiftDate } from "@solyx/utils/date";
 import { keepFresh, memoryAnswers } from "@solyx/utils/fresh";
 
+import type { MarketDays } from "./trading-calendar.ts";
+
 /** Through the regular session the newest bar still moves, so bars read then are read again this much later. */
 const LIVE_FRESH_MS = 5 * MINUTE_MS;
 
@@ -132,6 +134,8 @@ interface RotationsOptions {
   company(symbol: SymbolRef): Promise<Company | null>;
   /** Every Taiwan sector index's quote, the read the overview's map shares; `null` while no source covers Taiwan. */
   sectorQuotes(): Promise<SectorQuote[] | null>;
+  /** The days each market trades, which tell when a week's last session has closed. */
+  marketDays: MarketDays;
   /** @default () => new Date() */
   now?: () => Date;
 }
@@ -146,6 +150,7 @@ export function createRotations({
   sourceId,
   company,
   sectorQuotes,
+  marketDays,
   now = () => new Date(),
 }: RotationsOptions) {
   const today = (market: Market) => exchangeDate(market, now());
@@ -167,15 +172,19 @@ export function createRotations({
     return known;
   };
 
+  const openWeek = async (market: Market) =>
+    weekUnderWay(market, now(), await marketDays(market));
+
   const paths = (
     symbol: SymbolRef,
     bars: readonly Candle[],
-    benchmark: readonly Candle[]
+    benchmark: readonly Candle[],
+    week: string | null
   ) =>
     rotationPaths(
       dateOnce(symbol.market, bars),
       dateOnce(symbol.market, benchmark),
-      weekUnderWay(symbol.market, now())
+      week
     );
 
   /** The sessions a set may be taken back to, from the benchmark's bars: the last `PLAYBACK_SESSIONS`. */
@@ -316,9 +325,13 @@ export function createRotations({
     benchmark: Promise<Candle[]>,
     read: ReadBars
   ): Promise<RotationPath[]> {
-    const [bars, other] = await Promise.all([read(symbol), benchmark]);
+    const [bars, other, week] = await Promise.all([
+      read(symbol),
+      benchmark,
+      openWeek(symbol.market),
+    ]);
 
-    return paths(symbol, adjustedCandles(bars), other);
+    return paths(symbol, adjustedCandles(bars), other, week);
   }
 
   /** The index of the sector a TWSE company is classed in; `null` for any other listing. */
@@ -423,12 +436,13 @@ export function createRotations({
       symbol: { market: Market.TW, symbol: index.symbol },
     }));
 
-    const [calendar, each, other] = await Promise.all([
+    const [calendar, each, other, week] = await Promise.all([
       read.bars(taiex),
       Promise.all(indices.map(({ symbol }) => read.sectors(symbol))),
       benchmark && !isMarketIndex(benchmark)
         ? benchmarkBars(benchmark, through, read.bars)
         : null,
+      openWeek(Market.TW),
     ]);
 
     const against = other ?? calendar;
@@ -439,7 +453,7 @@ export function createRotations({
       sessions: sessions(Market.TW, calendar),
       entries: indices.map(({ index, symbol }, i) => ({
         ...index,
-        paths: paths(symbol, each[i], against),
+        paths: paths(symbol, each[i], against, week),
       })),
     };
   }

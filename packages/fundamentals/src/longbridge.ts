@@ -36,6 +36,14 @@ const periodValueSchema = z.object({
   value: z.string(),
 });
 
+/** A line's figure for one period, under the line's field. */
+const lineValueSchema = z.object({
+  field: z.string(),
+  entry: periodValueSchema,
+});
+
+type LineValue = z.infer<typeof lineValueSchema>;
+
 const reportsSchema = z.object({
   list: z.record(
     z.string(),
@@ -110,16 +118,14 @@ interface Quarter {
   lines: Map<string, number | null>;
 }
 
-/** A line's figure for one period, under the line's field. */
-interface LineValue extends z.infer<typeof periodValueSchema> {
-  field: string;
-}
-
 /** Every quarter the figures fall in, oldest first, each with its lines. */
 function quartersOf(values: readonly LineValue[]): Quarter[] {
   const quarters = new Map<string, Quarter>();
 
-  for (const { field, period, fp_end, value } of values) {
+  for (const {
+    field,
+    entry: { period, fp_end, value },
+  } of values) {
     const seconds = Number(fp_end);
 
     if (!Number.isInteger(seconds) || seconds <= 0) continue;
@@ -197,18 +203,15 @@ export function createLongbridgeFundamentals({
       what
     );
 
-    const values = Object.values(list).flatMap(({ indicators }) =>
+    const answered = Object.values(list).flatMap(({ indicators }) =>
       indicators.flatMap(({ accounts }) =>
-        accounts.flatMap(({ field, values: answered }) =>
-          readRows(answered, periodValueSchema, "Longbridge", what).map(
-            (value) => ({
-              ...value,
-              field,
-            })
-          )
+        accounts.flatMap(({ field, values }) =>
+          values.map((value) => ({ field, entry: value }))
         )
       )
     );
+
+    const values = readRows(answered, lineValueSchema, "Longbridge", what);
 
     return quartersOf(values).filter(({ periodEnd }) => periodEnd >= since);
   }

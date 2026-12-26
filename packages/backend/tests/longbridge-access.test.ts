@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { noop } from "es-toolkit";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 
 import { LONGBRIDGE_SIGN_IN_SECRET, Locale } from "@solyx/api/settings";
@@ -45,6 +46,7 @@ function setup() {
 
   const sent: Request[] = [];
   const opened: string[] = [];
+  let tokensHeld: Promise<void> | undefined;
   let tokens = 0;
 
   const fetch = vi.fn(
@@ -63,6 +65,8 @@ function setup() {
       }
 
       if (request.url.endsWith("/oauth2/token")) {
+        await tokensHeld;
+
         tokens += 1;
 
         return Response.json({
@@ -89,7 +93,18 @@ function setup() {
   const saved = async () =>
     JSON.parse((await secrets.get(LONGBRIDGE_SIGN_IN_SECRET)) ?? "null");
 
-  return { secrets, access, sent, opened, save, saved };
+  /** Leaves the token endpoint unanswered until the function returned is called. */
+  function holdTokens(): () => void {
+    let answer: () => void = noop;
+
+    tokensHeld = new Promise((resolve) => {
+      answer = resolve;
+    });
+
+    return answer;
+  }
+
+  return { secrets, access, sent, opened, holdTokens, save, saved };
 }
 
 test("hands out a token while it has time left, and refreshes one about to expire, keeping the rotated tokens", async () => {
@@ -126,6 +141,42 @@ test("refreshes once for every request waiting on a token, since a refresh spend
   expect(sent.filter(({ url }) => url.endsWith("/oauth2/token"))).toHaveLength(
     1
   );
+});
+
+test("signing out while a token refreshes stays signed out", async () => {
+  const { access, sent, holdTokens, save, saved } = setup();
+  const answer = holdTokens();
+
+  await save(signIn("client-1", NOW));
+
+  const token = access.accessToken();
+
+  void token.catch(noop);
+  await expect.poll(() => sent.length).toBe(1);
+  await access.signOut();
+  answer();
+
+  await expect(token).rejects.toThrow("Sign in to Longbridge in Settings");
+  expect(await saved()).toBeNull();
+});
+
+test("a sign-in saved while the one before it refreshes stands, and answers whoever waited", async () => {
+  const { access, sent, holdTokens, save, saved } = setup();
+  const answer = holdTokens();
+
+  await save(signIn("client-1", NOW));
+
+  const token = access.accessToken();
+
+  await expect.poll(() => sent.length).toBe(1);
+
+  const next = signIn("client-2", NOW + 10 * MINUTE_MS);
+
+  await save(next);
+  answer();
+
+  expect(await token).toBe("hk_access_client-2");
+  expect(await saved()).toEqual(next);
 });
 
 test("has no token while signed out", async () => {
