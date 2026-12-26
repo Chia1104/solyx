@@ -167,6 +167,24 @@ export function createServices(config: ConfigFile, host: Host) {
     },
   });
 
+  const secrets = createSecretStore(
+    join(userDataDir, "secrets.json"),
+    host.cipher
+  );
+
+  config.create();
+
+  // Before the desk, which reports a lock it cannot save as it opens.
+  const telemetry = createTelemetry({
+    config,
+    secrets,
+    version: host.version,
+    channel: host.channel,
+    report: host.reportError,
+  });
+
+  const { diagnostics } = telemetry;
+
   // Read once: the desk trades one account for the app's life, and a switch waits for a restart.
   const picked = config.read().trading;
   const tradesFubon = picked.broker === TradingBroker.Fubon;
@@ -248,11 +266,6 @@ export function createServices(config: ConfigFile, host: Host) {
   // The desk has dismissed what waited in the backup, so the restore needs nothing more.
   settleRestore(userDataDir);
 
-  const secrets = createSecretStore(
-    join(userDataDir, "secrets.json"),
-    host.cipher
-  );
-
   const mandates = createMandateStore(secrets);
 
   const cache = openCache(
@@ -260,18 +273,6 @@ export function createServices(config: ConfigFile, host: Host) {
     // vp pack copies the migrations next to the bundle; see apps/desktop/vite.config.ts.
     join(import.meta.dirname, "migrations", "cache")
   );
-
-  config.create();
-
-  const telemetry = createTelemetry({
-    config,
-    secrets,
-    version: host.version,
-    channel: host.channel,
-    report: host.reportError,
-  });
-
-  const { diagnostics } = telemetry;
 
   const devices = createDevices({
     config,
