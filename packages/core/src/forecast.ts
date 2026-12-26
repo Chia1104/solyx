@@ -17,6 +17,7 @@ import type { AuditedClaim, Claim, ClaimSupport } from "./report.ts";
 import { isOnTick, tickSize } from "./risk.ts";
 import { Stance, stanceValue } from "./sentiment.ts";
 import { nextTradingDay, regularHours } from "./session.ts";
+import type { TradingDays } from "./session.ts";
 
 export const ForecastDirection = {
   Long: "long",
@@ -546,14 +547,15 @@ function replayPlan(
 
 /**
  * How a forecast came out, from its listing's daily bars, oldest first: `null` until its horizon's
- * session has closed, and when the bars start after its anchor, since its sessions cannot then be
- * counted. The horizon's bars are judged on the anchor's terms from their references, the close
- * and the plan alike, so a price that fell by a dividend, a split or a capital reduction is not
- * judged as a fall.
+ * session has closed, as `trades` tells its hours, and when the bars start after its anchor, since
+ * its sessions cannot then be counted. The horizon's bars are judged on the anchor's terms from
+ * their references, the close and the plan alike, so a price that fell by a dividend, a split or a
+ * capital reduction is not judged as a fall.
  */
 export function judgeForecast(
   forecast: Forecast,
   daily: readonly Candle[],
+  trades: TradingDays,
   now: Date
 ): ForecastOutcome | null {
   const { instrument, anchor, horizon, direction, plan, scenarios } = forecast;
@@ -569,7 +571,8 @@ export function judgeForecast(
   // Today's bar moves until the close, and may take its reference only once its source serves the
   // session as history; one that serves a later session without it gives none.
   if (
-    now.getTime() / 1000 < regularHours(instrument.market, date).close ||
+    now.getTime() / 1000 <
+      regularHours(instrument.market, date, trades).close ||
     (traded.reference === undefined && daily.length === from + horizon + 1)
   ) {
     return null;

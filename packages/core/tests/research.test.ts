@@ -32,6 +32,7 @@ import type {
   ResearchStore,
 } from "../src/research.ts";
 import { Stance } from "../src/sentiment.ts";
+import { weekdays } from "../src/session.ts";
 
 const TSMC = { market: Market.TW, symbol: "2330" };
 
@@ -228,6 +229,7 @@ function setup() {
   const desk = new ResearchDesk({
     store,
     marketData: { candles },
+    tradingDays: async () => weekdays,
     marketReturns: { closes },
     fundamentals: { statements },
     onChange,
@@ -668,6 +670,7 @@ test("claims are read against their quotes as they are kept, and stay when the m
   const desk = new ResearchDesk({
     store,
     marketData: { candles: async () => bars },
+    tradingDays: async () => weekdays,
     marketReturns: { closes: async () => [] },
     fundamentals: { statements: async () => [] },
     auditor: async () => ({ audit }),
@@ -712,6 +715,7 @@ test("a report's events are read against their quotes, refused once behind the e
   const desk = new ResearchDesk({
     store,
     marketData: { candles: async () => [ANCHOR_BAR] },
+    tradingDays: async () => weekdays,
     marketReturns: { closes: async () => [] },
     fundamentals: { statements: async () => [] },
     auditor: async () => ({ audit }),
@@ -931,6 +935,7 @@ async function reading(read: FactReader["read"]) {
   const desk = new ResearchDesk({
     store,
     marketData: { candles: async () => HISTORY },
+    tradingDays: async () => weekdays,
     marketReturns: { closes: async () => [] },
     fundamentals: { statements: async () => [] },
     reader: async () => ({ read }),
@@ -1026,6 +1031,7 @@ test("a forecast is checked again once its facts are read, since the report or t
   const other = new ResearchDesk({
     store: raced.store,
     marketData: { candles: async () => HISTORY },
+    tradingDays: async () => weekdays,
     marketReturns: { closes: async () => [] },
     fundamentals: { statements: async () => [] },
     now: () => AT_ANCHOR,
@@ -1148,6 +1154,7 @@ function watching({
   const desk = new ResearchDesk({
     store,
     marketData: { candles: async () => [ANCHOR_BAR] },
+    tradingDays: async () => weekdays,
     marketReturns: { closes: async () => [] },
     fundamentals: { statements: async () => [] },
     auditor: async () => (audited ? { audit } : undefined),
@@ -1397,6 +1404,7 @@ test("a search finds by meaning what shares no word with the query, beside what 
   const desk = new ResearchDesk({
     store,
     marketData: { candles: async () => [ANCHOR_BAR] },
+    tradingDays: async () => weekdays,
     marketReturns: { closes: async () => [] },
     fundamentals: { statements: async () => [] },
     embedder: () => ({

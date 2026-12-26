@@ -31,7 +31,7 @@ import type {
 import type { Fundamentals } from "./fundamentals.ts";
 import type { MarketData, MarketReturns } from "./market-data.ts";
 import { exchangeDate, symbolKey } from "./market.ts";
-import type { SymbolRef } from "./market.ts";
+import type { Market, SymbolRef } from "./market.ts";
 import { storyText } from "./news.ts";
 import type { NewsItem, NewsRecord } from "./news.ts";
 import type { ProposalBasis } from "./order-desk.ts";
@@ -54,6 +54,7 @@ import type {
   Revision,
   StanceSpell,
 } from "./report.ts";
+import type { TradingDays } from "./session.ts";
 
 /** Where research persists. Synchronous so the desk checks a forecast and keeps it without an await between. */
 export interface ResearchStore extends VectorCache {
@@ -148,6 +149,8 @@ const checkKey = (falsifier: string, source: string, item: string) =>
 export interface ResearchDeskOptions {
   store: ResearchStore;
   marketData: Pick<MarketData, "candles">;
+  /** The days a market trades, which tell when a forecast's last session has closed. */
+  tradingDays: (market: Market) => Promise<TradingDays>;
   /** Each market's index on total return, which a report's stance is measured against. */
   marketReturns: Pick<MarketReturns, "closes">;
   fundamentals: Pick<Fundamentals, "statements">;
@@ -876,7 +879,7 @@ export class ResearchDesk {
 
   /** Judges a listing's forecasts whose horizon has passed and keeps each outcome. */
   async #settle(symbol: SymbolRef, forecasts: Forecast[]): Promise<Forecast[]> {
-    const { store, marketData, now = Date.now } = this.#options;
+    const { store, marketData, tradingDays, now = Date.now } = this.#options;
 
     if (forecasts.every((forecast) => forecast.outcome)) return forecasts;
 
@@ -890,10 +893,12 @@ export class ResearchDesk {
       return forecasts;
     }
 
+    const trades = await tradingDays(symbol.market);
     const at = new Date(now());
 
     const judged = forecasts.map((forecast) => {
-      const outcome = forecast.outcome ?? judgeForecast(forecast, daily, at);
+      const outcome =
+        forecast.outcome ?? judgeForecast(forecast, daily, trades, at);
 
       if (outcome && !forecast.outcome) store.settle(forecast.id, outcome);
 

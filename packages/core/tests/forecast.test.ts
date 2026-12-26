@@ -25,6 +25,7 @@ import type {
 import { Market } from "../src/market.ts";
 import { ReportStance } from "../src/report.ts";
 import { Stance } from "../src/sentiment.ts";
+import { listedTradingDays, weekdays } from "../src/session.ts";
 
 const TSMC = { market: Market.TW, symbol: "2330" };
 
@@ -423,13 +424,45 @@ describe("judgeForecast", () => {
       { low: 1010, high: 1030, close: 1020 }
     );
 
-    expect(judgeForecast(forecast(), bars.slice(0, 3), AFTER_HORIZON)).toBe(
+    expect(
+      judgeForecast(forecast(), bars.slice(0, 3), weekdays, AFTER_HORIZON)
+    ).toBe(null);
+    expect(
+      judgeForecast(
+        forecast(),
+        bars,
+        weekdays,
+        new Date("2026-10-02T10:00:00+08:00")
+      )
+    ).toBe(null);
+    expect(judgeForecast(forecast(), bars, weekdays, AFTER_HORIZON)).not.toBe(
       null
     );
-    expect(
-      judgeForecast(forecast(), bars, new Date("2026-10-02T10:00:00+08:00"))
-    ).toBe(null);
-    expect(judgeForecast(forecast(), bars, AFTER_HORIZON)).not.toBe(null);
+  });
+
+  test("settles as the horizon's session closes on a day it closes early", () => {
+    // Friday 2026-11-27, after Thanksgiving, closes at 13:00 in New York.
+    const trades = listedTradingDays("2026-11-02", {
+      trading: ["2026-11-25", "2026-11-27", "2026-11-30"],
+      earlyCloses: ["2026-11-27"],
+    });
+
+    const early = forecast({
+      instrument: { market: Market.US, symbol: "AAPL" },
+      anchor: { date: "2026-11-25", price: 1000 },
+      horizon: 1,
+    });
+
+    const bars = ["2026-11-25", "2026-11-27"].map((date) => ({
+      ...bar(date, { low: 995, high: 1010, close: 1005, reference: 1000 }),
+      time: Date.parse(`${date}T00:00:00-05:00`) / 1000,
+    }));
+
+    const at = (time: string) =>
+      judgeForecast(early, bars, trades, new Date(`2026-11-27T${time}-05:00`));
+
+    expect(at("12:59:00")).toBe(null);
+    expect(at("13:00:00")).toMatchObject({ date: "2026-11-27", close: 1005 });
   });
 
   test("cannot count sessions once the bars start after the anchor", () => {
@@ -439,7 +472,9 @@ describe("judgeForecast", () => {
       { low: 1010, high: 1030, close: 1020 }
     );
 
-    expect(judgeForecast(forecast(), bars.slice(1), AFTER_HORIZON)).toBe(null);
+    expect(
+      judgeForecast(forecast(), bars.slice(1), weekdays, AFTER_HORIZON)
+    ).toBe(null);
   });
 
   test("scores the probabilities against the band that held the close", () => {
@@ -450,6 +485,7 @@ describe("judgeForecast", () => {
         { low: 1000, high: 1020, close: 1015 },
         { low: 1010, high: 1035, close: 1030 }
       ),
+      weekdays,
       AFTER_HORIZON
     );
 
@@ -470,6 +506,7 @@ describe("judgeForecast", () => {
     const raw = judgeForecast(
       forecast(),
       daily(first, second, third),
+      weekdays,
       AFTER_HORIZON
     );
 
@@ -481,6 +518,7 @@ describe("judgeForecast", () => {
     const judged = judgeForecast(
       forecast(),
       daily(first, { ...second, reference: 975 }, third),
+      weekdays,
       AFTER_HORIZON
     );
 
@@ -511,6 +549,7 @@ describe("judgeForecast", () => {
         },
         terms({ low: 1010, high: 1030, close: 1020 })
       ),
+      weekdays,
       AFTER_HORIZON
     );
 
@@ -536,11 +575,14 @@ describe("judgeForecast", () => {
     const { reference: _unset, ...forming } = bars[3];
     const traded = [...bars.slice(0, 3), forming];
 
-    expect(judgeForecast(forecast(), traded, AFTER_HORIZON)).toBe(null);
+    expect(judgeForecast(forecast(), traded, weekdays, AFTER_HORIZON)).toBe(
+      null
+    );
     expect(
       judgeForecast(
         forecast(),
         [...traded, bar("2026-10-05", { low: 1015, high: 1025, close: 1020 })],
+        weekdays,
         AFTER_HORIZON
       )
     ).toMatchObject({ close: 1020, adjustedClose: 1020, scenario: 1 });
@@ -554,6 +596,7 @@ describe("judgeForecast", () => {
         { low: 1000, high: 1045, close: 1040 },
         { low: 1030, high: 1050, close: 1045 }
       ),
+      weekdays,
       AFTER_HORIZON
     );
 
@@ -576,6 +619,7 @@ describe("judgeForecast", () => {
           { low: 1000, high: 1008, close: 1005 },
           { low: 1000, high: 1008, close: 1000 }
         ),
+        weekdays,
         AFTER_HORIZON
       )?.plan
     ).toEqual({ result: PlanResult.Expired, entered: 1, exited: 3, r: 1 });
@@ -588,6 +632,7 @@ describe("judgeForecast", () => {
           { low: 1000, high: 1008, close: 1005 },
           { low: 1000, high: 1008, close: 1000 }
         ),
+        weekdays,
         AFTER_HORIZON
       )?.plan
     ).toMatchObject({ result: PlanResult.HitStop, exited: 1, r: -1 });
@@ -602,6 +647,7 @@ describe("judgeForecast", () => {
           { low: 975, high: 1045, close: 1040 },
           { low: 1030, high: 1050, close: 1045 }
         ),
+        weekdays,
         AFTER_HORIZON
       )?.plan
     ).toMatchObject({ result: PlanResult.HitStop, entered: 1, exited: 2 });
@@ -618,6 +664,7 @@ describe("judgeForecast", () => {
           { low: 1025, high: 1040, close: 1035 },
           { low: 1030, high: 1045, close: 1040 }
         ),
+        weekdays,
         AFTER_HORIZON
       )?.plan
     ).toEqual({ result: PlanResult.Expired, entered: 1, exited: 3, r: 1 });
@@ -630,6 +677,7 @@ describe("judgeForecast", () => {
           { low: 1000, high: 1015, close: 1010 },
           { low: 1000, high: 1015, close: 1005 }
         ),
+        weekdays,
         AFTER_HORIZON
       )?.plan
     ).toEqual({
@@ -652,6 +700,7 @@ describe("judgeForecast", () => {
           { low: 955, high: 995, close: 960 },
           { low: 950, high: 965, close: 955 }
         ),
+        weekdays,
         AFTER_HORIZON
       )?.plan
     ).toEqual({ result: PlanResult.HitTarget, entered: 1, exited: 2, r: 2 });
@@ -666,6 +715,7 @@ describe("judgeForecast", () => {
           { low: 1000, high: 1015, close: 1010 },
           { low: 1000, high: 1015, close: 1005 }
         ),
+        weekdays,
         AFTER_HORIZON
       )
     ).toMatchObject({ scenario: 1, plan: null });

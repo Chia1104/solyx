@@ -42,6 +42,7 @@ import type {
 } from "@solyx/core/research";
 import { twFilingDeadline } from "@solyx/core/rules/tw";
 import { Stance } from "@solyx/core/sentiment";
+import { listedTradingDays } from "@solyx/core/session";
 
 import { createResearch } from "../src/research.ts";
 import { AgentToolName } from "../src/wire.ts";
@@ -269,6 +270,8 @@ function callApi(callId: string): ToolExecutionApi {
 
 /** What the fake source has on file, which a test may change. */
 interface Filed {
+  /** Whether the source covers US listings as well as Taiwan's. */
+  coversUs?: boolean;
   quarters: QuarterStatement[];
   sheets: BalanceSheet[];
   flows: CashFlow[];
@@ -315,8 +318,16 @@ function setup(councils?: Council[], read?: string[], watched = false) {
   const store = fakeStore();
   const marketData = { candles: async () => bars.daily };
 
+  // Friday 2026-11-27, after Thanksgiving, closes at 13:00 in New York.
+  const tradingDays = async () =>
+    listedTradingDays("2026-11-02", {
+      trading: ["2026-11-25", "2026-11-27", "2026-11-30"],
+      earlyCloses: ["2026-11-27"],
+    });
+
   const fundamentals = {
-    source: (market: Market) => (market === Market.TW ? "fake" : undefined),
+    source: (market: Market) =>
+      market === Market.TW || filed.coversUs ? "fake" : undefined,
     statements: async () => filed.quarters,
     balanceSheets: async () => filed.sheets,
     cashFlows: async () => filed.flows,
@@ -370,6 +381,7 @@ function setup(councils?: Council[], read?: string[], watched = false) {
   const desk = new ResearchDesk({
     store,
     marketData,
+    tradingDays,
     marketReturns,
     fundamentals,
     // A decisions model and a model on this computer, so the falsifiers are read against the news.
@@ -392,6 +404,7 @@ function setup(councils?: Council[], read?: string[], watched = false) {
     desk,
     fundamentals,
     marketData,
+    tradingDays,
     read: read && (async () => conversation.read),
     magi: async () =>
       councils && {
@@ -1172,6 +1185,28 @@ test("a session still under way is no close, so the shares are valued at the one
   const { text } = await run(AgentToolName.GetFundamentals, { symbol: TSMC });
 
   expect(text).toContain("At the close of 2026-09-30, 1010,");
+});
+
+test("a session that closed early is a close from then on", async () => {
+  const { run, filed, clock, bars } = setup();
+
+  filed.coversUs = true;
+  filed.company = {
+    industry: { code: "24", name: "半導體業" },
+    shares: 1_000_000,
+  };
+  bars.daily = ["2026-11-25", "2026-11-27"].map((date, day) => ({
+    ...ANCHOR_BAR,
+    time: Date.parse(`${date}T00:00:00-05:00`) / 1000,
+    close: 100 + day,
+  }));
+  clock.now = Date.parse("2026-11-27T13:05:00-05:00");
+
+  const { text } = await run(AgentToolName.GetFundamentals, {
+    symbol: { market: Market.US, symbol: "AAPL" },
+  });
+
+  expect(text).toContain("At the close of 2026-11-27, 101,");
 });
 
 test("a depositary receipt's shares are not counted, since its exchange lists its issuer's", async () => {
