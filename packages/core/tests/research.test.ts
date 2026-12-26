@@ -635,6 +635,23 @@ test("research goes on while fundamentals are out of reach", async () => {
   expect((await desk.forecast(draft)).ok).toBe(true);
 });
 
+test("a report revised while fundamentals are out of reach keeps the quarter it was last revised with", async () => {
+  const { desk, store, cover, quarters, statements } = setup();
+
+  await cover();
+  statements.mockRejectedValueOnce(new Error("FinMind answered 402"));
+  await desk.revise({ symbol: TSMC, thesis: "Advanced packaging sold out." });
+
+  expect(store.report(TSMC)?.financialsThrough).toBe("2026-06-30");
+  expect((await desk.coverage(TSMC)).newerFinancials).toBe(null);
+  expect((await desk.forecast(draft)).ok).toBe(true);
+
+  // A quarter that came out meanwhile was not in the revision, so it still makes the report stale.
+  quarters.newest = "2026-09-30";
+
+  expect((await desk.coverage(TSMC)).newerFinancials).toBe("2026-09-30");
+});
+
 test("claims are read against their quotes as they are kept, and stay when the model fails", async () => {
   const { store } = setup();
   const bars = [ANCHOR_BAR];
