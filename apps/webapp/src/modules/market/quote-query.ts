@@ -20,6 +20,9 @@ const QUOTE_REFRESH_MS = 2 * MINUTE_MS;
 /** The sectors cost a request per index or fund. */
 const SECTORS_REFRESH_MS = 5 * MINUTE_MS;
 
+/** The exchange sets the next session's limits once, some time after a close, and the backend keeps them. */
+const BANDS_REFRESH_MS = 10 * MINUTE_MS;
+
 /** Sessions change with the clock rather than with any write. */
 const SESSIONS_REFRESH_MS = 5 * 1000;
 
@@ -72,8 +75,10 @@ export const listingRotationsQuery = (symbols: SymbolRef[]) =>
 /**
  * The one clock quotes and sectors refresh on, so each costs a request per refresh wherever it
  * shows: at their pace through their market's regular session, and once more as its after-hours
- * session opens, by when the last trades of the day have arrived. What is shown loads again, the
- * rest as it is shown. The sessions it follows are polled here for every reader.
+ * session opens, by when the last trades of the day have arrived. Price limits refresh here too,
+ * at their own pace and as a session changes, since a close leaves them the next session's. What
+ * is shown loads again, the rest as it is shown. The sessions it follows are polled here for every
+ * reader.
  */
 export function followQuotes(queryClient: QueryClient) {
   let sessions: Record<Market, Session> | undefined;
@@ -101,6 +106,8 @@ export function followQuotes(queryClient: QueryClient) {
     }
   }, SECTORS_REFRESH_MS);
 
+  setInterval(() => refresh(orpc.market.band.key()), BANDS_REFRESH_MS);
+
   new QueryObserver(queryClient, {
     ...marketSessionsQuery(),
     refetchInterval: SESSIONS_REFRESH_MS,
@@ -115,6 +122,10 @@ export function followQuotes(queryClient: QueryClient) {
     if (!previous) return;
 
     for (const market of Object.values(Market)) {
+      if (data[market] !== previous[market]) {
+        refresh(orpc.market.band.key({ input: { market } }));
+      }
+
       if (data[market] !== Session.Post || previous[market] === Session.Post) {
         continue;
       }
