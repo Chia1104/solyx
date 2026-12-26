@@ -383,6 +383,36 @@ test("symbols Fugle does not list have no candles", async () => {
   expect(candles).toEqual([]);
 });
 
+test.each([
+  { status: 401, message: "Unauthorized" },
+  { status: 403, message: "Forbidden resource" },
+  { status: 429, message: "Rate limit exceeded" },
+])(
+  "a refusal names Fugle and its reason: $status",
+  async ({ status, message }) => {
+    vi.useFakeTimers({ now: DURING_SESSION });
+
+    try {
+      const { provider } = setup([
+        {
+          path: "/intraday/quote/2330",
+          status,
+          body: { statusCode: status, message },
+        },
+      ]);
+
+      const refusal = expect(provider.getQuote(TSMC)).rejects.toThrow(
+        `Fugle answered ${status}: ${message}`
+      );
+
+      await vi.advanceTimersByTimeAsync(MINUTE_MS);
+      await refusal;
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+);
+
 test("a range without sessions still returns today's bars", async () => {
   const { provider } = setup([
     {

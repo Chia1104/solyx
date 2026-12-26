@@ -18,6 +18,7 @@ import type {
 } from "@solyx/core/market-data";
 import { TW_BOARD_LOT } from "@solyx/core/rules/tw";
 import { shiftDate, MINUTE_MS } from "@solyx/utils/date";
+import { failuresOf } from "@solyx/utils/http";
 import { parseJson } from "@solyx/utils/json";
 import { createRateLimiter } from "@solyx/utils/rate-limit";
 
@@ -30,6 +31,8 @@ const API_VERSION = "v1.0";
 export interface FugleApiAccess {
   /** The provider's `id`, which also keeps its cached bars apart. */
   id: string;
+  /** What a failure calls it. */
+  name: string;
   /** Host and path prefix; the API version and product are appended. */
   restBaseUrl: string;
   streamBaseUrl: string;
@@ -65,6 +68,10 @@ const TIMEFRAME: Record<BarInterval, string> = {
 const NOT_FOUND_IS_EMPTY = {
   throwHttpErrors: (status: number) => status !== 404,
 };
+
+const failureSchema = z
+  .object({ message: z.string() })
+  .transform(({ message }) => message);
 
 // More than any price on the exchanges has.
 const PRICE_DECIMALS = 4;
@@ -214,6 +221,7 @@ export function createFugleApiProvider(
     headers: access.headers,
     fetch: options.fetch,
     retry: { maxRetryAfter: MAX_RETRY_AFTER_MS },
+    hooks: failuresOf(access.name, failureSchema),
   });
 
   // Budgets hold only within one provider, so callers keep a single provider per credential.
