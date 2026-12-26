@@ -2246,6 +2246,7 @@
         "kinds-required": "至少選一種變化",
         "listings-required": "至少選一檔個股",
         "themes-required": "至少選一個主題",
+        "too-many": "最多選 {{count}} 個",
         "ran-for": "上次因為這些變化執行：",
         "changes": {
           "falsifier-met": "{{listing}}：新聞可能顯示「{{falsifier}}」已發生",
@@ -2278,7 +2279,8 @@
       "last-run": "上次執行 {{time}}。",
       "last-failed": "{{time}} 無法啟動：{{reason}}",
       "open-run": "開啟對話",
-      "change-failed": "無法變更任務"
+      "change-failed": "無法變更任務",
+      "run-failed": "無法執行任務"
     },
     "mcp": {
       "title": "MCP server",
@@ -2507,6 +2509,7 @@
     },
     "theme-watch": {
       "description-text": "App 替你觀察的國際時事，例如疫情、衝突或醞釀中的法規。每個主題會依排程搜尋，在新聞符合某個觀察訊號之前都保持安靜。",
+      "empty": "還沒有主題。",
       "add": "新增主題",
       "name": "觀察什麼",
       "thesis": "為什麼可能有影響",
@@ -2697,6 +2700,8 @@
     "default-name": "我的瀏覽器",
     "submit": "配對",
     "failed": "無法配對",
+    "required": "請填寫",
+    "too-long": "請控制在 {{count}} 個字元內",
     "passkey": {
       "title": "要從這個瀏覽器送出委託嗎？",
       "description": "加入通行金鑰後，這個瀏覽器就能送出和取消委託，每次都要先解鎖金鑰。只能在現在加入。",

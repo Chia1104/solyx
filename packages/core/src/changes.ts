@@ -47,16 +47,16 @@ const OF_LISTINGS: readonly ChangeKind[] = [
   ChangeKind.EventPassed,
 ];
 
-// As many as a task would reasonably name; more is every one.
-const SCOPE_LIMIT = 50;
+/** The listings, or themes, one scope names at most: as many as a task would reasonably name. */
+export const CHANGE_SCOPE_LIMIT = 50;
 
 /** Which changes a task that waits on one runs for. */
 export const changeScopeSchema = z.object({
   kinds: z.array(z.enum(ChangeKind)).min(1),
   /** The listings whose reports it watches; `null` for every listing the user holds and watches. */
-  listings: z.array(symbolRefSchema).min(1).max(SCOPE_LIMIT).nullable(),
+  listings: z.array(symbolRefSchema).min(1).max(CHANGE_SCOPE_LIMIT).nullable(),
   /** The themes whose signposts it watches, by id; `null` for every theme. */
-  themes: z.array(z.string().min(1)).min(1).max(SCOPE_LIMIT).nullable(),
+  themes: z.array(z.string().min(1)).min(1).max(CHANGE_SCOPE_LIMIT).nullable(),
 });
 
 export type ChangeScope = z.infer<typeof changeScopeSchema>;

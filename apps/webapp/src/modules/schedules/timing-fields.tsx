@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import * as z from "zod";
 
 import {
+  CHANGE_SCOPE_LIMIT,
   ChangeKind,
   EVERY_CHANGE,
   watchesListings,
@@ -107,30 +108,40 @@ export type TimingForm = z.infer<
   z.ZodObject<ReturnType<typeof timingFieldSchemas>>
 >;
 
-/** Refuses a change's scope that names nothing, on the field that should. */
+/** Refuses a change's scope that names nothing, or more than a schedule keeps, on the field that does. */
 export const checkScope =
   (t: TFunction) => (form: TimingForm, context: z.RefinementCtx) => {
     if (form.kind !== ScheduleKind.OnChange) return;
 
     const kinds = { kinds: form.changeKinds };
 
-    const missing = (path: keyof TimingForm, message: string) =>
+    const refuse = (path: keyof TimingForm, message: string) =>
       context.addIssue({ code: "custom", path: [path], message });
 
+    /** Refuses a list the scope names where it is empty, as `required` says, or too long. */
+    const checkNamed = (path: "listings" | "themes", required: string) => {
+      const { length } = form[path];
+
+      if (length === 0) refuse(path, required);
+
+      if (length > CHANGE_SCOPE_LIMIT) {
+        refuse(
+          path,
+          t("settings.schedules.scope.too-many", { count: CHANGE_SCOPE_LIMIT })
+        );
+      }
+    };
+
     if (form.changeKinds.length === 0) {
-      missing("changeKinds", t("settings.schedules.scope.kinds-required"));
+      refuse("changeKinds", t("settings.schedules.scope.kinds-required"));
     }
 
-    if (
-      watchesListings(kinds) &&
-      !form.everyListing &&
-      form.listings.length === 0
-    ) {
-      missing("listings", t("settings.schedules.scope.listings-required"));
+    if (watchesListings(kinds) && !form.everyListing) {
+      checkNamed("listings", t("settings.schedules.scope.listings-required"));
     }
 
-    if (watchesThemes(kinds) && !form.everyTheme && form.themes.length === 0) {
-      missing("themes", t("settings.schedules.scope.themes-required"));
+    if (watchesThemes(kinds) && !form.everyTheme) {
+      checkNamed("themes", t("settings.schedules.scope.themes-required"));
     }
   };
 

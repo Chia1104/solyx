@@ -123,8 +123,6 @@ function CollectionRow({ view }: { view: CollectionView }) {
     mutationFn: () => client.schedules.collectNow(job),
   });
 
-  const error = enable.error ?? collect.error;
-
   return (
     <SettingsRow
       label={name}
@@ -181,10 +179,16 @@ function CollectionRow({ view }: { view: CollectionView }) {
         onClose={() => setEditing(false)}>
         <CollectionEditor view={view} onDone={() => setEditing(false)} />
       </EditorModal>
-      {error ? (
+      {enable.error ? (
+        <ErrorAlert
+          title={t("settings.schedules.collections.change-failed")}
+          description={enable.error.message}
+        />
+      ) : null}
+      {collect.error ? (
         <ErrorAlert
           title={t("settings.schedules.collections.collect-failed")}
-          description={error.message}
+          description={collect.error.message}
         />
       ) : null}
     </SettingsRow>

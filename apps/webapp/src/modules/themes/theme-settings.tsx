@@ -77,15 +77,20 @@ function useThemeFormSchema() {
           error: t("settings.theme-watch.secret"),
         });
 
-    /** A list written a line each: at most `most` lines of at most `length` characters. */
-    const lines = (most: number, length: number) =>
+    /** A list written a line each: at most `most` lines, the text `textOf` keeps of each at most `length` characters. */
+    const lines = (
+      most: number,
+      length: number,
+      textOf = (line: string) => line
+    ) =>
       z
         .string()
         .refine((value) => linesOf(value).length <= most, {
           error: t("settings.theme-watch.too-many", { count: most }),
         })
         .refine(
-          (value) => linesOf(value).every((line) => line.length <= length),
+          (value) =>
+            linesOf(value).every((line) => textOf(line).length <= length),
           { error: t("settings.theme-watch.line-too-long", { count: length }) }
         )
         .refine((value) => !holdsSecret(value), {
@@ -104,7 +109,8 @@ function useThemeFormSchema() {
       signposts: some(THEME_SIGNPOSTS, THEME_SIGNPOST_LENGTH),
       listings: lines(
         THEME_LISTINGS,
-        THEME_EXPOSURE_LENGTH + THEME_QUERY_LENGTH
+        THEME_EXPOSURE_LENGTH,
+        (line) => listingOf(line)?.exposure ?? ""
       ).refine(
         (value) =>
           linesOf(value).every((line) => listingOf(line) !== undefined),
@@ -361,7 +367,9 @@ export function ThemeSettings() {
       description={t("settings.theme-watch.description-text")}>
       <div className="flex flex-col gap-3">
         {data.length === 0 ? (
-          <p className="text-xs text-muted">{t("themes.empty")}</p>
+          <p className="text-xs text-muted">
+            {t("settings.theme-watch.empty")}
+          </p>
         ) : (
           <SettingsList>
             {data.map((watch) => (

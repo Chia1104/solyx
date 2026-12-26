@@ -2246,6 +2246,7 @@
         "kinds-required": "Pick at least one kind of change",
         "listings-required": "Pick at least one listing",
         "themes-required": "Pick at least one theme",
+        "too-many": "Pick at most {{count}}",
         "ran-for": "Its last run was for:",
         "changes": {
           "falsifier-met": "{{listing}}: news may say “{{falsifier}}” happened",
@@ -2278,7 +2279,8 @@
       "last-run": "Last ran {{time}}.",
       "last-failed": "Couldn't start {{time}}: {{reason}}",
       "open-run": "Open its conversation",
-      "change-failed": "Couldn't change the task"
+      "change-failed": "Couldn't change the task",
+      "run-failed": "Couldn't run the task"
     },
     "mcp": {
       "title": "MCP servers",
@@ -2507,6 +2509,7 @@
     },
     "theme-watch": {
       "description-text": "Events in the world the app watches for you, such as an outbreak, a conflict or a rule in the making. Each is searched on a schedule and stays quiet until news matches one of its signposts.",
+      "empty": "No themes yet.",
       "add": "Add a theme",
       "name": "What is watched",
       "thesis": "Why it may matter",
@@ -2697,6 +2700,8 @@
     "default-name": "My browser",
     "submit": "Pair",
     "failed": "Couldn't pair",
+    "required": "Fill this in",
+    "too-long": "Keep it within {{count}} characters",
     "passkey": {
       "title": "Submit orders from this browser?",
       "description": "Add a passkey and this browser can submit and cancel orders, each after you unlock it. You can add one only now.",
