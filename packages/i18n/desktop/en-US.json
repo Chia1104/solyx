@@ -327,6 +327,7 @@
   },
   "chart": {
     "loading-older": "Loading older bars",
+    "refresh-failed": "Couldn't update the chart: {{reason}}",
     "search-placeholder": "Symbol or name, e.g. 2330, AAPL",
     "no-data": "No candles in this range.",
     "intervals-label": "Interval",

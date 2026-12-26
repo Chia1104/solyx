@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { Alert, EmptyState, Skeleton, Spinner } from "@heroui/react";
+import { Alert, Button, EmptyState, Skeleton, Spinner } from "@heroui/react";
 import { buttonVariants } from "@heroui/styles";
 import { CatchBoundary, Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -41,6 +41,56 @@ function SetupRequired({ source }: { source: MarketDataSource }) {
         {t("chart.open-settings")}
       </Link>
     </Alert>
+  );
+}
+
+/** What a chart shows over the bars it keeps while more load, or once they failed to. */
+function LoadOverlay({
+  candles,
+}: {
+  candles: ReturnType<typeof useCandles>["candles"];
+}) {
+  const { t } = useTranslation();
+  const { error, isFetchingNextPage, isPlaceholderData } = candles;
+
+  const retry = () =>
+    void (candles.isFetchNextPageError
+      ? candles.fetchNextPage()
+      : candles.refetch());
+
+  return (
+    <>
+      {error ? (
+        // Clear of the chart's attribution in the corner.
+        <div
+          role="status"
+          className="absolute bottom-8 left-14 z-20 flex max-w-[calc(100%-8rem)] items-center gap-2 rounded bg-surface py-1 pr-1 pl-3 text-xs">
+          <span className="truncate" title={error.message}>
+            {t("chart.refresh-failed", { reason: error.message })}
+          </span>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="shrink-0"
+            onPress={retry}>
+            {t("common.retry")}
+          </Button>
+        </div>
+      ) : null}
+      {isFetchingNextPage ? (
+        <Spinner
+          size="sm"
+          aria-label={t("chart.loading-older")}
+          className="absolute top-1/2 left-2 z-20 -translate-y-1/2"
+        />
+      ) : null}
+      {isPlaceholderData ? (
+        // Shows only once loading takes a moment, so bars that arrive at once never flash it.
+        <div className="absolute inset-0 z-20 flex animate-[fade-in_150ms_var(--ease-out-quint)_150ms_both] items-center justify-center bg-surface/50">
+          <Spinner />
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -96,7 +146,8 @@ export function SymbolChart({
     );
   }
 
-  if (candles.error) {
+  // Bars already read stay on screen through a later read that fails.
+  if (candles.error && !candles.data) {
     return (
       <FallbackFrame>
         <LoadError
@@ -163,19 +214,7 @@ export function SymbolChart({
           </PriceChart>
         )}
       </CatchBoundary>
-      {isFetchingNextPage ? (
-        <Spinner
-          size="sm"
-          aria-label={t("chart.loading-older")}
-          className="absolute top-1/2 left-2 z-20 -translate-y-1/2"
-        />
-      ) : null}
-      {isPlaceholderData ? (
-        // Shows only once loading takes a moment, so bars that arrive at once never flash it.
-        <div className="absolute inset-0 z-20 flex animate-[fade-in_150ms_var(--ease-out-quint)_150ms_both] items-center justify-center bg-surface/50">
-          <Spinner />
-        </div>
-      ) : null}
+      <LoadOverlay candles={candles} />
     </div>
   );
 }
