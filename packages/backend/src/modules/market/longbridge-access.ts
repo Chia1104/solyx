@@ -1,4 +1,4 @@
-import { noop } from "es-toolkit";
+import { Mutex, noop } from "es-toolkit";
 
 import { createSignInSlot } from "@solyx/agent/sign-in";
 import { listenForSignIn } from "@solyx/agent/sign-in-callback";
@@ -48,6 +48,8 @@ export function createLongbridgeAccess({
   now = Date.now,
 }: LongbridgeAccessOptions) {
   const slot = createSignInSlot();
+  // Each change reads the sign-in saved before it writes, so changes run one at a time.
+  const mutex = new Mutex();
   let refreshing: Promise<string> | undefined;
 
   async function saved(): Promise<LongbridgeSignIn | undefined> {
@@ -58,12 +60,54 @@ export function createLongbridgeAccess({
       : parseJson(value, longbridgeSignInSchema);
   }
 
+  async function savedOrThrow(): Promise<LongbridgeSignIn> {
+    const signIn = await saved();
+
+    if (!signIn) {
+      throw new Error(
+        "Sign in to Longbridge in Settings for US quotes and fundamentals"
+      );
+    }
+
+    return signIn;
+  }
+
+  /** Saves `next` in place of the sign-in saved, or forgets it for `undefined`; resolves with the one it was. */
+  async function replace(
+    next: LongbridgeSignIn | undefined
+  ): Promise<LongbridgeSignIn | undefined> {
+    await mutex.acquire();
+
+    try {
+      const previous = await saved();
+
+      await (next
+        ? secrets.save(LONGBRIDGE_SIGN_IN_SECRET, JSON.stringify(next))
+        : secrets.delete(LONGBRIDGE_SIGN_IN_SECRET));
+
+      return previous;
+    } finally {
+      mutex.release();
+    }
+  }
+
   async function refresh(signIn: LongbridgeSignIn): Promise<string> {
     const next = await refreshLongbridgeSignIn(signIn, { fetch, now });
 
-    await secrets.save(LONGBRIDGE_SIGN_IN_SECRET, JSON.stringify(next));
+    await mutex.acquire();
 
-    return next.accessToken;
+    try {
+      const current = await savedOrThrow();
+
+      // One signed in since stands.
+      if (current.clientId !== next.clientId) return current.accessToken;
+
+      await secrets.save(LONGBRIDGE_SIGN_IN_SECRET, JSON.stringify(next));
+
+      return next.accessToken;
+    } finally {
+      mutex.release();
+    }
   }
 
   const forget = (client: LongbridgeClient) =>
@@ -74,13 +118,7 @@ export function createLongbridgeAccess({
     async accessToken(): Promise<string> {
       if (refreshing) return refreshing;
 
-      const signIn = await saved();
-
-      if (!signIn) {
-        throw new Error(
-          "Sign in to Longbridge in Settings for US quotes and fundamentals"
-        );
-      }
+      const signIn = await savedOrThrow();
 
       if (signIn.expiresAt - now() > REFRESH_AHEAD_MS) {
         return signIn.accessToken;
@@ -146,9 +184,7 @@ export function createLongbridgeAccess({
             { fetch, now }
           );
 
-          const previous = await saved();
-
-          await secrets.save(LONGBRIDGE_SIGN_IN_SECRET, JSON.stringify(signIn));
+          const previous = await replace(signIn);
 
           if (previous) await forget(previous);
         } catch (error) {
@@ -164,9 +200,7 @@ export function createLongbridgeAccess({
 
     /** Forgets the sign-in and deletes its client, which takes it off the user's account. */
     async signOut(): Promise<void> {
-      const signIn = await saved();
-
-      await secrets.delete(LONGBRIDGE_SIGN_IN_SECRET);
+      const signIn = await replace(undefined);
 
       if (signIn) await forget(signIn);
     },
