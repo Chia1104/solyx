@@ -296,6 +296,7 @@ const periodSchema = z.object({ from: z.string(), to: z.string() });
 const walkForwardSchema = z.object({
   interval: intervalSchema,
   bars: z.number(),
+  capital: z.number(),
   windows: z.array(
     z.object({
       train: periodSchema,
@@ -358,6 +359,10 @@ const backtestSchema = z.object({
   outOfSample: metricsSchema.nullable(),
 });
 
+// Drawn by the backtest panel; to a script it is a second series as long as equity, and buyAndHold
+// says what came of it.
+const UNDECLARED = ["holding"] as const;
+
 const paramsSchema = z.record(z.string(), z.number());
 
 const lookAheadSchema = z
@@ -377,7 +382,7 @@ export const BACKTEST_TYPES = [
   "type Trade = { entryTime: string; entryPrice: number; exitTime: string | null; exitPrice: number; shares: number; profit: number; return: number; bars: number };",
   "type Backtest = { interval: Interval; bars: number; capital: number; costs: Costs; trades: Trade[]; equity: { date: string; value: number }[]; all: Metrics; inSample: Metrics | null; outOfSample: Metrics | null };",
   "type Scan = { interval: Interval; bars: number; cells: { all: Metrics; inSample: Metrics | null; outOfSample: Metrics | null }[]; plateau: { cell: number; sharpe: number; edge: boolean } | null };",
-  "type WalkForward = { interval: Interval; bars: number; windows: { train: { from: string; to: string }; test: { from: string; to: string }; cell: number | null; trainSharpe: number | null }[]; outOfSample: Metrics; efficiency: number | null; equity: { date: string; value: number }[] };",
+  "type WalkForward = { interval: Interval; bars: number; capital: number; windows: { train: { from: string; to: string }; test: { from: string; to: string }; cell: number | null; trainSharpe: number | null }[]; outOfSample: Metrics; efficiency: number | null; equity: { date: string; value: number }[] };",
   "type Spread = { p10: number; median: number; p90: number };",
   "type Rolling = { interval: Interval; bars: number; capital: number; months: number; step: number; windows: Metrics[]; summary: { windows: number; apart: number; beatHolding: number; gained: number; returns: Spread; holding: Spread; excess: Spread; worstDrawdown: number; thin: number } };",
 ].join("\n");
@@ -517,7 +522,7 @@ const backtests = (
 
         onRan({ symbol, interval, since, strategy, ...options });
 
-        return result;
+        return omit(result, UNDECLARED);
       },
     }),
     scriptFunction({
@@ -574,7 +579,10 @@ const backtests = (
       ]) {
         const run = await listingRun(source, symbol, interval, since, options);
 
-        return walkForward(kernel, symbol, run.bars, strategies, run.options);
+        return omit(
+          await walkForward(kernel, symbol, run.bars, strategies, run.options),
+          UNDECLARED
+        );
       },
     }),
     scriptFunction({
@@ -772,7 +780,11 @@ function strategyBacktests(
           lines: run.lines[0],
         });
 
-        return { ...result, params: run.params[0], lookAhead: run.lookAhead };
+        return {
+          ...omit(result, UNDECLARED),
+          params: run.params[0],
+          lookAhead: run.lookAhead,
+        };
       },
     }),
     scriptFunction({
@@ -859,7 +871,11 @@ function strategyBacktests(
           { ...run.options, lines: run.lines }
         );
 
-        return { ...walked, params: run.params, lookAhead: run.lookAhead };
+        return {
+          ...omit(walked, UNDECLARED),
+          params: run.params,
+          lookAhead: run.lookAhead,
+        };
       },
     }),
     scriptFunction({
