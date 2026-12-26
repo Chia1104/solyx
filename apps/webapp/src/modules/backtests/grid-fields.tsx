@@ -77,7 +77,7 @@ export function GridAxisFields({
 
   if (!bounds) return null;
 
-  const percent = isEnumValue(ExitParam, axis.param);
+  const percent = !numbers.own && isEnumValue(ExitParam, axis.param);
   const span = bounds.max - bounds.min;
 
   return (
