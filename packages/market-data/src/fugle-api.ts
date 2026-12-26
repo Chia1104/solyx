@@ -258,9 +258,11 @@ export function createFugleApiProvider(
       .data.map((bar) => toCandle(bar, interval));
   }
 
+  /** The session of `date`, today's; none before it opens or while the exchange is closed, when Fugle goes on serving the last one. */
   async function today(
     symbol: string,
-    interval: BarInterval
+    interval: BarInterval,
+    date: string
   ): Promise<Candle[]> {
     // Today's daily bar is built from the session's hourly bars.
     const timeframe = isIntraday(interval) ? interval : Interval.OneHour;
@@ -275,6 +277,10 @@ export function createFugleApiProvider(
     if (response.status === 404) return [];
 
     const session = intradayCandlesSchema.parse(await response.json());
+
+    // A session already closed is history's to serve, with the reference this one lacks.
+    if (session.date !== date) return [];
+
     const bars = session.data.map((bar) => toCandle(bar, timeframe));
 
     if (isIntraday(interval) || bars.length === 0) return bars;
@@ -332,7 +338,7 @@ export function createFugleApiProvider(
             historical(symbol.symbol, interval, start, end)
           )
         ),
-        to >= currentDate ? today(symbol.symbol, interval) : [],
+        to >= currentDate ? today(symbol.symbol, interval, currentDate) : [],
       ]);
 
       const bars = history.flat();
