@@ -323,6 +323,20 @@ test("a saved key reads only as saved, never as its value", async () => {
   ).toBe(FinMindPlan.Free);
 });
 
+test("a model provider's own endpoint reads as its host alone", async () => {
+  const { port, config } = setup();
+
+  config.set(
+    ["agent", "endpoints", "anthropic"],
+    "https://user:pass@gateway.example.com:8443/v1"
+  );
+
+  const text = JSON.stringify(await port.read());
+
+  expect(text).toContain("requests to gateway.example.com:8443)");
+  expect(text).not.toContain("user:pass");
+});
+
 test("Fubon names what it still needs under Brokers, and a failed sign-in that waits for the user there", async () => {
   const { port, secrets, marketData } = setup();
 

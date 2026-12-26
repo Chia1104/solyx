@@ -422,7 +422,7 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
 
         const endpoint =
           each.endpoint && each.endpoint.url !== each.endpoint.default
-            ? `, requests to ${each.endpoint.url}`
+            ? `, requests to ${new URL(each.endpoint.url).host}`
             : "";
 
         return `${each.provider} (${onOff(each.enabled)}, ${access}${endpoint})`;
