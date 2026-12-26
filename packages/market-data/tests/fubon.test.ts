@@ -54,6 +54,21 @@ test("history is asked of the session's endpoint with its token", async () => {
   expect(requests[0].headers.has("X-API-KEY")).toBe(false);
 });
 
+test("a refusal names Fubon and its reason", async () => {
+  const provider = createFubonMarketData({
+    realtime: REALTIME,
+    fetch: async () =>
+      Response.json(
+        { statusCode: 401, message: "Unauthorized" },
+        { status: 401 }
+      ),
+  });
+
+  await expect(
+    provider.getQuote({ market: Market.TW, symbol: "2330" })
+  ).rejects.toThrow("Fubon answered 401: Unauthorized");
+});
+
 test("the stream signs in with the session token and takes the plan's subscriptions", () => {
   const urls: string[] = [];
   const sent: unknown[] = [];

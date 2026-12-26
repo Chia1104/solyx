@@ -18,6 +18,7 @@ import type {
 } from "@solyx/core/market-data";
 import { TW_BOARD_LOT } from "@solyx/core/rules/tw";
 import { shiftDate, MINUTE_MS } from "@solyx/utils/date";
+import { failuresOf, withinBudget } from "@solyx/utils/http";
 import { parseJson } from "@solyx/utils/json";
 import { createRateLimiter } from "@solyx/utils/rate-limit";
 
@@ -30,6 +31,8 @@ const API_VERSION = "v1.0";
 export interface FugleApiAccess {
   /** The provider's `id`, which also keeps its cached bars apart. */
   id: string;
+  /** What a failure calls it. */
+  name: string;
   /** Host and path prefix; the API version and product are appended. */
   restBaseUrl: string;
   streamBaseUrl: string;
@@ -65,6 +68,10 @@ const TIMEFRAME: Record<BarInterval, string> = {
 const NOT_FOUND_IS_EMPTY = {
   throwHttpErrors: (status: number) => status !== 404,
 };
+
+const failureSchema = z
+  .object({ message: z.string() })
+  .transform(({ message }) => message);
 
 // More than any price on the exchanges has.
 const PRICE_DECIMALS = 4;
@@ -214,18 +221,29 @@ export function createFugleApiProvider(
     headers: access.headers,
     fetch: options.fetch,
     retry: { maxRetryAfter: MAX_RETRY_AFTER_MS },
+    hooks: failuresOf(access.name, failureSchema),
   });
 
   // Budgets hold only within one provider, so callers keep a single provider per credential.
-  const intradayBudget = createRateLimiter({
-    limit: access.plan.requestsPerMinute.intraday,
-    windowMs: MINUTE_MS,
-  });
+  const intradayOptions = {
+    ...NOT_FOUND_IS_EMPTY,
+    hooks: withinBudget(
+      createRateLimiter({
+        limit: access.plan.requestsPerMinute.intraday,
+        windowMs: MINUTE_MS,
+      })
+    ),
+  };
 
-  const historyBudget = createRateLimiter({
-    limit: access.plan.requestsPerMinute.historical,
-    windowMs: MINUTE_MS,
-  });
+  const historyOptions = {
+    ...NOT_FOUND_IS_EMPTY,
+    hooks: withinBudget(
+      createRateLimiter({
+        limit: access.plan.requestsPerMinute.historical,
+        windowMs: MINUTE_MS,
+      })
+    ),
+  };
 
   const now = options.now ?? (() => new Date());
 
@@ -235,9 +253,10 @@ export function createFugleApiProvider(
     from: string,
     to: string
   ): Promise<Candle[]> {
-    const response = await historyBudget(() =>
-      api.get(`historical/candles/${encodeURIComponent(symbol)}`, {
-        ...NOT_FOUND_IS_EMPTY,
+    const response = await api.get(
+      `historical/candles/${encodeURIComponent(symbol)}`,
+      {
+        ...historyOptions,
         searchParams: {
           from,
           to,
@@ -248,7 +267,7 @@ export function createFugleApiProvider(
             : "open,high,low,close,volume,change",
           sort: "asc",
         },
-      })
+      }
     );
 
     if (response.status === 404) return [];
@@ -267,11 +286,9 @@ export function createFugleApiProvider(
     // Today's daily bar is built from the session's hourly bars.
     const timeframe = isIntraday(interval) ? interval : Interval.OneHour;
 
-    const response = await intradayBudget(() =>
-      api.get(`intraday/candles/${encodeURIComponent(symbol)}`, {
-        ...NOT_FOUND_IS_EMPTY,
-        searchParams: { timeframe: TIMEFRAME[timeframe] },
-      })
+    const response = await api.get(
+      `intraday/candles/${encodeURIComponent(symbol)}`,
+      { ...intradayOptions, searchParams: { timeframe: TIMEFRAME[timeframe] } }
     );
 
     if (response.status === 404) return [];
@@ -302,11 +319,9 @@ export function createFugleApiProvider(
   async function intradayQuote(symbol: SymbolRef): Promise<FugleQuote | null> {
     assertTaiwan(symbol);
 
-    const response = await intradayBudget(() =>
-      api.get(
-        `intraday/quote/${encodeURIComponent(symbol.symbol)}`,
-        NOT_FOUND_IS_EMPTY
-      )
+    const response = await api.get(
+      `intraday/quote/${encodeURIComponent(symbol.symbol)}`,
+      intradayOptions
     );
 
     if (response.status === 404) return null;
@@ -352,11 +367,9 @@ export function createFugleApiProvider(
     async getListing(symbol: SymbolRef): Promise<Listing | null> {
       assertTaiwan(symbol);
 
-      const response = await intradayBudget(() =>
-        api.get(
-          `intraday/ticker/${encodeURIComponent(symbol.symbol)}`,
-          NOT_FOUND_IS_EMPTY
-        )
+      const response = await api.get(
+        `intraday/ticker/${encodeURIComponent(symbol.symbol)}`,
+        intradayOptions
       );
 
       if (response.status === 404) return null;

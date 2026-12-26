@@ -53,6 +53,7 @@ interface FugleKey {
 
 const fugleAccess = ({ apiKey, plan }: FugleKey): FugleApiAccess => ({
   id: "fugle",
+  name: "Fugle",
   restBaseUrl: "https://api.fugle.tw/marketdata",
   streamBaseUrl: "wss://api.fugle.tw/marketdata",
   headers: { "X-API-KEY": apiKey },

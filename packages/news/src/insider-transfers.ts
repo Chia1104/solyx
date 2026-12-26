@@ -1,5 +1,4 @@
-import { mapKeys, orderBy } from "es-toolkit";
-import ky from "ky";
+import { orderBy } from "es-toolkit";
 import * as z from "zod";
 
 import { Market, exchangeMidnight } from "@solyx/core/market";
@@ -7,10 +6,8 @@ import { NewsChannel, TimePrecision } from "@solyx/core/news";
 import type { NewsItem, NewsQuery, NewsSource } from "@solyx/core/news";
 import { twRocDaySchema } from "@solyx/core/rules/tw";
 
-// Each lists the transfers declared the day before, for listed and OTC companies.
-const TWSE_FEED = "https://openapi.twse.com.tw/v1/opendata/t187ap12_L";
-
-const TPEX_FEED = "https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap12_O";
+import { readFeed } from "./exchange-feed.ts";
+import type { ExchangeFeed } from "./exchange-feed.ts";
 
 // The exchanges pad some values with spaces.
 const textSchema = z.string().trim();
@@ -30,7 +27,7 @@ const transferFields = {
   有效轉讓期間: textSchema,
 };
 
-// The feeds name the company, the day and who declares differently; keys are trimmed first.
+// The feeds name the company, the day and who declares differently.
 const twseRowSchema = z
   .object({
     公司代號: textSchema,
@@ -61,7 +58,20 @@ const tpexRowSchema = z
 
 type TransferRow = z.infer<typeof twseRowSchema>;
 
-const feedSchema = z.array(z.record(z.string(), z.unknown()));
+// Each lists the transfers declared the day before, for listed and OTC companies.
+const TWSE_FEED: ExchangeFeed<TransferRow> = {
+  exchange: "TWSE",
+  url: "https://openapi.twse.com.tw/v1/opendata/t187ap12_L",
+  code: "公司代號",
+  rowSchema: twseRowSchema,
+};
+
+const TPEX_FEED: ExchangeFeed<TransferRow> = {
+  exchange: "TPEx",
+  url: "https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap12_O",
+  code: "SecuritiesCompanyCode",
+  rowSchema: tpexRowSchema,
+};
 
 const shares = (count: number) => count.toLocaleString("en-US");
 
@@ -117,21 +127,6 @@ export interface InsiderTransfersOptions {
 export function createInsiderTransfers(
   options: InsiderTransfersOptions = {}
 ): NewsSource {
-  const http = ky.create({ fetch: options.fetch });
-
-  async function rows(
-    url: string,
-    rowSchema: z.ZodType<TransferRow>
-  ): Promise<TransferRow[]> {
-    const feed = feedSchema.parse(await http.get(url).json());
-
-    return feed.flatMap((row) => {
-      const parsed = rowSchema.safeParse(mapKeys(row, (_, key) => key.trim()));
-
-      return parsed.success ? [parsed.data] : [];
-    });
-  }
-
   return {
     id: "insider-transfers",
     channel: NewsChannel.Announcement,
@@ -139,8 +134,8 @@ export function createInsiderTransfers(
 
     async search({ symbol, since, limit }: NewsQuery) {
       const feeds = await Promise.all([
-        rows(TWSE_FEED, twseRowSchema),
-        rows(TPEX_FEED, tpexRowSchema),
+        readFeed(TWSE_FEED, options.fetch),
+        readFeed(TPEX_FEED, options.fetch),
       ]);
 
       const declared = feeds

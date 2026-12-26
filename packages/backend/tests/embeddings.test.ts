@@ -128,6 +128,26 @@ test("OpenAI's embeddings wait for their own key", async () => {
   expect(embeddings.settings()).toMatchObject({ measured: true });
 });
 
+test("OpenAI's embeddings are asked for through the fetch given", async () => {
+  const urls: string[] = [];
+
+  const { config, secrets, embeddings } = setup(async (input, init) => {
+    urls.push(new Request(input, init).url);
+
+    return Response.json({ data: [{ index: 0, embedding: [1, 0] }] });
+  });
+
+  config.set(["embeddings", "enabled"], true);
+  config.set(["embeddings", "provider"], EmbeddingsProvider.OpenAI);
+  await secrets.save(Secret.EmbeddingsApiKey, "sk-test");
+
+  const embedder = await embeddings.embedder();
+
+  await embedder?.embed(["TSMC"]);
+
+  expect(urls).toEqual(["https://api.openai.com/v1/embeddings"]);
+});
+
 test("the user's own text is embedded only by a model on this computer", async () => {
   const { config, secrets, embeddings } = setup();
 

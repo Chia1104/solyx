@@ -22,6 +22,7 @@ export const FUBON_PLAN = {
 // Fubon serves Fugle's market data API; its session tokens stand in for a Fugle key.
 const fubonAccess = (realtime: FubonRealtime): FugleApiAccess => ({
   id: "fubon",
+  name: "Fubon",
   restBaseUrl: realtime.restBaseUrl,
   streamBaseUrl: realtime.streamBaseUrl,
   headers: { "X-SDK-TOKEN": realtime.sdkToken },

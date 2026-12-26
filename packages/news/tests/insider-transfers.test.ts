@@ -1,3 +1,4 @@
+import { mapKeys } from "es-toolkit";
 import { expect, test } from "vite-plus/test";
 
 import { Market } from "@solyx/core/market";
@@ -72,13 +73,14 @@ const TPEX_ROWS = [
   }),
 ];
 
-function fakeFeeds() {
+/** Each exchange's feed, TWSE's answered by `twse` where given. */
+function fakeFeeds(twse?: () => Response) {
   const fetch = async (input: string | URL | Request) => {
     const { hostname } = new URL(new Request(input).url);
 
-    return Response.json(
-      hostname === "openapi.twse.com.tw" ? TWSE_ROWS : TPEX_ROWS
-    );
+    if (hostname !== "openapi.twse.com.tw") return Response.json(TPEX_ROWS);
+
+    return twse?.() ?? Response.json(TWSE_ROWS);
   };
 
   return { fetch };
@@ -158,4 +160,43 @@ test("leaves out declarations before the range, and keeps to the limit", async (
 
   expect(recent.map(({ id }) => id)).toEqual(newest.map(({ id }) => id));
   expect(recent).toHaveLength(1);
+});
+
+const OTC = {
+  symbol: { market: Market.TW, symbol: "7642" },
+  listing: null,
+  since: new Date("2026-09-26T00:00:00Z"),
+  limit: 10,
+};
+
+test("a feed whose rows no longer read fails rather than finding nothing", async () => {
+  const renamed = TWSE_ROWS.map((row) =>
+    mapKeys(row, (_, key) => (key === "姓名" ? "姓名2" : key))
+  );
+
+  await expect(
+    createInsiderTransfers(fakeFeeds(() => Response.json(renamed))).search(OTC)
+  ).rejects.toThrow(/^TWSE: none of the 4 rows/);
+});
+
+test("a feed with nothing on it, which answers one blank row, finds nothing", async () => {
+  const blank = [transfer({ 出表日期: "1151008", 公司代號: "", 姓名: "" })];
+
+  const items = await createInsiderTransfers(
+    fakeFeeds(() => Response.json(blank))
+  ).search(OTC);
+
+  expect(items).toHaveLength(1);
+});
+
+test("a feed that fails names its exchange", async () => {
+  const refused = fakeFeeds(() => new Response("<html>", { status: 403 }));
+  const closed = fakeFeeds(() => new Response("<html>"));
+
+  await expect(createInsiderTransfers(refused).search(OTC)).rejects.toThrow(
+    /^TWSE answered 403$/
+  );
+  await expect(createInsiderTransfers(closed).search(OTC)).rejects.toThrow(
+    /^TWSE: .+ did not answer a list of rows$/
+  );
 });

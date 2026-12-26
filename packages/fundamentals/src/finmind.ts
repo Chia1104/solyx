@@ -27,7 +27,7 @@ import type { TotalReturnProvider } from "@solyx/core/market-data";
 import { TW_BOARD_LOT, twFilingDeadline } from "@solyx/core/rules/tw";
 import type { TradingCalendarProvider } from "@solyx/core/session";
 import { HOUR_MS } from "@solyx/utils/date";
-import { failuresOf } from "@solyx/utils/http";
+import { failuresOf, withinBudget } from "@solyx/utils/http";
 import { createRateLimiter } from "@solyx/utils/rate-limit";
 import { readRows } from "@solyx/utils/rows";
 
@@ -256,8 +256,8 @@ export function createFinMind(
   });
 
   // Each limit is FinMind's own, counted per hour, so each is kept apart.
-  const budget = memoize((limit: number) =>
-    createRateLimiter({ limit, windowMs: HOUR_MS })
+  const hourly = memoize((limit: number) =>
+    withinBudget(createRateLimiter({ limit, windowMs: HOUR_MS }))
   );
 
   /** The user's token, or none, with the requests an hour it allows. */
@@ -281,15 +281,14 @@ export function createFinMind(
   ): Promise<Row[]> {
     const { token, requestsPerHour } = await access();
 
-    const response = await budget(requestsPerHour)(() =>
-      api
-        .get("data", {
-          headers:
-            token === undefined ? {} : { Authorization: `Bearer ${token}` },
-          searchParams: { dataset, ...params },
-        })
-        .json()
-    );
+    const response = await api
+      .get("data", {
+        headers:
+          token === undefined ? {} : { Authorization: `Bearer ${token}` },
+        searchParams: { dataset, ...params },
+        hooks: hourly(requestsPerHour),
+      })
+      .json();
 
     return readRows(
       responseSchema.parse(response).data,

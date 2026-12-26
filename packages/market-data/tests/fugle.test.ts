@@ -383,6 +383,36 @@ test("symbols Fugle does not list have no candles", async () => {
   expect(candles).toEqual([]);
 });
 
+test.each([
+  { status: 401, message: "Unauthorized" },
+  { status: 403, message: "Forbidden resource" },
+  { status: 429, message: "Rate limit exceeded" },
+])(
+  "a refusal names Fugle and its reason: $status",
+  async ({ status, message }) => {
+    vi.useFakeTimers({ now: DURING_SESSION });
+
+    try {
+      const { provider } = setup([
+        {
+          path: "/intraday/quote/2330",
+          status,
+          body: { statusCode: status, message },
+        },
+      ]);
+
+      const refusal = expect(provider.getQuote(TSMC)).rejects.toThrow(
+        `Fugle answered ${status}: ${message}`
+      );
+
+      await vi.advanceTimersByTimeAsync(MINUTE_MS);
+      await refusal;
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+);
+
 test("a range without sessions still returns today's bars", async () => {
   const { provider } = setup([
     {
@@ -433,6 +463,39 @@ test("history requests past the plan's budget wait for the window to slide", asy
     expect(requests).toHaveLength(61);
 
     await Promise.all(loads);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a request sent again counts against the plan's budget", async () => {
+  vi.useFakeTimers({ now: DURING_SESSION });
+
+  try {
+    const { provider, requests } = setup([
+      { path: "/historical/candles/2330", status: 503 },
+    ]);
+
+    const loads = Promise.allSettled(
+      Array.from({ length: 30 }, () =>
+        provider.getCandles({
+          symbol: TSMC,
+          interval: Interval.OneDay,
+          from: "2026-09-01",
+          to: "2026-09-24",
+        })
+      )
+    );
+
+    // Long enough for every retry, were it not for the budget of 60 a minute.
+    await vi.advanceTimersByTimeAsync(MINUTE_MS / 2);
+
+    expect(requests).toHaveLength(60);
+
+    await vi.advanceTimersByTimeAsync(MINUTE_MS);
+    await loads;
+
+    expect(requests).toHaveLength(90);
   } finally {
     vi.useRealTimers();
   }

@@ -1,5 +1,8 @@
 import { omit, trimEnd } from "es-toolkit";
+import ky from "ky";
 import * as z from "zod";
+
+import { failuresOf } from "@solyx/utils/http";
 
 import { COMMAND_QUESTIONS, createDecisionsModel } from "./system-one.ts";
 import type { Ask } from "./system-one.ts";
@@ -21,9 +24,15 @@ const resultSchema = z.object({
   result: z.object({ model: z.string(), answers: z.unknown() }),
 });
 
-const failureSchema = z.object({
-  errors: z.array(z.object({ message: z.string() })),
-});
+const failureSchema = z
+  .object({ errors: z.array(z.object({ message: z.string() })) })
+  .transform(({ errors }) => errors.map(({ message }) => message).join("; "));
+
+// Each try's; a shell command may be waiting for its judgement.
+const TIMEOUT_MS = 30_000;
+
+// A 429 that names a longer wait is tried again sooner rather than holding its caller.
+const MAX_RETRY_AFTER_MS = 10_000;
 
 export interface CloudflareOptions {
   apiKey: string;
@@ -37,35 +46,23 @@ export interface CloudflareOptions {
 // Workers AI has no System One route of its own, and Cloudflare's SDK does not know Clef's
 // request or answers, so the request goes to the model's run route.
 function cloudflare(options: CloudflareOptions): Ask {
-  const { fetch = globalThis.fetch } = options;
-
   const url = `${trimEnd(options.baseURL, "/")}/accounts/${encodeURIComponent(options.accountId)}/ai/run/@cf/cloudflare/${encodeURIComponent(options.model)}`;
 
+  const http = ky.create({
+    headers: { Authorization: `Bearer ${options.apiKey}` },
+    fetch: options.fetch,
+    timeout: TIMEOUT_MS,
+    // Asking changes nothing at Cloudflare, so a POST is as safe to send again as a GET.
+    retry: { methods: ["post"], maxRetryAfter: MAX_RETRY_AFTER_MS },
+    hooks: failuresOf("Cloudflare Workers AI", failureSchema),
+  });
+
   return async (request, signal) => {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${options.apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ ...request, model: options.model }),
-      signal,
-    });
+    const answered = await http
+      .post(url, { json: { ...request, model: options.model }, signal })
+      .json();
 
-    const body: unknown = await response.json().catch(() => undefined);
-
-    if (!response.ok) {
-      const reasons = failureSchema
-        .safeParse(body)
-        .data?.errors.map((error) => error.message)
-        .join("; ");
-
-      throw new Error(
-        `Cloudflare Workers AI answered ${response.status}${reasons ? `: ${reasons}` : ""}`
-      );
-    }
-
-    return resultSchema.parse(body).result;
+    return resultSchema.parse(answered).result;
   };
 }
 
