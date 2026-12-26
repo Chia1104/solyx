@@ -13,6 +13,7 @@ import type { SymbolRef } from "@solyx/core/market";
 import { useClock } from "../../app/clock.ts";
 import { orpc } from "../../app/rpc.ts";
 import { ArmedButton } from "../../components/armed-button.tsx";
+import { ErrorAlert } from "../../components/error-alert.tsx";
 import { LoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { LowerView } from "../market/lower-view.ts";
@@ -146,6 +147,18 @@ export function useOpenBacktest(onListing?: SymbolRef) {
   };
 }
 
+/** Why a run, or every run, is still in the history after the user removed it. */
+function RemoveError({ error }: { error: Error | null }) {
+  const { t } = useTranslation();
+
+  return error ? (
+    <ErrorAlert
+      title={t("backtests.history.remove-failed")}
+      description={error.message}
+    />
+  ) : null;
+}
+
 function HistoryRow({
   record,
   symbol,
@@ -198,6 +211,7 @@ function HistoryRow({
         <span className="text-xs tabular-nums">
           {recordWords.headline(record)}
         </span>
+        <RemoveError error={remove.error} />
       </div>
       <div className="flex shrink-0 gap-1">
         <Button
@@ -268,6 +282,7 @@ export function BacktestHistory({
           />
         ) : null}
       </div>
+      <RemoveError error={clear.error} />
       <p className="text-xs text-muted">
         {t("backtests.history.pick-hint", { count: MAX_COMPARED })}
       </p>

@@ -1462,6 +1462,7 @@
       "remove": "刪除",
       "clear": "全部清除",
       "clear-confirm": "確定清除全部？",
+      "remove-failed": "無法移除",
       "every-listing": "所有個股",
       "pick-hint": "勾選最多 {{count}} 筆單次回測來比較。",
       "empty": "在這裡跑過的回測會留在這個清單。"

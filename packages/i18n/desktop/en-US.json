@@ -1462,6 +1462,7 @@
       "remove": "Remove",
       "clear": "Clear all",
       "clear-confirm": "Clear every run?",
+      "remove-failed": "Couldn't remove it",
       "every-listing": "Every listing",
       "pick-hint": "Tick up to {{count}} single backtests to compare.",
       "empty": "Backtests you run here are kept in this list."
