@@ -58,6 +58,8 @@ function useMandateFormSchema() {
   return useMemo(() => {
     const required = t("order-form.errors.required");
     const positive = t("order-form.errors.positive");
+    const whole = t("order-form.errors.whole");
+    const days = t("mandate.errors.days", { max: MAX_MANDATE_DAYS });
     const amount = z.number({ error: required }).positive({ error: positive });
 
     return z.object({
@@ -70,15 +72,13 @@ function useMandateFormSchema() {
       maxDayValue: amount,
       maxDayOrders: z
         .number({ error: required })
-        .int({ error: positive })
+        .int({ error: whole })
         .positive({ error: positive }),
       days: z
         .number({ error: required })
-        .int()
-        .min(1)
-        .max(MAX_MANDATE_DAYS, {
-          error: t("mandate.errors.days", { max: MAX_MANDATE_DAYS }),
-        }),
+        .int({ error: whole })
+        .min(1, { error: days })
+        .max(MAX_MANDATE_DAYS, { error: days }),
       shadow: z.boolean(),
     });
   }, [t]);

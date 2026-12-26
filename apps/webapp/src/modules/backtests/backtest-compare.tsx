@@ -1,3 +1,5 @@
+import { useMemo } from "react";
+
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -11,6 +13,7 @@ import { LINE_COLORS } from "../market/chart-palette.ts";
 
 import { useRecordWords } from "./backtest-history.tsx";
 import { ReturnChart } from "./equity-chart.tsx";
+import type { ReturnLine } from "./equity-chart.tsx";
 import { compareQuery } from "./history-query.ts";
 import { FiguresTable } from "./stretch-figures.tsx";
 
@@ -28,12 +31,24 @@ export function BacktestCompare({ records }: { records: BacktestRecord[] }) {
     compareQuery(records.length > 0 ? records.map(({ id }) => id) : skipToken)
   );
 
-  const palette = [
-    colors.accent,
-    LINE_COLORS.slow,
-    LINE_COLORS.vwap,
-    LINE_COLORS.short,
-  ];
+  // The chart shows the whole of its lines again whenever they change, so they are kept through
+  // renders that change none, or the user's zoom would go with each.
+  const lines = useMemo(() => {
+    const palette = [
+      colors.accent,
+      LINE_COLORS.slow,
+      LINE_COLORS.vwap,
+      LINE_COLORS.short,
+    ];
+
+    return data?.map(({ id, result }, index): ReturnLine => ({
+      id,
+      label: `${index + 1}`,
+      color: palette[index % palette.length],
+      capital: result.capital,
+      values: result.equity,
+    }));
+  }, [data, colors.accent]);
 
   if (records.length === 0) {
     return <p className="text-sm text-muted">{t("backtests.compare.idle")}</p>;
@@ -41,13 +56,13 @@ export function BacktestCompare({ records }: { records: BacktestRecord[] }) {
 
   if (error) return <LoadError error={error} onRetry={() => void refetch()} />;
 
-  if (!data) return <LoadingState />;
+  if (!data || !lines) return <LoadingState />;
 
   // The backend answers every record asked for, in the order asked.
   const runs = records.map((record, index) => ({
     id: record.id,
     label: `${index + 1}. ${symbolLabel(record.request.setup.symbol)} ${words.title(record)}`,
-    color: palette[index % palette.length],
+    color: lines[index].color,
     result: data[index].result,
   }));
 
@@ -68,13 +83,7 @@ export function BacktestCompare({ records }: { records: BacktestRecord[] }) {
       <ReturnChart
         title={t("backtests.compare.returns")}
         split={null}
-        lines={runs.map(({ id, color, result }, index) => ({
-          id,
-          label: `${index + 1}`,
-          color,
-          capital: result.capital,
-          values: result.equity,
-        }))}
+        lines={lines}
       />
       <FiguresTable
         columns={runs.map(({ id, result }, index) => ({

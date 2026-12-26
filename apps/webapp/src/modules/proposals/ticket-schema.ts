@@ -36,8 +36,11 @@ export function useOrderTicketSchema() {
         type: z.literal(OrderType.Limit),
         price: z.number({ error: required }).positive({ error: positive }),
       }),
-      // A market order keeps the price shown, which it does not send.
-      base.extend({ type: z.literal(OrderType.Market), price: z.number() }),
+      // A market order keeps the price shown, empty as NaN, which it does not send.
+      base.extend({
+        type: z.literal(OrderType.Market),
+        price: z.union([z.nan(), z.number()]),
+      }),
     ]);
   }, [t]);
 }

@@ -25,6 +25,7 @@ import type { Depth, Listing } from "@solyx/core/market-data";
 import { OrderType, Side } from "@solyx/core/order";
 import type { OrderRequest } from "@solyx/core/order";
 import { ProposalStatus } from "@solyx/core/order-desk";
+import type { TradeProposal } from "@solyx/core/order-desk";
 import { tickSize } from "@solyx/core/risk";
 import type { PriceBand } from "@solyx/core/risk";
 import { TW_BOARD_LOT, twTradeCosts } from "@solyx/core/rules/tw";
@@ -266,14 +267,23 @@ function ListingQuote({
 /** The proposal the panel made, until the panel is edited. */
 function usePanelProposal() {
   const [id, setId] = useState<string | null>(null);
+  // Counts edits, so a proposal made of a draft edited since is told apart.
+  const edits = useRef(0);
+  const dismiss = useMutation(orpc.proposals.dismiss.mutationOptions());
+
+  function dismissWaiting({ id: made, status }: TradeProposal) {
+    if (status === ProposalStatus.AwaitingConfirmation) dismiss.mutate(made);
+  }
 
   const propose = useMutation(
     orpc.proposals.propose.mutationOptions({
-      onSuccess: (made) => setId(made.id),
+      onMutate: () => edits.current,
+      onSuccess: (made, _, checked) => {
+        if (checked === edits.current) setId(made.id);
+        else dismissWaiting(made);
+      },
     })
   );
-
-  const dismiss = useMutation(orpc.proposals.dismiss.mutationOptions());
 
   const listed = useQuery({
     ...proposalsQuery(),
@@ -286,12 +296,11 @@ function usePanelProposal() {
       ? null
       : (listed.data ?? (propose.data?.id === id ? propose.data : null));
 
-  /** Edits mean the proposal no longer says what the user wants, so one still waiting is dismissed. */
+  /** Edits mean the proposal no longer says what the user wants, so one still waiting, or still being made, is dismissed. */
   function withdraw() {
-    if (proposal?.status === ProposalStatus.AwaitingConfirmation) {
-      dismiss.mutate(proposal.id);
-    }
+    if (proposal) dismissWaiting(proposal);
 
+    edits.current += 1;
     setId(null);
     propose.reset();
   }
@@ -925,6 +934,8 @@ function ExitPanel({ symbol }: { symbol: SymbolRef }) {
   const name = useListingName(symbol) ?? symbol.symbol;
   const sellable = useSellable(symbol);
   const { proposal, propose, withdraw } = usePanelProposal();
+  // The quantity follows what the account can sell until the user sets one, and stays once checked.
+  const quantitySet = useRef(false);
 
   const form = useForm({
     resolver: zodResolver(schema),
@@ -944,18 +955,20 @@ function ExitPanel({ symbol }: { symbol: SymbolRef }) {
 
   // The account may answer after the panel opens.
   useEffect(() => {
-    if (sellable > 0 && !form.getFieldState("quantity").isDirty) {
+    if (sellable > 0 && !quantitySet.current) {
       form.setValue("quantity", sellable);
     }
   }, [sellable, form]);
 
   useTicketRequest(symbol, TicketTab.Exit, (shares) => {
     withdraw();
-    form.setValue("quantity", shares, { shouldDirty: true });
+    quantitySet.current = true;
+    form.setValue("quantity", shares);
     form.clearErrors("quantity");
   });
 
   const submit = form.handleSubmit((values) => {
+    quantitySet.current = true;
     propose.mutate({
       exit: {
         instrument: symbol,
@@ -1000,7 +1013,10 @@ function ExitPanel({ symbol }: { symbol: SymbolRef }) {
           name="quantity"
           label={t("exit-form.quantity")}
           step={1}
-          onEdit={withdraw}
+          onEdit={() => {
+            withdraw();
+            quantitySet.current = true;
+          }}
         />
         <ExitNumber
           control={form.control}
@@ -1014,11 +1030,13 @@ function ExitPanel({ symbol }: { symbol: SymbolRef }) {
         sentence={t("exit-form.draft", {
           quantity: Number.isNaN(quantity)
             ? "–"
-            : format.amount.format(quantity),
+            : t("order-form.count.shares", { count: quantity }),
           name,
           stop: priceOf(stop),
           target: priceOf(target),
-          days: Number.isNaN(days) ? "–" : days,
+          days: Number.isNaN(days)
+            ? "–"
+            : t("exit-form.days-count", { count: days }),
         })}
       />
       <Button

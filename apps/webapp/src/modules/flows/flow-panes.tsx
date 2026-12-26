@@ -13,6 +13,7 @@ import { twLots } from "@solyx/core/rules/tw";
 import { Series } from "@solyx/trading-chart/series";
 import { utcTimestamp } from "@solyx/trading-chart/time-format";
 
+import { LoadErrorLine } from "../../components/load-error.tsx";
 import { LINE_COLORS } from "../market/chart-palette.ts";
 import {
   LOWER_PANE_STRETCH,
@@ -36,7 +37,8 @@ const added = (a: (number | null)[], b: (number | null)[]) =>
 /**
  * A Taiwan listing's flows under its chart, bar by bar: each enabled group's net buying in lots as
  * bars about zero, the margin and short balances in lots and foreigners' share of the listing as
- * lines, each in a pane of its own from `firstPane` on. Nothing is read until one is enabled.
+ * lines, each in a pane of its own from `firstPane` on. Nothing is read until one is enabled, and a
+ * read that fails says so over the chart.
  */
 export function FlowPanes({
   symbol,
@@ -50,9 +52,13 @@ export function FlowPanes({
   const { t } = useTranslation();
   const enabled = useIndicatorStore((state) => state.enabled);
 
-  const { data } = useQuery({
+  const shown = FLOW_INDICATORS.filter((indicator) =>
+    enabled.includes(indicator)
+  );
+
+  const { data, error, refetch } = useQuery({
     ...listingFlowsQuery(symbol),
-    enabled: FLOW_INDICATORS.some((indicator) => enabled.includes(indicator)),
+    enabled: shown.length > 0,
   });
 
   const lines = useMemo(() => {
@@ -141,80 +147,92 @@ export function FlowPanes({
     };
   }, [t]);
 
-  if (!lines) return null;
+  if (shown.length === 0) return null;
 
-  return FLOW_INDICATORS.filter((indicator) => enabled.includes(indicator)).map(
-    (indicator, index) => {
-      const pane = firstPane + index;
+  return (
+    <>
+      {error ? (
+        // Above the chart's own line of a failed read, which may show at the same time.
+        <LoadErrorLine
+          message={t("chart.flows-failed", { reason: error.message })}
+          onRetry={() => void refetch()}
+          className="absolute bottom-20 left-14 z-20 max-w-[calc(100%-8rem)] rounded bg-surface py-1 pr-1 pl-3"
+        />
+      ) : null}
+      {lines
+        ? shown.map((indicator, index) => {
+            const pane = firstPane + index;
 
-      switch (indicator) {
-        case ChartIndicator.ForeignFlow:
-          return (
-            <Series
-              key={indicator}
-              definition={HistogramSeries}
-              data={lines.foreign}
-              options={options.foreign}
-              pane={pane}
-              paneStretch={LOWER_PANE_STRETCH}
-            />
-          );
-        case ChartIndicator.TrustFlow:
-          return (
-            <Series
-              key={indicator}
-              definition={HistogramSeries}
-              data={lines.trust}
-              options={options.trust}
-              pane={pane}
-              paneStretch={LOWER_PANE_STRETCH}
-            />
-          );
-        case ChartIndicator.DealerFlow:
-          return (
-            <Series
-              key={indicator}
-              definition={HistogramSeries}
-              data={lines.dealer}
-              options={options.dealer}
-              pane={pane}
-              paneStretch={LOWER_PANE_STRETCH}
-            />
-          );
-        case ChartIndicator.Short:
-          return (
-            <Series
-              key={indicator}
-              definition={LineSeries}
-              data={lines.short}
-              options={options.short}
-              pane={pane}
-              paneStretch={LOWER_PANE_STRETCH}
-            />
-          );
-        case ChartIndicator.ForeignHolding:
-          return (
-            <Series
-              key={indicator}
-              definition={LineSeries}
-              data={lines.holding}
-              options={options.holding}
-              pane={pane}
-              paneStretch={LOWER_PANE_STRETCH}
-            />
-          );
-        default:
-          return (
-            <Series
-              key={indicator}
-              definition={LineSeries}
-              data={lines.margin}
-              options={options.margin}
-              pane={pane}
-              paneStretch={LOWER_PANE_STRETCH}
-            />
-          );
-      }
-    }
+            switch (indicator) {
+              case ChartIndicator.ForeignFlow:
+                return (
+                  <Series
+                    key={indicator}
+                    definition={HistogramSeries}
+                    data={lines.foreign}
+                    options={options.foreign}
+                    pane={pane}
+                    paneStretch={LOWER_PANE_STRETCH}
+                  />
+                );
+              case ChartIndicator.TrustFlow:
+                return (
+                  <Series
+                    key={indicator}
+                    definition={HistogramSeries}
+                    data={lines.trust}
+                    options={options.trust}
+                    pane={pane}
+                    paneStretch={LOWER_PANE_STRETCH}
+                  />
+                );
+              case ChartIndicator.DealerFlow:
+                return (
+                  <Series
+                    key={indicator}
+                    definition={HistogramSeries}
+                    data={lines.dealer}
+                    options={options.dealer}
+                    pane={pane}
+                    paneStretch={LOWER_PANE_STRETCH}
+                  />
+                );
+              case ChartIndicator.Short:
+                return (
+                  <Series
+                    key={indicator}
+                    definition={LineSeries}
+                    data={lines.short}
+                    options={options.short}
+                    pane={pane}
+                    paneStretch={LOWER_PANE_STRETCH}
+                  />
+                );
+              case ChartIndicator.ForeignHolding:
+                return (
+                  <Series
+                    key={indicator}
+                    definition={LineSeries}
+                    data={lines.holding}
+                    options={options.holding}
+                    pane={pane}
+                    paneStretch={LOWER_PANE_STRETCH}
+                  />
+                );
+              default:
+                return (
+                  <Series
+                    key={indicator}
+                    definition={LineSeries}
+                    data={lines.margin}
+                    options={options.margin}
+                    pane={pane}
+                    paneStretch={LOWER_PANE_STRETCH}
+                  />
+                );
+            }
+          })
+        : null}
+    </>
   );
 }

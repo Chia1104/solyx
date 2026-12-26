@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 
+import { Button, cn } from "@heroui/react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -21,6 +22,32 @@ export function LoadError({
       description={error.message}
       onRetry={onRetry}
     />
+  );
+}
+
+/** A load that failed beside what stays on screen without it, in a line that says why. */
+export function LoadErrorLine({
+  message,
+  onRetry,
+  className,
+}: {
+  message: string;
+  onRetry: () => void;
+  className?: string;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <div
+      role="status"
+      className={cn("flex items-center gap-2 text-xs", className)}>
+      <span className="line-clamp-2 min-w-0 wrap-anywhere" title={message}>
+        {message}
+      </span>
+      <Button size="sm" variant="ghost" className="shrink-0" onPress={onRetry}>
+        {t("common.retry")}
+      </Button>
+    </div>
   );
 }
 

@@ -64,6 +64,7 @@ export const useTicketStore = create<TicketStore>()((set) => ({
   setPickingOnChart: (pickingOnChart) => set({ pickingOnChart }),
   pick: (symbol, price) =>
     set((state) => ({
+      tab: TicketTab.Order,
       picked: {
         key: symbolKey(symbol),
         price,

@@ -5,6 +5,7 @@ import { Market, US_VOLATILITY_INDEX } from "@solyx/core/market";
 import { TreasuryTenor, curveSpread } from "@solyx/core/yields";
 import type { YieldCurve } from "@solyx/core/yields";
 
+import { LoadErrorLine } from "../../components/load-error.tsx";
 import { Sparkline } from "../../components/sparkline.tsx";
 import { FigureRow } from "../../components/symbol-row.tsx";
 import { yieldsQuery } from "../macro/macro-query.ts";
@@ -110,51 +111,58 @@ function CurveRow({
 /** The VIX beside the Treasury yields that price the US's money, each with its move and recent path. */
 export function UsRates() {
   const { t } = useTranslation();
-  const { data = [], isError } = useQuery(yieldsQuery());
-  const unread = isError ? t("heat-map.rates.unread") : null;
+  const { data = [], error, refetch } = useQuery(yieldsQuery());
 
   return (
-    <ul className="grid grid-cols-2 gap-2 @min-[44rem]/main:grid-cols-4">
-      <li className="min-w-0 well">
-        <FigureRow
-          code="VIX"
-          name={
-            <span className="truncate text-xs text-muted">
-              {t("heat-map.rates.vix")}
-            </span>
-          }
-          price={<QuotePrice symbol={US_VOLATILITY_INDEX} />}
-          chart={
-            <QuoteLine symbol={US_VOLATILITY_INDEX} className="size-full" />
-          }
-          detail={<QuoteChange symbol={US_VOLATILITY_INDEX} />}
+    <div className="flex flex-col gap-2">
+      <ul className="grid grid-cols-2 gap-2 @min-[44rem]/main:grid-cols-4">
+        <li className="min-w-0 well">
+          <FigureRow
+            code="VIX"
+            name={
+              <span className="truncate text-xs text-muted">
+                {t("heat-map.rates.vix")}
+              </span>
+            }
+            price={<QuotePrice symbol={US_VOLATILITY_INDEX} />}
+            chart={
+              <QuoteLine symbol={US_VOLATILITY_INDEX} className="size-full" />
+            }
+            detail={<QuoteChange symbol={US_VOLATILITY_INDEX} />}
+          />
+        </li>
+        <li className="min-w-0 well">
+          <CurveRow
+            code="2Y"
+            name={t("heat-map.rates.two-year")}
+            curves={data}
+            read={tenor(TreasuryTenor.TwoYears)}
+          />
+        </li>
+        <li className="min-w-0 well">
+          <CurveRow
+            code="10Y"
+            name={t("heat-map.rates.ten-year")}
+            curves={data}
+            read={tenor(TreasuryTenor.TenYears)}
+          />
+        </li>
+        <li className="min-w-0 well">
+          <CurveRow
+            code="10Y−2Y"
+            name={t("heat-map.rates.spread")}
+            curves={data}
+            read={curveSpread}
+            spread
+          />
+        </li>
+      </ul>
+      {error ? (
+        <LoadErrorLine
+          message={t("heat-map.rates.unread", { reason: error.message })}
+          onRetry={() => void refetch()}
         />
-      </li>
-      <li className="min-w-0 well" title={unread ?? undefined}>
-        <CurveRow
-          code="2Y"
-          name={t("heat-map.rates.two-year")}
-          curves={data}
-          read={tenor(TreasuryTenor.TwoYears)}
-        />
-      </li>
-      <li className="min-w-0 well" title={unread ?? undefined}>
-        <CurveRow
-          code="10Y"
-          name={t("heat-map.rates.ten-year")}
-          curves={data}
-          read={tenor(TreasuryTenor.TenYears)}
-        />
-      </li>
-      <li className="min-w-0 well" title={unread ?? undefined}>
-        <CurveRow
-          code="10Y−2Y"
-          name={t("heat-map.rates.spread")}
-          curves={data}
-          read={curveSpread}
-          spread
-        />
-      </li>
-    </ul>
+      ) : null}
+    </div>
   );
 }
