@@ -273,6 +273,7 @@ test("serves the latest bars within the range asked for, oldest first, as traded
   const [traded, adjusted] = asked;
 
   expect(traded.command).toBe(19);
+  expect(longbridge.latestOnly).toBe(true);
   // Daily bars, the latest thousand, as traded, regular session only; then forward-adjusted.
   expect(Object.fromEntries(requestFields(traded.body))).toEqual({
     1: ["AAPL.US"],

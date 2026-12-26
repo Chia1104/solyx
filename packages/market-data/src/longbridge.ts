@@ -308,6 +308,7 @@ export function createLongbridgeMarketData(
   return {
     id,
     markets: [Market.US],
+    latestOnly: true,
 
     async getCandles({
       symbol,
