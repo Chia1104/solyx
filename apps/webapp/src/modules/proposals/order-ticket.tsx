@@ -932,6 +932,8 @@ function ExitPanel({ symbol }: { symbol: SymbolRef }) {
   const name = useListingName(symbol) ?? symbol.symbol;
   const sellable = useSellable(symbol);
   const { proposal, propose, withdraw } = usePanelProposal();
+  // The quantity follows what the account can sell until the user sets one, and stays once checked.
+  const quantitySet = useRef(false);
 
   const form = useForm({
     resolver: zodResolver(schema),
@@ -951,18 +953,20 @@ function ExitPanel({ symbol }: { symbol: SymbolRef }) {
 
   // The account may answer after the panel opens.
   useEffect(() => {
-    if (sellable > 0 && !form.getFieldState("quantity").isDirty) {
+    if (sellable > 0 && !quantitySet.current) {
       form.setValue("quantity", sellable);
     }
   }, [sellable, form]);
 
   useTicketRequest(symbol, TicketTab.Exit, (shares) => {
     withdraw();
-    form.setValue("quantity", shares, { shouldDirty: true });
+    quantitySet.current = true;
+    form.setValue("quantity", shares);
     form.clearErrors("quantity");
   });
 
   const submit = form.handleSubmit((values) => {
+    quantitySet.current = true;
     propose.mutate({
       exit: {
         instrument: symbol,
@@ -1007,7 +1011,10 @@ function ExitPanel({ symbol }: { symbol: SymbolRef }) {
           name="quantity"
           label={t("exit-form.quantity")}
           step={1}
-          onEdit={withdraw}
+          onEdit={() => {
+            withdraw();
+            quantitySet.current = true;
+          }}
         />
         <ExitNumber
           control={form.control}
