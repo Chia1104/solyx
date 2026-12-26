@@ -15,11 +15,22 @@ import {
 } from "@solyx/core/market";
 import type { Currency, SymbolRef } from "@solyx/core/market";
 import { ExitLeg, OrderType, Side, exitLegs } from "@solyx/core/order";
-import type { AccountSnapshot, Fill, OrderRequest } from "@solyx/core/order";
+import type {
+  AccountSnapshot,
+  Fill,
+  OrderRequest,
+  Position,
+} from "@solyx/core/order";
 import { MINUTE_MS } from "@solyx/utils/date";
 import { errorMessage } from "@solyx/utils/error";
 
+/** A holding of the paper account, which filled its buys itself and so knows what they cost. */
+interface PaperPosition extends Position {
+  avgPrice: number;
+}
+
 export interface PaperAccount extends AccountSnapshot {
+  positions: PaperPosition[];
   /** Orders filled so far, which numbers the next one. */
   orders: number;
 }

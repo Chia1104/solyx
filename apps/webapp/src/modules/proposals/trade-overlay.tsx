@@ -134,7 +134,7 @@ export function TradeOverlay({
         axisLabelVisible: true,
       });
 
-    if (position) {
+    if (position && position.avgPrice !== null) {
       line(
         position.avgPrice,
         t("chart.trades.average"),

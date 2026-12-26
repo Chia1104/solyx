@@ -14,6 +14,7 @@ import { TicketTab } from "../proposals/ticket-store.ts";
 
 import { ListingLink } from "./listing-link.tsx";
 import {
+  PositionAverage,
   PositionGain,
   PositionLast,
   PositionReturn,
@@ -120,7 +121,7 @@ export function PositionsTable({ positions }: { positions: Position[] }) {
                       {format.price.format(position.quantity)}
                     </Table.Cell>
                     <Table.Cell className="tabular-nums">
-                      {format.price.format(position.avgPrice)}
+                      <PositionAverage position={position} />
                     </Table.Cell>
                     <Table.Cell className="tabular-nums">
                       <PositionLast symbol={symbol} />

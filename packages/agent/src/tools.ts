@@ -1185,7 +1185,7 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
 
         const positions = account.positions.map(
           (position) =>
-            `${symbolLabel(position.instrument)}: ${position.quantity} shares @ ${position.avgPrice}`
+            `${symbolLabel(position.instrument)}: ${position.quantity} shares @ ${position.avgPrice ?? "a cost the broker does not say"}`
         );
 
         const holdsUsd =

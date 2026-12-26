@@ -1154,7 +1154,7 @@ export function fubonAccount(
         {
           instrument: { market: Market.TW, symbol: stockNo },
           quantity,
-          avgPrice: cost?.costPrice ?? 0,
+          avgPrice: cost?.costPrice ?? null,
           sellable: tradableQty + (odd?.tradableQty ?? 0),
         },
       ];

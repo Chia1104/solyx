@@ -47,6 +47,15 @@ test("marks a position at a price against what it cost", () => {
   });
 });
 
+test("a position whose cost is not known has a worth and no gain", () => {
+  expect(positionValue({ quantity: 1000, avgPrice: null }, 66)).toEqual({
+    value: 66_000,
+    cost: null,
+    gain: null,
+    gainPercent: null,
+  });
+});
+
 test("a position that cost nothing has no gain to compare", () => {
   expect(positionValue({ quantity: 100, avgPrice: 0 }, 50)).toMatchObject({
     gain: 5000,

@@ -594,6 +594,29 @@ test("the account holds its cash shares and spends the bank's balance with every
   ).toEqual({ TWD: null });
 });
 
+test("a holding Fubon gives no cost for has an unknown one, never 0", () => {
+  const { positions } = fubonAccount(
+    {
+      inventories: [
+        {
+          stockNo: "2881",
+          orderType: "Stock",
+          todayQty: 1000,
+          tradableQty: 1000,
+        },
+      ],
+      unrealized: [],
+      bank: null,
+      settlements: [],
+    },
+    [],
+    [],
+    "2026-10-19"
+  );
+
+  expect(positions).toMatchObject([{ quantity: 1000, avgPrice: null }]);
+});
+
 test("a buy Fubon has yet to number holds its cash back, and one it failed does not", () => {
   const cash = (order: Partial<FubonOrder>) =>
     fubonAccount(

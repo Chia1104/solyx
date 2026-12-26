@@ -17,7 +17,7 @@ function useMarked(symbol: SymbolRef, position: Position) {
   return data ? positionValue(position, data.last) : null;
 }
 
-/** A holding's gain at its listing's last price, in the colour of a move that size. */
+/** A holding's gain at its listing's last price, in the colour of a move that size; unknown where its cost is. */
 export function PositionGain({
   symbol,
   position,
@@ -30,6 +30,15 @@ export function PositionGain({
   const direction = useDirectionColors(symbol.market);
 
   if (!marked) return null;
+
+  if (marked.gain === null) {
+    return (
+      <span className="text-muted">
+        <span className="sr-only">{t("account.unrealized-gain")} </span>
+        {t("account.cost-unknown")}
+      </span>
+    );
+  }
 
   return (
     <span className={directionOf(direction, marked.gain)?.text ?? "text-muted"}>
@@ -54,7 +63,10 @@ export function PositionReturn({
   if (!marked || marked.gainPercent === null) return null;
 
   return (
-    <span className={directionOf(direction, marked.gain)?.text ?? "text-muted"}>
+    <span
+      className={
+        directionOf(direction, marked.gainPercent)?.text ?? "text-muted"
+      }>
       {numberFormats(i18n.language).quotePercentChange.format(
         marked.gainPercent
       )}
@@ -68,4 +80,13 @@ export function PositionLast({ symbol }: { symbol: SymbolRef }) {
   const { data } = useQuery(quoteQuery(symbol));
 
   return data ? numberFormats(i18n.language).price.format(data.last) : null;
+}
+
+/** What a share of the holding cost on average, or that the broker does not say. */
+export function PositionAverage({ position }: { position: Position }) {
+  const { t, i18n } = useTranslation();
+
+  return position.avgPrice === null
+    ? t("account.cost-unknown")
+    : numberFormats(i18n.language).price.format(position.avgPrice);
 }

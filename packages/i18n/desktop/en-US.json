@@ -137,6 +137,7 @@
     "orders": "Orders",
     "market-value": "Value",
     "cost": "Cost",
+    "cost-unknown": "Unknown",
     "realized-trend": "Realized over time, then by trip",
     "realized-trip": "{{date}} {{symbol}}: {{realized}}"
   },
