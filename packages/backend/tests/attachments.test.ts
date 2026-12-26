@@ -1,5 +1,13 @@
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readdir, rm, symlink } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import type * as FsPromises from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,6 +23,12 @@ import {
   keptText,
 } from "../src/modules/agent/attachments.ts";
 import { createPdfThreads } from "../src/modules/agent/pdf-threads.ts";
+
+vi.mock("node:fs/promises", async (original) => {
+  const actual = await original<typeof FsPromises>();
+
+  return { ...actual, writeFile: vi.fn(actual.writeFile) };
+});
 
 // The thread's own entry, which the app builds beside its bundle, and pdf.js's CMaps it ships.
 const pdfs = createPdfThreads({
@@ -123,6 +137,27 @@ test("only what the agent reads of a message's files is kept: text, never an ima
   await kept.remove();
 
   expect(existsSync(folder)).toBe(false);
+});
+
+test("a message one of whose files cannot be written keeps none of them", async () => {
+  // The other file is still being written as this one fails.
+  vi.mocked(writeFile).mockRejectedValueOnce(
+    new Error("no space left on device")
+  );
+
+  await expect(
+    keepAttachments(
+      workspace,
+      [
+        new File(["a,b\n"], "fills.csv"),
+        new File(["a,b\n".repeat(100_000)], "orders.csv"),
+      ],
+      6,
+      noPdfs
+    )
+  ).rejects.toThrow("no space left on device");
+
+  expect(await readdir(join(workspace, "attachments"))).toEqual([]);
 });
 
 test("a message of images alone keeps no folder", async () => {
