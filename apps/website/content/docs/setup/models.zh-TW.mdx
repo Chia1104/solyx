@@ -80,7 +80,7 @@ Solyx 提供它的 Agent 執行環境 pi 能用金鑰連上的供應商，包括
 
 <Steps>
   <Step>
-    **安裝 Ollama**，再用 `ollama pull <model>` 下載一個能呼叫工具、上下文至少 48K tokens 的模型。上下文較短的模型不會列出。
+    **安裝 Ollama**，再用 `ollama pull <model>` 下載一個能呼叫工具、上下文至少 64K tokens 的模型。上下文較短的模型不會列出。
   </Step>
   <Step>
     **啟用 Ollama**：在 **設定 → 模型** 打開它。它的 **API 端點** 是 `http://127.0.0.1:11434`；指向另一台主機時，你的對話會送到那台主機。
@@ -90,7 +90,7 @@ Solyx 提供它的 Agent 執行環境 pi 能用金鑰連上的供應商，包括
   </Step>
 </Steps>
 
-Solyx 每次請求會向 Ollama 要求最多 64K tokens 的上下文。只有 Ollama 前面架了會檢查 bearer token 的代理時，才需要 API 金鑰。
+Solyx 每次請求會向 Ollama 要求 64K tokens 的上下文。只有 Ollama 前面架了會檢查 bearer token 的代理時，才需要 API 金鑰。
 
 ## 預設模型 [#the-default-model]
 

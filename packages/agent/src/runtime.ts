@@ -270,6 +270,13 @@ interface Watch {
 
 const BUSY = "The agent is still answering in this conversation";
 
+// pi-durable's defaults start a summary 32K tokens before the window's reserve, which the prompt and
+// tools (about 26K) are past on their own in a window this small, so each message or two would start
+// one. Here it waits for the reserve and keeps less, which leaves the conversation room to go on.
+const SMALL_WINDOW = 65_536;
+
+const SMALL_WINDOW_COMPACTION = { keepRecentTokens: 8000, backgroundTokens: 0 };
+
 const PAGE = 200;
 
 /** Every item of a paged scan, in the order its pages list them. */
@@ -890,6 +897,8 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     await configure(tx, id, {
       model: { provider: model.provider, modelId: model.id },
       thinkingLevel: clampThinkingLevel(model, thinking),
+      compaction:
+        model.contextWindow <= SMALL_WINDOW ? SMALL_WINDOW_COMPACTION : null,
     });
   }
 

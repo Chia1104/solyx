@@ -64,6 +64,11 @@ const TAGS = {
       capabilities: ["completion", "tools", "thinking"],
       details: { context_length: 40_960 },
     },
+    {
+      name: "short:8b",
+      capabilities: ["completion", "tools"],
+      details: { context_length: 49_152 },
+    },
   ],
 };
 
