@@ -329,6 +329,7 @@
   "chart": {
     "loading-older": "Loading older bars",
     "refresh-failed": "Couldn't update the chart: {{reason}}",
+    "flows-failed": "Couldn't load the flows: {{reason}}",
     "search-placeholder": "Symbol or name, e.g. 2330, AAPL",
     "no-data": "No candles in this range.",
     "intervals-label": "Interval",
