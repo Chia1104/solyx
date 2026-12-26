@@ -19,8 +19,8 @@ interface Route {
   body?: unknown;
 }
 
-/** The provider during the session, over a Fugle that answers paths with canned bodies and records every request. */
-function setup(routes: Route[]) {
+/** The provider at `now`, over a Fugle that answers paths with canned bodies and records every request. */
+function setup(routes: Route[], now = DURING_SESSION) {
   const requests: URL[] = [];
 
   const fetch = async (input: string | URL | Request) => {
@@ -42,7 +42,7 @@ function setup(routes: Route[]) {
   const provider = createFugleMarketData({
     apiKey: "test-key",
     fetch,
-    now: () => DURING_SESSION,
+    now: () => now,
   });
 
   return { provider, requests };
@@ -188,6 +188,34 @@ test("minute bars convert board lots to shares and append today's session", asyn
     "5"
   );
 });
+
+test.each([Interval.OneDay, Interval.FiveMinutes])(
+  "the last session Fugle goes on serving while the exchange is closed is not today's, on %s bars",
+  async (interval) => {
+    // Saturday 2026-09-26, after the session of the 24th and a holiday on the 25th.
+    const { provider } = setup(
+      [
+        {
+          path: "/intraday/candles/2330",
+          body: {
+            date: "2026-09-24",
+            data: [bar("2026-09-24T09:00:00.000+08:00", 2475, 5651)],
+          },
+        },
+      ],
+      new Date("2026-09-26T02:00:00Z")
+    );
+
+    const candles = await provider.getCandles({
+      symbol: TSMC,
+      interval,
+      from: "2026-09-25",
+      to: "2026-09-26",
+    });
+
+    expect(candles).toEqual([]);
+  }
+);
 
 test("today's daily bar is built from the session's hourly bars", async () => {
   const { provider, requests } = setup([

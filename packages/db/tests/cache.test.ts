@@ -125,6 +125,41 @@ describe("openCache", () => {
     ).toHaveLength(1);
   });
 
+  test("a Taiwan daily series holding a bar without its reference is dropped, to be fetched again with it", async () => {
+    // The migrations before the one that drops them.
+    const before = pathOf("migrations");
+
+    await cp(MIGRATIONS, before, {
+      recursive: true,
+      filter: (path) => !path.includes("refetch_unreferenced_candles"),
+    });
+
+    const old = openCache(pathOf(), before);
+    const span = { from: "2026-09-23", to: "2026-09-24" };
+    const whole = { ...DAILY, symbol: "2317" };
+    const american = { ...DAILY, source: "longbridge", market: Market.US };
+
+    const referenced = ({ date, candle }: ReturnType<typeof session>) => ({
+      date,
+      candle: { ...candle, reference: 100 },
+    });
+
+    const first = referenced(session("2026-09-23"));
+    const second = session("2026-09-24");
+
+    old.candles.store(DAILY, [first, second], span);
+    old.candles.store(whole, [first, referenced(second)], span);
+    old.candles.store(american, [first, second], span);
+    old.close();
+
+    const { candles: store } = open();
+
+    expect(store.coverage(DAILY)).toBeUndefined();
+    expect(store.read(DAILY, span.from, span.to)).toEqual([]);
+    expect(store.read(whole, span.from, span.to)).toHaveLength(2);
+    expect(store.read(american, span.from, span.to)).toHaveLength(2);
+  });
+
   test("bars outlive the connection", () => {
     const first = open();
 
