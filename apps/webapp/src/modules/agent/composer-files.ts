@@ -20,8 +20,10 @@ export interface PendingFile {
 }
 
 /** Why the composer would not take a file. */
-const FileRefusal = {
+export const FileRefusal = {
   ...AttachmentRefusal,
+  /** The browser could not read it, such as one moved since or not downloaded yet. */
+  ReadFailed: "read-failed",
   /** The message already carries as many files as one may. */
   TooMany: "too-many",
 } as const;
@@ -33,17 +35,20 @@ export interface RefusedFile {
   reason: FileRefusal;
 }
 
-/** A file as the backend would read it, or why it would refuse it. */
-async function read(
+/** A file as the backend would read it, or why the message cannot carry it. */
+export async function readFile(
   file: File
-): Promise<{ attachment: ReadAttachment } | { refusal: AttachmentRefusal }> {
+): Promise<{ attachment: ReadAttachment } | { refusal: FileRefusal }> {
+  let bytes: Uint8Array;
+
   try {
-    return {
-      attachment: readAttachment(
-        file.name,
-        new Uint8Array(await file.arrayBuffer())
-      ),
-    };
+    bytes = new Uint8Array(await file.arrayBuffer());
+  } catch {
+    return { refusal: FileRefusal.ReadFailed };
+  }
+
+  try {
+    return { attachment: readAttachment(file.name, bytes) };
   } catch (error) {
     if (error instanceof AttachmentRefused) return { refusal: error.reason };
 
@@ -82,7 +87,7 @@ export function useComposerFiles({
 
     try {
       const verdicts = await Promise.all(
-        incoming.map(async (file) => ({ file, verdict: await read(file) }))
+        incoming.map(async (file) => ({ file, verdict: await readFile(file) }))
       );
 
       const kept = [...held.current];

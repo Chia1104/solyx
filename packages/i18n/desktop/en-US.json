@@ -694,6 +694,7 @@
       "refused": {
         "too-large": "{{name}} is larger than 20 MB.",
         "unsupported": "{{name}} isn't an image (PNG, JPEG, GIF, WebP), a PDF or a text file.",
+        "read-failed": "{{name}} couldn't be read. It may have been moved, or not downloaded yet.",
         "too-many-pixels": "{{name}} has more than 50 million pixels.",
         "secret": "{{name}} holds a private key or a certificate, so it can't be attached.",
         "too-many": "{{name}} wasn't attached: a message carries at most 5 files."
