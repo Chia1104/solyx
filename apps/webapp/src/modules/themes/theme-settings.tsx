@@ -367,7 +367,9 @@ export function ThemeSettings() {
       description={t("settings.theme-watch.description-text")}>
       <div className="flex flex-col gap-3">
         {data.length === 0 ? (
-          <p className="text-xs text-muted">{t("themes.empty")}</p>
+          <p className="text-xs text-muted">
+            {t("settings.theme-watch.empty")}
+          </p>
         ) : (
           <SettingsList>
             {data.map((watch) => (

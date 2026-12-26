@@ -2496,6 +2496,7 @@
     },
     "theme-watch": {
       "description-text": "Events in the world the app watches for you, such as an outbreak, a conflict or a rule in the making. Each is searched on a schedule and stays quiet until news matches one of its signposts.",
+      "empty": "No themes yet.",
       "add": "Add a theme",
       "name": "What is watched",
       "thesis": "Why it may matter",
