@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout } from "node:timers/promises";
 
 import { noop } from "es-toolkit";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
@@ -97,4 +98,34 @@ test("a mandate revoked right after it was saved stays revoked, whatever read wa
   await release();
 
   expect(mandates.current()).toBeNull();
+});
+
+test("a mandate revoked while a save of it is still encrypting ends revoked", async () => {
+  const { cipher } = fakeCipher();
+  let finish: () => void = noop;
+
+  const encrypting = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+
+  const secrets = createSecretStore(join(directory, "secrets.json"), {
+    ...cipher,
+    async encrypt(plainText) {
+      await encrypting;
+
+      return cipher.encrypt(plainText);
+    },
+  });
+
+  const mandates = createMandateStore(secrets);
+  const saving = mandates.save(MANDATE);
+  const revoking = mandates.revoke();
+
+  // A revoke that did not wait for the save would be written by now.
+  await setTimeout(20);
+  finish();
+  await Promise.all([saving, revoking]);
+
+  expect(mandates.current()).toBeNull();
+  expect(await secrets.get(MANDATE_SECRET)).toBeUndefined();
 });
