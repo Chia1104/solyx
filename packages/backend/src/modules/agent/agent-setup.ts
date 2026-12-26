@@ -9,6 +9,7 @@ import { SkillSource } from "@solyx/agent/skill-source";
 import type { SkillCatalog } from "@solyx/agent/skills";
 import { whenText } from "@solyx/agent/tasks";
 import type { SettingChange } from "@solyx/agent/wire";
+import type { BackupSettings, BackupStatus } from "@solyx/api/backup";
 import { RETENTION_DAYS } from "@solyx/api/news";
 import { ColorScheme, Palette } from "@solyx/api/palette";
 import {
@@ -47,6 +48,7 @@ import { tildify, counted } from "@solyx/utils/text";
 import { WebSearchProvider } from "@solyx/web-search/provider";
 
 import type { Decisions } from "../decisions/decisions.ts";
+import type { Devices } from "../devices/devices.ts";
 import type { Embeddings } from "../embeddings/embeddings.ts";
 import type { MarketDataModule } from "../market/market-data.ts";
 import type { AppearanceSettings } from "../settings/appearance.ts";
@@ -80,6 +82,13 @@ export interface AgentSetupSources {
   themes: Pick<ThemeStore, "list">;
   /** What the app keeps on disk, which only the user clears. */
   storage: Pick<StorageApi, "usage">;
+  /** The browsers paired with this computer, which only the user pairs. */
+  devices: Pick<Devices, "remoteAccess" | "list">;
+  /** Backups of what the app keeps, which only the user sets up. */
+  backups: {
+    settings(): Promise<BackupSettings>;
+    status(): Promise<BackupStatus>;
+  };
   /** The user's trading mandate, which only they set. */
   mandate: () => Mandate | null;
   version: string;
@@ -140,6 +149,10 @@ const stateText = (state: SecretState) =>
   state === SecretState.Unreadable
     ? "saved, but no longer readable on this computer; save it again"
     : state;
+
+/** Whether a setting whose value the agent does not see is set. */
+const setOrNot = (value: string | null | undefined) =>
+  value ? "set" : "not set";
 
 const onOff = (on: boolean) => (on ? "on" : "off");
 
@@ -537,7 +550,7 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
             ? [
                 entry(
                   ["decisions", "cloudflare", "accountId"],
-                  decisionsProvider?.accountId ? "set" : "not set"
+                  setOrNot(decisionsProvider?.accountId)
                 ),
               ]
             : []),
@@ -790,6 +803,104 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
     };
   }
 
+  function devices(): SetupArea {
+    const { enabled, port, error } = options.devices.remoteAccess();
+    const paired = options.devices.list();
+    const signing = paired.filter(({ signs }) => signs).length;
+
+    return {
+      name: "Devices",
+      link: settingsLink(SettingsSection.Devices),
+      missing: error ? [`The workspace could not be served: ${error}.`] : [],
+      settings: [
+        entry(["remote", "enabled"], String(enabled)),
+        entry(["remote", "port"], String(port)),
+        {
+          name: "paired browsers",
+          value:
+            paired.length === 0
+              ? "none"
+              : `${paired.length}, ${signing} of them with a passkey`,
+          description:
+            "The user pairs one with a code this tab shows; one that added a passkey as it paired may also submit and cancel orders.",
+        },
+      ],
+    };
+  }
+
+  /** The server's address and what a failure said are left out, since either may carry a credential. */
+  async function backup(): Promise<SetupArea> {
+    const [settings, status, states] = await Promise.all([
+      options.backups.settings(),
+      options.backups.status(),
+      secrets.states(),
+    ]);
+
+    const needed = [
+      ...(settings.bucket === null ? ["the bucket"] : []),
+      ...(states[Secret.BackupAccessKeyId] === SecretState.Saved
+        ? []
+        : ["its access key ID"]),
+      ...(states[Secret.BackupSecretAccessKey] === SecretState.Saved
+        ? []
+        : ["its secret access key"]),
+      ...(states[Secret.BackupPassphrase] === SecretState.Saved
+        ? []
+        : ["a passphrase"]),
+    ];
+
+    return {
+      name: "Backup",
+      link: settingsLink(SettingsSection.Backup),
+      missing: [
+        ...(needed.length === 0
+          ? []
+          : [
+              `Nothing is backed up until these are saved: ${needed.join(", ")}.`,
+            ]),
+        ...(status.failure === null
+          ? []
+          : [
+              "The last backup the app made on its own failed; the tab says why.",
+            ]),
+      ],
+      settings: [
+        entry(["backup", "bucket"], setOrNot(settings.bucket)),
+        entry(["backup", "endpoint"], setOrNot(settings.endpoint)),
+        entry(["backup", "automatic"], String(settings.automatic)),
+        entry(["backup", "every"], settings.every),
+        {
+          name: "last backup",
+          value:
+            status.lastBackupAt === null
+              ? "none"
+              : new Date(status.lastBackupAt).toISOString(),
+        },
+        {
+          name: "backups in the bucket",
+          value: status.stored
+            ? `${status.stored.count}, ${formatBytes(status.stored.bytes, "en-US")}`
+            : "not counted yet",
+        },
+      ],
+    };
+  }
+
+  /** The endpoint's address is left out, since it may carry a credential. */
+  async function observability(): Promise<SetupArea> {
+    const states = await secrets.states();
+
+    return {
+      name: "Observability",
+      link: settingsLink(SettingsSection.Observability),
+      missing: [],
+      settings: [
+        entry(["otlp", "endpoint"], setOrNot(config.read().otlp.endpoint)),
+        { name: "OTLP headers", value: stateText(states[Secret.OtlpHeaders]) },
+      ],
+    };
+  }
+
   /**
    * The settings the agent may change, through the writers the settings page uses; one that would
    * widen what the agent reaches, or touch orders, is left out.
@@ -957,6 +1068,8 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
         skillsArea,
         mcpArea,
         storageArea,
+        backupArea,
+        observabilityArea,
         changes,
       ] = await Promise.all([
         marketData(),
@@ -964,6 +1077,8 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
         skills(),
         mcp(),
         storage(),
+        backup(),
+        observability(),
         changeables(),
       ]);
 
@@ -978,7 +1093,10 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
         memory(),
         mcpArea,
         codeExecution(),
+        devices(),
         storageArea,
+        backupArea,
+        observabilityArea,
         about(),
       ].map((area) => ({
         ...area,

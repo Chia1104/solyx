@@ -418,10 +418,13 @@ const BUILT_IN_SKILLS: readonly AgentSkill[] = [
       "- Memory: you save and rewrite memories on your own as you learn the user, and each waits for them only where the conversation asks first; forgetting one waits for them unless nothing asks. They read and edit them on the Memory tab, or switch memory off there.",
       "- Updates: the app checks every six hours while that setting is on. Windows installs on restart; on macOS the update is linked for the user to download.",
       "- Storage: get_setup says how much each store holds. Only the user clears one, on the Storage tab, and you cannot: chart bars are a cache that fills again, and everything else cleared is gone for good, conversations, memories, news, research and the watchlist alike, so say what would be lost before you send them there. News also ages out on its own after the time get_setup names, which only the user sets, on the same tab.",
+      "- Backup: once the user names a bucket on an S3 service such as Cloudflare R2, AWS, Backblaze B2 or MinIO, with its access key and a passphrase, the app backs up what it keeps there while it runs, sealed under the passphrase, which nobody can recover. Keys and sign-ins are never in one, so they are entered again after a restore. Making and restoring one are on the Backup tab.",
+      "- Devices: once the user switches it on, the app serves its workspace on this computer's own address only, so another device reaches it by forwarding the port over SSH, then pairs with a code the Devices tab shows, good once for five minutes. A paired browser reads and proposes, and submits or cancels an order only with a passkey added as it paired.",
+      "- Observability: traces of your runs and logs of failures go to the OpenTelemetry endpoint the user sets, and nowhere without one. They never hold what a conversation says.",
       "",
       "## Changing settings",
       "- change_setting changes a setting get_setup says it takes, such as the theme, the default model and thinking, who decides forecasts and proposals, data sources and plans, whether and how often news and themes are collected, and the vendors in use. Use it when the user asks for that change or agrees to one you suggested, and say what the change does first. The user allows each change unless the conversation's approval mode lets it run, and it applies at once.",
-      "- Keys, sign-ins, the providers switched on, endpoints, the shell, MCP tools, shared skills, memory and the limits on orders only the user changes: walk them to the tab with its link and say what to pick."
+      "- Keys, sign-ins, the providers switched on, endpoints, the shell, MCP tools, shared skills, memory, paired browsers, where backups go and the limits on orders only the user changes: walk them to the tab with its link and say what to pick."
     ),
   },
 ];
