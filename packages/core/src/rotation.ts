@@ -7,7 +7,7 @@ import type { IndicatorLine } from "./indicators.ts";
 import { exchangeDate } from "./market.ts";
 import type { Market, SymbolRef } from "./market.ts";
 import type { SectorIndex } from "./sectors.ts";
-import { nextTradingDay, regularHours, weekdays } from "./session.ts";
+import { nextTradingDay, regularHours } from "./session.ts";
 import type { TradingDays } from "./session.ts";
 
 /**
@@ -413,7 +413,7 @@ export function rotationPath(
 export function weekUnderWay(
   market: Market,
   at: Date,
-  trades: TradingDays = weekdays
+  trades: TradingDays
 ): string | null {
   const today = exchangeDate(market, at);
   const week = periodStart(today, Interval.OneWeek);

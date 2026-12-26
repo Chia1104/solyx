@@ -445,6 +445,7 @@ export function createServices(config: ConfigFile, host: Host) {
     sourceId: (market) => marketData.sourceId(market),
     company: (symbol) => fundamentals.company(symbol),
     sectorQuotes: () => marketData.sectors(Market.TW),
+    marketDays: (market) => marketDays(market),
   });
 
   const tradingDays = createTradingCalendar({

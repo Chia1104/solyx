@@ -14,6 +14,8 @@ import {
 } from "@solyx/core/rotation";
 import type { RotationReading } from "@solyx/core/rotation";
 import { SectorGroup, TW_SECTOR_INDICES, TwSector } from "@solyx/core/sectors";
+import { weekdays as everyWeekday } from "@solyx/core/session";
+import type { TradingDays } from "@solyx/core/session";
 import { MINUTE_MS, shiftDate } from "@solyx/utils/date";
 
 import { createRotations } from "../src/modules/market/rotations.ts";
@@ -97,7 +99,8 @@ const SPAN_FROM = "2023-10-15";
 function setup(
   bars: Record<string, Candle[]> = { IX0001: TAIEX },
   /** What a read of the years before the newest one waits on, as a source sending them would make it. */
-  older?: () => Promise<void>
+  older?: () => Promise<void>,
+  trades: TradingDays = everyWeekday
 ) {
   const candlesBetween = vi.fn(
     async (
@@ -148,6 +151,7 @@ function setup(
       symbol === "2330"
         ? { industry: { code: "24", name: "半導體業" }, shares: 1 }
         : null,
+    marketDays: async () => trades,
     now: () => clock.now,
   });
 
@@ -427,6 +431,28 @@ test("weekly readings take a week in once its last session has closed", async ()
   expect(await lastWeek()).toBe("2026-09-29");
 });
 
+test("a week whose last days are holidays is taken in after the session before them", async () => {
+  const holidays = new Set(["2026-09-30", "2026-10-01", "2026-10-02"]);
+
+  const { rotations, clock } = setup(
+    { IX0001: SPAN, IX0028: wave(SPAN) },
+    undefined,
+    Object.assign((date: string) => !holidays.has(date) && everyWeekday(date), {
+      closesEarly: () => false,
+    })
+  );
+
+  clock.now = new Date("2026-09-29T14:00:00+08:00");
+
+  const set = await rotations.sectors();
+
+  const weekly = set?.entries
+    .find(({ symbol }) => symbol === "IX0028")
+    ?.readings.find(({ interval }) => interval === RotationInterval.Weekly);
+
+  expect(weekly?.trail.at(-1)?.date).toBe("2026-09-29");
+});
+
 test("a history whose older years must come from the source shows the newest year first, then the whole span", async () => {
   let release: (() => void) | undefined;
 
@@ -477,6 +503,7 @@ test("sectors are null while no source covers Taiwan", async () => {
     sectorQuotes: async () => null,
     sourceId: async () => null,
     company: async () => null,
+    marketDays: async () => everyWeekday,
   });
 
   expect(await rotations.sectors()).toBeNull();

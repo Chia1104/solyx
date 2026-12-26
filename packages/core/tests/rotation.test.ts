@@ -273,8 +273,8 @@ describe("rotation paths cut at a session", () => {
     at: Date,
     through?: string
   ) =>
-    rotationPaths(own, against, weekUnderWay(Market.TW, at)).map((path) =>
-      readingThrough(path, through)
+    rotationPaths(own, against, weekUnderWay(Market.TW, at, weekdays)).map(
+      (path) => readingThrough(path, through)
     );
 
   // A Friday, read once its week has closed, and the Wednesday after, while its week was under way.
@@ -324,7 +324,7 @@ describe("weekUnderWay", () => {
     ["Saturday", "2026-10-24T10:00:00", null],
     ["Sunday", "2026-10-25T10:00:00", null],
   ])("on %s", (_, moment, week) => {
-    expect(weekUnderWay(Market.TW, at(moment))).toBe(week);
+    expect(weekUnderWay(Market.TW, at(moment), weekdays)).toBe(week);
   });
 
   test("closes the week with its last trading day's session", () => {
