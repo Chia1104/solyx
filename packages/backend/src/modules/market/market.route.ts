@@ -1,4 +1,5 @@
 import { sessionBand } from "@solyx/core/risk";
+import { regularHours } from "@solyx/core/session";
 
 import { contractOS } from "../../rpc/context.ts";
 
@@ -10,6 +11,10 @@ const { market } = contractOS;
 export const marketRouter = market.router({
   sessions: market.sessions.handler(({ context }) =>
     marketSessions(context.marketDays)
+  ),
+  sessionHours: market.sessionHours.handler(
+    async ({ context, input: { market: exchange, date } }) =>
+      regularHours(exchange, date, await context.marketDays(exchange))
   ),
   listing: market.listing.handler(({ context, input }) =>
     context.marketData.listing(input)

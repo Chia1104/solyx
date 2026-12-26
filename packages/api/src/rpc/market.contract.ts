@@ -32,6 +32,10 @@ const seriesSchema = z.object({
 
 export const marketContract = {
   sessions: deviceOc.output(type<Record<Market, Session>>()),
+  /** The UTC seconds at which the regular session of a day, `YYYY-MM-DD` on the exchange's calendar, opens and closes, early closes among them. */
+  sessionHours: deviceOc
+    .input(z.object({ market: marketSchema, date: z.iso.date() }))
+    .output(type<{ open: number; close: number }>()),
   /** `null` when no source covers the market or the source does not list the symbol. */
   listing: deviceOc.input(symbolRefSchema).output(type<Listing | null>()),
   /**

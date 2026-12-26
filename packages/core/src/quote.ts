@@ -2,6 +2,7 @@ import { candleDate } from "./candles.ts";
 import type { Candle } from "./candles.ts";
 import type { Market } from "./market.ts";
 import { regularHours } from "./session.ts";
+import type { TradingDays } from "./session.ts";
 
 /** A listing's newest session at a glance: how its price moved against the close before it. */
 export interface SessionQuote {
@@ -16,10 +17,11 @@ export interface SessionQuote {
   previousClose: number | null;
 }
 
-/** The newest session in `candles`, intraday bars in ascending time; `null` when there are none. */
+/** The newest session in `candles`, intraday bars in ascending time, its hours as `trades` gives them; `null` when there are none. */
 export function sessionQuote(
   market: Market,
-  candles: readonly Candle[]
+  candles: readonly Candle[],
+  trades: TradingDays
 ): SessionQuote | null {
   const last = candles.at(-1);
 
@@ -34,7 +36,7 @@ export function sessionQuote(
 
   return {
     date,
-    hours: regularHours(market, date),
+    hours: regularHours(market, date, trades),
     line: candles.slice(start).map(({ time, close }) => ({ time, close })),
     last: last.close,
     previousClose: start > 0 ? candles[start - 1].close : null,
