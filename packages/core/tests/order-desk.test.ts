@@ -1721,6 +1721,122 @@ test("the user cancels an exit's legs, and an exit no longer watched cannot be c
   await expect(desk.cancelExit(id)).rejects.toThrow("watches no exit");
 });
 
+/** An answer of the broker's that comes once the test gives it. */
+function heldAnswer() {
+  let give: () => void = noop;
+  let fail: (error: Error) => void = noop;
+
+  const answer = new Promise<void>((resolve, reject) => {
+    give = resolve;
+    fail = reject;
+  });
+
+  return { answer, give: () => give(), fail: (error: Error) => fail(error) };
+}
+
+test("cancelling an exit one leg of which had sold ends the other, and is not kept as the user's cancel", async () => {
+  const { desk, proposeExit, exits, watched } = exitSetup();
+  const { id } = await proposeExit();
+
+  await desk.confirm(id);
+  watched.shift();
+
+  expect(await desk.cancelExit(id)).toMatchObject({
+    exitEnded: { at: DURING_SESSION, cancelled: false },
+  });
+  expect(exits.cancel.mock.calls).toEqual([["E-2"]]);
+});
+
+test("an exit the broker sells as the user's cancel asks what it watches is not kept as the user's cancel", async () => {
+  const { desk, proposeExit, exits, watched } = exitSetup();
+  const { id } = await proposeExit();
+
+  await desk.confirm(id);
+  exits.watching.mockImplementationOnce(async () => watched.splice(0) && []);
+
+  expect(await desk.cancelExit(id)).toMatchObject({
+    exitEnded: { cancelled: false },
+  });
+  expect(exits.cancel).not.toHaveBeenCalled();
+});
+
+test("an exit whose second leg sells between the user's two cancels is kept as ended by the sale", async () => {
+  const { desk, proposeExit, exits, watched } = exitSetup();
+  const { id } = await proposeExit();
+  const cancel = exits.cancel.getMockImplementation();
+
+  await desk.confirm(id);
+  exits.cancel.mockImplementation(async (ref) => {
+    if (ref === "E-2") {
+      watched.splice(0);
+      throw new Error("The broker watches no exit leg E-2");
+    }
+
+    await cancel?.(ref);
+  });
+
+  await expect(desk.cancelExit(id)).rejects.toThrow("no exit leg E-2");
+  await desk.reconcileExits();
+
+  expect(desk.list()[0]?.exitEnded).toMatchObject({ cancelled: false });
+});
+
+test.each([
+  ["takes the user's request too", undefined],
+  ["has nothing left to cancel for the user", new Error("no such leg")],
+])(
+  "an exit the desk looks at halfway through the user's cancel is kept as cancelled where the broker %s",
+  async (_, refusal) => {
+    const { desk, proposeExit, exits } = exitSetup();
+    const { id } = await proposeExit();
+    const cancel = exits.cancel.getMockImplementation();
+    const held = heldAnswer();
+
+    await desk.confirm(id);
+    exits.cancel
+      .mockImplementationOnce(async (ref) => cancel?.(ref))
+      .mockImplementationOnce(() => held.answer);
+
+    const cancelling = desk.cancelExit(id);
+
+    await vi.waitFor(() => expect(exits.cancel).toHaveBeenCalledTimes(2));
+    await desk.reconcileExits();
+
+    if (refusal) {
+      held.fail(refusal);
+      await expect(cancelling).rejects.toThrow(refusal);
+    } else {
+      held.give();
+      await cancelling;
+    }
+
+    expect(exits.cancel.mock.calls).toEqual([["E-1"], ["E-2"], ["E-2"]]);
+    expect(desk.list()[0]?.exitEnded).toMatchObject({ cancelled: true });
+  }
+);
+
+test("an exit the desk finds gone before the broker answers the user's cancel ends as the user's", async () => {
+  const { desk, proposeExit, exits, watched } = exitSetup();
+  const { id } = await proposeExit({ target: null });
+  const held = heldAnswer();
+
+  await desk.confirm(id);
+  exits.cancel.mockImplementationOnce(() => {
+    watched.splice(0);
+
+    return held.answer;
+  });
+
+  const cancelling = desk.cancelExit(id);
+
+  await vi.waitFor(() => expect(exits.cancel).toHaveBeenCalledOnce());
+  await desk.reconcileExits();
+  held.give();
+
+  expect((await cancelling).exitEnded).toMatchObject({ cancelled: true });
+  expect(desk.list()[0]?.exitEnded).toMatchObject({ cancelled: true });
+});
+
 test("an exit whose price is reached already, or unknown, is refused", async () => {
   const reached = exitSetup();
 
