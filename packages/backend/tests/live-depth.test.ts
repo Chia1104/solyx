@@ -161,6 +161,21 @@ test("a book the stream cannot take is read every few seconds through the sessio
   await following.return(undefined);
 });
 
+test("restarts that overlap leave one watch, which ends with its last window", async () => {
+  const { live, stream, streams, reads } = setup({ takes: false });
+  const following = live.follow(TSMC);
+
+  void following.next();
+  await settle();
+  streams.push(fakeStream(false));
+  await Promise.all([stream.restart(), stream.restart()]);
+  await following.return(undefined);
+  reads.mockClear();
+
+  await vi.advanceTimersByTimeAsync(3 * DEPTH_POLL_MS);
+  expect(reads).not.toHaveBeenCalled();
+});
+
 test("a restart follows the book on the new stream", async () => {
   const { live, stream, streams } = setup();
   const following = live.follow(TSMC);

@@ -30,6 +30,8 @@ interface Followed {
   /** `undefined` until the first read or push. */
   depth: Depth | null | undefined;
   senders: Set<(depth: Depth | null) => void>;
+  /** How often its watch was started, so a start a later one overtook watches nothing. */
+  starts: number;
   stop: () => void;
   flush: () => void;
 }
@@ -76,6 +78,10 @@ export function createLiveDepth(options: LiveDepthOptions) {
   }
 
   async function start(state: Followed) {
+    state.starts += 1;
+
+    const { starts } = state;
+
     const opened = await stream.ensure().catch((error) => {
       options.diagnostics.recovered(error, "market.depth.stream", {
         "solyx.listing": symbolKey(state.symbol),
@@ -84,8 +90,13 @@ export function createLiveDepth(options: LiveDepthOptions) {
       return undefined;
     });
 
-    // Every window stopped following while the stream opened.
-    if (followed.get(symbolKey(state.symbol)) !== state) return;
+    // Every window stopped following, or a restart started it over, while the stream opened.
+    if (
+      state.starts !== starts ||
+      followed.get(symbolKey(state.symbol)) !== state
+    ) {
+      return;
+    }
 
     // Depth replays nothing as it is subscribed, so the source is read once for where it stands now.
     void read(state);
@@ -133,6 +144,7 @@ export function createLiveDepth(options: LiveDepthOptions) {
           symbol,
           depth: undefined,
           senders: new Set([sender]),
+          starts: 0,
           stop: noop,
           flush: throttle(() => {
             if (created.depth === undefined) return;
