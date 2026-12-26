@@ -26,7 +26,9 @@ import {
   barTime,
   candleDate,
   candleDays,
+  isCalendarInterval,
   isIntraday,
+  periodStart,
   withSessionMoves,
 } from "./candles.ts";
 import type { Candle } from "./candles.ts";
@@ -865,14 +867,20 @@ function limitLocks(
   return daily ? intradayLocks(symbol, bars, days, daily) : dailyLocks(bars);
 }
 
-/** The cash a share went ex of on each session, by its epoch day, summed where several went ex at once. */
-function cashGoneExOn(dividends: readonly Dividend[]) {
+/** The epoch day that opens what the `interval` bar holding `date` covers: its session, or its week or month. */
+const coverStart = (date: string, interval: Interval) =>
+  dateEpochDay(
+    isCalendarInterval(interval) ? periodStart(date, interval) : date
+  );
+
+/** The cash a share went ex of over what each `interval` bar covers, by its `coverStart`, summed where several went ex. */
+function cashGoneExOver(dividends: readonly Dividend[], interval: Interval) {
   const cash = new Map<number, number>();
 
   for (const dividend of dividends) {
     if (dividend.cashExDate === null || dividend.cash <= 0) continue;
 
-    const day = dateEpochDay(dividend.cashExDate);
+    const day = coverStart(dividend.cashExDate, interval);
 
     cash.set(day, (cash.get(day) ?? 0) + dividend.cash);
   }
@@ -884,7 +892,7 @@ function cashGoneExOn(dividends: readonly Dividend[]) {
  * What the kernel reads of each bar's prices: its open and close as traded and as a holding
  * carries over them, what a holding's shares are carried over by at it, as though what went ex
  * bought more then, and what a buy and a sale fill at on its open. Tax is withheld from no more
- * cash than the session's reference made up for, so a source whose references miss a payout
+ * cash than the bar's reference made up for, so a source whose references miss a payout
  * withholds nothing from it.
  */
 function priceColumns(
@@ -892,7 +900,8 @@ function priceColumns(
   bars: readonly Candle[],
   days: Int32Array,
   costs: TradeCosts,
-  dividends: readonly Dividend[]
+  dividends: readonly Dividend[],
+  interval: Interval
 ) {
   const slipped = (price: number, up: boolean) => {
     const tick = tickSize(symbol, price);
@@ -901,7 +910,7 @@ function priceColumns(
     return Math.max(moved, tick);
   };
 
-  const goneEx = cashGoneExOn(dividends);
+  const goneEx = cashGoneExOver(dividends, interval);
 
   const open = new Float64Array(bars.length);
   const close = new Float64Array(bars.length);
@@ -924,7 +933,9 @@ function priceColumns(
       const before = bars[index - 1].close;
 
       const cash =
-        days[index] === days[index - 1] ? 0 : (goneEx.get(days[index]) ?? 0);
+        days[index] === days[index - 1]
+          ? 0
+          : (goneEx.get(coverStart(epochDayDate(days[index]), interval)) ?? 0);
 
       const madeUpFor = Math.max(Math.min(cash, before - reference), 0);
       const kept = before - madeUpFor * costs.dividendTaxRate;
@@ -1077,7 +1088,14 @@ function prepare(
   const splitAt = options.split ? splitIndex(days, options.split) : -1;
 
   const kernelBars: KernelBars = {
-    ...priceColumns(symbol, bars, days, costs, options.dividends ?? []),
+    ...priceColumns(
+      symbol,
+      bars,
+      days,
+      costs,
+      options.dividends ?? [],
+      interval
+    ),
     buyLocked: locks.up,
     sellLocked: locks.down,
     day: days,
