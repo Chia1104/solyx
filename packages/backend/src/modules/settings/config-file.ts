@@ -224,7 +224,7 @@ const configSchema = section(
       z.looseObject({
         enabled: z.boolean().catch(false).meta({
           description:
-            "Serves the workspace on this computer's own address, 127.0.0.1, to browsers you pair with it, such as one that reaches this computer over SSH. A paired browser can read and propose but not confirm orders or change settings.",
+            "Serves the workspace on this computer's own address, 127.0.0.1, to browsers you pair with it, such as one that reaches this computer over SSH. A paired browser can read and propose but not change settings, and it sends or cancels an order only with the passkey it added as it paired.",
         }),
         port: z.number().int().min(1024).max(65535).catch(18321).meta({
           description: "The port the workspace is served on while that is on.",
