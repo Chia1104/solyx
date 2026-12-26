@@ -43,7 +43,8 @@ pub struct WalkForwardRun {
     pub out_of_sample: KernelMetrics,
     /// The account's value at each bar's close from the first test bar on.
     pub equity: Float64Array,
-    /// The out-of-sample Sharpe ratio over the mean of the picks' training ones.
+    /// The out-of-sample Sharpe ratio over the mean of the picks' training ones; none where that
+    /// mean is not above zero, since over a loss a ratio says nothing of what carried over.
     pub efficiency: Option<f64>,
 }
 
@@ -134,7 +135,7 @@ pub fn walk_forward(request: WalkForwardRequest) -> Result<WalkForwardRun> {
     Ok(WalkForwardRun {
         efficiency: out_of_sample
             .sharpe
-            .zip(trained.filter(|mean| *mean != 0.0))
+            .zip(trained.filter(|mean| *mean > 0.0))
             .map(|(sharpe, mean)| sharpe / mean),
         out_of_sample,
         equity: Float64Array::new(path.equity),

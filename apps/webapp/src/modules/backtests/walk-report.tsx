@@ -1,4 +1,5 @@
 import { scaleLinear } from "d3-scale";
+import { mean } from "es-toolkit";
 import { useTranslation } from "react-i18next";
 
 import type { Warned, WalkForwardSetup } from "@solyx/api/backtests";
@@ -42,9 +43,16 @@ export function WalkReport({
     ...stretchWarnings([stretch], walk.outOfSample),
   ];
 
-  if (walk.efficiency === null) {
+  const trained = walk.windows.flatMap(({ trainSharpe }) => trainSharpe ?? []);
+
+  if (trained.length === 0) {
     warnings.push({ id: "no-picks", text: t("backtests.walk.no-picks") });
-  } else if (walk.efficiency < FITTED_LINE) {
+  } else if (mean(trained) <= 0) {
+    warnings.push({
+      id: "lost-in-training",
+      text: t("backtests.walk.lost-in-training"),
+    });
+  } else if (walk.efficiency !== null && walk.efficiency < FITTED_LINE) {
     warnings.push({
       id: "fitted",
       text: t("backtests.walk.fitted", {

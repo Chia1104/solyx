@@ -1395,6 +1395,7 @@
       "span_other": "{{count}} 個視窗，測試期 {{from}} 至 {{to}}（{{interval}} K）",
       "efficiency": "效率：樣本外 Sharpe 除以訓練期的。遠低於 1 表示參數是配適出來的。",
       "fitted": "樣本外只保留訓練期 Sharpe 的 {{efficiency}}，挑出的參數像是配適訓練期的結果。",
+      "lost-in-training": "挑出的參數在訓練期的平均 Sharpe 就不是正數，所以算不出效率。",
       "no-picks": "沒有一個視窗挑得出有 Sharpe 的參數。",
       "windows": "視窗",
       "training": "訓練",

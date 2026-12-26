@@ -1395,6 +1395,7 @@
       "span_other": "{{count}} windows, tested {{from}} to {{to}} on {{interval}} bars",
       "efficiency": "Efficiency: out-of-sample Sharpe over training's. Well under 1 says the picks were fitted.",
       "fitted": "Out of sample it kept {{efficiency}} of its training's Sharpe ratio, so the picks look fitted to their training.",
+      "lost-in-training": "On average the picks had no positive Sharpe ratio even in training, so there is no efficiency to read.",
       "no-picks": "No window had a setup with a Sharpe ratio to pick.",
       "windows": "Windows",
       "training": "Training",

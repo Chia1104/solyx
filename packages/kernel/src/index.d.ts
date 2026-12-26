@@ -224,6 +224,9 @@ export interface WalkForwardRun {
   outOfSample: KernelMetrics
   /** The account's value at each bar's close from the first test bar on. */
   equity: Float64Array
-  /** The out-of-sample Sharpe ratio over the mean of the picks' training ones. */
+  /**
+   * The out-of-sample Sharpe ratio over the mean of the picks' training ones; none where that
+   * mean is not above zero, since over a loss a ratio says nothing of what carried over.
+   */
   efficiency: number | null
 }
