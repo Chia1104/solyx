@@ -56,6 +56,34 @@ test("a pass starts at the first tick and again once its interval has passed", a
   expect(run).toHaveBeenCalledTimes(2);
 });
 
+test("a clock set back leaves the work due at the next tick rather than once it catches up", async () => {
+  const { scheduler, tickAt } = setup();
+  const run = vi.fn(async () => undefined);
+
+  scheduler.register("work", { everyMs: 30 * MINUTE_MS, run });
+
+  await tickAt(120);
+  await tickAt(60);
+  expect(run).toHaveBeenCalledTimes(2);
+
+  await tickAt(70);
+  expect(run).toHaveBeenCalledTimes(2);
+
+  await tickAt(90);
+  expect(run).toHaveBeenCalledTimes(3);
+});
+
+test("work due every minute keeps its pass where a tick reads as a little less than one", async () => {
+  const { scheduler, tickAt } = setup();
+  const run = vi.fn(async () => undefined);
+
+  scheduler.register("work", { everyMs: MINUTE_MS, run });
+
+  await tickAt(1);
+  await tickAt(1.99);
+  expect(run).toHaveBeenCalledTimes(2);
+});
+
 test("a pass still going when the next is due is skipped, not queued", async () => {
   const { scheduler, tickAt } = setup();
   let finish = noop;

@@ -7,6 +7,15 @@ import type { Telemetry } from "./modules/telemetry/telemetry.ts";
 // A minute places each pass closely enough for work due every half hour or less often.
 const TICK_MS = MINUTE_MS;
 
+/**
+ * Whether work last started at `startedAt` is due at `at`: a clock set back reads as before then,
+ * and one being corrected may read a tick as a little less than its length.
+ */
+const isDue = (everyMs: number, startedAt: number | null, at: number) =>
+  startedAt === null ||
+  at < startedAt ||
+  at - startedAt >= everyMs - TICK_MS / 2;
+
 /** Work the backend does on its own while the app runs. */
 export interface ScheduledWork {
   /** How long after a pass starts the next is due. */
@@ -51,8 +60,7 @@ export function createScheduler({
     for (const [name, registration] of registrations) {
       const { work, startedAt, running } = registration;
 
-      if (running || (startedAt !== null && at - startedAt < work.everyMs))
-        continue;
+      if (running || !isDue(work.everyMs, startedAt, at)) continue;
 
       registration.running = true;
       registration.startedAt = at;
