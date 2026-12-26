@@ -29,7 +29,7 @@ import type {
   RuleSeries,
   RuleStrategy,
 } from "../src/backtest.ts";
-import { Interval, candleDate } from "../src/candles.ts";
+import { Interval, candleDate, resampleDaily } from "../src/candles.ts";
 import type { Candle } from "../src/candles.ts";
 import type { Dividend } from "../src/fundamentals.ts";
 import { sma } from "../src/indicators.ts";
@@ -461,6 +461,41 @@ describe("splits and what went ex", () => {
       ((100 - 2 * 0.3) / 98) * (99 / 100) - 1
     );
   });
+
+  test.each([Interval.OneWeek, Interval.OneMonth])(
+    "%s bars withhold the tax their daily bars do, whichever session of theirs went ex",
+    async (interval) => {
+      // Went ex of 4 on Wednesday 2026-03-11, mid-week and mid-month.
+      const closes = [...Array<number>(47).fill(100), 96, 97, 98];
+
+      const daily = bars(closes, (index) =>
+        index === 47
+          ? { open: 96, low: 96, reference: 96 }
+          : { reference: closes[Math.max(index - 1, 0)] }
+      );
+
+      const run = (read: Candle[], each: Interval) =>
+        backtest(kernel, TSMC, read, holding, {
+          capital: 10_000,
+          costs: WITHHELD,
+          interval: each,
+          dividends: [dividend("2026-03-11", 4)],
+        });
+
+      const whole = await run(daily, Interval.OneDay);
+
+      const merged = await run(
+        resampleDaily(daily, interval, Market.TW),
+        interval
+      );
+
+      const kept = ((100 - 4 * 0.3) / 96) * (98 / 100) - 1;
+
+      expect(whole.all.totalReturn).toBeCloseTo(kept);
+      expect(merged.all.totalReturn).toBeCloseTo(kept);
+      expect(merged.all.buyAndHold).toBeCloseTo(kept);
+    }
+  );
 
   test("a run that withholds tax from dividends fails without the listing's distributions", async () => {
     await expect(
