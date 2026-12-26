@@ -353,7 +353,7 @@ export interface WalkForwardResult {
   capital: number;
   windows: WalkForwardWindow[];
   outOfSample: BacktestMetrics;
-  /** The out-of-sample Sharpe ratio over the mean of the picks' training ones; well under 1 says the picks were fitted. */
+  /** The out-of-sample Sharpe ratio over the mean of the picks' training ones, `null` unless that mean is above zero; well under 1 says the picks were fitted. */
   efficiency: number | null;
   /** The account's value at each session's close from the first test on. */
   equity: { date: string; value: number }[];

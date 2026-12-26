@@ -1021,6 +1021,41 @@ describe("telling an edge from chance", () => {
     );
   });
 
+  test.each([
+    ["the tests lost too", -1],
+    ["the tests gained", 1],
+  ])(
+    "picks that lost over their trainings have no efficiency, where %s",
+    async (_, tested) => {
+      // Falls through the one training, then falls on or rises through its test.
+      const closes = Array.from(
+        { length: 120 },
+        (_each, index) =>
+          200 +
+          Math.sin(index) -
+          Math.min(index, 60) +
+          tested * Math.max(index - 60, 0)
+      );
+
+      const walked = await walkForward(
+        kernel,
+        TSMC,
+        bars(closes),
+        [
+          {
+            entry: { above: [{ price: "close" }, { value: 0 }] },
+            exit: { below: [{ price: "close" }, { value: 0 }] },
+          },
+        ],
+        { costs: NO_COSTS, train: 60, test: 60 }
+      );
+
+      expect(walked.windows[0].trainSharpe).toBeLessThan(0);
+      expect(Math.sign(walked.outOfSample.sharpe ?? 0)).toBe(tested);
+      expect(walked.efficiency).toBeNull();
+    }
+  );
+
   test("a walk forward of more windows than it runs fails before any runs", async () => {
     await expect(
       walkForward(kernel, TSMC, bars(wave), [THRESHOLD], {
