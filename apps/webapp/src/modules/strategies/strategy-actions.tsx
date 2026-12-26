@@ -14,6 +14,7 @@ import { strategyParams } from "@solyx/core/strategy";
 import { inWindow } from "../../app/device.ts";
 import { orpc } from "../../app/rpc.ts";
 import { ArmedButton } from "../../components/armed-button.tsx";
+import { EnumToggle } from "../../components/enum-toggle.tsx";
 import { ErrorAlert } from "../../components/error-alert.tsx";
 import { DraftButton } from "../agent/draft-button.tsx";
 import { ownRun } from "../backtests/backtest-form-values.ts";
@@ -25,13 +26,14 @@ const OFFERED_LISTINGS = 6;
 
 /**
  * Runs an allowed strategy once at its initial numbers, on a listing the user holds or watches or
- * types, in that listing's backtest panel, where its numbers and span can be changed.
+ * types with its market, in that listing's backtest panel, where its numbers and span can be changed.
  */
 export function BacktestOn({ strategy }: { strategy: StrategyEntry }) {
   const { t } = useTranslation();
   const open = useOpenBacktest();
   const followed = useFollowed(null).symbols.slice(0, OFFERED_LISTINGS);
   const [typed, setTyped] = useState("");
+  const [market, setMarket] = useState<Market>(Market.TW);
 
   const run = (symbol: SymbolRef) =>
     open({
@@ -58,8 +60,7 @@ export function BacktestOn({ strategy }: { strategy: StrategyEntry }) {
 
         const code = typed.trim().toUpperCase();
 
-        // A typed code is taken as Taiwan's.
-        if (code) run({ market: Market.TW, symbol: code });
+        if (code) run({ market, symbol: code });
       }}>
       <span className="text-xs text-muted">
         {t("strategies.page.backtest-on")}
@@ -80,6 +81,13 @@ export function BacktestOn({ strategy }: { strategy: StrategyEntry }) {
         className="w-28">
         <Input placeholder={t("strategies.page.backtest-code")} />
       </TextField>
+      <EnumToggle
+        aria-label={t("order-form.market")}
+        options={Object.values(Market)}
+        value={market}
+        labelOf={(option) => t(`market.${option}`)}
+        onChange={setMarket}
+      />
       <Button size="sm" variant="secondary" type="submit" isDisabled={!typed}>
         {t("strategies.page.backtest")}
       </Button>
