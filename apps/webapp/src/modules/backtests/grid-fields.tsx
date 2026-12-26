@@ -44,7 +44,7 @@ function AxisNumber({
       formatOptions={
         percent
           ? { style: "percent", maximumFractionDigits: 1 }
-          : { maximumFractionDigits: 4 }
+          : { maximumFractionDigits: 6 }
       }
       value={value}
       onChange={onChange}>

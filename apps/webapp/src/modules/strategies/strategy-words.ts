@@ -38,7 +38,7 @@ export function useStrategyWords() {
   const { t, i18n } = useTranslation();
   const clock = useClock();
 
-  const { indicator: plain } = numberFormats(i18n.language);
+  const { param: plain } = numberFormats(i18n.language);
 
   const percent = new Intl.NumberFormat(i18n.language, {
     style: "percent",

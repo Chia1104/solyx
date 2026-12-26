@@ -13,6 +13,8 @@ export const numberFormats = memoize((locale: string) => ({
     maximumFractionDigits: 2,
   }),
   indicator: new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }),
+  /** A number a strategy takes, to the millionth a grid's steps are rounded to. */
+  param: new Intl.NumberFormat(locale, { maximumFractionDigits: 6 }),
   /** An indicator read either side of zero, such as a rotation's coordinates. */
   signedIndicator: new Intl.NumberFormat(locale, {
     signDisplay: "exceptZero",
