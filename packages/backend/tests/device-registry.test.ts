@@ -1,8 +1,8 @@
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { expect, test } from "vite-plus/test";
+import { expect, onTestFinished, test } from "vite-plus/test";
 
 import { createDeviceRegistry } from "../src/modules/devices/device-registry.ts";
 import { createSecretStore } from "../src/modules/settings/secret-store.ts";
@@ -11,6 +11,8 @@ import { fakeCipher } from "./fake-cipher.ts";
 
 async function secretStore() {
   const dir = await mkdtemp(join(tmpdir(), "solyx-devices-"));
+
+  onTestFinished(() => rm(dir, { recursive: true, force: true }));
 
   return createSecretStore(join(dir, "secrets.json"), fakeCipher().cipher);
 }
