@@ -165,6 +165,13 @@ const metadataOf = (info: Pick<SessionInfo, "metadata">): SessionMetadata =>
 /** The app's one instance of the agent, whose sessions are the conversations. */
 const INSTANCE = "desktop";
 
+// pi-durable's defaults start a summary 32K tokens before the window's reserve, which the prompt and
+// tools (about 26K) are past on their own in a window this small, so each message or two would start
+// one. Here it waits for the reserve and keeps less, which leaves the conversation room to go on.
+const SMALL_WINDOW = 65_536;
+
+const SMALL_WINDOW_COMPACTION = { keepRecentTokens: 8000, backgroundTokens: 0 };
+
 // A model request needs one; every run configures the conversation's own before it starts.
 const PLACEHOLDER_MODEL: ModelRef = {
   provider: "anthropic",
@@ -273,13 +280,30 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     },
   });
 
+  /** pi-durable's settings as they are now, with room left in every small window among the models. */
+  const settings = (): HarnessSettings => ({
+    ...options.settings,
+    compaction: {
+      ...options.settings?.compaction,
+      modelOverrides: Object.fromEntries(
+        options.models
+          .getModels()
+          .filter(({ contextWindow }) => contextWindow <= SMALL_WINDOW)
+          .map(({ provider, id }) => [
+            `${provider}/${id}`,
+            SMALL_WINDOW_COMPACTION,
+          ])
+      ),
+    },
+  });
+
   const runtime = createPiRuntime({
     agents: [solyx],
     host: options.host,
     models: options.models,
     ports: {},
     defaultModel: PLACEHOLDER_MODEL,
-    settings: options.settings,
+    settings,
     onReport: options.onReport,
     onEvent({ sessionId, event }) {
       if (!metadata.has(sessionId)) return;

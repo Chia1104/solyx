@@ -672,7 +672,7 @@ test("a report revised while fundamentals are out of reach keeps the quarter it 
 
   expect(store.report(TSMC)?.financialsThrough).toBe("2026-06-30");
   expect((await desk.coverage(TSMC)).newerFinancials).toBe(null);
-  expect((await desk.forecast(draft)).ok).toBe(true);
+  expect((await forecast(desk, draft)).ok).toBe(true);
 
   // A quarter that came out meanwhile was not in the revision, so it still makes the report stale.
   quarters.newest = "2026-09-30";

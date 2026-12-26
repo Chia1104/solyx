@@ -13,6 +13,7 @@ import {
   createMcpToolName,
   normalizeMcpInputSchema,
   toLlmContent,
+  isMcpInputSchemaDeclarable,
 } from "@earendil-works/pi-mcp";
 import type {
   CallToolResult,
@@ -216,6 +217,14 @@ const configOf = (entry: McpServerEntry) =>
 /** The env or headers an entry sets, whose values may name secrets. */
 const envOrHeaders = (config: McpServerConfig) =>
   config.kind === McpTransportKind.Stdio ? config.env : config.headers;
+
+/**
+ * Who may call a tool: the model and scripts, which reach no tools but MCP's, or scripts alone
+ * where a parameter has a name providers refuse. Anthropic refuses the whole request over such a
+ * tool, so once the agent loaded one no message in its conversation would be answered.
+ */
+const callersOf = ({ inputSchema }: Tool): ToolRegistration["callers"] =>
+  isMcpInputSchemaDeclarable(inputSchema) ? ["model", "tools"] : ["tools"];
 
 /**
  * The MCP servers the user listed, kept connected through pi-mcp. An entry whose settings change
@@ -648,8 +657,7 @@ export function createMcpHub(options: McpHubOptions) {
             replay: asks ? "unsafe" : "safe",
             // Kept from the model until `tool_search` loads it.
             deferred: true,
-            // MCP tools are the only ones a script may call.
-            callers: ["model", "tools"],
+            callers: callersOf(tool),
             async execute(params, _api, context) {
               let result: CallToolResult;
 
