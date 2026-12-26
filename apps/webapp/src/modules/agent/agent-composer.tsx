@@ -240,6 +240,9 @@ function menuKey(
   return false;
 }
 
+/** Names a send under way, which the cache knows of before the composer renders it as pending. */
+const SEND_KEY = ["agent", "send"];
+
 /** The model's name where it sees no images, which then keep a message from going. */
 const blindName = (option: AgentModelOption | undefined) =>
   option && !option.images ? option.name : null;
@@ -462,6 +465,7 @@ export function AgentComposer({
   const held = unavailable !== null || !files.ready;
 
   const send = useMutation({
+    mutationKey: SEND_KEY,
     onMutate: () => compact.reset(),
     mutationFn: async ({
       message,
@@ -506,7 +510,8 @@ export function AgentComposer({
         { id: sessionId, instructions: command.rest || null },
         { onSuccess: () => form.reset() }
       );
-    } else {
+    } else if (queryClient.isMutating({ mutationKey: SEND_KEY }) === 0) {
+      // The text stays until the backend has it, so Enter pressed again would send it twice.
       send.mutate({
         message: text,
         attachments: files.files.map((pending) => pending.file),
