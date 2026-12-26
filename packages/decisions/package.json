@@ -16,7 +16,9 @@
   },
   "dependencies": {
     "@solyx/core": "workspace:*",
+    "@solyx/utils": "workspace:*",
     "@typesafe-ai/sdk": "catalog:ai",
+    "ky": "catalog:",
     "openai": "catalog:ai",
     "zod": "catalog:"
   },

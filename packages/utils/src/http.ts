@@ -12,6 +12,9 @@ export const failuresOf = (
 ): Hooks => ({
   beforeError: [
     ({ error }) => {
+      // The caller stopped the request, which is no failure of the source's; its message is read-only.
+      if (error instanceof DOMException) return error;
+
       if (!isHTTPError(error)) {
         error.message = `${source}: ${error.message}`;
 

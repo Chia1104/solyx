@@ -34,3 +34,11 @@ test("a source that cannot be reached is named too", async () => {
     })
   ).rejects.toThrow(/^The source: .+/);
 });
+
+test("a request its caller stops fails with the caller's reason alone", async () => {
+  await expect(
+    failing(async () => {
+      throw new DOMException("stopped", "AbortError");
+    })
+  ).rejects.toThrow(/^stopped$/);
+});

@@ -1,4 +1,5 @@
-import { expect, test } from "vite-plus/test";
+import { noop } from "es-toolkit";
+import { expect, test, vi } from "vite-plus/test";
 import * as z from "zod";
 
 import {
@@ -7,6 +8,7 @@ import {
   TextSpeaker,
   TextTopic,
 } from "@solyx/core/sentiment";
+import { MINUTE_MS } from "@solyx/utils/date";
 
 import {
   CLOUDFLARE_DEFAULT_MODEL,
@@ -174,4 +176,60 @@ test("fails with Cloudflare's reason and without the token", async () => {
     "Cloudflare Workers AI answered 401: Authentication error"
   );
   await expect(failure).rejects.not.toThrow(OPTIONS.apiKey);
+});
+
+test("asks again after Cloudflare says it is busy", async () => {
+  const { fetch, requests } = fakeCloudflare(ANSWERS);
+  const busy = [Response.json({ errors: [] }, { status: 429 })];
+
+  const { scorer } = createCloudflare({
+    ...OPTIONS,
+    fetch: async (input, init) => busy.pop() ?? fetch(input, init),
+  });
+
+  const score = await scorer.score({ ...TSMC, text: "台積電" });
+
+  expect(score.model).toBe("clef");
+  expect(requests).toHaveLength(1);
+});
+
+test("gives up on a connection that never answers", async () => {
+  vi.useFakeTimers();
+
+  try {
+    const { scorer } = createCloudflare({
+      ...OPTIONS,
+      fetch: () => new Promise(noop),
+    });
+
+    const failure = expect(
+      scorer.score({ ...TSMC, text: "台積電" })
+    ).rejects.toThrow(/^Cloudflare Workers AI: Request timed out/);
+
+    await vi.advanceTimersByTimeAsync(MINUTE_MS);
+    await failure;
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a judgement the caller stops ends with the caller's reason", async () => {
+  const stopped = new AbortController();
+
+  const { commandJudge } = createCloudflare({
+    ...OPTIONS,
+    fetch: async (input, init) => {
+      stopped.abort();
+      new Request(input, init).signal.throwIfAborted();
+
+      return Response.json({});
+    },
+  });
+
+  await expect(
+    commandJudge.judge(
+      { command: "ls -la", shell: "bash" },
+      { signal: stopped.signal }
+    )
+  ).rejects.toMatchObject({ name: "AbortError" });
 });
