@@ -30,7 +30,7 @@ import type {
   OAuthCallbackPage,
   OAuthChallenge,
 } from "@earendil-works/pi-mcp/oauth";
-import { delay, escape, isEqual, noop, once } from "es-toolkit";
+import { delay, escape, isEqual, isPlainObject, noop, once } from "es-toolkit";
 import * as z from "zod";
 
 import { errorMessage } from "@solyx/utils/error";
@@ -219,6 +219,43 @@ const envOrHeaders = (config: McpServerConfig) =>
 const toolName = (server: string, tool: string) =>
   `mcp_${server}_${tool}`.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 64);
 
+const jsonSchema = z.json();
+
+/** A parameter's name as every provider takes it. */
+const PARAMETER_NAME = /^[A-Za-z0-9_.-]{1,64}$/;
+
+/** Keywords whose value is data rather than a schema, so what it names is no parameter. */
+const DATA_KEYWORDS = new Set(["const", "default", "enum", "examples"]);
+
+/**
+ * Whether every parameter `schema` names, at any depth, is one a provider takes. Anthropic refuses
+ * the whole request over a tool with another, such as `$vectorSearch`, so once the agent loaded
+ * one no message in its conversation would be answered.
+ */
+function isDeclarable(schema: z.infer<typeof jsonSchema>): boolean {
+  if (Array.isArray(schema)) return schema.every(isDeclarable);
+
+  if (!isPlainObject(schema)) return true;
+
+  return Object.entries(schema).every(([keyword, value]) =>
+    keyword === "properties" && isPlainObject(value)
+      ? Object.entries(value).every(
+          ([name, parameter]) =>
+            PARAMETER_NAME.test(name) && isDeclarable(parameter)
+        )
+      : DATA_KEYWORDS.has(keyword) || isDeclarable(value)
+  );
+}
+
+/**
+ * Who may call a tool: the model and scripts, which reach no tools but MCP's, or scripts alone
+ * where the model cannot be offered it.
+ */
+const callersOf = (tool: Tool): ToolRegistration["callers"] =>
+  isDeclarable(jsonSchema.parse(tool.inputSchema))
+    ? ["model", "tools"]
+    : ["tools"];
+
 /**
  * The MCP servers the user listed, kept connected through pi-mcp. An entry whose settings change
  * reconnects; one that fails stays failed with its reason until its entry or secrets change.
@@ -366,15 +403,17 @@ export function createMcpHub(options: McpHubOptions) {
         return;
       }
 
-      const transport = await transportFor(name, entry.config, status);
-
-      if (!transport) return;
-
-      const client = new McpClient(options.client);
-
-      connection.client = client;
+      let transport: McpTransport | undefined;
 
       try {
+        transport = await transportFor(name, entry.config, status);
+
+        if (!transport) return;
+
+        const client = new McpClient(options.client);
+
+        connection.client = client;
+
         await client.connect(transport);
 
         const listTools = async () => {
@@ -402,7 +441,7 @@ export function createMcpHub(options: McpHubOptions) {
         status.state = McpServerState.Connected;
         status.error = undefined;
       } catch (error) {
-        await client.close().catch(noop);
+        await connection.client?.close().catch(noop);
 
         if (
           error instanceof McpAuthRequiredError ||
@@ -647,8 +686,7 @@ export function createMcpHub(options: McpHubOptions) {
             // What a script's call resolves to, where the server declares it.
             ...(outputSchema && { structuredOutputSchema: outputSchema }),
             replay: asks ? "unsafe" : "safe",
-            // MCP tools are the only ones a script may call.
-            callers: ["model", "tools"],
+            callers: callersOf(tool),
             async execute(params, _api, context) {
               let result: CallToolResult;
 

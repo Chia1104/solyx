@@ -44,12 +44,9 @@ export const OLLAMA_ENDPOINT = "http://127.0.0.1:11434";
 const API = "ollama-chat";
 
 // The context every request asks for, which pi-durable also compacts in: room for the agent's prompt
-// and tools (about 17K tokens), pi-durable's 16K reserve and a conversation. Ollama sizes the
-// model's cache to it.
+// and tools (about 26K tokens), pi-durable's 16K reserve and a conversation. Ollama sizes the
+// model's cache to it, and a model that holds less leaves a conversation too little room.
 const CONTEXT = 65_536;
-
-// Below this the prompt, the tools and the reserve leave too little room for a conversation.
-const MIN_CONTEXT = 49_152;
 
 // pi-durable's reserve, so an answer stops before it runs past the window.
 const MAX_TOKENS = 16_384;
@@ -116,7 +113,7 @@ function chatModel(listed: ListedModel, baseUrl: string): Model<Api>[] {
     !capabilities.has("completion") ||
     !capabilities.has("tools") ||
     most === undefined ||
-    most < MIN_CONTEXT
+    most < CONTEXT
   ) {
     return [];
   }
@@ -137,7 +134,7 @@ function chatModel(listed: ListedModel, baseUrl: string): Model<Api>[] {
       }),
       input: capabilities.has("vision") ? ["text", "image"] : ["text"],
       cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-      contextWindow: Math.min(most, CONTEXT),
+      contextWindow: CONTEXT,
       maxTokens: MAX_TOKENS,
     },
   ];

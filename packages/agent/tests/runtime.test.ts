@@ -20,6 +20,7 @@ import {
   createSession,
   defineDoc,
   defineExtension,
+  section,
 } from "@earendil-works/pi-durable";
 import type {
   Extension,
@@ -83,6 +84,7 @@ function setup({
   images,
   names,
   model,
+  prompt,
 }: {
   store?: AgentConversationStore;
   faux?: ReturnType<typeof fauxProvider>;
@@ -91,6 +93,7 @@ function setup({
   images?: ImageProcessor;
   names?: AgentRuntimeOptions["names"];
   model?: AgentRuntimeOptions["model"];
+  prompt?: string;
 } = {}) {
   const models = createModels();
 
@@ -111,6 +114,7 @@ function setup({
     tools: only(
       defineExtension({
         name: "test",
+        sections: [section("prompt", () => prompt)],
         tools: [
           {
             name: "get_watchlist",
@@ -1062,7 +1066,10 @@ test("deleting a conversation stops its run before erasing it", async () => {
   await runtime.send(id, { text: "hi", context: "" });
   await runtime.delete(id);
 
-  expect(events.at(-1)).toMatchObject({ reason: RunEndReason.Aborted });
+  expect(events.slice(-2)).toEqual([
+    { type: AgentEventType.RunEnd, reason: RunEndReason.Aborted },
+    { type: AgentEventType.Changed },
+  ]);
   expect(store.deleteConversation).toHaveBeenCalledWith(Number(id));
 
   await runtime.close();
@@ -1268,9 +1275,9 @@ test("a compacted conversation still shows every message once", async () => {
   const path = join(directory, "agent.sqlite");
 
   const open = async () => {
-    // A tiny window, so the third request compacts the two runs before it.
+    // A small window, so the third request compacts what came before the second run's answer.
     const faux = fauxProvider({
-      models: [{ id: "faux-1", contextWindow: 3000 }],
+      models: [{ id: "faux-1", contextWindow: 24_000 }],
     });
 
     const models = createModels();
@@ -1290,13 +1297,7 @@ test("a compacted conversation still shows every message once", async () => {
       }),
       tools: only(NO_TOOLS),
       onEvent: (_sessionId, event) => events.push(event),
-      settings: {
-        compaction: {
-          reserveTokens: 1000,
-          keepRecentTokens: 1,
-          backgroundTokens: 0,
-        },
-      },
+      settings: { compaction: { reserveTokens: 1000 } },
     });
 
     const ended = (count: number) =>
@@ -1311,7 +1312,7 @@ test("a compacted conversation still shows every message once", async () => {
 
   const first = await open();
   const { id } = await first.runtime.create();
-  const long = "word ".repeat(1500);
+  const long = "word ".repeat(10_000);
 
   first.faux.setResponses([
     fauxAssistantMessage(`one ${long}`),
@@ -1788,6 +1789,73 @@ test("a conversation's own model and thinking reach the run, and one without the
 
   expect(model).toHaveBeenLastCalledWith(pick);
   expect(await runtime.sessions()).toMatchObject([{ id, ...pick }]);
+
+  await runtime.close();
+});
+
+test("a window the agent's prompt fills by half still holds several messages between two summaries", async () => {
+  const faux = fauxProvider({
+    models: [{ id: "faux-1", contextWindow: 65_536 }],
+  });
+
+  // As long as the agent's own prompt and tools, by the faux model's four characters a token.
+  const { runtime, events, ended } = setup({
+    faux,
+    prompt: "rule ".repeat(20_800),
+  });
+
+  const { id } = await runtime.create();
+
+  const summaries = () =>
+    events.filter((event) => event.type === AgentEventType.Compacted).length;
+
+  // Every request is answered at length but a summary's, which has no tools.
+  const answer: FauxResponseFactory = (context) =>
+    fauxAssistantMessage(
+      getCurrentTools(context.messages).length > 0
+        ? "word ".repeat(2400)
+        : "The user asked for words."
+    );
+
+  let sent = 0;
+
+  /** Sends messages of 3K tokens each, with their answers, until a summary is placed. */
+  async function untilSummary() {
+    const before = summaries();
+    const first = sent;
+
+    while (summaries() === before && sent - first < 20) {
+      faux.setResponses([answer, answer, answer]);
+      await runtime.send(id, { text: "More", context: "" });
+      sent += 1;
+      await ended(sent);
+      await vi.waitFor(async () =>
+        expect(foldEvents(await runtime.transcript(id)).compactions).toEqual([])
+      );
+    }
+
+    return sent - first;
+  }
+
+  await untilSummary();
+  expect(await untilSummary()).toBeGreaterThan(3);
+
+  await runtime.close();
+});
+
+test("a change to how a conversation is listed is told to every window", async () => {
+  const { runtime, events } = setup();
+  const { id } = await runtime.create();
+
+  await runtime.setModel(id, { model: null, thinking: AgentThinking.High });
+  expect(events).toEqual([{ type: AgentEventType.Changed }]);
+
+  await runtime.setApprovalMode(id, ApprovalMode.Auto);
+  expect(events).toHaveLength(2);
+
+  await runtime.delete(id);
+  expect(events).toHaveLength(3);
+  expect(events.at(-1)).toEqual({ type: AgentEventType.Changed });
 
   await runtime.close();
 });

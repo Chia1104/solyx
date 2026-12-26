@@ -3,6 +3,7 @@ import {
   mkdir,
   mkdtemp,
   rm,
+  rmdir,
   symlink,
   writeFile,
 } from "node:fs/promises";
@@ -12,6 +13,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { SandboxManager } from "@anthropic-ai/sandbox-runtime";
 import {
   createModels,
   fauxAssistantMessage,
@@ -24,7 +26,14 @@ import {
   getCurrentTools,
 } from "@earendil-works/pi-ai/utils/transcript";
 import { MemoryStorage } from "@earendil-works/pi-durable";
-import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import {
+  afterEach,
+  beforeEach,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from "vite-plus/test";
 
 import { AgentThinking } from "../src/providers.ts";
 import { createAgentRuntime } from "../src/runtime.ts";
@@ -372,6 +381,32 @@ sandboxed(
 );
 
 sandboxed(
+  "a sandbox that failed to start is started again for the next command",
+  async () => {
+    const box = createSandbox({
+      home: places.home,
+      appFolders: [places.app],
+    });
+
+    closers.push(box.close);
+
+    const wrap = () =>
+      box.wrap(
+        "true",
+        { workspace: directory, readable: [], path: undefined },
+        undefined
+      );
+
+    vi.spyOn(SandboxManager, "initialize").mockRejectedValueOnce(
+      new Error("no port is free")
+    );
+
+    await expect(wrap()).rejects.toThrow("no port is free");
+    await expect(wrap()).resolves.toContain("true");
+  }
+);
+
+sandboxed(
   "a sandboxed command reaches no network, this computer included",
   async () => {
     const server = createServer((_request, response) => response.end("served"));
@@ -379,6 +414,7 @@ sandboxed(
     await new Promise<void>((resolve) =>
       server.listen(0, "127.0.0.1", resolve)
     );
+    onTestFinished(() => void server.close());
 
     // SAFETY: a server listening on a TCP port has an address with a port.
     const { port } = server.address() as AddressInfo;
@@ -399,7 +435,6 @@ sandboxed(
       /served/
     );
 
-    server.close();
     await runtime.close();
   }
 );
@@ -468,16 +503,18 @@ sandboxed(
 sandboxed(
   "a sandboxed command can neither make nor write the temporary folder every sandbox-runtime embedder shares",
   async () => {
+    const file = join("/tmp/claude", `solyx-shell-made-${process.pid}`);
+
+    // Only a sandbox that fails to hold the command leaves it.
+    onTestFinished(() => rm(file, { force: true }));
+
     const { runtime, call, ended, start } = setup({ sandbox: () => true });
 
-    await start(
-      "mkdir -p /tmp/claude && touch /tmp/claude/solyx-shell-test",
-      ApprovalMode.Bypass
-    );
+    await start(`mkdir -p /tmp/claude && touch ${file}`, ApprovalMode.Bypass);
     await ended();
 
     expect(call()).toMatchObject({ status: ToolCallStatus.Error });
-    expect(await exists("/tmp/claude/solyx-shell-test")).toBe(false);
+    expect(await exists(file)).toBe(false);
 
     await runtime.close();
   }
@@ -488,6 +525,13 @@ sandboxed(
   async () => {
     const made = !(await exists("/tmp/claude"));
     const left = join("/tmp/claude", `solyx-shell-${process.pid}.txt`);
+
+    onTestFinished(async () => {
+      await rm(left, { force: true });
+
+      // Another embedder may have put files of its own there since, which keep the folder.
+      if (made) await rmdir("/tmp/claude").catch(() => undefined);
+    });
 
     await mkdir("/tmp/claude", { recursive: true });
     await writeFile(left, "embedder-secret");
@@ -504,7 +548,6 @@ sandboxed(
     );
     expect(ran).toMatchObject({ status: ToolCallStatus.Error });
 
-    await rm(made ? "/tmp/claude" : left, { recursive: true, force: true });
     await runtime.close();
   }
 );
@@ -514,6 +557,11 @@ sandboxed(
   async () => {
     const other = join("/tmp", `solyx-shell-other-${process.pid}.txt`);
     const otherVar = join("/var/tmp", `solyx-shell-other-${process.pid}.txt`);
+
+    onTestFinished(async () => {
+      await rm(other, { force: true });
+      await rm(otherVar, { force: true });
+    });
 
     await writeFile(other, "other-app-secret");
     await writeFile(otherVar, "other-app-secret");
@@ -531,8 +579,6 @@ sandboxed(
     );
     expect(ran).toMatchObject({ status: ToolCallStatus.Error });
 
-    await rm(other, { force: true });
-    await rm(otherVar, { force: true });
     await runtime.close();
   }
 );

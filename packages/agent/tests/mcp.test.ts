@@ -67,11 +67,12 @@ afterEach(async () => {
 
 function setup(
   secrets: Record<string, string> = { fake: "s3cret" },
-  signIns = new Map<string, string>()
+  signIns = new Map<string, string>(),
+  secret = async (name: string): Promise<string | undefined> => secrets[name]
 ) {
   const hub = createMcpHub({
     client: { name: "solyx-test", version: "0.0.0" },
-    secret: async (name) => secrets[name],
+    secret,
     path: async () => undefined,
     signIns: {
       read: async (server) => signIns.get(server),
@@ -224,6 +225,27 @@ describe("a connected server", () => {
     );
   });
 
+  test("a tool with a parameter name providers refuse is a script's alone", async () => {
+    const hub = setup();
+
+    hub.sync(fakeServer({ FAKE_ODD_NAMES: "1" }));
+    await hub.settled(10_000);
+
+    const tools = toolsOf(hub, {
+      policies: {},
+      guard: guardWith(async () => true),
+      unasked,
+    });
+
+    expect(
+      Object.fromEntries(tools.map((tool) => [tool.name, tool.callers]))
+    ).toEqual({
+      mcp_fake_quote: ["model", "tools"],
+      mcp_fake_order: ["model", "tools"],
+      mcp_fake_search: ["tools"],
+    });
+  });
+
   test("the user's description names the server, to the agent and to a script", async () => {
     const hub = setup();
 
@@ -332,6 +354,22 @@ test("a server whose secret is not saved fails and names it", async () => {
 
   expect(tools.tools).toEqual([]);
   expect(search.tools).toEqual([]);
+});
+
+test("a server whose secret cannot be read fails and says why", async () => {
+  const hub = setup({}, new Map(), async () => {
+    throw new Error("The secrets file cannot be opened");
+  });
+
+  hub.sync(fakeServer());
+  await hub.settled(10_000);
+
+  expect(hub.status()).toMatchObject([
+    {
+      state: McpServerState.Failed,
+      error: "The secrets file cannot be opened",
+    },
+  ]);
 });
 
 test("a server taken out of mcp.json is disconnected", async () => {

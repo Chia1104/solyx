@@ -566,6 +566,8 @@ export const AgentEventType = {
   Compacted: "compacted",
   /** What followed a run's answer is over, which may have named the conversation. */
   Named: "named",
+  /** The user changed its model or approval mode, or deleted it. */
+  Changed: "changed",
 } as const;
 
 export type AgentEventType =
@@ -767,6 +769,7 @@ export type AgentWireEvent =
     }
   | { type: typeof AgentEventType.RetryEnd }
   | { type: typeof AgentEventType.Named }
+  | { type: typeof AgentEventType.Changed }
   | {
       type: typeof AgentEventType.Compacted;
       messageId: string;
@@ -1112,8 +1115,9 @@ export function applyEvent(view: AgentView, event: AgentWireEvent): AgentView {
     case AgentEventType.RetryEnd:
       return { ...view, retrying: undefined };
 
-    // A conversation's name is no part of its thread.
+    // What the list of conversations says of one is no part of its thread.
     case AgentEventType.Named:
+    case AgentEventType.Changed:
       return view;
 
     case AgentEventType.Context:

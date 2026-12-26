@@ -357,7 +357,7 @@ export function createAgentModels({
       if (!model) {
         throw new Error(
           catalog.servedByUser(provider)
-            ? `${provider} holds no model that can run the agent: one that calls tools and holds 48K tokens or more; pull one, then list its models again in Settings`
+            ? `${provider} holds no model that can run the agent: one that calls tools and holds 64K tokens or more; pull one, then list its models again in Settings`
             : `Pick a model for ${provider} in Settings first`
         );
       }

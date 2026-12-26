@@ -538,13 +538,6 @@ export function createAgentService(options: AgentServiceOptions) {
   ) {
     const now = new Date();
 
-    const kept = await keepAttachments(
-      workspace(id),
-      attachments,
-      now.getTime(),
-      pdfs
-    );
-
     const { mentions, skill } = await messageContext(text, {
       focus: screen?.kind === ScreenKind.Listing ? screen : null,
       watchlist: options.watchlist.list,
@@ -562,6 +555,13 @@ export function createAgentService(options: AgentServiceOptions) {
           .filter((each) => each.offered && each.userInvocable)
           .map((each) => each.name),
     });
+
+    const kept = await keepAttachments(
+      workspace(id),
+      attachments,
+      now.getTime(),
+      pdfs
+    );
 
     try {
       await runtime.send(id, {

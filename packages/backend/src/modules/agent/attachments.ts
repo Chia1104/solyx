@@ -106,6 +106,10 @@ export async function keepAttachments(
   for (const { attachment } of read) texts.push(await carried(attachment, pdf));
 
   const folder = join(ATTACHMENTS, String(at));
+
+  const remove = () =>
+    rm(join(workspace, folder), { recursive: true, force: true });
+
   const taken = new Set<string>();
 
   const kept = read.map(({ bytes, attachment: original }, index) => {
@@ -143,18 +147,29 @@ export async function keepAttachments(
       join(await insideWorkspace(workspace, ATTACHMENTS), String(at))
     );
 
-    const real = await insideWorkspace(workspace, folder);
+    try {
+      const real = await insideWorkspace(workspace, folder);
 
-    await Promise.all(
-      written.map(({ name, data }) =>
-        writeFile(join(real, name), data, { flag: "wx" })
-      )
-    );
+      const writes = await Promise.allSettled(
+        written.map(({ name, data }) =>
+          writeFile(join(real, name), data, { flag: "wx" })
+        )
+      );
+
+      // Every write is over by now, so none puts a file back once the folder is gone.
+      for (const write of writes) {
+        if (write.status === "rejected") throw write.reason;
+      }
+    } catch (error) {
+      await remove();
+
+      throw error;
+    }
   }
 
   return {
     attachments: kept.map(({ attachment }) => attachment),
-    remove: () => rm(join(workspace, folder), { recursive: true, force: true }),
+    remove,
   };
 }
 

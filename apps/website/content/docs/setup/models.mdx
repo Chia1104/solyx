@@ -79,7 +79,7 @@ Run a model on your own computer with [Ollama](https://ollama.com/download).
 
 <Steps>
   <Step>
-    **Install Ollama** and pull a model that calls tools and holds at least 48K tokens of context, with `ollama pull <model>`. Models with a shorter window are not offered.
+    **Install Ollama** and pull a model that calls tools and holds at least 64K tokens of context, with `ollama pull <model>`. Models with a shorter window are not offered.
   </Step>
   <Step>
     **Switch Ollama on** under **Settings → Models**. Its **API endpoint** is `http://127.0.0.1:11434`; on another machine, your conversations are sent there.
@@ -89,7 +89,7 @@ Run a model on your own computer with [Ollama](https://ollama.com/download).
   </Step>
 </Steps>
 
-Solyx asks Ollama for up to 64K tokens of context per request. The API key is needed only if a proxy in front of Ollama checks a bearer token.
+Solyx asks Ollama for 64K tokens of context per request. The API key is needed only if a proxy in front of Ollama checks a bearer token.
 
 ## The default model
 
