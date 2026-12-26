@@ -1284,6 +1284,7 @@
     "report": {
       "span": "{{from}} to {{to}} · {{bars}} {{interval}} bars",
       "split": "out of sample from {{date}}",
+      "no-earlier": "no earlier bars to read",
       "metrics-label": "Figures by stretch",
       "metric": "Figure",
       "stretches": {

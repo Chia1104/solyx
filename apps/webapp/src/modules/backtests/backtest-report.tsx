@@ -5,7 +5,7 @@ import type { BacktestResult } from "@solyx/core/backtest";
 
 import { numberFormats } from "../market/number-formats.ts";
 
-import { yearChoices } from "./backtest-years.ts";
+import { readsAllBars, yearChoices } from "./backtest-years.ts";
 import {
   RunWarnings,
   useLookAheadWarning,
@@ -28,6 +28,8 @@ export function BacktestReport({
   const stretchWarnings = useStretchWarnings();
   const lookAheadWarning = useLookAheadWarning();
   const stretches = runStretches(result);
+  const { market } = setup.symbol;
+  const allRead = readsAllBars(market, setup.years, result.all.from);
 
   const fine = new Intl.NumberFormat(i18n.language, {
     style: "percent",
@@ -39,7 +41,7 @@ export function BacktestReport({
     stretches.filter(({ stretch }) => stretch !== Stretch.All),
     result.outOfSample
   ).map((warning) =>
-    warning.id === "few-trades"
+    warning.id === "few-trades" && !allRead
       ? {
           ...warning,
           years: yearChoices(setup.interval).find(
@@ -63,6 +65,7 @@ export function BacktestReport({
         {result.outOfSample
           ? ` · ${t("backtests.report.split", { date: result.outOfSample.from })}`
           : null}
+        {allRead ? ` · ${t("backtests.report.no-earlier")}` : null}
       </p>
       <RunWarnings warnings={warnings} onReadLonger={onReadLonger} />
       <MetricsTable stretches={stretches} />

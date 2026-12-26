@@ -1284,6 +1284,7 @@
     "report": {
       "span": "{{from}} 至 {{to}} · {{bars}} 根{{interval}} K",
       "split": "樣本外自 {{date}} 起",
+      "no-earlier": "沒有更早的 K 線",
       "metrics-label": "各段績效",
       "metric": "指標",
       "stretches": {
