@@ -2233,6 +2233,7 @@
         "kinds-required": "至少選一種變化",
         "listings-required": "至少選一檔個股",
         "themes-required": "至少選一個主題",
+        "too-many": "最多選 {{count}} 個",
         "ran-for": "上次因為這些變化執行：",
         "changes": {
           "falsifier-met": "{{listing}}：新聞可能顯示「{{falsifier}}」已發生",

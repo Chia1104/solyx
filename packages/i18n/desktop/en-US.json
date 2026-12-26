@@ -2233,6 +2233,7 @@
         "kinds-required": "Pick at least one kind of change",
         "listings-required": "Pick at least one listing",
         "themes-required": "Pick at least one theme",
+        "too-many": "Pick at most {{count}}",
         "ran-for": "Its last run was for:",
         "changes": {
           "falsifier-met": "{{listing}}: news may say “{{falsifier}}” happened",
