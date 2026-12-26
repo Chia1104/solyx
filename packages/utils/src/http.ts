@@ -1,6 +1,9 @@
+import { asyncNoop } from "es-toolkit";
 import { isHTTPError } from "ky";
 import type { Hooks } from "ky";
 import type * as z from "zod";
+
+import type { RateLimiter } from "./rate-limit.ts";
 
 /**
  * ky's hooks for requests whose failures name `source`: with the status it answered and the
@@ -29,3 +32,13 @@ export const failuresOf = (
     },
   ],
 });
+
+/**
+ * ky's hooks for requests that start within `budget`, each try of one counted, since ky's own
+ * retries reach the source as any request does. The wait is no part of ky's timeout.
+ */
+export function withinBudget(budget: RateLimiter): Hooks {
+  const start = () => budget(asyncNoop);
+
+  return { beforeRequest: [start], beforeRetry: [start] };
+}

@@ -1,7 +1,8 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 
 import { Investor } from "@solyx/core/flows";
 import { Market } from "@solyx/core/market";
+import { HOUR_MS, MINUTE_MS } from "@solyx/utils/date";
 
 import { createFinMind } from "../src/finmind.ts";
 
@@ -678,4 +679,38 @@ test("reads the market's flows: its groups' trades without the total, whole sess
       },
     ]
   );
+});
+
+test("a request sent again counts against the hour's limit", async () => {
+  vi.useFakeTimers();
+
+  try {
+    let sent = 0;
+
+    const finmind = createFinMind({
+      fetch: async () => {
+        sent += 1;
+
+        return Response.json({ msg: "busy" }, { status: 503 });
+      },
+    });
+
+    const reads = Promise.allSettled(
+      Array.from({ length: 200 }, () =>
+        finmind.getStatements(TSMC, "2025-10-01")
+      )
+    );
+
+    // Long enough for every retry, were it not for the 300 an hour allowed without a token.
+    await vi.advanceTimersByTimeAsync(MINUTE_MS);
+
+    expect(sent).toBe(300);
+
+    await vi.advanceTimersByTimeAsync(2 * HOUR_MS);
+    await reads;
+
+    expect(sent).toBe(600);
+  } finally {
+    vi.useRealTimers();
+  }
 });

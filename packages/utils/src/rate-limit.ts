@@ -43,3 +43,5 @@ export function createRateLimiter({ limit, windowMs }: RateLimit) {
     });
   };
 }
+
+export type RateLimiter = ReturnType<typeof createRateLimiter>;

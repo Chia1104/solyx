@@ -468,6 +468,39 @@ test("history requests past the plan's budget wait for the window to slide", asy
   }
 });
 
+test("a request sent again counts against the plan's budget", async () => {
+  vi.useFakeTimers({ now: DURING_SESSION });
+
+  try {
+    const { provider, requests } = setup([
+      { path: "/historical/candles/2330", status: 503 },
+    ]);
+
+    const loads = Promise.allSettled(
+      Array.from({ length: 30 }, () =>
+        provider.getCandles({
+          symbol: TSMC,
+          interval: Interval.OneDay,
+          from: "2026-09-01",
+          to: "2026-09-24",
+        })
+      )
+    );
+
+    // Long enough for every retry, were it not for the budget of 60 a minute.
+    await vi.advanceTimersByTimeAsync(MINUTE_MS / 2);
+
+    expect(requests).toHaveLength(60);
+
+    await vi.advanceTimersByTimeAsync(MINUTE_MS);
+    await loads;
+
+    expect(requests).toHaveLength(90);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("a listing is named from the intraday ticker", async () => {
   const { provider, requests } = setup([
     {
