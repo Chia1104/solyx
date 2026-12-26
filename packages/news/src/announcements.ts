@@ -1,5 +1,4 @@
-import { mapKeys, orderBy } from "es-toolkit";
-import ky from "ky";
+import { orderBy } from "es-toolkit";
 import * as z from "zod";
 
 import { Market, exchangeMidnight } from "@solyx/core/market";
@@ -8,19 +7,17 @@ import type { NewsQuery, NewsSource } from "@solyx/core/news";
 import { twRocDaySchema } from "@solyx/core/rules/tw";
 import { normalizeSpace } from "@solyx/utils/text";
 
-// Each lists the previous day's material information, for listed and OTC companies.
-const TWSE_FEED = "https://openapi.twse.com.tw/v1/opendata/t187ap04_L";
-
-const TPEX_FEED = "https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap04_O";
+import { readFeed } from "./exchange-feed.ts";
+import type { ExchangeFeed } from "./exchange-feed.ts";
 
 const announcementFields = {
-  發言日期: z.string(),
+  發言日期: z.string().refine((day) => twRocDaySchema.safeParse(day).success),
   發言時間: z.string(),
   主旨: z.string(),
   說明: z.string().catch(""),
 };
 
-// The feeds name the company code differently; keys are trimmed first, since TWSE's 主旨 ends in a space.
+// The feeds name the company code differently.
 const twseRowSchema = z
   .object({ 公司代號: z.string(), ...announcementFields })
   .transform(({ 公司代號, ...row }) => ({ code: 公司代號, ...row }));
@@ -34,13 +31,24 @@ const tpexRowSchema = z
 
 type AnnouncementRow = z.infer<typeof twseRowSchema>;
 
-const feedSchema = z.array(z.record(z.string(), z.unknown()));
+// Each lists the previous day's material information, for listed and OTC companies.
+const TWSE_FEED: ExchangeFeed<AnnouncementRow> = {
+  exchange: "TWSE",
+  url: "https://openapi.twse.com.tw/v1/opendata/t187ap04_L",
+  code: "公司代號",
+  rowSchema: twseRowSchema,
+};
 
-/** When it was announced, from the ROC date (`1151002`) and time (`70003`) on Taipei's clock; `null` for a date that does not read. */
-function announcedAt(date: string, time: string): Date | null {
-  const day = twRocDaySchema.safeParse(date);
+const TPEX_FEED: ExchangeFeed<AnnouncementRow> = {
+  exchange: "TPEx",
+  url: "https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap04_O",
+  code: "SecuritiesCompanyCode",
+  rowSchema: tpexRowSchema,
+};
 
-  if (!day.success) return null;
+/** When it was announced, from the ROC date (`1151002`) and time (`70003`) on Taipei's clock. */
+function announcedAt(date: string, time: string): Date {
+  const day = twRocDaySchema.parse(date);
 
   const clock = time.padStart(6, "0");
 
@@ -49,7 +57,7 @@ function announcedAt(date: string, time: string): Date | null {
     Number(clock.slice(2, 4)) * 60 +
     Number(clock.slice(4));
 
-  return new Date((exchangeMidnight(Market.TW, day.data) + seconds) * 1000);
+  return new Date((exchangeMidnight(Market.TW, day) + seconds) * 1000);
 }
 
 export interface AnnouncementsOptions {
@@ -64,21 +72,6 @@ export interface AnnouncementsOptions {
 export function createAnnouncements(
   options: AnnouncementsOptions = {}
 ): NewsSource {
-  const http = ky.create({ fetch: options.fetch });
-
-  async function rows(
-    url: string,
-    rowSchema: z.ZodType<AnnouncementRow>
-  ): Promise<AnnouncementRow[]> {
-    const feed = feedSchema.parse(await http.get(url).json());
-
-    return feed.flatMap((row) => {
-      const parsed = rowSchema.safeParse(mapKeys(row, (_, key) => key.trim()));
-
-      return parsed.success ? [parsed.data] : [];
-    });
-  }
-
   return {
     id: "mops-announcements",
     channel: NewsChannel.Announcement,
@@ -86,8 +79,8 @@ export function createAnnouncements(
 
     async search({ symbol, since, limit }: NewsQuery) {
       const feeds = await Promise.all([
-        rows(TWSE_FEED, twseRowSchema),
-        rows(TPEX_FEED, tpexRowSchema),
+        readFeed(TWSE_FEED, options.fetch),
+        readFeed(TPEX_FEED, options.fetch),
       ]);
 
       const items = feeds
@@ -96,7 +89,7 @@ export function createAnnouncements(
         .flatMap((row) => {
           const at = announcedAt(row.發言日期, row.發言時間);
 
-          return at === null || at < since
+          return at < since
             ? []
             : [
                 {

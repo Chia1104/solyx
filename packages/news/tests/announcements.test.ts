@@ -1,3 +1,4 @@
+import { mapKeys } from "es-toolkit";
 import { expect, test } from "vite-plus/test";
 
 import { Market } from "@solyx/core/market";
@@ -58,13 +59,14 @@ const TPEX_ROWS = [
   },
 ];
 
-function fakeFeeds() {
+/** Each exchange's feed, TWSE's answered by `twse` where given. */
+function fakeFeeds(twse?: () => Response) {
   const fetch = async (input: string | URL | Request) => {
     const { hostname } = new URL(new Request(input).url);
 
-    return Response.json(
-      hostname === "openapi.twse.com.tw" ? TWSE_ROWS : TPEX_ROWS
-    );
+    if (hostname !== "openapi.twse.com.tw") return Response.json(TPEX_ROWS);
+
+    return twse?.() ?? Response.json(TWSE_ROWS);
   };
 
   return { fetch };
@@ -128,4 +130,51 @@ test("leaves out announcements before the range", async () => {
   });
 
   expect(items).toEqual([]);
+});
+
+const OTC = {
+  symbol: { market: Market.TW, symbol: "3105" },
+  listing: null,
+  since: new Date("2026-09-26T00:00:00Z"),
+  limit: 10,
+};
+
+test("a feed whose rows no longer read fails rather than finding nothing", async () => {
+  const renamed = TWSE_ROWS.map((row) =>
+    mapKeys(row, (_, key) => (key === "發言日期" ? "發言日期2" : key))
+  );
+
+  await expect(
+    createAnnouncements(fakeFeeds(() => Response.json(renamed))).search(OTC)
+  ).rejects.toThrow(/^TWSE: none of the 4 rows/);
+});
+
+test("a feed with nothing on it, which answers one blank row, finds nothing", async () => {
+  const blank = [{ 出表日期: "1151003", 公司代號: "", "主旨 ": "" }];
+
+  const items = await createAnnouncements(
+    fakeFeeds(() => Response.json(blank))
+  ).search(OTC);
+
+  expect(items).toHaveLength(1);
+});
+
+test("a feed that fails names its exchange", async () => {
+  const refused = fakeFeeds(() => new Response("<html>", { status: 403 }));
+  const closed = fakeFeeds(() => new Response("<html>"));
+
+  await expect(createAnnouncements(refused).search(OTC)).rejects.toThrow(
+    /^TWSE answered 403$/
+  );
+  await expect(createAnnouncements(closed).search(OTC)).rejects.toThrow(
+    /^TWSE: .+ did not answer a list of rows$/
+  );
+});
+
+test("a feed that writes its days another way fails rather than finding nothing", async () => {
+  const rows = TWSE_ROWS.map((row) => ({ ...row, 發言日期: "2026-10-02" }));
+
+  await expect(
+    createAnnouncements(fakeFeeds(() => Response.json(rows))).search(OTC)
+  ).rejects.toThrow(/^TWSE: none of the 4 rows/);
 });
