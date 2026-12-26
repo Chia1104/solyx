@@ -1,4 +1,4 @@
-import { StrictMode, useState } from "react";
+import { StrictMode, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 import {
@@ -16,9 +16,9 @@ import {
 } from "@simplewebauthn/browser";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import * as z from "zod";
 
-import { pairingRequestSchema } from "@solyx/api/devices";
-import type { PairingRequest } from "@solyx/api/devices";
+import { DEVICE_NAME_LENGTH, PAIRING_CODE_LENGTH } from "@solyx/api/devices";
 import { errorMessage } from "@solyx/utils/error";
 
 import { pairDevice } from "../app/device.ts";
@@ -81,14 +81,33 @@ function PasskeyStep() {
   );
 }
 
+/** What pairing asks for; rebuilt per language so field errors come out localized. */
+function usePairingFormSchema() {
+  const { t } = useTranslation();
+
+  return useMemo(() => {
+    const text = (max: number) =>
+      z
+        .string()
+        .trim()
+        .min(1, { error: t("pairing.required") })
+        .max(max, { error: t("pairing.too-long", { count: max }) });
+
+    return z.object({
+      code: text(PAIRING_CODE_LENGTH),
+      name: text(DEVICE_NAME_LENGTH),
+    });
+  }, [t]);
+}
+
 /** Pairs this browser with the code the desktop shows, then opens the workspace. */
 function PairingPage() {
   const { t } = useTranslation();
   const [failure, setFailure] = useState<string | null>(null);
   const [paired, setPaired] = useState(false);
 
-  const form = useForm<PairingRequest>({
-    resolver: zodResolver(pairingRequestSchema),
+  const form = useForm({
+    resolver: zodResolver(usePairingFormSchema()),
     defaultValues: { code: "", name: t("pairing.default-name") },
   });
 

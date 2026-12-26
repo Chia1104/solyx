@@ -2687,6 +2687,8 @@
     "default-name": "我的瀏覽器",
     "submit": "配對",
     "failed": "無法配對",
+    "required": "請填寫",
+    "too-long": "請控制在 {{count}} 個字元內",
     "passkey": {
       "title": "要從這個瀏覽器送出委託嗎？",
       "description": "加入通行金鑰後，這個瀏覽器就能送出和取消委託，每次都要先解鎖金鑰。只能在現在加入。",

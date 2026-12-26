@@ -2687,6 +2687,8 @@
     "default-name": "My browser",
     "submit": "Pair",
     "failed": "Couldn't pair",
+    "required": "Fill this in",
+    "too-long": "Keep it within {{count}} characters",
     "passkey": {
       "title": "Submit orders from this browser?",
       "description": "Add a passkey and this browser can submit and cancel orders, each after you unlock it. You can add one only now.",

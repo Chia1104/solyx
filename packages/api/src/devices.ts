@@ -21,10 +21,14 @@ export interface PairingCode {
   expiresAt: number;
 }
 
+export const PAIRING_CODE_LENGTH = 32;
+
+export const DEVICE_NAME_LENGTH = 80;
+
 /** What a browser sends to pair: the code the desktop shows, and a name the user tells it by. */
 export const pairingRequestSchema = z.object({
-  code: z.string().trim().min(1).max(32),
-  name: z.string().trim().min(1).max(80),
+  code: z.string().trim().min(1).max(PAIRING_CODE_LENGTH),
+  name: z.string().trim().min(1).max(DEVICE_NAME_LENGTH),
 });
 
 export type PairingRequest = z.infer<typeof pairingRequestSchema>;
