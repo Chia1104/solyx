@@ -82,7 +82,9 @@ export function AddAgentProvider({
 
               if (!picked) return;
 
+              // Closing it here never reaches `onOpenChange`.
               setOpen(false);
+              setQuery("");
               onAdd(picked.provider);
             }}>
             {found.map(({ provider, name }) => (
