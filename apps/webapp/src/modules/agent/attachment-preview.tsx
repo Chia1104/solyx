@@ -93,6 +93,8 @@ export function AttachmentPreview({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const { t } = useTranslation();
+
   return (
     <Modal.Backdrop
       isOpen={isOpen}
@@ -101,7 +103,7 @@ export function AttachmentPreview({
       }}>
       <Modal.Container scroll="inside" size="lg">
         <Modal.Dialog className="gap-4">
-          <Modal.CloseTrigger />
+          <Modal.CloseTrigger aria-label={t("common.close")} />
           <Modal.Header className="gap-1 pr-8">
             <Modal.Heading className="truncate">{name}</Modal.Heading>
             <p className="text-sm text-muted">{description}</p>

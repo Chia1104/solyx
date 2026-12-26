@@ -32,7 +32,7 @@ export function ProposalRationale({
       <Modal.Backdrop>
         <Modal.Container scroll="inside">
           <Modal.Dialog>
-            <Modal.CloseTrigger />
+            <Modal.CloseTrigger aria-label={t("common.close")} />
             <Modal.Header className="flex flex-col items-start gap-1">
               <Modal.Heading className="flex min-w-0 items-baseline gap-1.5">
                 <span className="shrink-0">{instrument.symbol}</span>

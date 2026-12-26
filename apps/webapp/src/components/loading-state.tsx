@@ -9,7 +9,7 @@ export function LoadingState() {
     <div
       role="status"
       className="flex items-center gap-2 p-2 text-sm text-muted">
-      <Spinner size="sm" color="current" />
+      <Spinner aria-hidden size="sm" color="current" />
       {t("common.loading")}
     </div>
   );

@@ -22,6 +22,8 @@ export function EditorModal({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const { t } = useTranslation();
+
   return (
     <Modal.Backdrop
       isOpen={isOpen}
@@ -31,7 +33,7 @@ export function EditorModal({
       }}>
       <Modal.Container scroll="inside" size="lg">
         <Modal.Dialog className="gap-5">
-          <Modal.CloseTrigger />
+          <Modal.CloseTrigger aria-label={t("common.close")} />
           <Modal.Header className="gap-1 pr-8">
             <Modal.Heading className="truncate">{title}</Modal.Heading>
             {description ? (

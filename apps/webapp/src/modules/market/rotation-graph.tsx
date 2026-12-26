@@ -185,7 +185,12 @@ export function RotationPlot({
           role="status"
           aria-label={t("common.loading")}
           className="absolute inset-0 z-10 flex items-center justify-center rounded-sm bg-surface/50">
-          <Spinner size="sm" color="current" className="text-muted" />
+          <Spinner
+            aria-hidden
+            size="sm"
+            color="current"
+            className="text-muted"
+          />
         </span>
       ) : null}
       {QUADRANT_ORDER.map((quadrant) => (
@@ -465,7 +470,7 @@ function FillingIn({
 
   return (
     <p role="status" className="flex items-center gap-1.5 text-xs text-muted">
-      <Spinner size="sm" color="current" />
+      <Spinner aria-hidden size="sm" color="current" />
       {t("heat-map.rotation.older")}
     </p>
   );
