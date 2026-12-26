@@ -74,11 +74,16 @@ export const proposals = sqliteTable("proposals", {
   }>(),
 });
 
+/** The paper account filled its buys itself, so it knows what each holding cost. */
+export interface PaperPosition extends Position {
+  avgPrice: number;
+}
+
 /** The paper account, in one row: what it holds and how many orders it filled. */
 export const paperAccount = sqliteTable("paper_account", {
   id: integer().primaryKey(),
   cash: text({ mode: "json" }).$type<AccountSnapshot["cash"]>().notNull(),
-  positions: text({ mode: "json" }).$type<Position[]>().notNull(),
+  positions: text({ mode: "json" }).$type<PaperPosition[]>().notNull(),
   orders: integer().notNull(),
 });
 

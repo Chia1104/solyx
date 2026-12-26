@@ -1000,7 +1000,7 @@ function dataFunctions(
     scriptFunction({
       name: "account",
       description:
-        "Cash per currency, null where the broker cannot read it, and open positions with their average price, in the account the app trades.",
+        "Cash per currency, null where the broker cannot read it, and open positions with their average price, null where the broker does not say it, in the account the app trades.",
       input: z.object({}),
       output: z.object({
         mode: z.string(),
@@ -1009,7 +1009,7 @@ function dataFunctions(
           z.object({
             symbol: symbolRefSchema,
             quantity: z.number(),
-            avgPrice: z.number(),
+            avgPrice: z.number().nullable(),
           })
         ),
       }),

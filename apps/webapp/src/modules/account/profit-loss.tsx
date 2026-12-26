@@ -19,6 +19,7 @@ import { quoteQuery } from "../market/quote-query.ts";
 
 import { ListingLink } from "./listing-link.tsx";
 import {
+  PositionAverage,
   PositionGain,
   PositionLast,
   PositionReturn,
@@ -34,7 +35,8 @@ const marketOf = (currency: Currency) =>
 
 /**
  * What a currency's holdings are worth at their last prices against what they cost; `null`
- * until every one of their quotes has loaded, so a sum never leaves one out.
+ * until every one of their quotes has loaded, so a sum never leaves one out. The cost and the gain
+ * are `null` where the broker does not say what one of them cost, for the same reason.
  */
 function useMarked(positions: Position[]) {
   const quotes = useQueries({
@@ -42,7 +44,7 @@ function useMarked(positions: Position[]) {
   });
 
   let value = 0;
-  let cost = 0;
+  let cost: number | null = 0;
 
   for (const [index, position] of positions.entries()) {
     const last = quotes[index].data?.last;
@@ -52,10 +54,43 @@ function useMarked(positions: Position[]) {
     const marked = positionValue(position, last);
 
     value += marked.value;
-    cost += marked.cost;
+    cost = cost === null || marked.cost === null ? null : cost + marked.cost;
   }
 
-  return { value, cost, gain: value - cost };
+  return { value, cost, gain: cost === null ? null : value - cost };
+}
+
+/** A currency's unrealized gain, in all and as a share of the cost; a dash until both are known. */
+function TotalGain({
+  currency,
+  marked,
+}: {
+  currency: Currency;
+  marked: ReturnType<typeof useMarked>;
+}) {
+  const { i18n } = useTranslation();
+  const format = numberFormats(i18n.language);
+  const direction = useDirectionColors(marketOf(currency));
+
+  if (!marked || marked.gain === null) {
+    return <span className="text-xl font-semibold text-muted">–</span>;
+  }
+
+  const { gain, cost } = marked;
+  const tone = directionOf(direction, gain)?.text;
+
+  return (
+    <>
+      <span className={cn("text-xl font-semibold tabular-nums", tone)}>
+        {format.signedAmount.format(gain)}
+      </span>
+      {cost ? (
+        <span className={cn("text-sm tabular-nums", tone)}>
+          {format.quotePercentChange.format(gain / cost)}
+        </span>
+      ) : null}
+    </>
+  );
 }
 
 /** One currency's unrealized gain over its holdings, with what they are worth and cost and the cash beside them. */
@@ -70,15 +105,17 @@ function CurrencyTotals({
 }) {
   const { t, i18n } = useTranslation();
   const format = numberFormats(i18n.language);
-  const direction = useDirectionColors(marketOf(currency));
   const marked = useMarked(positions);
-  const tone = marked && directionOf(direction, marked.gain)?.text;
 
   const details = [
     ...(positions.length > 0 && marked
       ? [
           `${t("account.market-value")} ${format.amount.format(marked.value)}`,
-          `${t("account.cost")} ${format.amount.format(marked.cost)}`,
+          `${t("account.cost")} ${
+            marked.cost === null
+              ? t("account.cost-unknown")
+              : format.amount.format(marked.cost)
+          }`,
         ]
       : []),
     `${t("account.cash")} ${
@@ -92,19 +129,8 @@ function CurrencyTotals({
     <div className="flex flex-col gap-0.5">
       <div className="flex items-baseline gap-2">
         <span className="text-xs text-muted">{currency}</span>
-        {positions.length === 0 ? null : marked ? (
-          <>
-            <span className={cn("text-xl font-semibold tabular-nums", tone)}>
-              {format.signedAmount.format(marked.gain)}
-            </span>
-            {marked.cost === 0 ? null : (
-              <span className={cn("text-sm tabular-nums", tone)}>
-                {format.quotePercentChange.format(marked.gain / marked.cost)}
-              </span>
-            )}
-          </>
-        ) : (
-          <span className="text-xl font-semibold text-muted">–</span>
+        {positions.length === 0 ? null : (
+          <TotalGain currency={currency} marked={marked} />
         )}
       </div>
       <p className="text-xs text-muted tabular-nums">{details.join(" · ")}</p>
@@ -114,8 +140,7 @@ function CurrencyTotals({
 
 /** A holding marked at its last price, with a sale or an exit of it a click away. */
 function HoldingRow({ position }: { position: Position }) {
-  const { t, i18n } = useTranslation();
-  const format = numberFormats(i18n.language);
+  const { t } = useTranslation();
   const { instrument: symbol } = position;
 
   return (
@@ -132,7 +157,7 @@ function HoldingRow({ position }: { position: Position }) {
         <span className="min-w-0 flex-1 truncate">
           {t("order-form.count.shares", { count: position.quantity })}
           {" · "}
-          {t("account.avg-price")} {format.price.format(position.avgPrice)}
+          {t("account.avg-price")} <PositionAverage position={position} />
           {" · "}
           {t("account.last")} <PositionLast symbol={symbol} />
         </span>

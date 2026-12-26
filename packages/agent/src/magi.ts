@@ -479,6 +479,6 @@ export function orderMotion(
   return [
     `Motion: put before the user an order to ${order.side} ${order.quantity} shares of ${symbolKey(instrument)} at ${price}. The user still confirms or dismisses it; nothing is placed by this vote.`,
     `Rationale: ${rationale}`,
-    `The ${mode} account holds cash ${cash || "none"}, and ${held ? `${held.quantity} shares of it at an average of ${held.avgPrice}` : "none of it"}.`,
+    `The ${mode} account holds cash ${cash || "none"}, and ${held ? `${held.quantity} shares of it at an average of ${held.avgPrice ?? "a cost the broker does not say"}` : "none of it"}.`,
   ].join("\n");
 }

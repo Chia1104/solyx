@@ -5,9 +5,12 @@ import { symbolKey } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
 
 import { orpc } from "../../app/rpc.ts";
-import { numberFormats } from "../market/number-formats.ts";
 
-import { PositionGain, PositionReturn } from "./position-figures.tsx";
+import {
+  PositionAverage,
+  PositionGain,
+  PositionReturn,
+} from "./position-figures.tsx";
 import { PositionActions, WatchedExits } from "./positions-table.tsx";
 
 /**
@@ -15,8 +18,7 @@ import { PositionActions, WatchedExits } from "./positions-table.tsx";
  * click away; nothing while it holds none.
  */
 export function ListingPosition({ symbol }: { symbol: SymbolRef }) {
-  const { t, i18n } = useTranslation();
-  const format = numberFormats(i18n.language);
+  const { t } = useTranslation();
 
   const { data: position } = useQuery({
     ...orpc.account.summary.queryOptions(),
@@ -42,7 +44,7 @@ export function ListingPosition({ symbol }: { symbol: SymbolRef }) {
         <div className="flex flex-col">
           <dt className="text-muted">{t("account.avg-price")}</dt>
           <dd className="text-sm font-semibold tabular-nums">
-            {format.price.format(position.avgPrice)}
+            <PositionAverage position={position} />
           </dd>
         </div>
         <div className="flex flex-col">

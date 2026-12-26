@@ -70,9 +70,18 @@ const quoteCells = ({ symbol, name, quote, moved }: Quoted) => [
 /** What the positions quoted in one currency add up to. */
 function totalText(currency: string, held: readonly Held[]): string {
   const value = sumBy(held, ({ worth }) => worth.value);
-  const cost = sumBy(held, ({ worth }) => worth.cost);
 
-  return `Held in ${currency}: worth ${figure(value, PRICE_DIGITS)} against a cost of ${figure(cost, PRICE_DIGITS)}, gain ${signedFigure(value - cost, PRICE_DIGITS)} (${percentChange(cost === 0 ? null : (value - cost) / cost)}), today ${signedFigure(
+  // A sum over only some of the costs would pass for the whole.
+  const cost = held.some(({ worth }) => worth.cost === null)
+    ? null
+    : sumBy(held, ({ worth }) => worth.cost ?? 0);
+
+  const gained =
+    cost === null
+      ? ", its cost and gain unknown, since the broker does not say what every holding cost"
+      : ` against a cost of ${figure(cost, PRICE_DIGITS)}, gain ${signedFigure(value - cost, PRICE_DIGITS)} (${percentChange(cost === 0 ? null : (value - cost) / cost)})`;
+
+  return `Held in ${currency}: worth ${figure(value, PRICE_DIGITS)}${gained}, today ${signedFigure(
     sumBy(held, ({ today }) => today ?? 0),
     PRICE_DIGITS
   )}`;
@@ -249,7 +258,9 @@ export function createQuoteTools(options: QuoteToolsOptions): Extension {
                         row.position.quantity,
                         figure(row.position.avgPrice, PRICE_DIGITS),
                         figure(row.worth.value, PRICE_DIGITS),
-                        signedFigure(row.worth.gain, PRICE_DIGITS),
+                        row.worth.gain === null
+                          ? "n/a"
+                          : signedFigure(row.worth.gain, PRICE_DIGITS),
                         percentChange(row.worth.gainPercent),
                         row.today === null
                           ? "n/a"

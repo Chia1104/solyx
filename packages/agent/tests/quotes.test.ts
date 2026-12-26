@@ -115,6 +115,28 @@ test("quotes what the user holds and watches, each once, with positions marked a
   ]);
 });
 
+test("a position whose cost the broker does not say leaves its currency's gain unknown", async () => {
+  const [tsmc, honHai] = ACCOUNT.positions;
+
+  const { run } = setup({
+    desk: {
+      account: async () => ({
+        ...ACCOUNT,
+        positions: [tsmc, { ...honHai, avgPrice: null }],
+      }),
+    },
+  });
+
+  const lines = (await run({})).split("\n");
+
+  expect(lines).toContain(
+    "TW 2317,鴻海,2026-10-13,210,-1.5,-0.71%,5000,n/a,1050000,n/a,n/a,-7500"
+  );
+  expect(lines).toContain(
+    "Held in TWD: worth 3220000, its cost and gain unknown, since the broker does not say what every holding cost, today +22500"
+  );
+});
+
 test("positions held in both currencies are worth something together in TWD at the newest rate", async () => {
   const quotes = new Map([...QUOTES, [symbolKey(APPLE), session(250, 245)]]);
 

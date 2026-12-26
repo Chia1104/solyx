@@ -86,7 +86,8 @@ export function exitLegs({ stop, target }: Exit): {
 export interface Position {
   instrument: SymbolRef;
   quantity: number;
-  avgPrice: number;
+  /** What a share cost on average; `null` where the broker does not say. */
+  avgPrice: number | null;
   /**
    * The shares a sale can draw on now, less those its working sales hold back, as the broker
    * reports them; missing where the broker holds none back, so every share held can be sold.
@@ -151,12 +152,12 @@ export function realizedIn(
   return sumBy(sales, ({ realized }) => realized ?? 0);
 }
 
-/** A position marked at a price. */
+/** A position marked at a price; what rests on its cost is `null` where the broker does not say it. */
 export interface PositionValue {
   value: number;
-  cost: number;
-  gain: number;
-  /** The gain as a fraction of the cost; `null` for a position that cost nothing. */
+  cost: number | null;
+  gain: number | null;
+  /** The gain as a fraction of the cost; `null` for a position that cost nothing too. */
   gainPercent: number | null;
 }
 
@@ -165,6 +166,11 @@ export function positionValue(
   price: number
 ): PositionValue {
   const value = quantity * price;
+
+  if (avgPrice === null) {
+    return { value, cost: null, gain: null, gainPercent: null };
+  }
+
   const cost = quantity * avgPrice;
 
   return {

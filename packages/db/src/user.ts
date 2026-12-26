@@ -24,11 +24,13 @@ import {
   themes,
   watchlist,
 } from "./user-schema.ts";
+import type { PaperPosition } from "./user-schema.ts";
 
 // The paper account is a single row.
 const PAPER_ACCOUNT_ID = 1;
 
 interface PaperAccount extends AccountSnapshot {
+  positions: PaperPosition[];
   orders: number;
 }
 

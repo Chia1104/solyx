@@ -135,6 +135,7 @@
     "orders": "委託與成交",
     "market-value": "市值",
     "cost": "成本",
+    "cost-unknown": "讀不到",
     "realized-trend": "已實現損益的累積與每一趟",
     "realized-trip": "{{date}} {{symbol}}：{{realized}}"
   },
