@@ -1,11 +1,11 @@
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { request } from "node:http";
 import { createServer } from "node:net";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, expect, test } from "vite-plus/test";
+import { afterEach, expect, onTestFinished, test } from "vite-plus/test";
 import { WebSocket } from "ws";
 
 import { DEVICE_PROTOCOL, UNPAIRED_CLOSE_CODE } from "@solyx/api/devices";
@@ -75,6 +75,8 @@ afterEach(async () => {
 
 async function start() {
   const webRoot = await mkdtemp(join(tmpdir(), "solyx-web-"));
+
+  onTestFinished(() => rm(webRoot, { recursive: true, force: true }));
 
   await writeFile(join(webRoot, "index.html"), "<title>Solyx</title>");
 

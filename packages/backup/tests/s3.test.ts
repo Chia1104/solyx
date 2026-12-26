@@ -2,7 +2,14 @@ import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, beforeEach, expect, test } from "vite-plus/test";
+import {
+  afterEach,
+  beforeEach,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from "vite-plus/test";
 
 import { awsEndpoint, createBucket } from "../src/s3.ts";
 import type { BucketOptions } from "../src/s3.ts";
@@ -138,6 +145,19 @@ test("a refusal names the server and the reason it gives", async () => {
     bucket().get("a/missing", join(directory, "copy"))
   ).rejects.toThrow(`${server.host} answered 404: NoSuchKey`);
   await expect(stat(join(directory, "copy"))).rejects.toThrow("ENOENT");
+});
+
+test("a transfer has no deadline of its own, since one that moves may take hours", async () => {
+  const deadline = vi.spyOn(AbortSignal, "timeout");
+  const source = join(directory, "source");
+
+  onTestFinished(() => deadline.mockRestore());
+  await writeFile(source, "sealed");
+
+  await bucket().put("a/1", source);
+  await bucket().get("a/1", join(directory, "copy"));
+
+  expect(deadline).not.toHaveBeenCalled();
 });
 
 test("a server that cannot be reached is named too", async () => {

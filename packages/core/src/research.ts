@@ -301,7 +301,11 @@ export class ResearchDesk {
 
   async revise(draft: ReportDraft): Promise<Revision> {
     const { store, now = Date.now } = this.#options;
-    const financialsThrough = await this.#newestQuarter(draft.symbol);
+
+    const financialsThrough = await this.#newestQuarter(
+      draft.symbol,
+      store.report(draft.symbol)?.financialsThrough
+    );
 
     const support = await this.#audit([
       ...(draft.drivers ?? []),
@@ -822,15 +826,18 @@ export class ResearchDesk {
     return readEvidence(readings.filter((reading) => reading !== null));
   }
 
-  /** The last day of the newest quarter public for a listing; `null` when none is. */
-  async #newestQuarter(symbol: SymbolRef): Promise<string | null> {
+  /** The last day of the newest quarter public for a listing, `null` when none is; `unread` where it cannot be read. */
+  async #newestQuarter(
+    symbol: SymbolRef,
+    unread: string | null = null
+  ): Promise<string | null> {
     try {
       const statements = await this.#options.fundamentals.statements(symbol);
 
       return statements.at(-1)?.periodEnd ?? null;
     } catch {
       // Fundamentals can be out of reach; research goes on without knowing of a newer quarter.
-      return null;
+      return unread;
     }
   }
 

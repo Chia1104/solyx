@@ -1,4 +1,4 @@
-import { noop, omit, sumBy } from "es-toolkit";
+import { noop, omit, partition, sumBy } from "es-toolkit";
 
 import { errorMessage } from "@solyx/utils/error";
 
@@ -128,7 +128,10 @@ export interface TradeProposal {
   exit?: Exit;
   /** The broker's refs for the exit's legs once it watches them, in `exitLegs` order. */
   exitRefs?: string[];
-  /** When the broker stopped watching the exit: once a leg sold, it expired or was taken off, or the user cancelled it. */
+  /**
+   * When the broker stopped watching the exit; `cancelled` where that was the user's cancel alone,
+   * and not a leg that sold, expired or was taken off.
+   */
   exitEnded?: { at: number; cancelled: boolean };
 }
 
@@ -267,6 +270,18 @@ export function mayBeHeld({ status, failure }: TradeProposal): boolean {
   );
 }
 
+/** The refs of a placed exit's legs, those among `watched` apart from those the broker no longer watches. */
+function legsLeft(
+  { exitRefs = [] }: TradeProposal,
+  watched: readonly WatchedExitLeg[]
+) {
+  const [left, gone] = partition(exitRefs, (ref) =>
+    watched.some((leg) => leg.ref === ref)
+  );
+
+  return { left, gone };
+}
+
 /**
  * The only road to an order: `propose`, its checks, then the user's `confirm` or a mandate that
  * covers it. Agents get a `ProposingDesk`; `confirm` must stay behind a user action in the UI.
@@ -276,6 +291,9 @@ export class OrderDesk {
 
   /** The confirmation under way, which the next one waits for. */
   #sending: Promise<unknown> = Promise.resolve();
+
+  /** The exit legs, by ref, the broker stopped watching at the user's request, as it answered each. */
+  readonly #cancelledLegs = new Set<string>();
 
   constructor(options: OrderDeskOptions) {
     this.#options = options;
@@ -499,23 +517,31 @@ export class OrderDesk {
           });
         }
       } else if (proposal && exitWatched(proposal)) {
-        const refs = proposal.exitRefs ?? [];
+        const { left, gone } = legsLeft(proposal, watched);
 
-        const left = refs.filter((ref) =>
-          watched.some((leg) => leg.ref === ref)
-        );
-
-        if (left.length === refs.length) continue;
+        if (gone.length === 0) continue;
 
         for (const ref of left) await exits.cancel(ref);
 
         const ended = store.get(proposal.id);
 
-        if (ended && exitWatched(ended)) {
-          this.#save({ ...ended, exitEnded: { at: now(), cancelled: false } });
-        }
+        if (ended && exitWatched(ended)) this.#endExit(ended, gone);
       }
     }
+  }
+
+  /**
+   * Keeps `proposal`'s exit as ended, its legs `gone` having no longer been watched as it was looked
+   * at: by the user only where the user's cancel took each of those off.
+   */
+  #endExit(proposal: TradeProposal, gone: readonly string[]): TradeProposal {
+    const { now = Date.now } = this.#options;
+    const cancelled = gone.every((ref) => this.#cancelledLegs.has(ref));
+
+    // A reconcile may have kept it as ended already.
+    if (proposal.exitEnded?.cancelled === cancelled) return proposal;
+
+    return this.#save({ ...proposal, exitEnded: { at: now(), cancelled } });
   }
 
   /** The refs of `proposal`'s exit legs among those `watched`, `undefined` for one the broker does not watch. */
@@ -547,10 +573,10 @@ export class OrderDesk {
 
   /**
    * Asks the broker to stop watching exit `id`, a user's action alone; a leg that sold or ended
-   * meanwhile is left as it is.
+   * meanwhile is left as it is, and the exit is then kept as ended rather than cancelled.
    */
   async cancelExit(id: string): Promise<TradeProposal> {
-    const { broker, store, now = Date.now } = this.#options;
+    const { broker, store } = this.#options;
     const proposal = store.get(id);
 
     if (!proposal || !exitWatched(proposal) || !broker.exits) {
@@ -558,18 +584,14 @@ export class OrderDesk {
     }
 
     try {
-      const watched = await broker.exits.watching();
+      const { left, gone } = legsLeft(proposal, await broker.exits.watching());
 
-      for (const ref of proposal.exitRefs ?? []) {
-        if (watched.some((leg) => leg.ref === ref)) {
-          await broker.exits.cancel(ref);
-        }
+      for (const ref of left) {
+        await broker.exits.cancel(ref);
+        this.#cancelledLegs.add(ref);
       }
 
-      return this.#save({
-        ...(store.get(id) ?? proposal),
-        exitEnded: { at: now(), cancelled: true },
-      });
+      return this.#endExit(store.get(id) ?? proposal, gone);
     } finally {
       // Whatever the broker answered, what it watches may have changed.
       this.#options.onChange();

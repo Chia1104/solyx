@@ -8,7 +8,6 @@ import { XMLParser } from "fast-xml-parser";
 import ky from "ky";
 import * as z from "zod";
 
-import { HOUR_MS } from "@solyx/utils/date";
 import { failuresOf } from "@solyx/utils/http";
 
 import { awsEncode, sha256Hex, signRequest } from "./sigv4.ts";
@@ -20,8 +19,9 @@ export const DEFAULT_REGION = "us-east-1";
 export const awsEndpoint = (region: string) =>
   `https://s3.${region}.amazonaws.com`;
 
-// The longest a whole upload or download may take, moving or not.
-const TRANSFER_TIMEOUT_MS = HOUR_MS;
+// Node's `fetch` ends a transfer that moves nothing for five minutes, so one that moves may take as
+// long as its size and the connection need.
+const TRANSFER_TIMEOUT = false;
 
 const EMPTY_HASH = sha256Hex("");
 
@@ -133,8 +133,7 @@ export function createBucket(options: BucketOptions) {
         body: await openAsBlob(file),
         // An upload cut off is made again whole by whoever asked, signed for that moment.
         retry: 0,
-        timeout: false,
-        signal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS),
+        timeout: TRANSFER_TIMEOUT,
       });
     },
 
@@ -144,8 +143,7 @@ export function createBucket(options: BucketOptions) {
 
       const { body } = await http.get(url, {
         headers: signed("GET", url, EMPTY_HASH),
-        timeout: false,
-        signal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS),
+        timeout: TRANSFER_TIMEOUT,
       });
 
       if (!body) throw new Error(`${endpoint.host} sent nothing for ${key}`);

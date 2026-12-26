@@ -1,8 +1,8 @@
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, expect, onTestFinished, test, vi } from "vite-plus/test";
 
 import { SignedActionKind } from "@solyx/api/devices";
 
@@ -24,6 +24,8 @@ afterEach(() => {
 /** A registry with one browser just paired, the passkeys over it and that browser as a client. */
 async function paired() {
   const dir = await mkdtemp(join(tmpdir(), "solyx-passkeys-"));
+
+  onTestFinished(() => rm(dir, { recursive: true, force: true }));
 
   const secrets = createSecretStore(
     join(dir, "secrets.json"),

@@ -401,7 +401,7 @@ export function createServices(config: ConfigFile, host: Host) {
     localEmbedder: () => embeddings.localEmbedder(),
     marketData,
     onChange(symbol) {
-      void windowEvents.publish("news:changed", symbol);
+      void windowEvents.publish("news:changed", { symbol });
       void research.watch(symbol);
     },
   });
@@ -638,6 +638,8 @@ export function createServices(config: ConfigFile, host: Host) {
     news: newsData,
     research,
     watchlist,
+    onNewsCleared: () =>
+      void windowEvents.publish("news:changed", { symbol: null }),
   });
 
   const backups = createBackups({

@@ -1,4 +1,4 @@
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MessageChannel } from "node:worker_threads";
@@ -10,7 +10,7 @@ import type { RouterContractClient } from "@orpc/contract";
 import type { PublisherSubscribeListenerOptions } from "@orpc/publisher";
 import { MemoryPublisher } from "@orpc/publisher/memory";
 import { noop } from "es-toolkit";
-import { expect, test } from "vite-plus/test";
+import { expect, onTestFinished, test } from "vite-plus/test";
 import * as z from "zod";
 
 import { ApprovalMode } from "@solyx/agent/wire";
@@ -368,6 +368,8 @@ test("a paired browser submits only what its passkey signed, and a window never 
   });
 
   const dir = await mkdtemp(join(tmpdir(), "solyx-rpc-"));
+
+  onTestFinished(() => rm(dir, { recursive: true, force: true }));
 
   const registry = createDeviceRegistry(
     createSecretStore(join(dir, "secrets.json"), fakeCipher().cipher)

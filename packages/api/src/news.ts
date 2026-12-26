@@ -1,5 +1,6 @@
 import * as z from "zod";
 
+import type { SymbolRef } from "@solyx/core/market";
 import type { NewsChannel, NewsVoice, SourceHealth } from "@solyx/core/news";
 
 /**
@@ -43,4 +44,9 @@ export interface NewsCoverage {
   collectedAt: Date | null;
   /** The sources that cover the listing's market, the company's own word first. */
   sources: NewsSourceStatus[];
+}
+
+/** A change of what is kept of a listing's news, or of every listing's where it names none. */
+export interface NewsChange {
+  symbol: SymbolRef | null;
 }

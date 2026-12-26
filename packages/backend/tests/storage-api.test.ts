@@ -33,6 +33,7 @@ function setup() {
       clear: vi.fn(),
     },
     watchlist: { list: vi.fn(() => [TSMC]), clear: vi.fn() },
+    onNewsCleared: vi.fn(),
   };
 
   const clears = {
@@ -44,7 +45,7 @@ function setup() {
     [StoredData.Watchlist]: options.watchlist.clear,
   };
 
-  return { api: createStorageApi(options), clears };
+  return { api: createStorageApi(options), clears, options };
 }
 
 test("usage measures every kind of data", async () => {
@@ -75,3 +76,14 @@ test.each(Object.values(StoredData))(
     }
   }
 );
+
+test("clearing the news is told of once it is gone, and clearing anything else is not", async () => {
+  const { api, options } = setup();
+
+  await api.clear(StoredData.Research);
+  expect(options.onNewsCleared).not.toHaveBeenCalled();
+
+  await api.clear(StoredData.News);
+  expect(options.onNewsCleared).toHaveBeenCalledOnce();
+  expect(options.news.clear).toHaveBeenCalledBefore(options.onNewsCleared);
+});

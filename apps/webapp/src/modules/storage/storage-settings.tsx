@@ -34,9 +34,9 @@ import { storageUsageQuery } from "./storage-query.ts";
 const SHOWN_ELSEWHERE: Record<StoredData, QueryKey | null> = {
   [StoredData.Candles]: orpc.market.candles.key(),
   [StoredData.Conversations]: orpc.agent.sessions.key(),
-  // Memory and research push their own clearing.
+  // Memory, news and research push their own clearing.
   [StoredData.Memory]: null,
-  [StoredData.News]: orpc.news.key(),
+  [StoredData.News]: null,
   [StoredData.Research]: null,
   [StoredData.Watchlist]: orpc.watchlist.key(),
 };

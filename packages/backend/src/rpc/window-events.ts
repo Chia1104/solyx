@@ -1,7 +1,7 @@
 import type { AgentUpdate } from "@solyx/api/agent";
+import type { NewsChange } from "@solyx/api/news";
 import type { Change } from "@solyx/api/rpc/changes";
 import type { Appearance, SignInCode } from "@solyx/api/settings";
-import type { SymbolRef } from "@solyx/core/market";
 
 /**
  * What the backend tells every window of, by event, through the services' `windowEvents`.
@@ -28,6 +28,6 @@ export type WindowEvents = Record<
   Change
 > &
   Record<"agent:update", AgentUpdate> &
-  Record<"news:changed", SymbolRef> &
+  Record<"news:changed", NewsChange> &
   Record<"settings:appearance", Appearance> &
   Record<"settings:sign-in-code", SignInCode>;
