@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout } from "node:timers/promises";
 
+import { noop } from "es-toolkit";
 import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
 
 import { Secret, SecretState } from "@solyx/api/settings";
@@ -97,6 +99,38 @@ describe("createSecretStore", () => {
 
     expect(Buffer.from(String(entry), "base64").toString()).toMatch(/^k2:/);
     expect(changed).toEqual([]);
+  });
+
+  test("a key deleted while a read moves it to the new OS key stays deleted", async () => {
+    const { os, cipher } = fakeCipher();
+    let finish: () => void = noop;
+
+    const decrypting = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+
+    const store = createSecretStore(file, {
+      ...cipher,
+      async decrypt(encrypted) {
+        await decrypting;
+
+        return cipher.decrypt(encrypted);
+      },
+    });
+
+    await store.save(Secret.FugleApiKey, KEY);
+    os.retiredKeyIds.add("k1");
+    os.keyId = "k2";
+
+    const reading = store.get(Secret.FugleApiKey);
+
+    // The read holds the old entry by now, and waits to decrypt it.
+    await setTimeout(20);
+    await store.delete(Secret.FugleApiKey);
+    finish();
+
+    expect(await reading).toBe(KEY);
+    expect(await store.saved()).toEqual([]);
   });
 
   test("saves and deletes are reported once written", async () => {

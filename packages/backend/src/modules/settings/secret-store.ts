@@ -26,7 +26,8 @@ type SecretFile = z.infer<typeof secretFileSchema>;
 
 /** Saved secrets as one file of ciphertext; values are decrypted only in the main process, on demand. */
 export function createSecretStore(file: string, cipher: SecretCipher) {
-  // A save reads, changes and rewrites the file, so saves run one at a time.
+  // A change encrypts, reads and rewrites the file, so changes run one at a time and land in the
+  // order they were asked for.
   const mutex = new Mutex();
   const listeners = new Set<(secret: SecretKey) => void>();
 
@@ -38,13 +39,15 @@ export function createSecretStore(file: string, cipher: SecretCipher) {
   const read = async (): Promise<SecretFile> =>
     (await readJson(file, secretFileSchema)) ?? {};
 
-  async function update(change: (entries: SecretFile) => SecretFile) {
+  const write = (entries: SecretFile) =>
+    writeFileAtomic(file, JSON.stringify(entries), { mode: 0o600 });
+
+  /** Runs `change` once those asked for before it are done. */
+  async function inTurn(change: () => Promise<void>) {
     await mutex.acquire();
 
     try {
-      await writeFileAtomic(file, JSON.stringify(change(await read())), {
-        mode: 0o600,
-      });
+      await change();
     } finally {
       mutex.release();
     }
@@ -66,26 +69,28 @@ export function createSecretStore(file: string, cipher: SecretCipher) {
       : SecretState.Saved;
   }
 
-  async function store(secret: SecretKey, value: string) {
+  async function encrypt(value: string) {
     if (!(await cipher.isAvailable())) {
       throw new Error("This system has no secure storage to save secrets in");
     }
 
-    const encrypted = (await cipher.encrypt(value)).toString("base64");
-
-    await update((entries) => ({ ...entries, [secret]: encrypted }));
+    return (await cipher.encrypt(value)).toString("base64");
   }
 
   return {
     available: () => cipher.isAvailable(),
 
     async save(secret: SecretKey, value: string) {
-      await store(secret, value);
+      await inTurn(async () => {
+        const encrypted = await encrypt(value);
+
+        await write({ ...(await read()), [secret]: encrypted });
+      });
       changed(secret);
     },
 
     async delete(secret: SecretKey) {
-      await update((entries) => omit(entries, [secret]));
+      await inTurn(async () => write(omit(await read(), [secret])));
       changed(secret);
     },
 
@@ -106,7 +111,14 @@ export function createSecretStore(file: string, cipher: SecretCipher) {
       // The value stays the same, so nobody hears about it.
       if (decrypted?.shouldReEncrypt) {
         try {
-          await store(secret, decrypted.plainText);
+          await inTurn(async () => {
+            const encrypted = await encrypt(decrypted.plainText);
+            const entries = await read();
+
+            // One saved or deleted since stands.
+            if (entries[secret] === entry)
+              await write({ ...entries, [secret]: encrypted });
+          });
         } catch {
           // Best effort: the current ciphertext still decrypts with the previous key.
         }
