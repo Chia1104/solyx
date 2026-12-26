@@ -4,6 +4,14 @@ export const HOUR_MS = 60 * MINUTE_MS;
 
 export const DAY_MS = 24 * HOUR_MS;
 
+/**
+ * A time kept earlier, or `null` where it is more than a day ahead of `now`: a clock since set back
+ * wrote it, and whatever counts from it would wait until then. A shorter lead is a clock corrected,
+ * which is waited out, so nothing done just before is done twice.
+ */
+export const unlessAhead = (at: number, now: number) =>
+  at - now > DAY_MS ? null : at;
+
 export const HOUR_MINUTES = 60;
 
 export const DAY_MINUTES = 24 * HOUR_MINUTES;

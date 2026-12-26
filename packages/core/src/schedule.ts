@@ -1,6 +1,11 @@
 import * as z from "zod";
 
-import { MINUTE_MS, HOUR_MS, DAY_MINUTES } from "@solyx/utils/date";
+import {
+  MINUTE_MS,
+  HOUR_MS,
+  DAY_MINUTES,
+  unlessAhead,
+} from "@solyx/utils/date";
 import { isTimeZone } from "@solyx/utils/is";
 
 import { changeScopeSchema } from "./changes.ts";
@@ -206,12 +211,19 @@ function fixedTime(
   return null;
 }
 
-/** The moment a task's next run counts from: when it last ran, or was saved if that is later. */
-export const countedFrom = ({
-  updatedAt,
-  lastRun,
-}: Pick<Timed, "updatedAt" | "lastRun">) =>
-  Math.max(updatedAt, lastRun?.at ?? 0);
+/**
+ * The moment a task's next run counts from at `now`: when it last ran, or was saved if that is
+ * later. Where a clock since set back kept both, it is the longest span a schedule takes ago, so
+ * the task is due and looks no further back for what changed.
+ */
+export const countedFrom = (
+  { updatedAt, lastRun }: Pick<Timed, "updatedAt" | "lastRun">,
+  now: number
+) =>
+  Math.max(
+    unlessAhead(updatedAt, now) ?? 0,
+    unlessAhead(lastRun?.at ?? 0, now) ?? 0
+  ) || now - MAX_INTERVAL_MINUTES * MINUTE_MS;
 
 /** What a task's time depends on beyond the clock. */
 export interface Occasion {
@@ -233,7 +245,7 @@ export function isDue(
   { trades, changed }: Occasion
 ): boolean {
   const { schedule, timeZone } = task;
-  const from = countedFrom(task);
+  const from = countedFrom(task, now);
 
   switch (schedule.kind) {
     case ScheduleKind.Interval:
@@ -266,7 +278,7 @@ export function nextRun(
 
   switch (schedule.kind) {
     case ScheduleKind.Interval:
-      return countedFrom(task) + schedule.everyMinutes * MINUTE_MS;
+      return countedFrom(task, now) + schedule.everyMinutes * MINUTE_MS;
     case ScheduleKind.OnChange:
       return null;
     case ScheduleKind.FixedTime:
@@ -304,9 +316,10 @@ type Collected = Pick<CollectionPlan, "schedule" | "timeZone">;
 
 /**
  * Whether something collected on a plan is due at `now`, having last been collected at `last`,
- * both epoch ms: at once when it never was, once its span has passed, or once its time of day has
- * come since. A time long gone still counts, unlike a task's: what is collected reaches back days,
- * so a late collection loses little, and whoever collected meanwhile, the agent among them, counts.
+ * both epoch ms: at once when it never was or only a clock since set back says when, once its span
+ * has passed, or once its time of day has come since. A time long gone still counts, unlike a
+ * task's: what is collected reaches back days, so a late collection loses little, and whoever
+ * collected meanwhile, the agent among them, counts.
  */
 export function collectionDue(
   { schedule, timeZone }: Collected,
@@ -314,7 +327,7 @@ export function collectionDue(
   now: number,
   trades: TradingDays
 ): boolean {
-  if (last === null) return true;
+  if (last === null || unlessAhead(last, now) === null) return true;
 
   if (schedule.kind === ScheduleKind.Interval) {
     return now - last >= schedule.everyMinutes * MINUTE_MS;
