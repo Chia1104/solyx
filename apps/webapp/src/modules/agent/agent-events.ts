@@ -4,11 +4,13 @@ import { AgentUpdateType } from "@solyx/api/agent";
 
 import { client, forEachEvent, orpc } from "../../app/rpc.ts";
 
-// A run reorders the conversations as it starts and ends, and a name changes one of them.
+// A run reorders the conversations as it starts and ends, a name changes one of them, and any window
+// may change or delete one.
 const LISTED = new Set<AgentUpdateType>([
   AgentUpdateType.RunStart,
   AgentUpdateType.RunEnd,
   AgentUpdateType.Named,
+  AgentUpdateType.Changed,
 ]);
 
 // What is stored in a conversation, which its next request holds.
@@ -32,7 +34,8 @@ export function followAgentEvents(queryClient: QueryClient) {
       });
     }
 
-    if (type === AgentUpdateType.RunEnd) {
+    // Deleting a conversation may stop a scheduled run whose end is never told.
+    if (type === AgentUpdateType.RunEnd || type === AgentUpdateType.Changed) {
       void queryClient.invalidateQueries({
         queryKey: orpc.schedules.list.key(),
       });

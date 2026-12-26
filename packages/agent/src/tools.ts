@@ -95,7 +95,12 @@ import {
   heldThenWatched,
   sideSchema,
 } from "@solyx/core/order";
-import type { AccountSnapshot, Exit, OrderRequest } from "@solyx/core/order";
+import type {
+  AccountSnapshot,
+  Exit,
+  Fill,
+  OrderRequest,
+} from "@solyx/core/order";
 import {
   MandateSending,
   ProposalSource,
@@ -576,7 +581,7 @@ function describeFill(fill: Fill): string {
   const realized =
     fill.realized === null ? "" : `, realized ${signedFigure(fill.realized)}`;
 
-  return `${exchangeTime(market, new Date(fill.filledAt))} ${symbolLabel(fill.instrument)} ${fill.side} ${fill.quantity} shares @ ${fill.price}${realized}`;
+  return `${exchangeTime(market, new Date(fill.filledAt))} ${symbolLabel(fill.instrument)} ${fill.side} ${figure(fill.quantity)} shares @ ${figure(fill.price, 4)}${realized}`;
 }
 
 /** An exit's sale, its prices and whether the broker still watches it. */

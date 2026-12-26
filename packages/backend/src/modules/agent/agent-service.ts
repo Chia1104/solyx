@@ -579,9 +579,13 @@ export function createAgentService(options: AgentServiceOptions) {
   const underWay = async () =>
     resumed && !storeFailed ? runtime.sessions() : [];
 
+  const onChanged = (sessionId: string) =>
+    options.onUpdate({ sessionId, type: AgentUpdateType.Changed });
+
   /** Erases the conversation, then the folder its shell commands worked in. */
   async function deleteSession(id: string) {
     await runtime.delete(id);
+    onChanged(id);
     // Deleting it may stop a run whose end the runtime never tells.
     traces.event(id, { type: "run:end", reason: "aborted" });
     await rm(workspace(id), { recursive: true, force: true });
@@ -737,10 +741,15 @@ export function createAgentService(options: AgentServiceOptions) {
     approve: (id: string, toolCallId: string, approved: boolean) =>
       runtime.approve(id, toolCallId, approved),
 
-    setApprovalMode: (id: string, mode: ApprovalMode) =>
-      runtime.setApprovalMode(id, mode),
+    async setApprovalMode(id: string, mode: ApprovalMode) {
+      await runtime.setApprovalMode(id, mode);
+      onChanged(id);
+    },
 
-    setModel: (id: string, pick: AgentModelPick) => runtime.setModel(id, pick),
+    async setModel(id: string, pick: AgentModelPick) {
+      await runtime.setModel(id, pick);
+      onChanged(id);
+    },
 
     /** Whether the store failed, so no conversation is read or written until the app restarts. */
     storeFailed: () => storeFailed,

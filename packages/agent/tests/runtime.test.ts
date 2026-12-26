@@ -14,7 +14,7 @@ import type {
   Context,
   FauxResponseFactory,
 } from "@earendil-works/pi-ai";
-import { defineExtension } from "@earendil-works/pi-durable";
+import { defineExtension, section } from "@earendil-works/pi-durable";
 import type { ToolRegistration } from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { DEFAULT_IMAGE_LIMITS } from "@earendil-works/pi-durable/tools";
@@ -561,6 +561,67 @@ test("compacting while a run goes on leaves that run on its own model", async ()
   await ended();
 
   expect(used).toEqual(["steady", "steady"]);
+
+  await runtime.close();
+});
+
+test("a window the agent's prompt fills by half still holds several messages between two summaries", async () => {
+  const faux = fauxProvider({
+    models: [{ id: "faux-1", contextWindow: 65_536 }],
+  });
+
+  // As long as the agent's own prompt and tools, by the faux model's four characters a token.
+  const prompt = "rule ".repeat(20_800);
+  const watchlist = tool("get_watchlist");
+
+  const { runtime, events, ended } = agentFixture({
+    faux,
+    extensions: async () => [
+      extensionOf(watchlist, ToolTier.Read),
+      {
+        extension: defineExtension({
+          name: "prompt",
+          sections: [section("prompt", () => prompt)],
+        }),
+      },
+    ],
+  });
+
+  const { id } = await runtime.create();
+
+  const summaries = () =>
+    events.filter((event) => event.type === "session:compacted").length;
+
+  // Every request is answered at length but a summary's, which has no tools.
+  const answer: FauxResponseFactory = (context) =>
+    fauxAssistantMessage(
+      getCurrentTools(context.messages).length > 0
+        ? "word ".repeat(2400)
+        : "The user asked for words."
+    );
+
+  let sent = 0;
+
+  /** Sends messages of 3K tokens each, with their answers, until a summary is placed. */
+  async function untilSummary() {
+    const before = summaries();
+    const first = sent;
+
+    while (summaries() === before && sent - first < 20) {
+      faux.setResponses([answer, answer, answer]);
+      await runtime.send(id, { text: "More", context: "" });
+      sent += 1;
+      await ended(sent);
+      await vi.waitFor(async () =>
+        expect((await runtime.sessions())[0]?.status).toBe("idle")
+      );
+    }
+
+    return sent - first;
+  }
+
+  await untilSummary();
+  expect(await untilSummary()).toBeGreaterThan(3);
 
   await runtime.close();
 });

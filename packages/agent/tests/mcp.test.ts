@@ -223,18 +223,14 @@ describe("a connected server", () => {
     hub.sync(fakeServer({ FAKE_ODD_NAMES: "1" }));
     await hub.settled(10_000);
 
-    const tools = toolsOf(hub, {
-      policies: {},
-      guard: guardWith(async () => true),
-      unasked,
-    });
+    const tools = toolsOf(hub, { policies: {} });
 
     expect(
       Object.fromEntries(tools.map((tool) => [tool.name, tool.callers]))
     ).toEqual({
-      mcp_fake_quote: ["model", "tools"],
-      mcp_fake_order: ["model", "tools"],
-      mcp_fake_search: ["tools"],
+      mcp__fake__quote: ["model", "tools"],
+      mcp__fake__order: ["model", "tools"],
+      mcp__fake__search: ["tools"],
     });
   });
 

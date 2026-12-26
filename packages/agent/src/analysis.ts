@@ -263,6 +263,10 @@ const splitSchema = z
 const reading =
   "reads the listing's bars as backtest.rules does: interval's bars, daily unless named, over the app's own history or from since on";
 
+// Drawn by the backtest panel; to a script it is a second series as long as equity, and buyAndHold
+// says what came of it.
+const UNDECLARED = ["holding"] as const;
+
 /** The rule language a backtest reads, declared for the model by hand, since a condition nests in itself. */
 const BACKTEST_TYPES = [
   `type Interval = ${Object.values(Interval)
@@ -546,7 +550,7 @@ function strategyBacktests(
       input: z.tuple([
         z.strictObject({ ...listed, params: paramsSchema.optional() }),
       ]),
-      async run([{ strategy, symbol, interval, since, params }]) {
+      async run([{ strategy, symbol, interval, since, params }], signal) {
         const run = await worked(
           { strategy, symbol, interval, since },
           [params ?? {}],
@@ -582,7 +586,10 @@ function strategyBacktests(
           split: splitSchema,
         }),
       ]),
-      async run([{ strategy, symbol, interval, since, params, ...options }]) {
+      async run(
+        [{ strategy, symbol, interval, since, params, ...options }],
+        signal
+      ) {
         const run = await worked(
           { strategy, symbol, interval, since },
           [params ?? {}],
@@ -618,7 +625,10 @@ function strategyBacktests(
           split: splitSchema,
         }),
       ]),
-      async run([{ strategy, symbol, interval, since, params, ...options }]) {
+      async run(
+        [{ strategy, symbol, interval, since, params, ...options }],
+        signal
+      ) {
         const run = await worked(
           { strategy, symbol, interval, since },
           params,
@@ -654,7 +664,10 @@ function strategyBacktests(
           costs: tradeCostsSchema.partial().optional(),
         }),
       ]),
-      async run([{ strategy, symbol, interval, since, params, ...options }]) {
+      async run(
+        [{ strategy, symbol, interval, since, params, ...options }],
+        signal
+      ) {
         const run = await worked(
           { strategy, symbol, interval, since },
           params,
@@ -697,7 +710,10 @@ function strategyBacktests(
           costs: tradeCostsSchema.partial().optional(),
         }),
       ]),
-      async run([{ strategy, symbol, interval, since, params, ...options }]) {
+      async run(
+        [{ strategy, symbol, interval, since, params, ...options }],
+        signal
+      ) {
         const run = await worked(
           { strategy, symbol, interval, since },
           [params ?? {}],
@@ -728,7 +744,7 @@ function strategyBacktests(
       input: z.tuple([
         z.strictObject({ ...listed, params: paramsSchema.optional() }),
       ]),
-      async run([{ strategy, symbol, interval, since, params }]) {
+      async run([{ strategy, symbol, interval, since, params }], signal) {
         const run = await worked(
           { strategy, symbol, interval, since },
           [params ?? {}],

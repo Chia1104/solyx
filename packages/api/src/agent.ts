@@ -61,7 +61,9 @@ export const AgentUpdateType = {
   Compacted: "session:compacted",
   /** A model named it, which is no event of Motoko's. */
   Named: "named",
-} as const satisfies Record<string, MotokoEventType | "named">;
+  /** The user changed its model or approval mode, or deleted it, which are none either. */
+  Changed: "changed",
+} as const satisfies Record<string, MotokoEventType | "named" | "changed">;
 
 export type AgentUpdateType =
   (typeof AgentUpdateType)[keyof typeof AgentUpdateType];

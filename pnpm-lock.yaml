@@ -1309,7 +1309,7 @@ importers:
         version: 0.7.0
       ky:
         specifier: 'catalog:'
-        version: 2.2.0
+        version: 2.3.0
       openai:
         specifier: catalog:ai
         version: 7.82.1(@aws-sdk/credential-provider-node@3.972.84)(@smithy/signature-v4@5.7.4)(google-auth-library@10.9.1(supports-color@10.2.2))(undici@7.30.0)(ws@8.22.0)(zod@4.6.7)

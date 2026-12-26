@@ -442,8 +442,8 @@ test("a week whose last days are holidays is taken in after the session before t
 
   const set = await rotations.sectors();
 
-  const weekly = set?.entries
-    .find(({ symbol }) => symbol === "IX0028")
+  const weekly = set
+    ?.find(({ symbol }) => symbol === "IX0028")
     ?.readings.find(({ interval }) => interval === RotationInterval.Weekly);
 
   expect(weekly?.trail.at(-1)?.date).toBe("2026-09-29");

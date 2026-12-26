@@ -21,7 +21,7 @@ import { LowerView } from "../market/lower-view.ts";
 import { agentSettingsQuery } from "../settings/settings-query.ts";
 
 import { AgentComposer } from "./agent-composer.tsx";
-import { agentStoreFailedQuery } from "./agent-query.ts";
+import { agentSessionsQuery, agentStoreFailedQuery } from "./agent-query.ts";
 import { useSessionView } from "./agent-session.ts";
 import { AgentThread, EmptyThread } from "./agent-thread.tsx";
 
@@ -178,7 +178,7 @@ export function AgentChat({
   const settings = useQuery(agentSettingsQuery());
   const storeFailed = useQuery(agentStoreFailedQuery());
 
-  const running = useSessionView(sessionId, isRunning);
+  const running = useSessionView(sessionId ?? null, isRunning);
 
   const screen = useScreen();
 

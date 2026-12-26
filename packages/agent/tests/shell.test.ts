@@ -13,13 +13,21 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { SandboxManager } from "@anthropic-ai/sandbox-runtime";
 import { contentText, fauxAssistantMessage } from "@earendil-works/pi-ai";
 import type { FauxResponseFactory } from "@earendil-works/pi-ai";
 import {
   getCurrentSystemPrompt,
   getCurrentTools,
 } from "@earendil-works/pi-ai/utils/transcript";
-import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import {
+  afterEach,
+  beforeEach,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from "vite-plus/test";
 
 import {
   SANDBOX_SUPPORTED,
@@ -430,7 +438,7 @@ sandboxed(
     await ended();
 
     expect(call()).toMatchObject({ status: "error" });
-    expect(existsSync("/tmp/claude/solyx-shell-test")).toBe(false);
+    expect(existsSync(file)).toBe(false);
 
     await runtime.close();
   }
