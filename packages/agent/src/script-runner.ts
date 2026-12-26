@@ -49,19 +49,23 @@ export function scriptFunction<
   spec: Pick<CodemodeTool, "name" | "description" | "spread" | "signature"> & {
     input: Input;
     output: Output;
-    run(input: z.infer<Input>): Promise<z.input<Output>> | z.input<Output>;
+    /** `signal` aborts once the script no longer waits: it ended, passed its deadline or was stopped. */
+    run(
+      input: z.infer<Input>,
+      signal: AbortSignal
+    ): Promise<z.input<Output>> | z.input<Output>;
   }
 ): CodemodeTool {
   return {
     ...omit(spec, ["input", "output", "run"]),
     inputSchema: z.toJSONSchema(spec.input, { io: "input" }),
     outputSchema: z.toJSONSchema(spec.output),
-    async execute(args) {
+    async execute(args, { signal }) {
       const parsed = spec.input.safeParse(args ?? {});
 
       if (!parsed.success) throw new Error(z.prettifyError(parsed.error));
 
-      return spec.run(parsed.data);
+      return spec.run(parsed.data, signal);
     },
   };
 }

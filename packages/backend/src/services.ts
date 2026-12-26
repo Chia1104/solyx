@@ -612,6 +612,12 @@ export function createServices(config: ConfigFile, host: Host) {
       themes: userData.themes,
       // Built after the agent, whose conversations it counts, and read only as a tool is called.
       storage: { usage: () => storage.usage() },
+      devices,
+      // Built after the agent as well.
+      backups: {
+        settings: () => backups.settings(),
+        status: () => backups.status(),
+      },
       mandate: () => mandates.current(),
       version: host.version,
       home,

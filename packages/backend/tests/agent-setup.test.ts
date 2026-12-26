@@ -6,6 +6,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 
 import { McpServerState, McpTransportKind } from "@solyx/agent/mcp-config";
 import type { SetupArea } from "@solyx/agent/setup";
+import { BackupInterval } from "@solyx/api/backup";
+import type { BackupSettings, BackupStatus } from "@solyx/api/backup";
 import {
   FubonFile,
   FubonSessionState,
@@ -17,6 +19,7 @@ import type {
   MarketDataStatus,
   TaiwanMarketDataSource,
 } from "@solyx/api/settings";
+import { SettingsSection, settingsLink } from "@solyx/api/settings-section";
 import type { StorageUsage } from "@solyx/api/storage";
 import { EVERY_CHANGE } from "@solyx/core/changes";
 import { Market } from "@solyx/core/market";
@@ -30,6 +33,7 @@ import { createAgentModels } from "../src/modules/agent/agent-models.ts";
 import { createAgentSetup } from "../src/modules/agent/agent-setup.ts";
 import type { McpServers } from "../src/modules/agent/mcp-servers.ts";
 import { createDecisions } from "../src/modules/decisions/decisions.ts";
+import type { Devices } from "../src/modules/devices/devices.ts";
 import { createEmbeddings } from "../src/modules/embeddings/embeddings.ts";
 import { createAppearance } from "../src/modules/settings/appearance.ts";
 import { createConfigFile } from "../src/modules/settings/config-file.ts";
@@ -119,6 +123,38 @@ function setup(scheduled: ScheduledTask[] = []) {
     onModelsListed: vi.fn(),
   });
 
+  const devices = {
+    remoteAccess: vi.fn<Devices["remoteAccess"]>(() => ({
+      enabled: false,
+      port: 18_321,
+      url: null,
+      error: null,
+    })),
+    list: vi.fn<Devices["list"]>(() => []),
+  };
+
+  const settings: BackupSettings = {
+    endpoint: null,
+    region: null,
+    bucket: null,
+    prefix: null,
+    defaults: { region: "us-east-1", prefix: "solyx" },
+    automatic: true,
+    every: BackupInterval.Hour,
+  };
+
+  const backups = {
+    settings: vi.fn(async () => settings),
+    status: vi.fn(async (): Promise<BackupStatus> => ({
+      ready: false,
+      activity: null,
+      restoredFrom: null,
+      lastBackupAt: null,
+      stored: null,
+      failure: null,
+    })),
+  };
+
   const port = createAgentSetup({
     config,
     secrets,
@@ -140,6 +176,8 @@ function setup(scheduled: ScheduledTask[] = []) {
     schedules: { list: () => scheduled },
     themes: { list: () => [] },
     storage: { usage: async () => USAGE },
+    devices,
+    backups,
     mandate: () => null,
     shellOn: () => false,
     version: "0.9.0",
@@ -151,7 +189,16 @@ function setup(scheduled: ScheduledTask[] = []) {
     },
   });
 
-  return { port, config, secrets, models, marketData, mcp };
+  return {
+    port,
+    config,
+    secrets,
+    models,
+    marketData,
+    mcp,
+    devices,
+    backups,
+  };
 }
 
 const area = (areas: SetupArea[], name: string) => {
@@ -185,9 +232,16 @@ test("a fresh install reads as missing what first-time setup asks for, each on i
     ["Memory", "#/settings?section=memory"],
     ["MCP servers", "#/settings?section=mcp"],
     ["Code execution", "#/settings?section=code-execution"],
+    ["Devices", "#/settings?section=devices"],
     ["Storage", "#/settings?section=storage"],
+    ["Backup", "#/settings?section=backup"],
+    ["Observability", "#/settings?section=observability"],
     ["About", "#/settings?section=about"],
   ]);
+  // Every tab of the settings page, so there is none the agent can neither explain nor link.
+  expect(areas.map((each) => each.link).toSorted()).toEqual(
+    Object.values(SettingsSection).map(settingsLink).toSorted()
+  );
 
   expect(area(areas, "Market data").missing).toEqual([
     "Taiwan's charts, quotes and news have no source: fugle still needs a Fugle API key.",
@@ -269,6 +323,20 @@ test("a saved key reads only as saved, never as its value", async () => {
   ).toBe(FinMindPlan.Free);
 });
 
+test("a model provider's own endpoint reads as its host alone", async () => {
+  const { port, config } = setup();
+
+  config.set(
+    ["agent", "endpoints", "anthropic"],
+    "https://user:pass@gateway.example.com:8443/v1"
+  );
+
+  const text = JSON.stringify(await port.read());
+
+  expect(text).toContain("requests to gateway.example.com:8443)");
+  expect(text).not.toContain("user:pass");
+});
+
 test("Fubon names what it still needs under Brokers, and a failed sign-in that waits for the user there", async () => {
   const { port, secrets, marketData } = setup();
 
@@ -319,6 +387,84 @@ test("storage reads as what each store holds, on the tab where the user clears i
       { name: "watchlist", value: "6 listings" },
     ],
   });
+});
+
+test("paired browsers read as how many there are, with what kept the app from serving them", async () => {
+  const { port, devices } = setup();
+
+  devices.remoteAccess.mockReturnValue({
+    enabled: true,
+    port: 18_321,
+    url: null,
+    error: "listen EADDRINUSE: address already in use 127.0.0.1:18321",
+  });
+  devices.list.mockReturnValue([
+    { id: "d1", name: "Phone", pairedAt: 0, signs: true },
+    { id: "d2", name: "Laptop", pairedAt: 0, signs: false },
+  ]);
+
+  const found = area(await port.read(), "Devices");
+
+  expect(found.missing).toEqual([
+    "The workspace could not be served: listen EADDRINUSE: address already in use 127.0.0.1:18321.",
+  ]);
+  expect(setting(found, "remote.enabled")?.value).toBe("true");
+  expect(setting(found, "paired browsers")?.value).toBe(
+    "2, 1 of them with a passkey"
+  );
+});
+
+test("backups say what they wait for and how the last went, and neither they nor traces show an address or a key", async () => {
+  const { port, config, secrets, backups } = setup();
+
+  await secrets.save(Secret.BackupAccessKeyId, "example-key-id");
+
+  expect(area(await port.read(), "Backup").missing).toEqual([
+    "Nothing is backed up until these are saved: the bucket, its secret access key, a passphrase.",
+  ]);
+
+  const server = "https://user:pass@storage.example.com";
+
+  await secrets.save(Secret.BackupSecretAccessKey, "example-secret");
+  await secrets.save(Secret.BackupPassphrase, "example-passphrase");
+  await secrets.save(Secret.OtlpHeaders, "authorization=example-token");
+  config.set(["otlp", "endpoint"], "https://user:pass@otlp.example.com");
+  backups.settings.mockResolvedValue({
+    ...(await backups.settings()),
+    endpoint: server,
+    bucket: "my-backups",
+  });
+  backups.status.mockResolvedValue({
+    ready: true,
+    activity: null,
+    restoredFrom: null,
+    lastBackupAt: Date.UTC(2026, 9, 14, 2),
+    stored: { count: 12, bytes: 40_000_000 },
+    failure: `${server} answered 503`,
+  });
+
+  const areas = await port.read();
+  const backup = area(areas, "Backup");
+
+  expect(backup.missing).toEqual([
+    "The last backup the app made on its own failed; the tab says why.",
+  ]);
+  expect(setting(backup, "backup.endpoint")?.value).toBe("set");
+  expect(setting(backup, "last backup")?.value).toBe(
+    "2026-10-14T02:00:00.000Z"
+  );
+  expect(setting(backup, "backups in the bucket")?.value).toBe("12, 40 MB");
+
+  const observability = area(areas, "Observability");
+
+  expect(setting(observability, "otlp.endpoint")?.value).toBe("set");
+  expect(setting(observability, "OTLP headers")?.value).toBe("saved");
+
+  const said = JSON.stringify([backup, observability]);
+
+  for (const held of ["example.com", "pass@", "example-", "my-backups"]) {
+    expect(said).not.toContain(held);
+  }
 });
 
 test("an MCP server says which secrets it waits for and why it failed", async () => {

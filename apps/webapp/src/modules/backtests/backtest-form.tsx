@@ -101,7 +101,7 @@ function NumberControl({
   label,
   description,
   param,
-  formatOptions = { maximumFractionDigits: 4 },
+  formatOptions = { maximumFractionDigits: 6 },
 }: {
   control: Control<FormValues>;
   name:

@@ -95,7 +95,12 @@ import type {
   SentimentReading,
 } from "@solyx/core/news";
 import { OrderType, exitLegs, sideSchema } from "@solyx/core/order";
-import type { AccountSnapshot, Exit, OrderRequest } from "@solyx/core/order";
+import type {
+  AccountSnapshot,
+  Exit,
+  Fill,
+  OrderRequest,
+} from "@solyx/core/order";
 import {
   MandateSending,
   ProposalSource,
@@ -247,6 +252,8 @@ async function claimProposal(api: ToolExecutionApi, context: Context) {
 const MAX_BARS = 200;
 
 const LISTED_PROPOSALS = 20;
+
+const LISTED_FILLS = 20;
 
 // Per source and per channel.
 const NEWS_ITEMS = 10;
@@ -644,6 +651,16 @@ function describeBrokerOrder({
   return `${id} ${symbolLabel(order.instrument)} ${order.side} ${order.quantity} shares ${price}, ${filled} filled, ${status}`;
 }
 
+/** When a fill traded, on its market's clock, and what a sale gained once the broker has reckoned it. */
+function describeFill(fill: Fill): string {
+  const { market } = fill.instrument;
+
+  const realized =
+    fill.realized === null ? "" : `, realized ${signedFigure(fill.realized)}`;
+
+  return `${exchangeTime(market, new Date(fill.filledAt))} ${symbolLabel(fill.instrument)} ${fill.side} ${fill.quantity} shares @ ${fill.price}${realized}`;
+}
+
 /** An exit's sale, its prices and whether the broker still watches it. */
 function exitText(proposal: TradeProposal, exit: Exit): string {
   const legs = exitLegs(exit)
@@ -655,7 +672,7 @@ function exitText(proposal: TradeProposal, exit: Exit): string {
     : proposal.exitEnded?.cancelled
       ? ", cancelled by the user"
       : proposal.exitEnded
-        ? ", the broker stopped watching it (a price was reached, it expired or it was removed); fills show whether it sold"
+        ? ", the broker stopped watching it (a price was reached, it expired or it was removed); get_account's fills show whether it sold"
         : "";
 
   return `exit: sell ${proposal.order.quantity} once the price reaches ${legs}, watched through ${exit.until}${state}`;
@@ -1167,7 +1184,7 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
       name: AgentToolName.GetAccount,
       replay: "safe",
       description:
-        "Cash per currency and open positions with their average price, in the account the app trades, the orders of today's market days that may still fill, the exits the broker watches, and how its closed round trips went by the stance of the report each was opened under. Where the account holds US dollars, it also gives the US dollar's newest close in Taiwan dollars and the cash in all at it, for reading the two currencies together; orders, the risk limits and the trading mandate each stay in their own currency.",
+        "Cash per currency and open positions with their average price, in the account the app trades, the orders of today's market days that may still fill, the exits the broker watches, its newest fills with what each sale gained, and how its closed round trips went by the stance of the report each was opened under. Where the account holds US dollars, it also gives the US dollar's newest close in Taiwan dollars and the cash in all at it, for reading the two currencies together; orders, the risk limits and the trading mandate each stay in their own currency.",
       parameters: z.object({}),
       execute: async () => {
         const [account, fills, working] = await Promise.all([
@@ -1213,6 +1230,10 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
               : ["none"]),
             "exits the broker watches:",
             ...(exits.length > 0 ? exits.map(describeProposal) : ["none"]),
+            "newest fills:",
+            ...(fills.length > 0
+              ? takeRight(fills, LISTED_FILLS).toReversed().map(describeFill)
+              : ["none"]),
             "closed round trips, before fees and tax, by the stance of the report in force at the first buy:",
             ...(records.length > 0
               ? records.flatMap(({ currency, all, stances }) => [

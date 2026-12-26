@@ -2774,6 +2774,7 @@
       "write": "Write one with the agent",
       "write-prompt": "/strategy Help me write a strategy: ",
       "reveal": "Open folder",
+      "reveal-failed": "Couldn't open the folder",
       "revoke": "Take back every version",
       "revoke-confirm": "Press again to take them back",
       "revoke-failed": "Couldn't take the versions back",

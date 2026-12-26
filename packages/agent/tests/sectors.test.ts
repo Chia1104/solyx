@@ -81,6 +81,12 @@ function setup(
 ) {
   const marketData = {
     candles: vi.fn<MarketData["candles"]>(async () => TAIEX),
+    // A name that cannot be read leaves its cell empty.
+    listing: vi.fn<MarketData["listing"]>(async (listed) => {
+      if (listed.symbol !== "2330") throw new Error("Out of requests");
+
+      return { name: "台積電", englishName: null };
+    }),
   };
 
   const sectorsRead = vi.fn(async (_market: Market) => sectors);
@@ -270,10 +276,10 @@ test("names the companies that moved a sector's market value most over the excha
 
   expect(text.split("\n")).toEqual([
     "semiconductors over the Taiwan Stock Exchange's session of 2026-10-16: its companies' shares were worth 100000000 million TWD at the close before and moved -800000 million (-0.80%). By what each one's shares gained, in TWD millions, and that in points of the sector's market value, which add up to its move:",
-    "symbol,percent,value change,contribution",
-    "2330,-0.82%,-518000,-0.52%",
-    "2454,-2.10%,-120000,-0.12%",
-    "the other 150,,-162000,-0.16%",
+    "symbol,name,percent,value change,contribution",
+    "2330,台積電,-0.82%,-518000,-0.52%",
+    "2454,,-2.10%,-120000,-0.12%",
+    "the other 150,,,-162000,-0.16%",
   ]);
 });
 

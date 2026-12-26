@@ -57,7 +57,7 @@ export function useParamWords() {
     maximumFractionDigits: 1,
   });
 
-  const { indicator: plain } = numberFormats(i18n.language);
+  const { param: plain } = numberFormats(i18n.language);
 
   return {
     label(name: string, own = false) {

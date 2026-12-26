@@ -1,3 +1,4 @@
+import { Mutex } from "es-toolkit";
 import * as z from "zod";
 
 import { STRATEGY_APPROVALS_SECRET } from "@solyx/api/settings";
@@ -17,6 +18,10 @@ const approvalsSchema = z.array(strategyApprovalSchema);
  * app's files allows one. Read afresh each time, since a run is rare beside a decryption.
  */
 export function createStrategyApprovals(secrets: SecretStore) {
+  // One change at a time, each from what the one before kept, so none writes back a version
+  // another took back.
+  const mutex = new Mutex();
+
   async function read(): Promise<StrategyApproval[]> {
     const sealed = await secrets.get(STRATEGY_APPROVALS_SECRET);
 
@@ -30,42 +35,55 @@ export function createStrategyApprovals(secrets: SecretStore) {
       ? secrets.delete(STRATEGY_APPROVALS_SECRET)
       : secrets.save(STRATEGY_APPROVALS_SECRET, JSON.stringify(approvals));
 
+  /** Keeps what `next` makes of the approvals as every earlier change left them. */
+  async function change(
+    next: (current: StrategyApproval[]) => StrategyApproval[]
+  ) {
+    await mutex.acquire();
+
+    try {
+      await write(next(await read()));
+    } finally {
+      mutex.release();
+    }
+  }
+
   return {
     /** Every approval kept, newest first. */
     list: read,
 
     /** Keeps `approval`, in place of one of the same version and place to run, newest first. */
-    async approve(approval: StrategyApproval) {
-      const kept = (await read()).filter(
-        (each) =>
-          !(
-            each.name === approval.name &&
-            each.version === approval.version &&
-            each.by === approval.by &&
-            each.outside === approval.outside
-          )
-      );
+    approve: (approval: StrategyApproval) =>
+      change((current) => {
+        const kept = current.filter(
+          (each) =>
+            !(
+              each.name === approval.name &&
+              each.version === approval.version &&
+              each.by === approval.by &&
+              each.outside === approval.outside
+            )
+        );
 
-      const others = kept.filter((each) => each.name !== approval.name);
+        const others = kept.filter((each) => each.name !== approval.name);
 
-      const versions = [approval.version];
+        const versions = [approval.version];
 
-      // A strategy keeps its newest versions, each with every approval it had.
-      const own = kept.filter((each) => {
-        if (each.name !== approval.name) return false;
+        // A strategy keeps its newest versions, each with every approval it had.
+        const own = kept.filter((each) => {
+          if (each.name !== approval.name) return false;
 
-        if (!versions.includes(each.version)) versions.push(each.version);
+          if (!versions.includes(each.version)) versions.push(each.version);
 
-        return versions.indexOf(each.version) < KEPT_VERSIONS;
-      });
+          return versions.indexOf(each.version) < KEPT_VERSIONS;
+        });
 
-      await write([approval, ...own, ...others]);
-    },
+        return [approval, ...own, ...others];
+      }),
 
     /** Takes back every version of `name`. */
-    async revoke(name: string) {
-      await write((await read()).filter((each) => each.name !== name));
-    },
+    revoke: (name: string) =>
+      change((current) => current.filter((each) => each.name !== name)),
   };
 }
 

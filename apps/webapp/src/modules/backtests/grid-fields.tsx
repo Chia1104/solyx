@@ -44,7 +44,7 @@ function AxisNumber({
       formatOptions={
         percent
           ? { style: "percent", maximumFractionDigits: 1 }
-          : { maximumFractionDigits: 4 }
+          : { maximumFractionDigits: 6 }
       }
       value={value}
       onChange={onChange}>
@@ -77,7 +77,7 @@ export function GridAxisFields({
 
   if (!bounds) return null;
 
-  const percent = isEnumValue(ExitParam, axis.param);
+  const percent = !numbers.own && isEnumValue(ExitParam, axis.param);
   const span = bounds.max - bounds.min;
 
   return (

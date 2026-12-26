@@ -79,6 +79,7 @@ function ScanHeatMap({
   const { t, i18n } = useTranslation();
   const colors = usePaletteColors();
   const words = useParamWords();
+  const own = "name" in setup.strategy;
   const format = numberFormats(i18n.language);
   const cellName = useCellName(setup);
   const rows = axisValues(setup.rows);
@@ -122,8 +123,8 @@ function ScanHeatMap({
     <figure className="flex flex-col gap-1.5">
       <figcaption className="text-xs text-muted">
         {t("backtests.scan.heat-map", {
-          row: words.label(setup.rows.param, "name" in setup.strategy),
-          column: words.label(setup.columns.param, "name" in setup.strategy),
+          row: words.label(setup.rows.param, own),
+          column: words.label(setup.columns.param, own),
         })}
       </figcaption>
       <div
@@ -134,14 +135,14 @@ function ScanHeatMap({
         <span />
         {columns.map((value) => (
           <span key={value} className="text-center text-muted">
-            {words.value(setup.columns.param, value)}
+            {words.value(setup.columns.param, value, own)}
           </span>
         ))}
         {rows.flatMap((rowValue, row) => [
           <span
             key={`row-${rowValue}`}
             className="flex items-center justify-end pe-1.5 text-muted">
-            {words.value(setup.rows.param, rowValue)}
+            {words.value(setup.rows.param, rowValue, own)}
           </span>,
           ...columns.map((_, column) => mark(row * columns.length + column)),
         ])}

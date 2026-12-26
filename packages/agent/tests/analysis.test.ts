@@ -323,6 +323,69 @@ test("a script backtests rules over the listing's bars, which the engine reads a
   expect(description).toContain("declare const backtest: {");
 });
 
+test("each backtest gives a script only the fields its type declares", async () => {
+  const lines: NonNullable<AnalysisPorts["strategies"]>["lines"] = async (
+    _name,
+    _symbol,
+    candles,
+    _bars,
+    params
+  ) => ({
+    rules: {
+      entry: { above: [{ line: "close" }, { value: 110 }] },
+      exit: { below: [{ line: "close" }, { value: 110 }] },
+    },
+    params: [...params],
+    lines: params.map(() => ({ close: candles.map((bar) => bar.close) })),
+    lookAhead: null,
+  });
+
+  const { results, description } = await analyzeWith(
+    { bars: risingBars(90), strategies: { lines } },
+    `
+    const symbol = { market: "${Market.TW}", symbol: "2330" };
+    const rules = {
+      entry: { above: [{ price: "close" }, { value: 110 }] },
+      exit: { below: [{ price: "close" }, { value: 110 }] },
+    };
+    const windows = { train: 40, test: 20 };
+    const own = { strategy: "own", symbol };
+    const runs = {
+      Backtest: [await backtest.rules({ symbol, strategy: rules }), await strategies.backtest(own)],
+      Scan: [await backtest.scan({ symbol, strategies: [rules] }), await strategies.scan({ ...own, params: [{}] })],
+      WalkForward: [
+        await backtest.walkForward({ symbol, strategies: [rules], ...windows }),
+        await strategies.walkForward({ ...own, params: [{}], ...windows }),
+      ],
+      Rolling: [
+        await backtest.rolling({ symbol, strategy: rules, months: 1 }),
+        await strategies.rolling({ ...own, months: 1 }),
+      ],
+    };
+    return Object.entries(runs).map(([type, results]) => [type, results.map((result) => Object.keys(result))]);
+  `
+  );
+
+  const runs = z
+    .array(z.tuple([z.string(), z.array(z.array(z.string()))]))
+    .parse(JSON.parse(results[0].output.replace("Result: ", "")));
+
+  expect(runs).toHaveLength(4);
+
+  for (const [type, [rules, own]] of runs) {
+    const declared = description
+      ?.split("\n")
+      .find((line) => line.startsWith(`type ${type} = `));
+
+    const undeclared = rules.filter((key) => !declared?.includes(` ${key}: `));
+
+    expect({ type, undeclared }).toEqual({ type, undeclared: [] });
+    expect(own.toSorted()).toEqual(
+      [...rules, "params", "lookAhead"].toSorted()
+    );
+  }
+});
+
 test("a script's backtest of a US listing withholds tax from what went ex while held, and holding pays it too", async () => {
   // Went ex of 2 on 2025-06-25, the eleventh bar, from a close of 110.
   const bars = risingBars(30).map((bar, index) =>
@@ -658,7 +721,8 @@ test("a script backtests a strategy the user wrote on the lines its code worked 
     { market: Market.TW, symbol: "2330" },
     BARS,
     { interval: Interval.OneDay, daily: undefined },
-    [{}]
+    [{}],
+    expect.any(AbortSignal)
   );
   // The close of 116 is the first past 115, so the next bar's open of 116 buys and nothing sells.
   expect(results).toEqual([
@@ -707,7 +771,8 @@ test("a script reads the lines a strategy's code worked out beside the bars as t
     { market: Market.TW, symbol: "2330" },
     BARS,
     { interval: Interval.OneDay, daily: undefined },
-    [{ level: 120 }]
+    [{ level: 120 }],
+    expect.any(AbortSignal)
   );
   expect(results).toEqual([
     {

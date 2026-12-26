@@ -2774,6 +2774,7 @@
       "write": "請 Agent 一起寫",
       "write-prompt": "/strategy 幫我寫一個策略：",
       "reveal": "開啟資料夾",
+      "reveal-failed": "無法開啟資料夾",
       "revoke": "撤銷所有允許",
       "revoke-confirm": "再按一次撤銷",
       "revoke-failed": "無法撤銷允許",

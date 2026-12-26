@@ -71,7 +71,7 @@ export interface SectorToolsOptions {
       against?: RotationAgainst;
     }
   ): Promise<RotationSet<ListingRotation>>;
-  marketData: Pick<MarketData, "candles">;
+  marketData: Pick<MarketData, "candles" | "listing">;
   /** @default () => new Date() */
   now?: () => Date;
 }
@@ -350,6 +350,16 @@ export function createSectorTools(options: SectorToolsOptions): Extension {
 
           const currency = currencyOf(MARKET);
 
+          const names = await Promise.all(
+            movers.movers.map(async ({ symbol }) => {
+              const listing = await options.marketData
+                .listing({ market: MARKET, symbol })
+                .catch(() => null);
+
+              return listing?.name ?? "";
+            })
+          );
+
           // A company's part of the move in points of the sector's market value, which add up to it.
           const contribution = (value: number) =>
             percentChange(value / movers.marketValue);
@@ -357,10 +367,11 @@ export function createSectorTools(options: SectorToolsOptions): Extension {
           return {
             text: [
               `${named(sector)} over the Taiwan Stock Exchange's session of ${movers.date}: its companies' shares were worth ${millions(movers.marketValue)} million ${currency} at the close before and moved ${signedFigure(millions(movers.valueChange), 0)} million (${percentChange(movers.valueChange / movers.marketValue)}). By what each one's shares gained, in ${currency} millions, and that in points of the sector's market value, which add up to its move:`,
-              "symbol,percent,value change,contribution",
-              ...movers.movers.map((mover) =>
+              "symbol,name,percent,value change,contribution",
+              ...movers.movers.map((mover, index) =>
                 [
                   mover.symbol,
+                  names[index],
                   percentChange(mover.percent),
                   signedFigure(millions(mover.valueChange), 0),
                   contribution(mover.valueChange),
@@ -368,7 +379,7 @@ export function createSectorTools(options: SectorToolsOptions): Extension {
               ),
               ...(movers.rest.companies > 0
                 ? [
-                    `the other ${movers.rest.companies},,${signedFigure(millions(movers.rest.valueChange), 0)},${contribution(movers.rest.valueChange)}`,
+                    `the other ${movers.rest.companies},,,${signedFigure(millions(movers.rest.valueChange), 0)},${contribution(movers.rest.valueChange)}`,
                   ]
                 : []),
             ].join("\n"),
