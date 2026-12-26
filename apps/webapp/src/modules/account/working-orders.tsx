@@ -10,7 +10,6 @@ import type { Market, SymbolRef } from "@solyx/core/market";
 import { inWindow } from "../../app/device.ts";
 import { client, orpc } from "../../app/rpc.ts";
 import { ErrorAlert } from "../../components/error-alert.tsx";
-import { LoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { PaneSection } from "../../components/pane-section.tsx";
 import { signAction, useCanTrade } from "../devices/device-signing.ts";
@@ -64,6 +63,25 @@ function OrderSummary({ working: { order } }: { working: BrokerOrder }) {
   return orderSummary(t, order, i18n.language);
 }
 
+/** The working orders that could not be read, said by name so that it never passes for having none. */
+function WorkingOrdersError({
+  error,
+  onRetry,
+}: {
+  error: Error;
+  onRetry: () => void;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <ErrorAlert
+      title={t("account.working-failed")}
+      description={error.message}
+      onRetry={onRetry}
+    />
+  );
+}
+
 /**
  * The day's orders that may still fill, wherever they were placed, of one listing where `symbol`
  * names it; none shows nothing unless `showEmpty` says so.
@@ -81,7 +99,7 @@ export function WorkingOrders({
   const { t, i18n } = useTranslation();
   const format = numberFormats(i18n.language);
 
-  const { data } = useQuery({
+  const { data, error, refetch } = useQuery({
     ...orpc.account.working.queryOptions(),
     select: (orders) =>
       orders.filter(
@@ -91,7 +109,13 @@ export function WorkingOrders({
       ),
   });
 
-  if (!data || (data.length === 0 && !showEmpty)) return null;
+  if (error) {
+    return <WorkingOrdersError error={error} onRetry={() => void refetch()} />;
+  }
+
+  if (!data) return <LoadingState />;
+
+  if (data.length === 0 && !showEmpty) return null;
 
   return (
     <Table variant="secondary">
@@ -158,7 +182,7 @@ export function WorkingOrderList() {
     <PaneSection title={t("account.working")} count={data?.length}>
       {error ? (
         <div className="px-4 pb-3">
-          <LoadError error={error} onRetry={() => void refetch()} />
+          <WorkingOrdersError error={error} onRetry={() => void refetch()} />
         </div>
       ) : !data ? (
         <LoadingState />

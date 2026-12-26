@@ -21,10 +21,10 @@ import {
 
 /** The stops and targets the broker watches on the listing, each as stop / target. */
 export function WatchedExits({ symbol }: { symbol: SymbolRef }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const format = numberFormats(i18n.language);
 
-  const { data } = useQuery({
+  const { data, isError } = useQuery({
     ...proposalsQuery(),
     select: (proposals) =>
       proposals.filter(
@@ -34,7 +34,13 @@ export function WatchedExits({ symbol }: { symbol: SymbolRef }) {
       ),
   });
 
-  if (!data?.length) return <span className="text-muted">–</span>;
+  if (isError) {
+    return <span className="text-muted">{t("account.exits-unknown")}</span>;
+  }
+
+  if (!data) return null;
+
+  if (data.length === 0) return <span className="text-muted">–</span>;
 
   const price = (value: number | null) =>
     value === null ? "–" : format.price.format(value);
