@@ -2700,6 +2700,7 @@
     "default-name": "我的瀏覽器",
     "submit": "配對",
     "failed": "無法配對",
+    "refused": "代碼不正確或已過期，請在電腦上重新顯示一組再試。",
     "required": "請填寫",
     "too-long": "請控制在 {{count}} 個字元內",
     "passkey": {

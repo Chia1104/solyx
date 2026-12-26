@@ -112,10 +112,11 @@ function PairingPage() {
   });
 
   const submit = form.handleSubmit(async ({ code, name }) => {
-    try {
-      await pairDevice(code, name);
+    setFailure(null);
 
-      if (passkeys) setPaired(true);
+    try {
+      if (!(await pairDevice(code, name))) setFailure(t("pairing.refused"));
+      else if (passkeys) setPaired(true);
       else location.reload();
     } catch (error) {
       setFailure(errorMessage(error));
