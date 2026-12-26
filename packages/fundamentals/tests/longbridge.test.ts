@@ -14,7 +14,8 @@ const periodEnd = (date: string) => String(exchangeMidnight(Market.US, date));
 
 interface Line {
   field: string;
-  values: { period: string; date: string; value: string }[];
+  /** `value` is null only in an answer that does not read. */
+  values: { period: string; date: string; value: string | null }[];
 }
 
 /** A report as Longbridge groups it: lines under indicators under a kind. */
@@ -443,6 +444,22 @@ test("a row that does not read is dropped, but an answer none of whose rows read
   await expect(
     broken.longbridge.getDividends(APPLE, "2026-01-01")
   ).rejects.toThrow("none of the 1 rows of the distributions of AAPL");
+});
+
+test("a line none of whose figures read leaves the rest of the statement standing", async () => {
+  const quarter = { period: "Q2 2026", date: "2026-06-30" };
+
+  const { longbridge } = fakeLongbridge({
+    reports: report("IS", [
+      { field: "OperatingRevenue", values: [{ ...quarter, value: "100" }] },
+      { field: "NetProfit", values: [{ ...quarter, value: null }] },
+    ]),
+    actions: { items: [] },
+  });
+
+  expect(await longbridge.getStatements(APPLE, "2020-01-01")).toMatchObject([
+    { periodEnd: "2026-06-30", revenue: 100, netIncome: null },
+  ]);
 });
 
 test("a read while signed out fails with the sign-in's reason", async () => {
