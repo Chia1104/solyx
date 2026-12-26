@@ -39,12 +39,12 @@ A personal desktop app for trading Taiwan and US stocks. An agent analyzes the m
 - **Reports** hold a view of a listing over quarters: its drivers, risks, what would prove it wrong and the event ahead. Every revision is kept, and each stance is measured against the market's index.
 - **Claims carry their source's own words.** A quote must stand in something the conversation actually read, and a decisions model checks that it says what the claim asserts; a report that fails either is refused.
 - **Forecasts are scored.** A forecast splits the horizon's close into price bands with a probability each, is frozen once made, and is judged against what the price did and against how often the listing's own history lands in each band.
-- **MAGI** puts a forecast's scenarios and an order proposal to a vote: three units, each a persona on a model you pick, judge alone, and two votes carry a motion. A carried order still waits for you.
+- **MAGI** puts a forecast's scenarios and an order proposal to a vote: three units, each a persona on a model you pick, judge alone, and two votes carry a motion. A carried order still waits for you unless your trading mandate covers it.
 - **Themes** watch a topic that could reach what you hold over quarters, with a daily news search and the signposts that would mark a development.
 
 ### Orders
 
-- **One road to an order:** the agent proposes, risk checks run, you confirm, the checks run again, and only then does the order reach the broker.
+- **One road to an order:** the agent proposes, risk checks run, you confirm or a trading mandate you set covers it, the checks run again, and only then does the order reach the broker.
 - **Market rules are built in:** tick sizes, board and odd lots, and trading sessions for each market.
 - **A failed submission is never retried,** since the broker may have accepted the order anyway.
 
