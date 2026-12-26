@@ -127,13 +127,21 @@ export function RevealStrategy({ name }: { name: string | null }) {
   if (!inWindow) return null;
 
   return (
-    <Button
-      size="sm"
-      variant="tertiary"
-      isPending={reveal.isPending}
-      onPress={() => reveal.mutate(name)}>
-      {t("strategies.page.reveal")}
-    </Button>
+    <>
+      <Button
+        size="sm"
+        variant="tertiary"
+        isPending={reveal.isPending}
+        onPress={() => reveal.mutate(name)}>
+        {t("strategies.page.reveal")}
+      </Button>
+      {reveal.error ? (
+        <ErrorAlert
+          title={t("strategies.page.reveal-failed")}
+          description={reveal.error.message}
+        />
+      ) : null}
+    </>
   );
 }
 
