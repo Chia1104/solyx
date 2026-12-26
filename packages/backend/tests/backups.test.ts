@@ -624,6 +624,19 @@ test("a backup is made on its own once one is due, and only when something chang
   expect(shared.objects.size).toBe(3);
 });
 
+test("a clock set back since the last backup does not hold up the next", async () => {
+  const shared = memoryBucket();
+  const desk = await computer("desk", shared);
+
+  desk.clock.now += 30 * DAY_MS;
+  await desk.backups.work.run();
+  desk.clock.now -= 30 * DAY_MS;
+  desk.opened.watchlist.add(TSMC);
+  await desk.backups.work.run();
+
+  expect(shared.objects.size).toBe(2);
+});
+
 test("a passphrase changed is backed up under at the next pass, though nothing else changed", async () => {
   const shared = memoryBucket();
   const desk = await computer("desk", shared);

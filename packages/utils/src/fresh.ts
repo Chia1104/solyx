@@ -1,3 +1,5 @@
+import { unlessAhead } from "./date.ts";
+
 /** An answer as it was kept, with when it was asked for. */
 export interface KeptAnswer<Answer> {
   askedAt: number;
@@ -65,8 +67,13 @@ export function keepFresh<Key, Answer>({
     const at = now().getTime();
     const held = store.read(under);
 
-    if (held && fresh(key, held.askedAt, at))
+    if (
+      held &&
+      unlessAhead(held.askedAt, at) !== null &&
+      fresh(key, held.askedAt, at)
+    ) {
       return Promise.resolve(held.answer);
+    }
 
     const answer = ask(key)
       .then((answer) => {

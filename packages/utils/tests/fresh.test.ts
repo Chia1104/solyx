@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vite-plus/test";
 
-import { HOUR_MS } from "../src/date.ts";
+import { DAY_MS, HOUR_MS } from "../src/date.ts";
 import { freshFor, keepFresh, memoryAnswers } from "../src/fresh.ts";
 
 function setup() {
@@ -30,6 +30,17 @@ test("serves the answer kept while it is fresh and asks again once it is stale",
 
   clock.now = HOUR_MS;
   expect(await read("hello")).toBe(`hello at ${HOUR_MS}`);
+  expect(ask).toHaveBeenCalledTimes(2);
+});
+
+test("an answer kept by a clock since set back is asked for again", async () => {
+  const { clock, ask, read } = setup();
+
+  clock.now = 30 * DAY_MS;
+  await read("hello");
+  clock.now = 0;
+
+  expect(await read("hello")).toBe("hello at 0");
   expect(ask).toHaveBeenCalledTimes(2);
 });
 

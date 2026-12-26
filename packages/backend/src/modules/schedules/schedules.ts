@@ -116,7 +116,7 @@ export function createSchedules(options: SchedulesOptions) {
   /** What changed within its scope since the task last ran, where it waits on that; nothing for a task the clock alone times. */
   const changesFor = async (task: ScheduledTask) =>
     task.schedule.kind === ScheduleKind.OnChange
-      ? options.changes(countedFrom(task), task.schedule.scope)
+      ? options.changes(countedFrom(task, now()), task.schedule.scope)
       : [];
 
   /** Starts each of `tasks` that is due, one after another, so a model's limit sees no burst. */

@@ -14,7 +14,7 @@ import {
 import type { StoredBackup } from "@solyx/api/backup";
 import { Secret, SecretState, endpointSchema } from "@solyx/api/settings";
 import { DEFAULT_REGION, awsEndpoint } from "@solyx/backup/s3";
-import { MINUTE_MS, HOUR_MS, DAY_MS } from "@solyx/utils/date";
+import { MINUTE_MS, HOUR_MS, DAY_MS, unlessAhead } from "@solyx/utils/date";
 import { errorMessage } from "@solyx/utils/error";
 
 import type { ScheduledWork } from "../../scheduler.ts";
@@ -265,11 +265,12 @@ export function createBackups({
 
       if (!automatic || activity !== null) return;
 
-      if (at - (remembered(where()).checkedAt ?? 0) < INTERVAL_MS[every]) {
-        return;
-      }
+      const waits = (since: number | null | undefined, ms: number) =>
+        at - (unlessAhead(since ?? 0, at) ?? 0) < ms;
 
-      if (failure && at - failure.at < RETRY_MS) return;
+      if (waits(remembered(where()).checkedAt, INTERVAL_MS[every])) return;
+
+      if (waits(failure?.at, RETRY_MS)) return;
 
       if (!(await ready())) return;
 

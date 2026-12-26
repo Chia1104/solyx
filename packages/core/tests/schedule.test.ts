@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 
-import { HOUR_MS } from "@solyx/utils/date";
+import { DAY_MS, HOUR_MS } from "@solyx/utils/date";
 
 import { EVERY_CHANGE } from "../src/changes.ts";
 import { Market } from "../src/market.ts";
@@ -64,6 +64,40 @@ test("an interval is due once its span has passed since the task was saved or la
   expect(nextRun(again, SAVED + 1.5 * HOUR_MS, QUIET)).toBe(
     SAVED + 2 * HOUR_MS
   );
+});
+
+test("a time kept by a clock since set back holds nothing up", () => {
+  const month = 30 * DAY_MS;
+  const hourly = task({ kind: ScheduleKind.Interval, everyMinutes: 60 });
+
+  // Last run a month ahead, so it counts from when it was saved.
+  const ranAhead = { ...hourly, lastRun: ran(SAVED + month) };
+
+  expect(isDue(ranAhead, SAVED + HOUR_MS - 1, QUIET)).toBe(false);
+  expect(isDue(ranAhead, SAVED + HOUR_MS, QUIET)).toBe(true);
+
+  // Saved ahead too, so it is due now, and once run counts from that run.
+  const savedAhead = { ...ranAhead, updatedAt: SAVED + month };
+
+  expect(nextRun(savedAhead, SAVED, QUIET)).toBe(SAVED);
+  expect(
+    nextRun({ ...savedAhead, lastRun: ran(SAVED) }, SAVED + 1, QUIET)
+  ).toBe(SAVED + HOUR_MS);
+
+  const plan = {
+    schedule: { kind: ScheduleKind.Interval, everyMinutes: 60 },
+    timeZone: "Asia/Taipei",
+  } as const;
+
+  expect(collectionDue(plan, SAVED + month, SAVED, weekdays)).toBe(true);
+  expect(nextCollection(plan, SAVED + month, SAVED, weekdays)).toBe(SAVED);
+});
+
+test("a clock corrected by minutes runs a time of day once", () => {
+  const moment = taipei("2026-10-08T08:30:00");
+  const done = task(everyDay, { lastRun: ran(moment + 20_000) });
+
+  expect(isDue(done, moment + 10_000, QUIET)).toBe(false);
 });
 
 test("a time of day is due from its moment on the task's clock, once a day", () => {
