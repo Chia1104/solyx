@@ -366,15 +366,17 @@ export function createMcpHub(options: McpHubOptions) {
         return;
       }
 
-      const transport = await transportFor(name, entry.config, status);
-
-      if (!transport) return;
-
-      const client = new McpClient(options.client);
-
-      connection.client = client;
+      let transport: McpTransport | undefined;
 
       try {
+        transport = await transportFor(name, entry.config, status);
+
+        if (!transport) return;
+
+        const client = new McpClient(options.client);
+
+        connection.client = client;
+
         await client.connect(transport);
 
         const listTools = async () => {
@@ -402,7 +404,7 @@ export function createMcpHub(options: McpHubOptions) {
         status.state = McpServerState.Connected;
         status.error = undefined;
       } catch (error) {
-        await client.close().catch(noop);
+        await connection.client?.close().catch(noop);
 
         if (
           error instanceof McpAuthRequiredError ||
