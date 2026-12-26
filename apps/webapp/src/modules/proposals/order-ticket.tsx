@@ -37,6 +37,7 @@ import { LoadError } from "../../components/load-error.tsx";
 import { sellableOf } from "../account/positions-table.tsx";
 import { AgentTab, useAgentStore } from "../agent/agent-store.ts";
 import { bandQuery } from "../market/band-query.ts";
+import { DepthError } from "../market/depth-panel.tsx";
 import { listingName, useListingName } from "../market/listing-name.tsx";
 import { listingQuery } from "../market/listing-query.ts";
 import { numberFormats } from "../market/number-formats.ts";
@@ -172,7 +173,7 @@ function ListingTicket({
   const ready = sources.data?.[symbol.market].ready === true;
   const lookup = useQuery({ ...listingQuery(symbol), enabled: ready });
   const listing = lookup.data ?? null;
-  const depth = useDepth(listing && inView ? symbol : null);
+  const { depth, error: unread } = useDepth(listing && inView ? symbol : null);
   const market = t(`market.${symbol.market}`);
 
   return (
@@ -185,6 +186,7 @@ function ListingTicket({
       {lookup.error ? (
         <LoadError error={lookup.error} onRetry={() => void lookup.refetch()} />
       ) : null}
+      {unread === undefined ? null : <DepthError reason={unread} />}
       {lookup.data === null ? (
         <p role="alert" className="text-sm text-danger">
           {t("order-form.not-found", { market, symbol: symbol.symbol })}

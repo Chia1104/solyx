@@ -86,22 +86,22 @@ test("a book the stream takes starts from a read, then follows its pushes, share
 
   await settle();
 
-  expect((await pending).value).toEqual(depth(2480, 1_000));
+  expect((await pending).value).toEqual({ depth: depth(2480, 1_000) });
 
   const second = live.follow(TSMC);
   const joined = second.next();
 
   await settle();
 
-  expect((await joined).value).toEqual(depth(2480, 1_000));
+  expect((await joined).value).toEqual({ depth: depth(2480, 1_000) });
   expect(reads).toHaveBeenCalledOnce();
 
   streams[0].listeners.get("2330")?.(depth(2485, 2_000));
 
   const [pushed, alsoPushed] = await Promise.all([first.next(), second.next()]);
 
-  expect(pushed.value).toEqual(depth(2485, 2_000));
-  expect(alsoPushed.value).toEqual(depth(2485, 2_000));
+  expect(pushed.value).toEqual({ depth: depth(2485, 2_000) });
+  expect(alsoPushed.value).toEqual({ depth: depth(2485, 2_000) });
 
   await first.return(undefined);
 
@@ -131,11 +131,11 @@ test("a read that lands after a newer push is dropped", async () => {
   answer(depth(2480, 1_000));
   await settle();
 
-  expect((await pending).value).toEqual(depth(2490, 5_000));
+  expect((await pending).value).toEqual({ depth: depth(2490, 5_000) });
 
   streams[0].listeners.get("2330")?.(depth(2495, 6_000));
 
-  expect((await following.next()).value).toEqual(depth(2495, 6_000));
+  expect((await following.next()).value).toEqual({ depth: depth(2495, 6_000) });
 
   await following.return(undefined);
 });
@@ -174,6 +174,66 @@ test("restarts that overlap leave one watch, which ends with its last window", a
 
   await vi.advanceTimersByTimeAsync(3 * DEPTH_POLL_MS);
   expect(reads).not.toHaveBeenCalled();
+});
+
+test("a first read that fails says why, and is tried again until one answers", async () => {
+  const { live, reads } = setup({ trading: false });
+
+  reads.mockRejectedValueOnce(new Error("Fugle answered 429"));
+
+  const following = live.follow(TSMC);
+  const pending = following.next();
+
+  await settle();
+  expect((await pending).value).toEqual({ error: "Fugle answered 429" });
+
+  // A window that joins hears it at once.
+  const joined = live.follow(TSMC);
+
+  expect((await joined.next()).value).toEqual({ error: "Fugle answered 429" });
+
+  await vi.advanceTimersByTimeAsync(DEPTH_POLL_MS);
+  expect((await following.next()).value).toEqual({ depth: depth(2480, 1_000) });
+
+  await vi.advanceTimersByTimeAsync(3 * DEPTH_POLL_MS);
+  expect(reads).toHaveBeenCalledTimes(2);
+
+  await following.return(undefined);
+  await joined.return(undefined);
+});
+
+test("a book nobody follows any more is not read again", async () => {
+  const { live, reads } = setup({ takes: false });
+
+  reads.mockRejectedValue(new Error("offline"));
+
+  const following = live.follow(TSMC);
+
+  void following.next();
+  await settle();
+  await following.return(undefined);
+  reads.mockClear();
+
+  await vi.advanceTimersByTimeAsync(3 * DEPTH_POLL_MS);
+  expect(reads).not.toHaveBeenCalled();
+});
+
+test("a read that fails later leaves the book last known", async () => {
+  const { live, clock, reads } = setup({ takes: false });
+  const following = live.follow(TSMC);
+  const first = following.next();
+
+  await settle();
+  await first;
+
+  reads.mockRejectedValueOnce(new Error("offline"));
+  await vi.advanceTimersByTimeAsync(DEPTH_POLL_MS);
+
+  clock.read = depth(2485, 2_000);
+  await vi.advanceTimersByTimeAsync(DEPTH_POLL_MS);
+  expect((await following.next()).value).toEqual({ depth: depth(2485, 2_000) });
+
+  await following.return(undefined);
 });
 
 test("a restart follows the book on the new stream", async () => {

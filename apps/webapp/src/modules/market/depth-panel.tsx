@@ -10,6 +10,7 @@ import type { PriceBand } from "@solyx/core/risk";
 import { twLots } from "@solyx/core/rules/tw";
 import { cssPercent } from "@solyx/utils/format";
 
+import { ErrorAlert } from "../../components/error-alert.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { WashBar } from "../../components/wash-bar.tsx";
 
@@ -37,13 +38,17 @@ const bookRows = (market: Market, depth: Depth) =>
 export function DepthPanel({
   symbol,
   depth,
+  error,
   onPick,
 }: {
   symbol: SymbolRef;
   depth: Depth | null | undefined;
+  error: string | undefined;
   onPick: (price: number) => void;
 }) {
   const { t } = useTranslation();
+
+  if (error !== undefined) return <DepthError reason={error} />;
 
   if (depth === undefined) return <LoadingState />;
 
@@ -57,6 +62,13 @@ export function DepthPanel({
       <DepthLadder symbol={symbol} depth={depth} onPick={onPick} />
     </div>
   );
+}
+
+/** Why the book could not be read; the backend goes on trying, so there is nothing to press. */
+export function DepthError({ reason }: { reason: string }) {
+  const { t } = useTranslation();
+
+  return <ErrorAlert title={t("common.load-failed")} description={reason} />;
 }
 
 /** Taiwan's book counts board lots, as its traders read it; elsewhere it counts shares. */
