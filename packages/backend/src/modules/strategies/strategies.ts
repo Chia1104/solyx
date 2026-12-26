@@ -333,14 +333,15 @@ export function createStrategies(options: StrategiesOptions) {
      * The lines `name`'s code works out over `candles` for each of `given`, its numbers filled in
      * from their initial values, for a backtest of the same bars, and where the code read bars after
      * one it worked a line out for. Refused unless the strategy as its files are now may run where it
-     * would.
+     * would; `signal` ends the code.
      */
     async lines(
       name: string,
       symbol: SymbolRef,
       candles: readonly Candle[],
       bars: Pick<BacktestOptions, "interval" | "daily">,
-      given: readonly Readonly<StrategyParams>[]
+      given: readonly Readonly<StrategyParams>[],
+      signal?: AbortSignal
     ) {
       const strategy = await find(name);
       const reach = options.reach();
@@ -363,7 +364,7 @@ export function createStrategies(options: StrategiesOptions) {
         [...runs, ...cuts]
       );
 
-      const output = await options.runner.run(strategy, input);
+      const output = await options.runner.run(strategy, input, signal);
       const breach = lookAhead(output[0], output.slice(runs.length));
 
       return {

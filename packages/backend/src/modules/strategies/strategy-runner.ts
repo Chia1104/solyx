@@ -79,6 +79,9 @@ function execute(
   signal: AbortSignal | undefined
 ) {
   return new Promise<string>((resolve, reject) => {
+    // One that aborted before now tells no listener.
+    if (signal?.aborted) throw new Error("The strategy's code was stopped");
+
     const child = WINDOWS
       ? spawn(
           POWERSHELL,
@@ -260,7 +263,11 @@ export function createStrategyRunner(options: StrategyRunnerOptions) {
 
   return {
     /** Each of `input`'s jobs' lines as `strategy`'s code works them out, in the jobs' order. */
-    run: (strategy: Strategy, input: StrategyInput): Promise<StrategyLines[]> =>
+    run: (
+      strategy: Strategy,
+      input: StrategyInput,
+      signal?: AbortSignal
+    ): Promise<StrategyLines[]> =>
       inFolder(strategy.manifest.name, async (folder) => {
         const code = join(folder, "code");
         const inputFile = join(folder, "input.json");
@@ -284,7 +291,8 @@ export function createStrategyRunner(options: StrategyRunnerOptions) {
             SOLYX_STRATEGY_INPUT: inputFile,
             SOLYX_STRATEGY_OUTPUT: outputFile,
           },
-          timeoutMs
+          timeoutMs,
+          signal
         );
 
         let bytes: number;

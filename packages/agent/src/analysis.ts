@@ -674,7 +674,8 @@ function strategyBacktests(
       since?: string;
     },
     params: Record<string, number>[],
-    options: Options
+    options: Options,
+    signal: AbortSignal
   ) {
     const run = await listingRun(source, symbol, interval, since, options);
 
@@ -683,7 +684,8 @@ function strategyBacktests(
       symbol,
       run.bars,
       { interval, daily: run.daily },
-      params
+      params,
+      signal
     );
 
     return { ...run, interval, ...lines };
@@ -714,11 +716,12 @@ function strategyBacktests(
         params: paramsSchema,
         lookAhead: lookAheadSchema,
       }),
-      async run([{ strategy, symbol, interval, since, params }]) {
+      async run([{ strategy, symbol, interval, since, params }], signal) {
         const run = await worked(
           { strategy, symbol, interval, since },
           [params ?? {}],
-          {}
+          {},
+          signal
         );
 
         const handed = strategyBars(symbol, run.bars, {
@@ -753,11 +756,15 @@ function strategyBacktests(
         params: paramsSchema,
         lookAhead: lookAheadSchema,
       }),
-      async run([{ strategy, symbol, interval, since, params, ...options }]) {
+      async run(
+        [{ strategy, symbol, interval, since, params, ...options }],
+        signal
+      ) {
         const run = await worked(
           { strategy, symbol, interval, since },
           [params ?? {}],
-          options
+          options,
+          signal
         );
 
         const result = await backtest(kernel, symbol, run.bars, run.rules, {
@@ -788,11 +795,15 @@ function strategyBacktests(
         params: z.array(paramsSchema),
         lookAhead: lookAheadSchema,
       }),
-      async run([{ strategy, symbol, interval, since, params, ...options }]) {
+      async run(
+        [{ strategy, symbol, interval, since, params, ...options }],
+        signal
+      ) {
         const run = await worked(
           { strategy, symbol, interval, since },
           params,
-          options
+          options,
+          signal
         );
 
         const scan = await scanBacktests(
@@ -829,11 +840,15 @@ function strategyBacktests(
         params: z.array(paramsSchema),
         lookAhead: lookAheadSchema,
       }),
-      async run([{ strategy, symbol, interval, since, params, ...options }]) {
+      async run(
+        [{ strategy, symbol, interval, since, params, ...options }],
+        signal
+      ) {
         const run = await worked(
           { strategy, symbol, interval, since },
           params,
-          options
+          options,
+          signal
         );
 
         const walked = await walkForward(
@@ -871,11 +886,15 @@ function strategyBacktests(
         params: paramsSchema,
         lookAhead: lookAheadSchema,
       }),
-      async run([{ strategy, symbol, interval, since, params, ...options }]) {
+      async run(
+        [{ strategy, symbol, interval, since, params, ...options }],
+        signal
+      ) {
         const run = await worked(
           { strategy, symbol, interval, since },
           [params ?? {}],
-          options
+          options,
+          signal
         );
 
         const rolled = await rollingBacktest(
@@ -909,11 +928,12 @@ function strategyBacktests(
         params: paramsSchema,
         lookAhead: lookAheadSchema,
       }),
-      async run([{ strategy, symbol, interval, since, params }]) {
+      async run([{ strategy, symbol, interval, since, params }], signal) {
         const run = await worked(
           { strategy, symbol, interval, since },
           [params ?? {}],
-          {}
+          {},
+          signal
         );
 
         const bars = { ...run.options, lines: run.lines[0] };

@@ -1,4 +1,5 @@
 import {
+  access,
   chmod,
   mkdir,
   mkdtemp,
@@ -11,7 +12,14 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from "vite-plus/test";
 
 import {
   SANDBOX_SUPPORTED,
@@ -462,6 +470,29 @@ describe("a strategy's lines", () => {
     }
   );
 
+  posix("stop with the call that asked for them", async () => {
+    await writeStrategy();
+
+    const { strategies } = setup();
+
+    const {
+      strategies: [entry],
+    } = await strategies.catalog();
+
+    await strategies.approve("crossing", entry.version, StrategyApprover.User);
+
+    await expect(
+      strategies.lines(
+        "crossing",
+        TSMC,
+        bars(60),
+        {},
+        [{}],
+        AbortSignal.abort()
+      )
+    ).rejects.toThrow("The strategy's code was stopped");
+  });
+
   test("explain a strategy that does not read by its own folder's problem alone", async () => {
     await writeStrategy("my-atr", "", "no frontmatter");
 
@@ -893,6 +924,39 @@ describe("a strategy's run", () => {
           input
         )
       ).rejects.toThrow("The strategy's code ran past 0.3 seconds");
+    }
+  );
+
+  posix(
+    "ends its code once its caller stops it, and starts none for one stopped already",
+    async () => {
+      const started = join(directory, "started");
+
+      const waiting = await strategy(
+        `import { writeFileSync } from "node:fs"; writeFileSync(${JSON.stringify(started)}, ""); setInterval(() => {}, 1000);`
+      );
+
+      const running = new AbortController();
+
+      const run = runner({ timeoutMs: 5000 }).run(
+        waiting,
+        input,
+        running.signal
+      );
+
+      const stopped = expect(run).rejects.toThrow(
+        "The strategy's code was stopped"
+      );
+
+      await vi.waitFor(() => access(started));
+      running.abort();
+      await stopped;
+      await rm(started);
+
+      await expect(
+        runner({ timeoutMs: 1000 }).run(waiting, input, AbortSignal.abort())
+      ).rejects.toThrow("The strategy's code was stopped");
+      await expect(access(started)).rejects.toThrow("ENOENT");
     }
   );
 

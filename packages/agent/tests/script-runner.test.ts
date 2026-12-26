@@ -1,6 +1,7 @@
 import { expect, test } from "vite-plus/test";
+import * as z from "zod";
 
-import { createScriptRunner } from "../src/script-runner.ts";
+import { createScriptRunner, scriptFunction } from "../src/script-runner.ts";
 
 test("a script past its deadline is stopped, and the model is told why", async () => {
   const runner = createScriptRunner();
@@ -9,6 +10,27 @@ test("a script past its deadline is stopped, and the model is told why", async (
     ok: false,
     output: "The script ran past 0.1 seconds and was stopped",
   });
+});
+
+test("a script past its deadline stops the function it waits on", async () => {
+  const runner = createScriptRunner();
+  let waiting: AbortSignal | undefined;
+
+  const wait = scriptFunction({
+    name: "wait",
+    description: "Never answers.",
+    input: z.object({}),
+    output: z.null(),
+    run: (_input, signal) => {
+      waiting = signal;
+
+      return new Promise<null>(() => undefined);
+    },
+  });
+
+  await runner.run("await tools.wait({})", { tools: [wait], timeoutMs: 500 });
+
+  expect(waiting?.aborted).toBe(true);
 });
 
 test("a script that prints past the limit still shows its error", async () => {

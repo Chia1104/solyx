@@ -84,13 +84,14 @@ export interface StrategiesPort {
     reach: StrategyReach;
     problems: StrategyProblem[];
   }>;
-  /** Refused unless the strategy, as its files are now, may run where it would. */
+  /** Refused unless the strategy, as its files are now, may run where it would; `signal` ends its code. */
   lines(
     name: string,
     symbol: SymbolRef,
     candles: readonly Candle[],
     bars: Pick<BacktestOptions, "interval" | "daily">,
-    params: readonly Readonly<StrategyParams>[]
+    params: readonly Readonly<StrategyParams>[],
+    signal: AbortSignal
   ): Promise<WorkedLines>;
   approve(
     name: string,

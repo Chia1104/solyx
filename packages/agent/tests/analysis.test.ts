@@ -658,7 +658,8 @@ test("a script backtests a strategy the user wrote on the lines its code worked 
     { market: Market.TW, symbol: "2330" },
     BARS,
     { interval: Interval.OneDay, daily: undefined },
-    [{}]
+    [{}],
+    expect.any(AbortSignal)
   );
   // The close of 116 is the first past 115, so the next bar's open of 116 buys and nothing sells.
   expect(results).toEqual([
@@ -707,7 +708,8 @@ test("a script reads the lines a strategy's code worked out beside the bars as t
     { market: Market.TW, symbol: "2330" },
     BARS,
     { interval: Interval.OneDay, daily: undefined },
-    [{ level: 120 }]
+    [{ level: 120 }],
+    expect.any(AbortSignal)
   );
   expect(results).toEqual([
     {
