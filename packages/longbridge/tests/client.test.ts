@@ -182,7 +182,7 @@ interface Http {
   headers: Headers;
 }
 
-/** What a test's HTTP API answers each read with; the one-time password unless told otherwise. */
+/** What a test's HTTP API answers each read with. */
 type HttpHandler = (request: Http) => Response | Promise<Response>;
 
 function setup(
@@ -190,10 +190,12 @@ function setup(
   {
     envelope = { code: 0, message: "success", data: { otp: "otp-1" } },
     rates = [],
+    password = () => Response.json(envelope),
     http = () => Response.json({ code: 0, message: "success", data: {} }),
   }: {
     envelope?: unknown;
     rates?: { command: number; limit: number; burst: number }[];
+    password?: () => Response;
     http?: HttpHandler;
   } = {}
 ) {
@@ -218,7 +220,7 @@ function setup(
       if (url.pathname === "/v1/socket/token") {
         passwords.push(asked);
 
-        return Response.json(envelope);
+        return password();
       }
 
       reads.push(asked);
@@ -367,7 +369,11 @@ describe("the budget", () => {
   test("reads over HTTP and quote requests share ten a second", async () => {
     fakeClock();
 
-    const { sockets, reads, longbridge, listing } = setup(APPLE_INFO);
+    const { sockets, passwords, reads, longbridge, listing } =
+      setup(APPLE_INFO);
+
+    const counted = () =>
+      passwords.length + reads.length + askedOf(sockets[0]).length;
 
     // The connection is open, so every request below waits on the budget alone.
     await listing();
@@ -377,14 +383,14 @@ describe("the budget", () => {
       ...Array.from({ length: 10 }, () => listing()),
     ]);
 
-    // The listing that opened the connection counts within the same second.
-    await until(() => reads.length + askedOf(sockets[0]).length >= 10);
+    // The one-time password and the listing that opened the connection count within the same second.
+    await until(() => counted() >= 10);
     await vi.advanceTimersByTimeAsync(1098);
-    expect(reads.length + askedOf(sockets[0]).length).toBe(10);
+    expect(counted()).toBe(10);
 
     await vi.advanceTimersByTimeAsync(2);
     await done;
-    expect(reads.length + askedOf(sockets[0]).length).toBe(12);
+    expect(counted()).toBe(13);
   });
 
   test("reads go out a quarter of a second apart, since Longbridge's HTTP API takes no burst", async () => {
@@ -434,9 +440,12 @@ describe("the budget", () => {
     answering = false;
 
     const read = longbridge.read("/v1/read", {}, z.unknown(), "a read");
-    const asked = Array.from({ length: 5 }, () => listing());
 
     await until(() => reads.length >= 1);
+
+    const asked = Array.from({ length: 5 }, () => listing());
+
+    await until(() => askedOf(sockets[0]).length >= 5);
     expect(askedOf(sockets[0])).toHaveLength(5);
 
     // The connection dropping fails what it held, so the request waiting goes out on the next.
@@ -448,6 +457,93 @@ describe("the budget", () => {
 
     answer();
     await read;
+  });
+
+  test("the one-time password keeps to the reads' pace, ahead of those waiting", async () => {
+    fakeClock();
+
+    const { passwords, reads, longbridge, listing } = setup(APPLE_INFO);
+
+    const done = Promise.all([
+      ...Array.from({ length: 3 }, () =>
+        longbridge.read("/v1/read", {}, z.unknown(), "a read")
+      ),
+      listing(),
+    ]);
+
+    await until(() => reads.length >= 1);
+    await vi.advanceTimersByTimeAsync(249);
+    expect(passwords).toHaveLength(0);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(passwords).toHaveLength(1);
+    expect(reads).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(500);
+    await done;
+  });
+
+  test("a one-time password refused as too fast is asked for again after the pause", async () => {
+    fakeClock();
+
+    let refusals = 1;
+
+    const { passwords, rateLimited, listing } = setup(APPLE_INFO, {
+      password: () =>
+        refusals-- > 0
+          ? Response.json(
+              { code: 429_002, message: "retry after: 0.8s", data: null },
+              { status: 429 }
+            )
+          : Response.json({
+              code: 0,
+              message: "success",
+              data: { otp: "otp-1" },
+            }),
+    });
+
+    const answer = listing();
+
+    void answer.catch(noop);
+    await until(() => passwords.length >= 1);
+    await vi.advanceTimersByTimeAsync(800);
+    await answer;
+
+    expect(passwords).toHaveLength(2);
+    expect(rateLimited).toHaveLength(1);
+  });
+
+  test("requests still waiting as the connection drops leave room for the next one to open, and go out on it", async () => {
+    fakeClock();
+
+    let answering = true;
+
+    const { sockets, passwords, listing } = setup(
+      () => (answering ? APPLE_INFO() : undefined),
+      { rates: [{ command: 10, limit: 5, burst: 5 }] }
+    );
+
+    await listing();
+    answering = false;
+
+    const asked = Promise.allSettled(
+      Array.from({ length: 12 }, () => listing())
+    );
+
+    await until(() => askedOf(sockets[0]).length >= 5);
+    answering = true;
+    sockets[0].close();
+    await vi.advanceTimersByTimeAsync(5000);
+
+    const settled = await asked;
+
+    // The four on their way went with the connection.
+    expect(settled.filter(({ status }) => status === "rejected")).toHaveLength(
+      4
+    );
+    expect(sockets).toHaveLength(2);
+    expect(passwords).toHaveLength(2);
+    expect(askedOf(sockets[1])).toHaveLength(8);
   });
 
   test("a request refused as too fast is asked again after a pause, and its owner hears of it", async () => {

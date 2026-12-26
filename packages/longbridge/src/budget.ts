@@ -30,6 +30,16 @@ export interface BudgetOptions {
   windowMs: number;
 }
 
+export interface RunOptions {
+  /** Goes out before the requests waiting already, as one they depend on must. */
+  first?: boolean;
+  /** Takes the request out with `Withdrawn` if it aborts while it still waits. */
+  signal?: AbortSignal;
+}
+
+/** A request's signal aborted before it went out. */
+export class Withdrawn extends Error {}
+
 interface Waiting {
   lane: Lane;
   start: () => void;
@@ -108,12 +118,31 @@ export function createBudget({ limit, concurrency, windowMs }: BudgetOptions) {
       pump();
     },
 
-    /** Runs `task` once the budget and `lane` let it go out, holding its slot until it settles. */
-    run<T>(lane: Lane, task: () => Promise<T>): Promise<T> {
+    /**
+     * Runs `task` once the budget and `lane` let it go out, holding its slot until it settles, so
+     * `task` must never wait for another request of the budget's.
+     */
+    run<T>(
+      lane: Lane,
+      task: () => Promise<T>,
+      { first = false, signal }: RunOptions = {}
+    ): Promise<T> {
       return new Promise<T>((resolve, reject) => {
-        waiting.push({
+        if (signal?.aborted) {
+          reject(new Withdrawn());
+
+          return;
+        }
+
+        function withdraw() {
+          waiting.splice(waiting.indexOf(request), 1);
+          reject(new Withdrawn());
+        }
+
+        const request: Waiting = {
           lane,
           start: () => {
+            signal?.removeEventListener("abort", withdraw);
             task()
               .then(resolve, reject)
               .finally(() => {
@@ -121,7 +150,12 @@ export function createBudget({ limit, concurrency, windowMs }: BudgetOptions) {
                 pump();
               });
           },
-        });
+        };
+
+        signal?.addEventListener("abort", withdraw, { once: true });
+
+        if (first) waiting.unshift(request);
+        else waiting.push(request);
 
         pump();
       });
