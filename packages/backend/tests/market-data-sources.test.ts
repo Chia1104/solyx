@@ -370,9 +370,44 @@ test("Fubon's reports reach every listener, from whichever session signed in", a
   // Signing in again with new settings opens a session whose reports reach it too.
   await secrets.save(Secret.FubonApiKey, "new-key");
   await sources.fubonSession();
+  listener.mockClear();
   await report(1);
 
+  expect(listener).toHaveBeenCalledOnce();
+});
+
+test("a Fubon session that takes another's place, or a failed sign-in's, has the account read again", async () => {
+  openFubonProcess.mockRejectedValueOnce(new Error("offline"));
+  openFubonProcess.mockImplementation(async () => fakeSession());
+
+  const { secrets, sources, useFubon } = setup({ tradesFubon: true });
+  const listener = vi.fn();
+
+  sources.onFubonChange(listener);
+  await useFubon();
+  await expect(sources.fubonSession()).rejects.toThrow("offline");
+  expect(listener).not.toHaveBeenCalled();
+
+  await sources.signInFubon();
+  expect(listener).toHaveBeenCalledOnce();
+
+  // Settings put right sign in on their next use, without the user asking.
+  await secrets.save(Secret.FubonApiKey, "new-key");
+  await sources.fubonSession();
   expect(listener).toHaveBeenCalledTimes(2);
+});
+
+test("the first Fubon session tells nobody, since whoever opened it is reading the account", async () => {
+  openFubonProcess.mockImplementation(async () => fakeSession());
+
+  const { sources, useFubon } = setup({ tradesFubon: true });
+  const listener = vi.fn();
+
+  sources.onFubonChange(listener);
+  await useFubon();
+  await sources.fubonSession();
+
+  expect(listener).not.toHaveBeenCalled();
 });
 
 test("the desk's session fails while Fubon's sign-in is not set up, without signing in", async () => {

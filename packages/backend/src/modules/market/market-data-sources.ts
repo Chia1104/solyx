@@ -143,6 +143,10 @@ export function createMarketDataSources({
 
   let fubon: FubonSignIn | undefined;
 
+  // Whoever has the first sign-in made reads the account with it; what a later one can read has
+  // been read already, or has failed.
+  let signedInBefore = false;
+
   let longbridgeConnection: LongbridgeConnection | undefined;
 
   // The sign-in's client the stream follows, so a refresh, which keeps it, leaves the stream be.
@@ -255,14 +259,16 @@ export function createMarketDataSources({
     };
   }
 
+  function fubonChanged() {
+    for (const listener of fubonListeners) listener();
+  }
+
   async function signIn(
     options: FubonSessionOptions
   ): Promise<FubonConnection> {
     const session = await openFubonProcess(options);
 
-    session.watch(() => {
-      for (const listener of fubonListeners) listener();
-    });
+    session.watch(fubonChanged);
 
     try {
       const realtime = await session.realtime();
@@ -288,8 +294,14 @@ export function createMarketDataSources({
       settled: false,
     };
 
-    void current.outcome.then(() => {
+    const again = signedInBefore;
+
+    signedInBefore = true;
+
+    void current.outcome.then((outcome) => {
       current.settled = true;
+
+      if (again && "connection" in outcome) fubonChanged();
     });
 
     return current;
@@ -437,8 +449,9 @@ export function createMarketDataSources({
     },
 
     /**
-     * Calls `listener` whenever Fubon tells the session it holds of an order of the account being
-     * placed, changed or filled, whichever session that is.
+     * Calls `listener` whenever the account may read otherwise: as Fubon tells the session it holds
+     * of an order being placed, changed or filled, whichever session that is, and as a session
+     * opens in place of another or of a sign-in that failed.
      */
     onFubonChange(listener: () => void): () => void {
       fubonListeners.add(listener);
