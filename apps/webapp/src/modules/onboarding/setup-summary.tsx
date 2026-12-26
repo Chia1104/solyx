@@ -6,6 +6,7 @@ import {
   isMarketDataReady,
   isWebSearchReady,
 } from "@solyx/api/settings";
+import { BrokerMode } from "@solyx/core/broker";
 import { Market } from "@solyx/core/market";
 
 import { orpc } from "../../app/rpc.ts";
@@ -71,7 +72,11 @@ export function SetupSummary() {
       />
       <SettingsRow
         label={t("onboarding.done.trading")}
-        description={t("onboarding.done.paper-note")}
+        description={
+          account?.brokerMode === BrokerMode.Paper
+            ? t("onboarding.done.paper-note")
+            : null
+        }
         value={account ? t(`broker-mode.${account.brokerMode}`) : null}
       />
     </SettingsList>
