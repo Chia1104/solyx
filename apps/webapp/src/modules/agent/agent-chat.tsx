@@ -12,6 +12,8 @@ import { Interval } from "@solyx/core/candles";
 import { symbolKey } from "@solyx/core/market";
 
 import { orpc } from "../../app/rpc.ts";
+import { LoadError } from "../../components/load-error.tsx";
+import { LoadingState } from "../../components/loading-state.tsx";
 import { PanelView, useBacktestStore } from "../backtests/backtest-store.ts";
 import { ChartKind } from "../market/chart-kind.ts";
 import { useIndicatorStore } from "../market/indicator-store.ts";
@@ -19,7 +21,11 @@ import { LowerView } from "../market/lower-view.ts";
 import { agentSettingsQuery } from "../settings/settings-query.ts";
 
 import { AgentComposer } from "./agent-composer.tsx";
-import { agentStoreFailedQuery, transcriptQuery } from "./agent-query.ts";
+import {
+  agentSessionsQuery,
+  agentStoreFailedQuery,
+  transcriptQuery,
+} from "./agent-query.ts";
 import { AgentThread, EmptyThread } from "./agent-thread.tsx";
 
 // Streaming replaces the transcript every frame, while the composer needs only this.
@@ -138,17 +144,44 @@ function AgentStoreFailed() {
   );
 }
 
+/** The conversation's messages, or how reading the conversations goes until which one it is is known. */
+function Conversation({ sessionId }: { sessionId: string | null | undefined }) {
+  const { error, refetch } = useQuery(agentSessionsQuery());
+
+  if (sessionId === null) return <EmptyThread />;
+
+  if (sessionId !== undefined) {
+    return <AgentThread key={sessionId} sessionId={sessionId} />;
+  }
+
+  return error ? (
+    <div className="p-4">
+      <LoadError error={error} onRetry={() => void refetch()} />
+    </div>
+  ) : (
+    <LoadingState />
+  );
+}
+
 /**
  * The conversation on screen and the box to write in, or setup until the agent can run, or a
  * restart once its store failed. The composer stays mounted while its first message creates a
  * conversation, so nothing being written is lost.
  */
-export function AgentChat({ sessionId }: { sessionId: string | null }) {
+export function AgentChat({
+  sessionId,
+}: {
+  /**
+   * `null` is a new conversation. `undefined` is one not known yet, which nothing is written to,
+   * since a message would start another conversation instead of carrying it on.
+   */
+  sessionId: string | null | undefined;
+}) {
   const settings = useQuery(agentSettingsQuery());
   const storeFailed = useQuery(agentStoreFailedQuery());
 
   const running = useQuery({
-    ...transcriptQuery(sessionId),
+    ...transcriptQuery(sessionId ?? null),
     select: isRunning,
   });
 
@@ -160,22 +193,18 @@ export function AgentChat({ sessionId }: { sessionId: string | null }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="min-h-0 flex-1">
-        {sessionId === null ? (
-          <EmptyThread />
-        ) : (
-          <AgentThread key={sessionId} sessionId={sessionId} />
-        )}
+        <Conversation sessionId={sessionId} />
       </div>
       {storeFailed.data ? (
         <AgentStoreFailed />
-      ) : ready ? (
+      ) : !ready ? (
+        <AgentSetup />
+      ) : sessionId === undefined ? null : (
         <AgentComposer
           sessionId={sessionId}
           running={running.data ?? false}
           screen={screen}
         />
-      ) : (
-        <AgentSetup />
       )}
     </div>
   );

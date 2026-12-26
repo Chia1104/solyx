@@ -13,6 +13,9 @@
     "privacy": "Privacy policy",
     "footer": "Footer"
   },
+  "dialog": {
+    "close": "Close"
+  },
   "banner": {
     "app": "Solyx is still in development. Builds are nightly and start on a paper account.",
     "docs": "These docs are still being written, so some of what Solyx does is not covered yet."

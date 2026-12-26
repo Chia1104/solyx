@@ -20,7 +20,7 @@ import { SentAttachments } from "./sent-attachments.tsx";
 // Taller messages fold down to this until the user opens them.
 const USER_MESSAGE_MAX_HEIGHT = 240;
 
-/** When a message was sent, and its actions, which show while the pointer or focus is on it. */
+/** When a message was sent, and its actions, which show while the pointer or focus is on it, and always on a touch screen. */
 function MessageMeta({
   at,
   text,
@@ -49,7 +49,7 @@ function MessageMeta({
           {clock.time(at)}
         </time>
       )}
-      <span className="flex items-center opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100">
+      <span className="flex items-center opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
         <CopyAction text={text} />
         {children}
       </span>

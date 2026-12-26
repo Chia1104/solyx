@@ -125,8 +125,8 @@ export function Subject({ tool }: { tool: ToolCallView }) {
 }
 
 /**
- * What a call does, in words for while it is written or runs, or for once it ended. A tool of an
- * MCP server goes by its own name.
+ * What a call does, in words for while it is written or runs, else in words that hold whether it
+ * waits, failed or is done, which its mark says. A tool of an MCP server goes by its own name.
  */
 export function toolLabel(t: TFunction, tool: ToolCallView) {
   const live =

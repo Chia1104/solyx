@@ -156,7 +156,7 @@ export function AgentSessionControls({
                           size="sm"
                           variant="ghost"
                           aria-label={t("agent.delete-named", { title })}
-                          className="absolute top-1/2 right-1 -translate-y-1/2 text-muted opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100"
+                          className="absolute top-1/2 right-1 -translate-y-1/2 text-muted opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
                           onPress={() => {
                             setListOpen(false);
                             setTarget(session);

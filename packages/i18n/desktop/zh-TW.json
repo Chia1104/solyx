@@ -45,6 +45,7 @@
     "error-title": "發生錯誤",
     "retry": "重試",
     "cancel": "取消",
+    "close": "關閉",
     "show-more": "顯示更多",
     "show-less": "收合",
     "not-found": {
@@ -698,6 +699,7 @@
       "refused": {
         "too-large": "{{name}} 超過 20 MB。",
         "unsupported": "{{name}} 不是圖片（PNG、JPEG、GIF、WebP）、PDF 或文字檔。",
+        "read-failed": "無法讀取 {{name}}，檔案可能已移動或尚未下載。",
         "too-many-pixels": "{{name}} 超過 5,000 萬像素。",
         "secret": "{{name}} 含有私鑰或憑證，不能附加。",
         "too-many": "{{name}} 沒有附加：一則訊息最多 5 個檔案。"

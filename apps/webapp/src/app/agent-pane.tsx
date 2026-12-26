@@ -33,8 +33,9 @@ export function AgentPane() {
   const sessions = useQuery(agentSessionsQuery());
   const proposals = useQuery(proposalsQuery());
 
-  const sessionId =
-    selected === undefined ? (sessions.data?.[0]?.id ?? null) : selected;
+  // Until the conversations are read, which one is the latest is unknown, not none.
+  const latest = sessions.data && (sessions.data[0]?.id ?? null);
+  const sessionId = selected === undefined ? latest : selected;
 
   const awaiting =
     proposals.data?.filter(
@@ -67,7 +68,7 @@ export function AgentPane() {
           </Tabs.List>
         </Tabs.ListContainer>
         {tab === AgentTab.Chat ? (
-          <AgentSessionControls sessionId={sessionId} />
+          <AgentSessionControls sessionId={sessionId ?? null} />
         ) : null}
       </ColumnHeader>
       <Tabs.Panel id={AgentTab.Chat} className="min-h-0 flex-1 px-2 pt-0 pb-2">

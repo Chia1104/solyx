@@ -32,7 +32,7 @@ export function ToggleMenu<Id extends string>({
   return (
     <Dropdown>
       <Tooltip>
-        <MenuButton aria-label={label}>
+        <MenuButton aria-label={`${label}: ${selected.length}`}>
           <Icon icon={icon} />
           <span className="text-muted tabular-nums">{selected.length}</span>
         </MenuButton>
