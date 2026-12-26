@@ -2700,6 +2700,7 @@
     "default-name": "My browser",
     "submit": "Pair",
     "failed": "Couldn't pair",
+    "refused": "That code isn't the one Solyx shows, or it has expired. Show a new one and try again.",
     "required": "Fill this in",
     "too-long": "Keep it within {{count}} characters",
     "passkey": {
