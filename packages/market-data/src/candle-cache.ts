@@ -5,13 +5,40 @@ import type {
   CandleRequest,
   MarketDataProvider,
 } from "@solyx/core/market-data";
-import type { CandleStore } from "@solyx/db/cache";
+import type { CandleCoverage, CandleStore } from "@solyx/db/cache";
 import { shiftDate } from "@solyx/utils/date";
 
 export interface CandleCacheOptions {
   /** @default () => new Date() */
   now?: () => Date;
 }
+
+/**
+ * The dates a series covering `covered` lacks of those asked for. Gaps are filled at both ends, so
+ * each series covers one contiguous span. A provider of the latest bars alone is asked for the
+ * newest stored session again, whose absence from its answer tells that it no longer reaches it.
+ */
+function missingRanges(
+  covered: CandleCoverage | undefined,
+  { from, to }: CandleCoverage,
+  latestOnly = false
+): [string, string][] {
+  if (!covered) return [[from, to]];
+
+  const ranges: [string, string][] = [];
+
+  if (from < covered.from) ranges.push([from, shiftDate(covered.from, -1)]);
+
+  if (covered.to < to) {
+    ranges.push([latestOnly ? covered.to : shiftDate(covered.to, 1), to]);
+  }
+
+  return ranges;
+}
+
+/** Whether `dates` go on past `end` without holding it. */
+const skipsPast = (dates: readonly string[], end: string) =>
+  dates.some((date) => date > end) && !dates.includes(end);
 
 /**
  * Serves bars from the cache and asks the provider only for what it lacks. Only closed
@@ -54,20 +81,7 @@ export function withCandleCache(
       covered = undefined;
     }
 
-    const ranges: [string, string][] = [];
-
-    // Gaps are filled at both ends, so each series covers one contiguous span.
-    if (covered === undefined) {
-      ranges.push([from, to]);
-    } else {
-      if (from < covered.from) {
-        ranges.push([from, shiftDate(covered.from, -1)]);
-      }
-
-      if (covered.to < to) {
-        ranges.push([shiftDate(covered.to, 1), to]);
-      }
-    }
+    const ranges = missingRanges(covered, { from, to }, provider.latestOnly);
 
     const fetched = await Promise.all(
       ranges.map(([rangeFrom, rangeTo]) =>
@@ -79,6 +93,20 @@ export function withCandleCache(
       candle,
       date: candleDate(symbol.market, candle.time),
     }));
+
+    // Bars that no longer reach back to the stored ones would leave a hole, so they start the
+    // series over too.
+    if (
+      provider.latestOnly &&
+      covered &&
+      skipsPast(
+        dated.map(({ date }) => date),
+        covered.to
+      )
+    ) {
+      store.remove(key);
+      covered = undefined;
+    }
 
     const closed = dated.filter(({ date }) => date < today);
     const newest = closed.at(-1)?.date ?? covered?.to;

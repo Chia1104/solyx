@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, test } from "vite-plus/test";
 
-import { Interval, isIntraday } from "@solyx/core/candles";
+import { Interval, candleDate, isIntraday } from "@solyx/core/candles";
 import type { BarInterval, Candle } from "@solyx/core/candles";
 import { Market, exchangeDate } from "@solyx/core/market";
 import type {
@@ -252,5 +252,82 @@ describe("withCandleCache", () => {
     await withCandleCache(second.provider, candles).getCandles(request);
 
     expect(second.calls).toHaveLength(1);
+  });
+
+  describe("over a provider that serves the latest bars alone", () => {
+    /** The cache over a provider that answers with the latest `latest` of its bars that fall in the range. */
+    function latestAlone(latest: number) {
+      const clock = { now: duringSession("2026-09-21") };
+      const { provider, calls } = fakeProvider(clock);
+
+      const cached = withCandleCache(
+        {
+          ...provider,
+          latestOnly: true,
+          async getCandles(request) {
+            const bars = await provider.getCandles({
+              ...request,
+              from: "2026-09-01",
+              to: "2026-09-30",
+            });
+
+            return bars.slice(-latest).filter((bar) => {
+              const date = candleDate(Market.TW, bar.time);
+
+              return date >= request.from && date <= request.to;
+            });
+          },
+        },
+        openCandles(),
+        { now: () => clock.now }
+      );
+
+      const get = (from: string, to: string) =>
+        cached.getCandles({
+          symbol: TSMC,
+          interval: Interval.FiveMinutes,
+          from,
+          to,
+        });
+
+      return { clock, calls, get };
+    }
+
+    test("bars it no longer reaches back to the stored ones with start the series over, leaving no hole", async () => {
+      const { clock, get } = latestAlone(6);
+
+      await get("2026-09-17", "2026-09-21");
+
+      clock.now = duringSession("2026-09-26");
+
+      // Six bars reach back to Wednesday the 23rd, so Monday's and Tuesday's are gone for good.
+      const days = [
+        "2026-09-23",
+        "2026-09-23",
+        "2026-09-24",
+        "2026-09-24",
+        "2026-09-25",
+        "2026-09-25",
+      ];
+
+      const datesOf = (bars: Candle[]) =>
+        bars.map((bar) => candleDate(Market.TW, bar.time));
+
+      expect(datesOf(await get("2026-09-17", "2026-09-26"))).toEqual(days);
+      expect(datesOf(await get("2026-09-17", "2026-09-26"))).toEqual(days);
+    });
+
+    test("bars that reach back to the stored ones extend them", async () => {
+      const { clock, get } = latestAlone(8);
+
+      await get("2026-09-16", "2026-09-21");
+
+      clock.now = duringSession("2026-09-23");
+
+      const bars = await get("2026-09-16", "2026-09-23");
+
+      expect(bars[0].time).toBe(taipei("2026-09-16", "09:00"));
+      expect(bars).toHaveLength(12);
+    });
   });
 });

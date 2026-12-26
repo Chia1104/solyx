@@ -82,6 +82,8 @@ export interface Depth {
 export interface MarketDataProvider {
   readonly id: string;
   readonly markets: readonly Market[];
+  /** It reads only so many of the latest bars, so a range may come without its start. */
+  readonly latestOnly?: boolean;
   /** Returns bars in strictly ascending time, including today's session when `to` reaches today; a symbol the provider does not list has none. */
   getCandles(request: CandleRequest): Promise<Candle[]>;
   /** `null` for a symbol the provider does not list. */
