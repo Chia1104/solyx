@@ -4,11 +4,15 @@ import ky from "ky";
 import { Market } from "@solyx/core/market";
 import { NewsChannel, TimePrecision } from "@solyx/core/news";
 import type { NewsItem, NewsQuery, NewsSource } from "@solyx/core/news";
+import { failuresOf } from "@solyx/utils/http";
 
 const PTT_URL = "https://www.ptt.cc";
 
 // PTT's web pages have kept this markup for years. An entry without a link is a deleted post.
 const ENTRY_PATTERN = /<div class="r-ent">([\s\S]*?)<div class="mark">/g;
+
+// Around the entries, and answered even by a search without hits.
+const LIST_MARK = "r-list-container";
 
 // Post ids carry their creation time: M.<Unix seconds>.A.<hex>.
 const LINK_PATTERN =
@@ -40,6 +44,7 @@ export function createPtt(options: PttOptions = {}): NewsSource {
   const http = ky.create({
     baseUrl: `${PTT_URL}/bbs/Stock/`,
     fetch: options.fetch,
+    hooks: failuresOf("PTT"),
   });
 
   return {
@@ -53,9 +58,19 @@ export function createPtt(options: PttOptions = {}): NewsSource {
         .get("search", { searchParams: { q: listing?.name ?? symbol.symbol } })
         .text();
 
+      const entries = [...html.matchAll(ENTRY_PATTERN)];
+
+      // Without this, markup PTT changed would read as a board with nothing on it.
+      if (
+        entries.length === 0 &&
+        (!html.includes(LIST_MARK) || LINK_PATTERN.test(html))
+      ) {
+        throw new Error("PTT: the search page did not read as expected");
+      }
+
       const items: NewsItem[] = [];
 
-      for (const [, entry] of html.matchAll(ENTRY_PATTERN)) {
+      for (const [, entry] of entries) {
         const link = LINK_PATTERN.exec(entry);
 
         if (!link) continue;

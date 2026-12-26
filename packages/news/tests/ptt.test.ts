@@ -120,3 +120,40 @@ test("searches by the code when the listing's name is unknown, keeping the newes
   expect(requests[0].searchParams.get("q")).toBe("2330");
   expect(items.map((item) => item.title)).toEqual(["[新聞] 2330 外資買超"]);
 });
+
+const QUERY = {
+  symbol: TSMC,
+  listing: null,
+  since: new Date("2026-09-26T00:00:00Z"),
+  limit: 10,
+};
+
+test("a search without hits, which answers an empty list, finds nothing", async () => {
+  const { fetch } = fakePtt(
+    `<div class="r-list-container action-bar-margin bbs-screen"></div>`
+  );
+
+  expect(await createPtt({ fetch }).search(QUERY)).toEqual([]);
+});
+
+test.each([
+  ["no list", "<main>Down for maintenance</main>"],
+  [
+    "posts in entries it does not know",
+    `<div class="r-list-container">${entry("5", "M.1790943882.A.49A", "[新聞] 2330").replace("r-ent", "r-entry")}</div>`,
+  ],
+])("a page with %s fails rather than finding nothing", async (_, html) => {
+  const { fetch } = fakePtt(html);
+
+  await expect(createPtt({ fetch }).search(QUERY)).rejects.toThrow(
+    /^PTT: the search page did not read as expected$/
+  );
+});
+
+test("a refusal names PTT", async () => {
+  const fetch = async () => new Response("<html>", { status: 403 });
+
+  await expect(createPtt({ fetch }).search(QUERY)).rejects.toThrow(
+    /^PTT answered 403$/
+  );
+});
