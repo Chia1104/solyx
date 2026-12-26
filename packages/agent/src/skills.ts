@@ -66,7 +66,7 @@ const BUILT_IN_SKILLS: readonly AgentSkill[] = [
       "6. Call propose_exit once. The rationale holds why each price, the evidence with its as_of times and what the exit protects.",
       "7. Tell the user what it means: once they confirm it, the broker watches the price even while the app is closed; the stop sells a Taiwan listing at the day's lower limit, so it fills at what buyers bid, and either market's can fill well below the stop on a gap; the target sells at its price. Once one sells, the app cancels the other when it next runs, so while it is closed both could sell if the account holds more shares than the exit sells. On a paper account the price is checked only while the app runs.",
       "",
-      "Never call an exit placed, sold or filled unless a tool says so. An exit that ended reads as ended in list_proposals; whether it sold is in the account's fills."
+      "Never call an exit placed, sold or filled unless a tool says so. An exit that ended reads as ended in list_proposals; whether it sold is in get_account's newest fills."
     ),
   },
   {

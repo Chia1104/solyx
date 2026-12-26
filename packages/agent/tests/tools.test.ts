@@ -548,6 +548,34 @@ test("the account tells how its closed round trips went by the stance they were 
   expect(desk.fills).toHaveBeenCalledWith(0);
 });
 
+test("the account lists its newest fills, so a sale by an exit that ended can be told", async () => {
+  const { run, desk } = setup();
+
+  desk.fills.mockResolvedValueOnce(
+    Array.from({ length: 21 }, (_, index) => ({
+      orderId: `B-${index}`,
+      instrument: TSMC,
+      side: index === 20 ? Side.Sell : Side.Buy,
+      quantity: 1000,
+      price: 950 + index,
+      filledAt: NOW.getTime() + index * 60_000,
+      realized: index === 20 ? -30_000 : null,
+    }))
+  );
+
+  const { text } = await run(AgentToolName.GetAccount, {});
+  const lines = text.split("\n");
+  const start = lines.indexOf("newest fills:");
+
+  expect(lines[start + 1]).toMatch(
+    /^\d{4}-\d\d-\d\d \d\d:\d\d TW 2330 sell 1000 shares @ 970, realized -30000$/
+  );
+  expect(lines[start + 2]).toMatch(/ TW 2330 buy 1000 shares @ 969$/);
+  // The oldest of the 21 is left out.
+  expect(text).not.toContain("@ 950");
+  expect(lines[start + 21]).toMatch(/^closed round trips/);
+});
+
 test("an account holding US dollars gives the rate and its cash in all at it, and one holding none reads no rate", async () => {
   const { run, desk, exchangeRate } = setup();
 
