@@ -62,8 +62,10 @@ const AGE_UNITS = new Map([
   ["week", { ms: 7 * DAY_MS, precision: TimePrecision.Day }],
 ]);
 
-// Google starts a dated web result's description with its date: `22 hours ago · …`.
-const DATED_DESCRIPTION = /^(.{1,40}?) · ([\s\S]*)$/;
+// Google starts a dated web result's description with its date, `22 hours ago · …` or
+// `Sep 29, 2026 · …`; any other words there are the page's own, though `Date` may read a day in them.
+const DATED_DESCRIPTION =
+  /^(\d+ (?:minute|hour|day|week)s? ago|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}, \d{4}) · ([\s\S]*)$/;
 
 /**
  * Reads Google's ages, such as `3 hours ago`, and dates such as `Sep 29, 2026`, which name a day

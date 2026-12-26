@@ -233,6 +233,39 @@ test("searches the web within hosts and dates, dating results by the start of th
   ]);
 });
 
+test("a description that starts with words and a number before a middle dot carries no date", async () => {
+  const descriptions = [
+    "TSMC 2026 · Capital spending rises",
+    "GPT-5 · What it means for chips",
+    "Marvell 3, 2026 · Results",
+  ];
+
+  const { firecrawl } = fakeFirecrawl({
+    body: {
+      data: {
+        web: descriptions.map((description, index) => ({
+          url: `https://news.test/${index}`,
+          title: "Chips",
+          description,
+        })),
+      },
+    },
+  });
+
+  const results = await firecrawl.search({
+    text: "TSMC",
+    kind: WebSearchKind.Web,
+    since: SINCE,
+    sites: [],
+    market: Market.TW,
+    limit: 10,
+  });
+
+  expect(
+    results.map(({ snippet, published }) => ({ snippet, published }))
+  ).toEqual(descriptions.map((snippet) => ({ snippet, published: null })));
+});
+
 test("without a market, searches every country and reads dates on UTC's calendar", async () => {
   const { sent, firecrawl } = fakeFirecrawl({
     body: {
