@@ -269,7 +269,7 @@
       "ten-year": "10 年期公債",
       "spread": "10 年減 2 年",
       "basis-points": "{{value}} 基點",
-      "unread": "讀不到財政部的殖利率"
+      "unread": "無法載入美債殖利率：{{reason}}"
     }
   },
   "sectors": {

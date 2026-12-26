@@ -269,7 +269,7 @@
       "ten-year": "10-year Treasury",
       "spread": "10-year less 2-year",
       "basis-points": "{{value}} bp",
-      "unread": "The Treasury's yields could not be read"
+      "unread": "Couldn't load the Treasury's yields: {{reason}}"
     }
   },
   "sectors": {
