@@ -120,8 +120,8 @@ function MarketWatchlist({
               symbol={symbol}
               name={<ListingName symbol={symbol} />}
               price={
-                // The remove button takes the price's place while the row is hovered.
-                <span className="transition-opacity group-hover:opacity-0 group-has-[button:focus-visible]:opacity-0 motion-reduce:transition-none">
+                // The remove button takes the price's place while the row is hovered, and on a touch screen stays beside it.
+                <span className="transition-opacity group-hover:opacity-0 group-has-[button:focus-visible]:opacity-0 motion-reduce:transition-none pointer-coarse:mr-5">
                   <QuotePrice symbol={symbol} />
                 </span>
               }
@@ -133,7 +133,7 @@ function MarketWatchlist({
                 symbol: symbol.symbol,
               })}
               isDisabled={removing}
-              className="absolute top-1 right-2 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 motion-reduce:transition-none"
+              className="absolute top-1 right-2 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100"
               onPress={() => onRemove(symbol)}
             />
           </GridListItem>
