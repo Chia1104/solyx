@@ -8,7 +8,12 @@ import { SectionLoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { Section } from "../../components/section.tsx";
 
-import { RowSwitch, SettingsList, SettingsRow } from "./settings-list.tsx";
+import {
+  RowSwitch,
+  SaveError,
+  SettingsList,
+  SettingsRow,
+} from "./settings-list.tsx";
 import { codeExecutionQuery } from "./settings-query.ts";
 
 /** The switch for the sandbox, saying why it cannot start or that the system has none. */
@@ -38,8 +43,9 @@ function SandboxRow({ sandbox }: { sandbox: SandboxStatus }) {
           isDisabled={!sandbox.supported || save.isPending}
           onChange={(enabled) => save.mutate(enabled)}
         />
-      }
-    />
+      }>
+      <SaveError error={save.error} />
+    </SettingsRow>
   );
 }
 
@@ -68,8 +74,9 @@ export function CodeExecutionSettings() {
               isDisabled={shell.isPending}
               onChange={(enabled) => shell.mutate(enabled)}
             />
-          }
-        />
+          }>
+          <SaveError error={shell.error} />
+        </SettingsRow>
         <SandboxRow sandbox={data.sandbox} />
       </SettingsList>
     </Section>

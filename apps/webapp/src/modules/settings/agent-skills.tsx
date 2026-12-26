@@ -12,12 +12,18 @@ import { isEnumValue } from "@solyx/utils/is";
 import { matchesFilter } from "@solyx/utils/search";
 
 import { client, orpc } from "../../app/rpc.ts";
+import { ErrorAlert } from "../../components/error-alert.tsx";
 import { FilterField } from "../../components/filter-field.tsx";
 import { SectionLoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { Section } from "../../components/section.tsx";
 
-import { RowSwitch, SettingsList, SettingsRow } from "./settings-list.tsx";
+import {
+  RowSwitch,
+  SaveError,
+  SettingsList,
+  SettingsRow,
+} from "./settings-list.tsx";
 import { agentSkillsQuery } from "./settings-query.ts";
 
 /** Which skills the list shows: those always offered, or the shared ones switched on one by one. */
@@ -32,10 +38,13 @@ function SkillRow({
   skill,
   onOffer,
   isDisabled,
+  error,
 }: {
   skill: AgentSkillInfo;
   onOffer: (offered: boolean) => void;
   isDisabled: boolean;
+  /** Why its switch was not saved. */
+  error: Error | null;
 }) {
   const { t } = useTranslation();
 
@@ -66,8 +75,9 @@ function SkillRow({
             onChange={onOffer}
           />
         ) : undefined
-      }
-    />
+      }>
+      <SaveError error={error} />
+    </SettingsRow>
   );
 }
 
@@ -114,6 +124,7 @@ export function AgentSkills() {
       key={skill.name}
       skill={skill}
       isDisabled={offer.isPending}
+      error={offer.variables?.name === skill.name ? offer.error : null}
       onOffer={(enabled) => offer.mutate({ name: skill.name, enabled })}
     />
   );
@@ -203,6 +214,12 @@ export function AgentSkills() {
         <Button size="sm" variant="secondary" onPress={() => reveal.mutate()}>
           {t("settings.skills.open-folder")}
         </Button>
+        {reveal.error ? (
+          <ErrorAlert
+            title={t("common.error-title")}
+            description={reveal.error.message}
+          />
+        ) : null}
       </div>
     </Section>
   );

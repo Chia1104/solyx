@@ -14,11 +14,12 @@ import { matchesFilter } from "@solyx/utils/search";
 
 import { currentLocale } from "../../app/i18n.ts";
 import { client, orpc } from "../../app/rpc.ts";
+import { ErrorAlert } from "../../components/error-alert.tsx";
 import { FilterField } from "../../components/filter-field.tsx";
 
 import { PolicyTally, PolicyToggle } from "./mcp-policy.tsx";
 import { SecretRow } from "./secret-row.tsx";
-import { SettingsList, SettingsRow } from "./settings-list.tsx";
+import { SaveError, SettingsList, SettingsRow } from "./settings-list.tsx";
 import { SignInRow } from "./sign-in-row.tsx";
 
 const STATE_COLOR: Record<McpServerState, ChipProps["color"]> = {
@@ -139,6 +140,12 @@ function ConnectionRow({ server }: { server: McpServerSetting }) {
           </Alert.Content>
         </Alert>
       ) : null}
+      {reconnect.error ? (
+        <ErrorAlert
+          title={t("common.error-title")}
+          description={reconnect.error.message}
+        />
+      ) : null}
     </SettingsRow>
   );
 }
@@ -180,8 +187,9 @@ function ToolRow({ server, tool }: { server: string; tool: McpToolSetting }) {
           allowsAuto={tool.readOnly}
           onChange={(policy) => save.mutate(policy)}
         />
-      }
-    />
+      }>
+      <SaveError error={save.error} />
+    </SettingsRow>
   );
 }
 
@@ -215,21 +223,24 @@ function SetEveryRow({
   const count = tools.length;
 
   return (
-    <div className="flex items-center gap-4">
-      <span className="min-w-0 flex-1 text-xs text-muted">
-        {filtering
-          ? t("settings.mcp.set-matching", { count })
-          : t("settings.mcp.set-all", { count })}
-      </span>
-      <PolicyToggle
-        label={t("settings.mcp.set-label", { count })}
-        value={
-          (save.isPending ? save.variables : undefined) ??
-          (policies.length === 1 ? policies[0] : undefined)
-        }
-        allowsAuto={tools.every((tool) => tool.readOnly)}
-        onChange={(policy) => save.mutate(policy)}
-      />
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-4">
+        <span className="min-w-0 flex-1 text-xs text-muted">
+          {filtering
+            ? t("settings.mcp.set-matching", { count })
+            : t("settings.mcp.set-all", { count })}
+        </span>
+        <PolicyToggle
+          label={t("settings.mcp.set-label", { count })}
+          value={
+            (save.isPending ? save.variables : undefined) ??
+            (policies.length === 1 ? policies[0] : undefined)
+          }
+          allowsAuto={tools.every((tool) => tool.readOnly)}
+          onChange={(policy) => save.mutate(policy)}
+        />
+      </div>
+      <SaveError error={save.error} />
     </div>
   );
 }
