@@ -221,7 +221,11 @@ function HistoryView({ symbol }: { symbol: SymbolRef }) {
 
   return (
     <>
-      <BacktestHistory symbol={symbol} picked={picked} onPick={setPicked} />
+      <BacktestHistory
+        symbol={symbol}
+        picked={records.map(({ id }) => id)}
+        onPick={setPicked}
+      />
       <div className="min-w-0">
         <BacktestCompare records={records} />
       </div>
