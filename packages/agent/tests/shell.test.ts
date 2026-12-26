@@ -13,6 +13,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { SandboxManager } from "@anthropic-ai/sandbox-runtime";
 import {
   createModels,
   fauxAssistantMessage,
@@ -376,6 +377,32 @@ sandboxed(
     expect(await exists(join(directory, id, "made"))).toBe(true);
 
     await runtime.close();
+  }
+);
+
+sandboxed(
+  "a sandbox that failed to start is started again for the next command",
+  async () => {
+    const box = createSandbox({
+      home: places.home,
+      appFolders: [places.app],
+    });
+
+    closers.push(box.close);
+
+    const wrap = () =>
+      box.wrap(
+        "true",
+        { workspace: directory, readable: [], path: undefined },
+        undefined
+      );
+
+    vi.spyOn(SandboxManager, "initialize").mockRejectedValueOnce(
+      new Error("no port is free")
+    );
+
+    await expect(wrap()).rejects.toThrow("no port is free");
+    await expect(wrap()).resolves.toContain("true");
   }
 );
 

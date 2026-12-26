@@ -12,7 +12,6 @@ import { promisify } from "node:util";
 
 import { SandboxManager } from "@anthropic-ai/sandbox-runtime";
 import type { SandboxRuntimeConfig } from "@anthropic-ai/sandbox-runtime";
-import { once } from "es-toolkit";
 
 const MAC = process.platform === "darwin";
 
@@ -245,9 +244,10 @@ export function createSandbox(options: SandboxOptions) {
 
   let started = false;
 
-  // Starts the proxies every command's network goes through, which refuse every host. Every
-  // command brings its own policy, so the one it starts with lets nothing be written.
-  const start = once(async () => {
+  // Starts the proxies every command's network goes through, which refuse every host, unless they
+  // run already. Every command brings its own policy, so the one it starts with lets nothing be
+  // written.
+  async function start() {
     started = true;
     await SandboxManager.initialize({
       network: { allowedDomains: [], deniedDomains: [] },
@@ -255,7 +255,7 @@ export function createSandbox(options: SandboxOptions) {
     });
 
     return systemDenials();
-  });
+  }
 
   // Once the sandbox has started, what it needs stays in place for the life of the app.
   let ready = false;
