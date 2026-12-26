@@ -25,6 +25,7 @@ import type { Depth, Listing } from "@solyx/core/market-data";
 import { OrderType, Side } from "@solyx/core/order";
 import type { OrderRequest } from "@solyx/core/order";
 import { ProposalStatus } from "@solyx/core/order-desk";
+import type { TradeProposal } from "@solyx/core/order-desk";
 import { tickSize } from "@solyx/core/risk";
 import type { PriceBand } from "@solyx/core/risk";
 import { TW_BOARD_LOT, twTradeCosts } from "@solyx/core/rules/tw";
@@ -264,14 +265,23 @@ function ListingQuote({
 /** The proposal the panel made, until the panel is edited. */
 function usePanelProposal() {
   const [id, setId] = useState<string | null>(null);
+  // Counts edits, so a proposal made of a draft edited since is told apart.
+  const edits = useRef(0);
+  const dismiss = useMutation(orpc.proposals.dismiss.mutationOptions());
+
+  function dismissWaiting({ id: made, status }: TradeProposal) {
+    if (status === ProposalStatus.AwaitingConfirmation) dismiss.mutate(made);
+  }
 
   const propose = useMutation(
     orpc.proposals.propose.mutationOptions({
-      onSuccess: (made) => setId(made.id),
+      onMutate: () => edits.current,
+      onSuccess: (made, _, checked) => {
+        if (checked === edits.current) setId(made.id);
+        else dismissWaiting(made);
+      },
     })
   );
-
-  const dismiss = useMutation(orpc.proposals.dismiss.mutationOptions());
 
   const listed = useQuery({
     ...proposalsQuery(),
@@ -284,12 +294,11 @@ function usePanelProposal() {
       ? null
       : (listed.data ?? (propose.data?.id === id ? propose.data : null));
 
-  /** Edits mean the proposal no longer says what the user wants, so one still waiting is dismissed. */
+  /** Edits mean the proposal no longer says what the user wants, so one still waiting, or still being made, is dismissed. */
   function withdraw() {
-    if (proposal?.status === ProposalStatus.AwaitingConfirmation) {
-      dismiss.mutate(proposal.id);
-    }
+    if (proposal) dismissWaiting(proposal);
 
+    edits.current += 1;
     setId(null);
     propose.reset();
   }
