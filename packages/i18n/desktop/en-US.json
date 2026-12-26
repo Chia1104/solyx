@@ -482,8 +482,10 @@
       "off": "Sentiment off",
       "unscored": "Set up a decisions model to score sentiment",
       "daily": "Sentiment by day",
-      "day": "{{date}}: {{score}}, {{count}} stories",
-      "day-unscored": "{{date}}: {{count}} stories, none scored",
+      "day_one": "{{date}}: {{score}}, {{count}} story",
+      "day_other": "{{date}}: {{score}}, {{count}} stories",
+      "day-unscored_one": "{{date}}: {{count}} story, not scored",
+      "day-unscored_other": "{{date}}: {{count}} stories, none scored",
       "day-none": "{{date}}: no stories"
     },
     "coverage": {
@@ -1529,7 +1531,8 @@
       "shares": "Shares"
     },
     "all": "All {{count, number}}",
-    "odd-left": "{{count, number}} odd shares are left over; sell them as an odd-lot order.",
+    "odd-left_one": "{{count, number}} odd share is left over; sell it as an odd-lot order.",
+    "odd-left_other": "{{count, number}} odd shares are left over; sell them as an odd-lot order.",
     "costs": {
       "value": "Value",
       "value-buy-market": "Value at most",
@@ -1552,8 +1555,10 @@
     "market": "Market",
     "no-listing": "Enter a symbol to start an order; a listing's page fills it in.",
     "count": {
-      "lots": "{{count, number}} lots",
-      "shares": "{{count, number}} shares"
+      "lots_one": "{{count, number}} lot",
+      "lots_other": "{{count, number}} lots",
+      "shares_one": "{{count, number}} share",
+      "shares_other": "{{count, number}} shares"
     },
     "draft": "{{side}} {{quantity}} of {{name}} at {{price}}",
     "draft-market": "{{side}} {{quantity}} of {{name}} at market",
@@ -1572,7 +1577,9 @@
       "days": "Between 1 and {{max, number}} days",
       "without-price": "Set a stop, a target or both"
     },
-    "draft": "Sell {{quantity}} shares of {{name}} at a stop of {{stop}} or a target of {{target}}, for {{days}} days"
+    "days-count_one": "{{count, number}} day",
+    "days-count_other": "{{count, number}} days",
+    "draft": "Sell {{quantity}} of {{name}} at a stop of {{stop}} or a target of {{target}}, for {{days}}"
   },
   "risk": {
     "premise-stale": "Proposed for the {{date}} session, which has passed; propose it again",

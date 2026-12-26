@@ -1028,11 +1028,13 @@ function ExitPanel({ symbol }: { symbol: SymbolRef }) {
         sentence={t("exit-form.draft", {
           quantity: Number.isNaN(quantity)
             ? "–"
-            : format.amount.format(quantity),
+            : t("order-form.count.shares", { count: quantity }),
           name,
           stop: priceOf(stop),
           target: priceOf(target),
-          days: Number.isNaN(days) ? "–" : days,
+          days: Number.isNaN(days)
+            ? "–"
+            : t("exit-form.days-count", { count: days }),
         })}
       />
       <Button

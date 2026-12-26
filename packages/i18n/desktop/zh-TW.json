@@ -482,8 +482,10 @@
       "off": "情緒評分未啟用",
       "unscored": "設定決策模型後即可評分情緒",
       "daily": "每日情緒",
-      "day": "{{date}}：{{score}}，{{count}} 則",
-      "day-unscored": "{{date}}：{{count}} 則，未評分",
+      "day_one": "{{date}}：{{score}}，{{count}} 則",
+      "day_other": "{{date}}：{{score}}，{{count}} 則",
+      "day-unscored_one": "{{date}}：{{count}} 則，未評分",
+      "day-unscored_other": "{{date}}：{{count}} 則，未評分",
       "day-none": "{{date}}：沒有新聞"
     },
     "coverage": {
@@ -1529,7 +1531,8 @@
       "shares": "股數"
     },
     "all": "全部 {{count, number}}",
-    "odd-left": "另有 {{count, number}} 股零股，需另以零股委託賣出。",
+    "odd-left_one": "另有 {{count, number}} 股零股，需另以零股委託賣出。",
+    "odd-left_other": "另有 {{count, number}} 股零股，需另以零股委託賣出。",
     "costs": {
       "value": "價金",
       "value-buy-market": "價金最多",
@@ -1552,8 +1555,10 @@
     "market": "市場",
     "no-listing": "輸入代號開始下單；在個股頁會自動帶入。",
     "count": {
-      "lots": "{{count, number}} 張",
-      "shares": "{{count, number}} 股"
+      "lots_one": "{{count, number}} 張",
+      "lots_other": "{{count, number}} 張",
+      "shares_one": "{{count, number}} 股",
+      "shares_other": "{{count, number}} 股"
     },
     "draft": "{{side}} {{quantity}} {{name}} @ {{price}}",
     "draft-market": "{{side}} {{quantity}} {{name}}，市價",
@@ -1572,7 +1577,9 @@
       "days": "1 到 {{max, number}} 天",
       "without-price": "停損價和停利價至少填一個"
     },
-    "draft": "賣出 {{name}} {{quantity}} 股：跌到 {{stop}} 或漲到 {{target}} 時，{{days}} 天內有效"
+    "days-count_one": "{{count, number}} 天",
+    "days-count_other": "{{count, number}} 天",
+    "draft": "賣出 {{name}} {{quantity}}：跌到 {{stop}} 或漲到 {{target}} 時，{{days}}內有效"
   },
   "risk": {
     "premise-stale": "提案時的交易時段（{{date}}）已經過了，請重新提案",
