@@ -536,14 +536,27 @@ export function createFugleApiStream(
 
         break;
       case "subscribed":
-        ids.set(
-          subscriptionKey(message.data.channel, message.data.symbol),
-          message.data.id
-        );
+        confirm(message.data);
         break;
       default:
         deliver(message);
     }
+  }
+
+  /** Keeps a subscription's id, or ends it where its last listener left before Fugle confirmed it. */
+  function confirm({
+    id,
+    channel,
+    symbol,
+  }: {
+    id: string;
+    channel: string;
+    symbol: string;
+  }) {
+    const watched = channel === StreamChannel.Aggregates ? depths : minutes;
+
+    if (watched.has(symbol)) ids.set(subscriptionKey(channel, symbol), id);
+    else command("unsubscribe", { id });
   }
 
   function deliver(

@@ -240,6 +240,26 @@ test("the last watcher of a symbol unsubscribes it, and the last symbol closes t
   expect(socket().closed).toBe(true);
 });
 
+test("a symbol unwatched before its subscription is confirmed is unsubscribed as it is", () => {
+  const { stream, socket } = setup();
+
+  stream.watchMinutes(TSMC, recorder().listener);
+
+  const stopBars = stream.watchMinutes(HON_HAI, recorder().listener);
+  const stopDepth = stream.watchDepth(HON_HAI, noop);
+
+  socket().accept("2330");
+  stopBars?.();
+  stopDepth?.();
+  socket().subscribed("candles", "2317");
+  socket().subscribed("aggregates", "2317");
+
+  expect(socket().sent.filter(({ event }) => event === "unsubscribe")).toEqual([
+    { event: "unsubscribe", data: { id: "candles-2317" } },
+    { event: "unsubscribe", data: { id: "aggregates-2317" } },
+  ]);
+});
+
 test("a dropped connection reconnects and subscribes again, and its snapshot refills the session", () => {
   const { stream, sockets, socket } = setup();
   const { listener, sessions } = recorder();
