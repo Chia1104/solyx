@@ -327,6 +327,7 @@
   },
   "chart": {
     "loading-older": "正在載入更早的 K 線",
+    "refresh-failed": "無法更新圖表：{{reason}}",
     "search-placeholder": "代號或名稱，例如 2330、AAPL",
     "no-data": "這段期間沒有 K 線資料。",
     "intervals-label": "週期",
