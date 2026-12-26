@@ -2266,7 +2266,8 @@
       "last-run": "Last ran {{time}}.",
       "last-failed": "Couldn't start {{time}}: {{reason}}",
       "open-run": "Open its conversation",
-      "change-failed": "Couldn't change the task"
+      "change-failed": "Couldn't change the task",
+      "run-failed": "Couldn't run the task"
     },
     "mcp": {
       "title": "MCP servers",

@@ -2266,7 +2266,8 @@
       "last-run": "上次執行 {{time}}。",
       "last-failed": "{{time}} 無法啟動：{{reason}}",
       "open-run": "開啟對話",
-      "change-failed": "無法變更任務"
+      "change-failed": "無法變更任務",
+      "run-failed": "無法執行任務"
     },
     "mcp": {
       "title": "MCP server",

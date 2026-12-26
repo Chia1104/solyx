@@ -365,8 +365,6 @@ function TaskRow({ task }: { task: ScheduledTaskView }) {
     mutationFn: () => client.schedules.runNow(task.id),
   });
 
-  const error = enable.error ?? run.error;
-
   return (
     <SettingsRow
       label={task.name}
@@ -439,10 +437,16 @@ function TaskRow({ task }: { task: ScheduledTaskView }) {
         onClose={() => setEditing(false)}>
         <TaskEditor task={task} onDone={() => setEditing(false)} />
       </EditorModal>
-      {error ? (
+      {enable.error ? (
         <ErrorAlert
           title={t("settings.schedules.change-failed")}
-          description={error.message}
+          description={enable.error.message}
+        />
+      ) : null}
+      {run.error ? (
+        <ErrorAlert
+          title={t("settings.schedules.run-failed")}
+          description={run.error.message}
         />
       ) : null}
     </SettingsRow>
