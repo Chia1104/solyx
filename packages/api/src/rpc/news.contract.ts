@@ -2,10 +2,9 @@ import { asyncIteratorObject, type } from "@orpc/contract";
 import * as z from "zod";
 
 import { symbolRefSchema } from "@solyx/core/market";
-import type { SymbolRef } from "@solyx/core/market";
 import type { Headline, NewsReading } from "@solyx/core/news";
 
-import type { NewsCoverage } from "../news.ts";
+import type { NewsChange, NewsCoverage } from "../news.ts";
 
 import { deviceOc } from "./access.ts";
 
@@ -28,6 +27,6 @@ export const newsContract = {
       })
     )
     .output(type<Headline[]>()),
-  /** Yields a listing whenever its news was collected, or some of it scored; source health may have changed with it. */
-  changes: deviceOc.output(asyncIteratorObject(type<SymbolRef>())),
+  /** Yields whenever a listing's news was collected, or some of it scored, and once all of it is cleared; source health may have changed with it. */
+  changes: deviceOc.output(asyncIteratorObject(type<NewsChange>())),
 };

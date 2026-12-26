@@ -14,6 +14,8 @@ export interface StorageApiOptions {
   news: Pick<NewsData, "usage" | "clear">;
   research: Pick<Research, "usage" | "clear">;
   watchlist: Pick<Watchlist, "list" | "clear">;
+  /** Called once the news is cleared, which its database tells nobody of. */
+  onNewsCleared: () => void;
 }
 
 /** Measures and clears what the app keeps, each kind as a whole. */
@@ -24,12 +26,16 @@ export function createStorageApi({
   news,
   research,
   watchlist,
+  onNewsCleared,
 }: StorageApiOptions) {
   const clear: Record<StoredData, () => Promise<void>> = {
     [StoredData.Candles]: async () => cache.clear(),
     [StoredData.Conversations]: () => agent.deleteAllSessions(),
     [StoredData.Memory]: async () => memories.clear(),
-    [StoredData.News]: async () => news.clear(),
+    [StoredData.News]: async () => {
+      news.clear();
+      onNewsCleared();
+    },
     [StoredData.Research]: async () => research.clear(),
     [StoredData.Watchlist]: async () => watchlist.clear(),
   };

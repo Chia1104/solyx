@@ -38,15 +38,14 @@ export const newsHeadlinesQuery = (symbols: SymbolRef[]) =>
   });
 
 /**
- * Refetches a listing's news whenever the backend collects or scores some, and every
- * listing's coverage and the headlines, since sources are shared and headlines span listings.
+ * Refetches a listing's news whenever the backend collects or scores some, or every listing's once
+ * it is cleared, and each time every listing's coverage and the headlines, since sources are
+ * shared and headlines span listings.
  */
 export function followNewsChanges(queryClient: QueryClient) {
-  void forEachEvent(client.news.changes(), (symbol) => {
+  void forEachEvent(client.news.changes(), ({ symbol }) => {
     void queryClient.invalidateQueries({
-      queryKey: orpc.news.reading.key({
-        input: { symbol: symbol },
-      }),
+      queryKey: orpc.news.reading.key(symbol ? { input: { symbol } } : {}),
     });
     void queryClient.invalidateQueries({ queryKey: orpc.news.coverage.key() });
     void queryClient.invalidateQueries({ queryKey: orpc.news.headlines.key() });
