@@ -72,7 +72,7 @@
     "pencil-title": "Pencil is a draft",
     "pencil-body": "Hatching and dashed outlines mark what is not real yet: a proposal waiting for you, a forecast, the paper account. Nothing drawn in pencil has reached a broker.",
     "ink-title": "Ink is what you signed",
-    "ink-body": "An order turns to ink once you confirm it. Confirm is the only button Solyx fills with ink, and no setting lets the agent press it.",
+    "ink-body": "An order turns to ink once you confirm it or a mandate you set covers it. Confirm is the only button Solyx fills with ink, and no setting lets the agent press it.",
     "drafts-label": "Drafts",
     "status": {
       "awaiting": "Awaiting confirmation",
@@ -94,7 +94,7 @@
   },
   "road": {
     "title": "One road to an order",
-    "lede": "Every order takes these five steps. No setting, mode or extension adds another way to the broker.",
+    "lede": "Every order takes these five steps. No mode or extension adds another way to the broker, and only a mandate you set sends an order without asking you.",
     "steps": {
       "propose": {
         "title": "The agent proposes",
