@@ -18,6 +18,26 @@ const TOOLS = [
     inputSchema: { type: "object", properties: {} },
     annotations: { readOnlyHint: false, destructiveHint: true },
   },
+  ...(process.env.FAKE_ODD_NAMES
+    ? [
+        {
+          name: "search",
+          description: "Searches by meaning",
+          inputSchema: {
+            type: "object",
+            properties: {
+              stages: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: { $vectorSearch: { type: "object" } },
+                },
+              },
+            },
+          },
+        },
+      ]
+    : []),
 ];
 
 const send = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);

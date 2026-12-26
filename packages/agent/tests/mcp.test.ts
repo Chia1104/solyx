@@ -225,6 +225,27 @@ describe("a connected server", () => {
     );
   });
 
+  test("a tool with a parameter name providers refuse is a script's alone", async () => {
+    const hub = setup();
+
+    hub.sync(fakeServer({ FAKE_ODD_NAMES: "1" }));
+    await hub.settled(10_000);
+
+    const tools = toolsOf(hub, {
+      policies: {},
+      guard: guardWith(async () => true),
+      unasked,
+    });
+
+    expect(
+      Object.fromEntries(tools.map((tool) => [tool.name, tool.callers]))
+    ).toEqual({
+      mcp_fake_quote: ["model", "tools"],
+      mcp_fake_order: ["model", "tools"],
+      mcp_fake_search: ["tools"],
+    });
+  });
+
   test("the user's description names the server, to the agent and to a script", async () => {
     const hub = setup();
 
