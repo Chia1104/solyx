@@ -657,7 +657,7 @@
     "delete-description": "Its messages are erased from this computer and can't be restored. Proposals it made stay in the queue.",
     "delete-failed": "Couldn't delete the conversation",
     "empty-title": "Ask about a listing or your account",
-    "empty-description": "The agent reads charts, indicators and your paper account. It can suggest an order, and each one waits for you to confirm it.",
+    "empty-description": "The agent reads charts, indicators and your account. It can suggest an order, which waits for you to confirm it unless your trading mandate covers it.",
     "placeholder": "Ask the agent…",
     "send": "Send",
     "stop": "Stop",
@@ -948,7 +948,7 @@
     },
     "welcome": {
       "title": "Welcome to Solyx",
-      "description": "An agent analyzes the market and proposes trades, and every order waits for you to confirm it. Market data, models and web search use your own keys, and data comes straight from each provider to this computer."
+      "description": "An agent analyzes the market and proposes trades, and every order waits for you to confirm it unless a trading mandate you set covers it. Market data, models and web search use your own keys, and data comes straight from each provider to this computer."
     },
     "done": {
       "title": "You're set",
@@ -2173,7 +2173,7 @@
         "collect-failed": "Couldn't collect"
       },
       "title": "Scheduled tasks",
-      "description-text": "Messages sent to the agent while Solyx is open, each run in a conversation of its own. An order it proposes still waits for you, and each run spends your model's tokens.",
+      "description-text": "Messages sent to the agent while Solyx is open, each run in a conversation of its own. An order it proposes still waits for you unless your trading mandate covers it, and each run spends your model's tokens.",
       "empty": "No scheduled tasks yet.",
       "add": "Add a task",
       "name": "Name",
