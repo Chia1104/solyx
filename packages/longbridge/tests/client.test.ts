@@ -636,7 +636,10 @@ describe("reading over HTTP", () => {
         z.object({ list: z.array(z.unknown()) }),
         "its filings"
       )
-    ).rejects.toThrow("Longbridge's its filings did not read");
+    ).rejects.toMatchObject({
+      message: "Longbridge's answer for its filings did not read",
+      cause: { issues: [{ path: ["list"], expected: "array" }] },
+    });
     await expect(
       longbridge.read("/v1/down", {}, z.unknown(), "its filings")
     ).rejects.toThrow("Longbridge answered its filings with HTTP 502");

@@ -79,9 +79,14 @@ export class LongbridgeError extends Error {
     {
       rateLimited = false,
       retryAfterMs = null,
-    }: { rateLimited?: boolean; retryAfterMs?: number | null } = {}
+      cause,
+    }: {
+      rateLimited?: boolean;
+      retryAfterMs?: number | null;
+      cause?: unknown;
+    } = {}
   ) {
-    super(message);
+    super(message, { cause });
     this.name = "LongbridgeError";
     this.code = code;
     this.rateLimited = rateLimited;
@@ -321,7 +326,11 @@ export function createLongbridge({
     const read = schema.safeParse(envelope.data);
 
     if (!read.success) {
-      throw new LongbridgeError(`Longbridge's ${what} did not read`);
+      throw new LongbridgeError(
+        `Longbridge's answer for ${what} did not read`,
+        null,
+        { cause: read.error }
+      );
     }
 
     return read.data;
