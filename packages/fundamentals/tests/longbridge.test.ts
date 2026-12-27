@@ -515,22 +515,32 @@ test("a distribution pays the cash its description names, announced on the first
   ]);
 });
 
-test("the days a company's coming results are expected come from its corporate actions, soonest first", async () => {
+test("the days a company's coming results are expected come from its corporate actions with the quarter each reports, soonest first", async () => {
   const { longbridge } = fakeLongbridge({
     actions: {
       items: [
-        action("e2", "ReportDate", "20270128"),
-        action("e1", "ReportDate", "20261030"),
-        action("e1", "ReportDate", "20261030"),
+        action("e4", "ReportDate", "20270730", "Earnings Call"),
+        action(
+          "e3",
+          "ReportDate",
+          "20270428",
+          "FY2027 Semi-Annual Earning Release"
+        ),
+        action("e2", "ReportDate", "20270128", "FY2027 Q1 Earning Release"),
+        action("e1", "ReportDate", "20261030", "FY2026 Annual Earning Release"),
+        action("e1", "ReportDate", "20261030", "FY2026 Annual Earning Release"),
         // Results already out date no expected release.
         action("r1", "FinancialReport", "20260730"),
       ],
     },
   });
 
-  expect(await longbridge.getReportDates(APPLE)).toEqual([
-    "2026-10-30",
-    "2027-01-28",
+  // A half year's or a year's results are out with its last quarter's.
+  expect(await longbridge.getExpectedReleases(APPLE)).toEqual([
+    { date: "2026-10-30", quarter: { fiscalYear: 2026, fiscalQuarter: 4 } },
+    { date: "2027-01-28", quarter: { fiscalYear: 2027, fiscalQuarter: 1 } },
+    { date: "2027-04-28", quarter: { fiscalYear: 2027, fiscalQuarter: 2 } },
+    { date: "2027-07-30", quarter: null },
   ]);
 });
 
@@ -720,7 +730,7 @@ test("estimates read by fiscal quarter, oldest first, an actual only once its li
   });
 });
 
-const rating = (date: string, strong_buy: number) => ({
+const rating = (date: string, strong_buy: number | null) => ({
   date,
   strong_buy,
   buy: 2,
@@ -774,6 +784,29 @@ test("ratings and price targets read by their days, asked for in the language wh
     ],
   });
   expect(asked[0]?.language).toBe("zh-HK");
+});
+
+test("a listing rated without targets keeps its ratings, and no strong buy counts as none", async () => {
+  const { longbridge } = fakeLongbridge({
+    opinion: {
+      evaluate: { list: [rating("11/12/2026", null)] },
+      target: {
+        list: [
+          {
+            ...target("2026-12-14", "200.5"),
+            avg_target: "",
+            min_target: "",
+            max_target: "",
+          },
+        ],
+      },
+    },
+  });
+
+  expect(await longbridge.getAnalystOpinion(APPLE)).toMatchObject({
+    ratings: [{ date: "2026-12-11", strongBuy: 0, buy: 2 }],
+    targets: [],
+  });
 });
 
 test("a listing nobody covers has no estimates and no ratings", async () => {

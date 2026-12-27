@@ -4,7 +4,9 @@ import {
   EstimatedLine,
   aYearBefore,
   analystsIn,
+  expectedOn,
   nextEstimates,
+  quartersAhead,
   surprise,
 } from "../src/estimates.ts";
 import type { LineEstimate, QuarterEstimates } from "../src/estimates.ts";
@@ -50,6 +52,28 @@ test("the next quarter is the first after the last one out, against the same qua
   expect(next?.quarter).toMatchObject({ fiscalYear: 2027, fiscalQuarter: 4 });
   expect(next?.onYear[EstimatedLine.Revenue]).toBeCloseTo(0.5);
   expect(next?.onYear[EstimatedLine.Eps]).toBeNull();
+});
+
+test("a quarter never marked out is not ahead once a later one is out", () => {
+  const quarters = [
+    quarter(2026, 3, 95, null),
+    quarter(2026, 4, 90, 100),
+    quarter(2027, 1, 110, null),
+    quarter(2027, 2, 120, null),
+  ];
+
+  expect(quartersAhead(quarters)).toEqual(quarters.slice(2));
+  expect(quartersAhead(quarters.slice(0, 2))).toEqual([]);
+});
+
+test("a quarter's day is the one its own release names, never another quarter's", () => {
+  const releases = [
+    { date: "2027-01-14", quarter: null },
+    { date: "2027-04-29", quarter: { fiscalYear: 2027, fiscalQuarter: 2 } },
+  ];
+
+  expect(expectedOn(quarter(2027, 2, 1, null), releases)).toBe("2027-04-29");
+  expect(expectedOn(quarter(2027, 1, 1, null), releases)).toBeNull();
 });
 
 test("no quarter is next once every one is out", () => {

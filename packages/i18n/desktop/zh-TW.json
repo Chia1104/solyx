@@ -1218,7 +1218,7 @@
       "none-ahead": "目前沒有未來季度的預估。",
       "quarter": "FY{{year}} Q{{quarter}}",
       "expected-on": "預計 {{date}} 前後公布",
-      "day-unknown": "公布日未定",
+      "day-unknown": "公布日未知",
       "line": "項目",
       "estimate": "預估",
       "estimate-in": "預估（{{currency}}）",
@@ -1240,8 +1240,8 @@
     "ratings": {
       "title": "分析師評級",
       "source": "由標普全球彙整、長橋提供。下圖是每月最後一次的比例。",
-      "analysts_one": "{{count, number}} 位分析師",
-      "analysts_other": "{{count, number}} 位分析師",
+      "analysts_one": "{{count, number}} 位分析師給予評級",
+      "analysts_other": "{{count, number}} 位分析師給予評級",
       "kinds": {
         "strong-buy": "強力買進",
         "buy": "買進",

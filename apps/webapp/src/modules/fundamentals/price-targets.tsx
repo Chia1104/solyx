@@ -18,7 +18,7 @@ import { LINE_COLORS } from "../market/chart-palette.ts";
 import { chartTheme } from "../market/chart-series.ts";
 import { numberFormats } from "../market/number-formats.ts";
 
-type TargetLine = "price" | "mean" | "high" | "low";
+type TargetLine = Exclude<keyof Targets, "date">;
 
 function TargetSeries({
   targets,

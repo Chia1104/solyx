@@ -1,10 +1,12 @@
-import { sumBy } from "es-toolkit";
+import { sumBy, uniqBy } from "es-toolkit";
 import * as z from "zod";
 
 import { EstimatedLine } from "@solyx/core/estimates";
 import type {
   AnalystOpinion,
   Estimates,
+  ExpectedRelease,
+  FiscalQuarter,
   LineEstimate,
   PriceTargets,
   QuarterEstimates,
@@ -124,14 +126,19 @@ const consensusSchema = z.object({
 /** A snapshot's counts, its day alone written as the language asked for writes one. */
 const ratingRowSchema = z.object({
   date: z.string().regex(/^\d{2}\/\d{2}\/\d{4}$/),
-  strong_buy: z.number(),
+  // Longbridge's own SDK reads a null here as none.
+  strong_buy: z
+    .number()
+    .nullish()
+    .transform((count) => count ?? 0),
   buy: z.number(),
   hold: z.number(),
   under: z.number(),
   sell: z.number(),
 });
 
-const priceSchema = z.string().transform(Number).pipe(z.number().positive());
+/** A price as decimal text; zero for the empty text of a snapshot without one. */
+const priceSchema = z.string().transform(Number).pipe(z.number().nonnegative());
 
 /** A snapshot's targets and the price then, its time as UTC seconds. */
 const targetRowSchema = z.object({
@@ -184,7 +191,7 @@ const DISTRIBUTION = "DividendExDate";
 /** The actions that date a split, whose description alone tells its ratio and which way it goes. */
 const SPLITS = new Set(["StockSplit", "ReverseStockSplit"]);
 
-// A split's ratio is read from its description, which Longbridge writes in the language asked for.
+// A split's ratio and the quarter of coming results are read from the description, which Longbridge writes in the language asked for.
 const ACTIONS_LANGUAGE = "en";
 
 export interface LongbridgeFundamentalsOptions {
@@ -335,6 +342,28 @@ function cashOf(description: string): number | null {
   const amount = /(\d+(?:\.\d+)?)\s*USD\b/.exec(description)?.[1];
 
   return amount === undefined ? null : Number(amount);
+}
+
+/** The last quarter a release covers, by what its description calls the period. */
+const LAST_QUARTERS: ReadonlyMap<string, number> = new Map([
+  ["Q1", 1],
+  ["Q2", 2],
+  ["Semi-Annual", 2],
+  ["Q3", 3],
+  ["Q4", 4],
+  ["Annual", 4],
+]);
+
+/** The quarter coming results report, from a description such as `FY2027 Q4 Earning Release`; `null` where it names none. */
+function quarterOfRelease(description: string): FiscalQuarter | null {
+  const [, year, period = ""] =
+    /^FY(\d{4}) (\S+) Earning Release/.exec(description) ?? [];
+
+  const fiscalQuarter = LAST_QUARTERS.get(period);
+
+  return fiscalQuarter === undefined
+    ? null
+    : { fiscalYear: Number(year), fiscalQuarter };
 }
 
 /** How many shares one became, from a description such as `10-for-1 Stock Split`; `null` where it names no ratio. */
@@ -564,16 +593,20 @@ export function createLongbridgeFundamentals({
         .toSorted((a, b) => a.exDate.localeCompare(b.exDate));
     },
 
-    async getReportDates(symbol): Promise<string[]> {
-      const expected = (await actions(symbol)).flatMap(({ action, date }) => {
-        const expectedOn = day(date);
+    async getExpectedReleases(symbol): Promise<ExpectedRelease[]> {
+      const expected = (await actions(symbol)).flatMap(
+        ({ action, act_desc, date }): ExpectedRelease[] => {
+          const expectedOn = day(date);
 
-        return action === RESULTS_EXPECTED && expectedOn !== null
-          ? [expectedOn]
-          : [];
-      });
+          return action === RESULTS_EXPECTED && expectedOn !== null
+            ? [{ date: expectedOn, quarter: quarterOfRelease(act_desc) }]
+            : [];
+        }
+      );
 
-      return [...new Set(expected)].toSorted();
+      return uniqBy(expected, ({ date }) => date).toSorted((a, b) =>
+        a.date.localeCompare(b.date)
+      );
     },
 
     async getEstimates(symbol): Promise<Estimates | null> {
@@ -629,21 +662,26 @@ export function createLongbridgeFundamentals({
         targetRowSchema,
         "Longbridge",
         what
-      ).map(
-        ({
-          timestamp,
-          price,
-          avg_target,
-          min_target,
-          max_target,
-        }): PriceTargets => ({
-          date: exchangeDate(Market.US, new Date(Number(timestamp) * 1000)),
-          price,
-          mean: avg_target,
-          low: min_target,
-          high: max_target,
-        })
-      );
+      )
+        .map(
+          ({
+            timestamp,
+            price,
+            avg_target,
+            min_target,
+            max_target,
+          }): PriceTargets => ({
+            date: exchangeDate(Market.US, new Date(Number(timestamp) * 1000)),
+            price,
+            mean: avg_target,
+            low: min_target,
+            high: max_target,
+          })
+        )
+        // A listing rated without targets has snapshots with none in them.
+        .filter(
+          ({ price, mean, low, high }) => Math.min(price, mean, low, high) > 0
+        );
 
       if (ratings.length === 0 && targets.length === 0) return null;
 

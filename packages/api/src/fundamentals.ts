@@ -25,6 +25,6 @@ export interface ListingDistributions extends DistributionRecord {
 export interface ListingEstimates extends Estimates {
   /** The first quarter still to come; `null` where the estimates reach none. */
   next: NextEstimates | null;
-  /** The day its next results are expected, `YYYY-MM-DD`; `null` where the source expects none or could not be read. */
+  /** The day `next`'s results are expected, `YYYY-MM-DD`; `null` where the source gives none for that quarter or could not be read. */
   expectedOn: string | null;
 }

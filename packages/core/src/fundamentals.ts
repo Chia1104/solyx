@@ -13,7 +13,11 @@ import { dateEpochDay, shiftDate, shiftMonth } from "@solyx/utils/date";
 
 import { candleDate } from "./candles.ts";
 import type { Candle } from "./candles.ts";
-import type { AnalystOpinion, Estimates } from "./estimates.ts";
+import type {
+  AnalystOpinion,
+  Estimates,
+  ExpectedRelease,
+} from "./estimates.ts";
 import type { Market, SymbolRef } from "./market.ts";
 import type { PriceLimits } from "./risk.ts";
 import type { SectorMovers, SessionClose, TwSector } from "./sectors.ts";
@@ -168,10 +172,9 @@ export interface FundamentalsProvider {
   /** Splits that go ex on or after `since` (`YYYY-MM-DD`), oldest first, those still to come among them where the provider lists them. */
   getSplits(symbol: SymbolRef, since: string): Promise<Split[]>;
   /**
-   * The days (`YYYY-MM-DD`) the provider expects the company's coming results out, soonest
-   * first; none where the market's rules set the days instead, as Taiwan's deadlines do.
+   * The days the provider expects the company's coming results out, soonest first; none where the market's rules set the days instead, as Taiwan's deadlines do.
    */
-  getReportDates(symbol: SymbolRef): Promise<string[]>;
+  getExpectedReleases(symbol: SymbolRef): Promise<ExpectedRelease[]>;
   /** `null` for a listing no analyst estimates, as a fund, or where the provider has none of its market's. */
   getEstimates(symbol: SymbolRef): Promise<Estimates | null>;
   /** `null` for a listing no analyst rates, as a fund, or where the provider has none of its market's. */
@@ -391,7 +394,7 @@ export interface Fundamentals {
   /** As many years of splits, a fund's among them. */
   splits(symbol: SymbolRef): Promise<Split[]>;
   /** The days its source expects its coming results out, soonest first. */
-  reportDates(symbol: SymbolRef): Promise<string[]>;
+  expectedReleases(symbol: SymbolRef): Promise<ExpectedRelease[]>;
   /** Analysts' estimates of its results; `null` where none estimates it or no source has its market's. */
   estimates(symbol: SymbolRef): Promise<Estimates | null>;
   /** Analysts' ratings and price targets; `null` where none rates it or no source has its market's. */

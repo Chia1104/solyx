@@ -32,21 +32,19 @@ const ESTIMATES: Estimates = {
 function setup() {
   const fundamentals = {
     estimates: vi.fn<Fundamentals["estimates"]>(async () => ESTIMATES),
-    reportDates: vi.fn<Fundamentals["reportDates"]>(async () => [
-      "2026-10-29",
-      "2027-01-28",
+    expectedReleases: vi.fn<Fundamentals["expectedReleases"]>(async () => [
+      { date: "2027-01-28", quarter: { fiscalYear: 2027, fiscalQuarter: 1 } },
+      { date: "2027-04-29", quarter: { fiscalYear: 2027, fiscalQuarter: 2 } },
     ]),
   };
 
   return {
     fundamentals,
-    read: () =>
-      // Still the 27th in New York.
-      listingEstimates(fundamentals, APPLE, new Date("2026-12-28T02:00:00Z")),
+    read: () => listingEstimates(fundamentals, APPLE),
   };
 }
 
-test("estimates come with the next quarter and the first expected day still ahead", async () => {
+test("estimates come with the next quarter and the day its own results are expected", async () => {
   const { read } = setup();
 
   expect(await read()).toMatchObject({
@@ -56,10 +54,20 @@ test("estimates come with the next quarter and the first expected day still ahea
   });
 });
 
+test("another quarter's day is not taken for the next one's", async () => {
+  const { fundamentals, read } = setup();
+
+  fundamentals.expectedReleases.mockResolvedValue([
+    { date: "2027-04-29", quarter: { fiscalYear: 2027, fiscalQuarter: 2 } },
+  ]);
+
+  expect(await read()).toMatchObject({ expectedOn: null });
+});
+
 test("estimates read without their day while the days cannot be read", async () => {
   const { fundamentals, read } = setup();
 
-  fundamentals.reportDates.mockRejectedValue(new Error("over the limit"));
+  fundamentals.expectedReleases.mockRejectedValue(new Error("over the limit"));
 
   expect(await read()).toMatchObject({ expectedOn: null });
 });

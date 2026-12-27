@@ -21,11 +21,23 @@ export interface LineEstimate {
   actual: number | null;
 }
 
-/** A quarter as analysts saw it coming, by the company's own fiscal year, which its calendar quarter may not share. */
-export interface QuarterEstimates {
+/** A quarter by the company's own fiscal year, which its calendar quarter may not share. */
+export interface FiscalQuarter {
   fiscalYear: number;
   /** 1 to 4. */
   fiscalQuarter: number;
+}
+
+/** A day a company's coming results are expected out. */
+export interface ExpectedRelease {
+  /** `YYYY-MM-DD` on the exchange's calendar. */
+  date: string;
+  /** The quarter they report; `null` where the source names none. */
+  quarter: FiscalQuarter | null;
+}
+
+/** A quarter as analysts saw it coming. */
+export interface QuarterEstimates extends FiscalQuarter {
   /** Whether its results are out. */
   released: boolean;
   lines: Record<EstimatedLine, LineEstimate>;
@@ -79,6 +91,24 @@ const against = (figure: number | null, base: number | null) =>
 export const surprise = ({ estimate, actual }: LineEstimate): number | null =>
   against(actual, estimate);
 
+const sameQuarter = (a: FiscalQuarter, b: FiscalQuarter) =>
+  a.fiscalYear === b.fiscalYear && a.fiscalQuarter === b.fiscalQuarter;
+
+/** The quarters still to come. One left unreleased before a later one that is out is a gap in the source, so it is none of them. */
+export const quartersAhead = (
+  quarters: readonly QuarterEstimates[]
+): QuarterEstimates[] =>
+  quarters.slice(quarters.findLastIndex(({ released }) => released) + 1);
+
+/** The day `quarter`'s results are expected out; `null` where no release names it, since another quarter's day would mislead. */
+export const expectedOn = (
+  quarter: FiscalQuarter,
+  releases: readonly ExpectedRelease[]
+): string | null =>
+  releases.find(
+    (release) => release.quarter && sameQuarter(release.quarter, quarter)
+  )?.date ?? null;
+
 /** The first quarter still to come, with how each line's estimate compares with the same quarter a year before. */
 export interface NextEstimates {
   quarter: QuarterEstimates;
@@ -88,16 +118,12 @@ export interface NextEstimates {
 export function nextEstimates(
   quarters: readonly QuarterEstimates[]
 ): NextEstimates | null {
-  // One left unreleased before a later one that is out is a gap in the source.
-  const last = quarters.findLastIndex(({ released }) => released);
-  const quarter = quarters.at(last + 1);
+  const quarter = quartersAhead(quarters).at(0);
 
   if (!quarter) return null;
 
-  const before = quarters.find(
-    ({ fiscalYear, fiscalQuarter }) =>
-      fiscalYear === quarter.fiscalYear - 1 &&
-      fiscalQuarter === quarter.fiscalQuarter
+  const before = quarters.find((each) =>
+    sameQuarter(each, { ...quarter, fiscalYear: quarter.fiscalYear - 1 })
   );
 
   const onYear = (line: EstimatedLine) =>

@@ -7,12 +7,15 @@ import {
   EstimatedLine,
   aYearBefore,
   analystsIn,
+  expectedOn,
   nextEstimates,
+  quartersAhead,
   surprise,
 } from "@solyx/core/estimates";
 import type {
   AnalystOpinion,
   Estimates,
+  ExpectedRelease,
   LineEstimate,
   PriceTargets,
   QuarterEstimates,
@@ -23,13 +26,13 @@ import { exchangeDate, symbolLabel, symbolRefSchema } from "@solyx/core/market";
 import { errorMessage } from "@solyx/utils/error";
 
 import { ToolTier } from "./approval.ts";
-import { figure, millions, percentChange } from "./figures.ts";
+import { figure, percentChange } from "./figures.ts";
 import { AgentToolName } from "./wire.ts";
 
 export interface EstimateToolsOptions {
   fundamentals: Pick<
     Fundamentals,
-    "source" | "estimates" | "analystOpinion" | "reportDates"
+    "source" | "estimates" | "analystOpinion" | "expectedReleases"
   >;
   now?: () => Date;
 }
@@ -44,25 +47,23 @@ const LINE_TEXT: Record<EstimatedLine, string> = {
 
 const LINES = Object.values(EstimatedLine);
 
-/** EPS is an amount a share, and the rest are read in whole millions. */
+/** EPS is an amount a share, and the rest are read in millions, with the decimals a small company's come down to. */
 const amountText = (line: EstimatedLine, value: number | null) =>
   line === EstimatedLine.Eps || line === EstimatedLine.AdjustedEps
     ? figure(value, 4)
-    : figure(value === null ? null : millions(value));
+    : figure(value === null ? null : value / 1e6);
 
 const quarterText = ({ fiscalYear, fiscalQuarter }: QuarterEstimates) =>
   `FY${fiscalYear} Q${fiscalQuarter}`;
 
 function estimatesText(
   { currency, quarters }: Estimates,
-  expectedOn: string | null
+  releases: readonly ExpectedRelease[]
 ): string[] {
   const next = nextEstimates(quarters);
-  const released = quarters.filter((quarter) => quarter.released);
-
-  const later = quarters.filter(
-    (quarter) => !quarter.released && quarter !== next?.quarter
-  );
+  const day = next && expectedOn(next.quarter, releases);
+  const ahead = quartersAhead(quarters);
+  const past = quarters.slice(0, quarters.length - ahead.length);
 
   const lineText = (
     line: EstimatedLine,
@@ -77,20 +78,22 @@ function estimatesText(
     `The analysts' consensus of its results, in ${currency} millions and ${currency} a share, by the company's fiscal quarters:`,
     ...(next
       ? [
-          `Next out, ${quarterText(next.quarter)}${expectedOn === null ? ", its day not known" : `, expected around ${expectedOn}`}: ${LINES.map(
+          `Next out, ${quarterText(next.quarter)}${day === null ? ", its day not known" : `, expected around ${day}`}: ${LINES.map(
             (line) =>
               `${LINE_TEXT[line]} ${amountText(line, next.quarter.lines[line].estimate)} (${percentChange(next.onYear[line], 1)} on the year)`
           ).join("; ")}.`,
         ]
       : ["No quarter still to come is estimated."]),
-    ...later.map(
-      (quarter) =>
-        `After that, ${quarterText(quarter)}: ${LINES.map((line) => `${LINE_TEXT[line]} ${amountText(line, quarter.lines[line].estimate)}`).join("; ")}.`
-    ),
-    ...(released.length === 0
+    ...ahead
+      .slice(1)
+      .map(
+        (quarter) =>
+          `After that, ${quarterText(quarter)}: ${LINES.map((line) => `${LINE_TEXT[line]} ${amountText(line, quarter.lines[line].estimate)}`).join("; ")}.`
+      ),
+    ...(past.length === 0
       ? []
       : [
-          "Quarters out, oldest first, each line's estimate, what came out and how far that was from it:",
+          "Quarters past, oldest first, each line's estimate, what came out, n/a where the source lacks it, and how far that was from the estimate:",
           [
             "quarter",
             ...LINES.flatMap((line) => [
@@ -99,7 +102,7 @@ function estimatesText(
               "surprise",
             ]),
           ].join(","),
-          ...released.map((quarter) =>
+          ...past.map((quarter) =>
             [
               quarterText(quarter),
               ...LINES.flatMap((line) => lineText(line, quarter.lines[line])),
@@ -110,7 +113,7 @@ function estimatesText(
 }
 
 const countsText = (counts: RatingCounts) =>
-  `${counts.date}, ${analystsIn(counts)} analysts: strong buy ${counts.strongBuy}, buy ${counts.buy}, hold ${counts.hold}, underperform ${counts.underperform}, sell ${counts.sell}`;
+  `${counts.date}, ${analystsIn(counts)} analysts rating it: strong buy ${counts.strongBuy}, buy ${counts.buy}, hold ${counts.hold}, underperform ${counts.underperform}, sell ${counts.sell}`;
 
 const targetsText = ({ date, price, mean, low, high }: PriceTargets) =>
   `${date}: mean ${figure(mean)} (${percentChange(mean / price - 1, 1)} from the ${figure(price)} it traded at), low ${figure(low)}, high ${figure(high)}`;
@@ -160,12 +163,10 @@ export function createEstimateTools({
 
         const today = exchangeDate(symbol.market, now());
 
-        const [estimates, opinion, expectedOn] = await Promise.allSettled([
+        const [estimates, opinion, releases] = await Promise.allSettled([
           fundamentals.estimates(symbol),
           fundamentals.analystOpinion(symbol),
-          fundamentals
-            .reportDates(symbol)
-            .then((dates) => dates.find((date) => date >= today) ?? null),
+          fundamentals.expectedReleases(symbol),
         ]);
 
         if (estimates.status === "rejected" && opinion.status === "rejected") {
@@ -182,7 +183,7 @@ export function createEstimateTools({
             : estimates.value
               ? estimatesText(
                   estimates.value,
-                  expectedOn.status === "fulfilled" ? expectedOn.value : null
+                  releases.status === "fulfilled" ? releases.value : []
                 )
               : ["No analyst's estimate of its results is on file."]),
           ...(opinion.status === "rejected"

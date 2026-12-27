@@ -338,7 +338,7 @@ function setup(
 
       return filed.splits;
     },
-    reportDates: async () => [],
+    expectedReleases: async () => [],
     estimates: async () => null,
     analystOpinion: async () => null,
     restrictions: async () => [],

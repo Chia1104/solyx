@@ -66,9 +66,9 @@ function setup() {
         { date: "2026-12-21", price: 200, mean: 250, low: 180, high: 300 },
       ],
     })),
-    reportDates: vi.fn<Fundamentals["reportDates"]>(async () => [
-      "2026-10-29",
-      "2027-01-28",
+    expectedReleases: vi.fn<Fundamentals["expectedReleases"]>(async () => [
+      { date: "2027-01-28", quarter: { fiscalYear: 2027, fiscalQuarter: 1 } },
+      { date: "2027-04-29", quarter: { fiscalYear: 2027, fiscalQuarter: 2 } },
     ]),
   };
 
@@ -100,12 +100,33 @@ test("estimates read as the analysts', with the next results, how the last came 
     "FY2026 Q4,100,110,+10.0%,40,38,-5.0%,30,30,0.0%,1,0.5,-50.0%,1.2,1.5,+25.0%"
   );
   expect(text).toContain(
-    "Ratings, 2026-12-23, 10 analysts: strong buy 4, buy 3, hold 2, underperform 1, sell 0."
+    "Ratings, 2026-12-23, 10 analysts rating it: strong buy 4, buy 3, hold 2, underperform 1, sell 0."
   );
-  expect(text).toContain("A year before, 2025-12-19, 8 analysts: strong buy 2");
+  expect(text).toContain(
+    "A year before, 2025-12-19, 8 analysts rating it: strong buy 2"
+  );
   expect(text).toContain(
     "Price targets, 2026-12-21: mean 250 (+25.0% from the 200 it traded at), low 180, high 300."
   );
+});
+
+test("a quarter the source never marked out reads as past, and a small company's amounts keep their decimals", async () => {
+  const { fundamentals, read } = setup();
+
+  fundamentals.estimates.mockResolvedValue({
+    currency: "USD",
+    quarters: [
+      quarter(2026, 3, false, 1),
+      quarter(2026, 4, true, 0.01),
+      quarter(2027, 1, false, 1),
+    ],
+  });
+
+  const text = await read();
+
+  expect(text).toContain("FY2026 Q3,100,n/a,n/a");
+  expect(text).toContain("FY2026 Q4,1,1.1,+10.0%,0.4,0.38,-5.0%");
+  expect(text).not.toContain("After that");
 });
 
 test("a market without estimates is told from a listing nobody estimates", async () => {
@@ -129,7 +150,7 @@ test("one part that cannot be read leaves the other, and both fail the call", as
   const { fundamentals, read } = setup();
 
   fundamentals.estimates.mockRejectedValue(new Error("over the limit"));
-  fundamentals.reportDates.mockRejectedValue(new Error("over the limit"));
+  fundamentals.expectedReleases.mockRejectedValue(new Error("over the limit"));
 
   const text = await read();
 

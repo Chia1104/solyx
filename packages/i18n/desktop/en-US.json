@@ -1218,7 +1218,7 @@
       "none-ahead": "No quarter still to come is estimated.",
       "quarter": "FY{{year}} Q{{quarter}}",
       "expected-on": "Expected around {{date}}",
-      "day-unknown": "No day set",
+      "day-unknown": "Day not known",
       "line": "Line",
       "estimate": "Estimate",
       "estimate-in": "Estimate, {{currency}}",
@@ -1240,8 +1240,8 @@
     "ratings": {
       "title": "Analysts' ratings",
       "source": "Compiled by S&P Global, from Longbridge. The columns are each month's last count as shares.",
-      "analysts_one": "{{count, number}} analyst",
-      "analysts_other": "{{count, number}} analysts",
+      "analysts_one": "{{count, number}} analyst rates it",
+      "analysts_other": "{{count, number}} analysts rate it",
       "kinds": {
         "strong-buy": "Strong buy",
         "buy": "Buy",

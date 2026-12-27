@@ -243,8 +243,8 @@ export function createFundamentals({
       )
     ),
 
-    reportDates: fresh("report-dates", (provider, symbol) =>
-      provider.getReportDates(symbol)
+    expectedReleases: fresh("expected-releases", (provider, symbol) =>
+      provider.getExpectedReleases(symbol)
     ),
 
     estimates: async (symbol) => (await estimates(symbol)).at(0) ?? null,

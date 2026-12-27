@@ -506,7 +506,7 @@ export function createFinMind(
     },
 
     // Taiwan's rules set the day each quarter is due by, which the calendar works out itself.
-    getReportDates: async () => [],
+    getExpectedReleases: async () => [],
 
     // FinMind has no estimates or ratings.
     getEstimates: async () => null,

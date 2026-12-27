@@ -29,7 +29,7 @@ export interface CalendarOptions {
   fundamentals: Pick<
     Fundamentals,
     | "statements"
-    | "reportDates"
+    | "expectedReleases"
     | "monthlyRevenue"
     | "dividends"
     | "restrictions"
@@ -95,7 +95,7 @@ export function createCalendar({
   ): Promise<ListingEvents> {
     const reads = await Promise.allSettled([
       fundamentals.statements(symbol),
-      fundamentals.reportDates(symbol),
+      fundamentals.expectedReleases(symbol),
       fundamentals.monthlyRevenue(symbol),
       fundamentals.dividends(symbol),
       fundamentals.restrictions(symbol),
@@ -105,7 +105,7 @@ export function createCalendar({
 
     const [
       statements,
-      reportDates,
+      expectedReleases,
       monthlyRevenue,
       dividends,
       restrictions,
@@ -121,7 +121,7 @@ export function createCalendar({
         symbol,
         {
           statements: readOrNone(statements),
-          reportDates: readOrNone(reportDates),
+          reportDates: readOrNone(expectedReleases).map(({ date }) => date),
           monthlyRevenue: readOrNone(monthlyRevenue),
           dividends: readOrNone(dividends),
           restrictions: readOrNone(restrictions),

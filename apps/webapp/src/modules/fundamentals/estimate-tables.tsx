@@ -4,8 +4,8 @@ import { Table } from "@heroui/react";
 import { useTranslation } from "react-i18next";
 
 import type { ListingEstimates } from "@solyx/api/fundamentals";
-import { EstimatedLine, surprise } from "@solyx/core/estimates";
-import type { NextEstimates, QuarterEstimates } from "@solyx/core/estimates";
+import { EstimatedLine, quartersAhead, surprise } from "@solyx/core/estimates";
+import type { FiscalQuarter, NextEstimates } from "@solyx/core/estimates";
 
 import { OptionSelect } from "../../components/option-select.tsx";
 import { numberFormats } from "../market/number-formats.ts";
@@ -30,7 +30,7 @@ function useLineFormat() {
 function useFiscalQuarter() {
   const { t } = useTranslation();
 
-  return ({ fiscalYear, fiscalQuarter }: QuarterEstimates) =>
+  return ({ fiscalYear, fiscalQuarter }: FiscalQuarter) =>
     t("fundamentals.estimates.quarter", {
       year: String(fiscalYear),
       quarter: fiscalQuarter,
@@ -112,6 +112,7 @@ export function EstimateHistory({
   const named = useFiscalQuarter();
 
   const [line, setLine] = useState<EstimatedLine>(EstimatedLine.AdjustedEps);
+  const ahead = new Set(quartersAhead(quarters));
 
   return (
     <div className="flex flex-col gap-3">
@@ -159,9 +160,9 @@ export function EstimateHistory({
                       {format(line, figures.estimate)}
                     </Table.Cell>
                     <Table.Cell className={NUMBER}>
-                      {quarter.released
-                        ? format(line, figures.actual)
-                        : t("fundamentals.estimates.not-out")}
+                      {ahead.has(quarter)
+                        ? t("fundamentals.estimates.not-out")
+                        : format(line, figures.actual)}
                     </Table.Cell>
                     <Table.Cell className={NUMBER}>
                       {apart === null ? "–" : percentChange.format(apart)}
