@@ -1097,6 +1097,7 @@
       "title": "財務趨勢",
       "revenue": "季營收（{{currency}}）",
       "eps": "每股盈餘（{{currency}}）",
+      "eps-diluted": "稀釋每股盈餘（{{currency}}）",
       "eps-uncompared": "讀不到配股或分割資料，無法跨季比較",
       "monthly": "月營收年增率（自結）",
       "quarter": "{{year}} Q{{quarter}}",
@@ -1104,6 +1105,7 @@
       "month-revenue": "{{month}} 營收 {{revenue}}",
       "mark": "{{period}}：{{figure}}",
       "margins": "利潤率",
+      "unusual-charges": "一次性費用 {{amount}}，毛利可能未計入",
       "margin": {
         "gross": "毛利",
         "operating": "營益",
