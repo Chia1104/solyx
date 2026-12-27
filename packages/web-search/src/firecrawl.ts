@@ -74,8 +74,10 @@ const publicationSchema = z.object({
 // a WebPage or an ImageObject dates something else.
 const ARTICLE_TYPE = /(?:Article|Posting|Report)$/;
 
-// Names the moment wherever it is read, where a time without a zone is the site's own.
-const ZONED_TIME = /T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:?\d{2})$/;
+// Names the moment wherever it is read, where a time without a zone is the site's own. Every part
+// is bounded by the one after it, since a page writes this text and `Date` passes a long comment in it.
+const ZONED_TIME =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/;
 
 /** The nodes of a page's structured data, which it may write alone, as a list or under a graph. */
 function dataNodes(data: JsonLd): JsonLd[] {
