@@ -235,6 +235,18 @@ export function createServices(config: ConfigFile, host: Host) {
           return null;
         }
       ),
+    // A source out of reach, or none for the market, leaves the listing unknown rather than refused.
+    listed: async (symbol) => {
+      try {
+        return await marketData.lists(symbol);
+      } catch (error) {
+        diagnostics.recovered(error, "desk.listed", {
+          "solyx.listing": symbolKey(symbol),
+        });
+
+        return null;
+      }
+    },
     // A list out of reach leaves the limits unknown rather than failing the check.
     priceLimits: (symbol) =>
       fundamentals.priceLimits(symbol).catch((error) => {

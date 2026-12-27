@@ -174,6 +174,11 @@ export interface OrderDeskOptions {
    */
   priceLimits: (symbol: SymbolRef) => Promise<PriceLimits | null>;
   /**
+   * Whether the market's source lists a code, which a buy is refused without. It must answer even
+   * while the source cannot be read or none covers the market, with `null`: then none is refused.
+   */
+  listed: (symbol: SymbolRef) => Promise<boolean | null>;
+  /**
    * A listing's last price, which a proposal keeps as part of its premise and confirming it reads
    * again. It must answer even while quotes cannot be read, with `null`: then an order's
    * premise holds by its session alone, and every exit is refused.
@@ -1068,6 +1073,7 @@ export class OrderDesk {
       limits,
       tradingDays,
       priceLimits,
+      listed,
       locked,
       now = Date.now,
     } = this.#options;
@@ -1076,13 +1082,14 @@ export class OrderDesk {
     const at = new Date(now());
     const trades = await tradingDays(instrument.market);
 
-    const [account, listed, dailyLoss] = await Promise.all([
+    const [account, limitsSet, known, dailyLoss] = await Promise.all([
       broker.getAccount(),
       priceLimits(instrument),
+      listed(instrument),
       this.#dailyLoss(order, at),
     ]);
 
-    const priceBand = sessionBand(listed, instrument.market, at, trades);
+    const priceBand = sessionBand(limitsSet, instrument.market, at, trades);
 
     return {
       violations: checkOrder(order, limits, {
@@ -1092,6 +1099,7 @@ export class OrderDesk {
         locked: locked(),
         dailyLoss,
         priceBand,
+        listed: known,
       }),
       session: sessionDayAt(instrument.market, at, trades),
       band: priceBand ?? null,

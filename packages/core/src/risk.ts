@@ -122,6 +122,8 @@ export interface RiskContext {
    * at its high, the most it could fill at, so one is refused where the band is `null` or unknown.
    */
   priceBand?: PriceBand | null;
+  /** Whether the market's source lists the instrument; `null` where that cannot be told, which refuses nothing. */
+  listed: boolean | null;
 }
 
 export const RiskViolationCode = {
@@ -139,6 +141,8 @@ export const RiskViolationCode = {
   OrderTooLarge: "order-too-large",
   SessionNotAllowed: "session-not-allowed",
   UnsupportedMarket: "unsupported-market",
+  /** No listing has that code, so a buy would hold shares nothing prices. */
+  UnknownListing: "unknown-listing",
   InsufficientCash: "insufficient-cash",
   /** The broker cannot say what the account can spend, so no buy can be held to it. */
   CashUnknown: "cash-unknown",
@@ -201,6 +205,7 @@ export type RiskViolation =
     }
   | { code: typeof RiskViolationCode.SessionNotAllowed; session: Session }
   | { code: typeof RiskViolationCode.UnsupportedMarket; market: Market }
+  | { code: typeof RiskViolationCode.UnknownListing; symbol: string }
   | {
       code: typeof RiskViolationCode.InsufficientCash;
       notional: number;
@@ -349,6 +354,14 @@ export function checkOrder(
   }
 
   violations.push(...listingViolations(instrument, quantity, context.markets));
+
+  // A sale still goes, since shares of a listing no longer listed are the account's to be rid of.
+  if (order.side === Side.Buy && context.listed === false) {
+    violations.push({
+      code: RiskViolationCode.UnknownListing,
+      symbol: instrument.symbol,
+    });
+  }
 
   if (order.type === OrderType.Limit) {
     violations.push(...priceViolations(instrument, order.limitPrice));

@@ -4,6 +4,7 @@ import {
   ScheduleKind,
   countedFrom,
   isDue,
+  missedRun,
   nextRun,
 } from "@solyx/core/schedule";
 import type {
@@ -155,6 +156,9 @@ export function createSchedules(options: SchedulesOptions) {
       Promise.all(
         store.list().map(async (task) => ({
           ...task,
+          missedAt: task.enabled
+            ? missedRun(task, now(), await options.days(task.schedule))
+            : null,
           // What changed is not read for the list, so a task that waits on a change shows no time.
           nextRunAt: task.enabled
             ? nextRun(task, now(), {

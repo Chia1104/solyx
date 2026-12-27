@@ -1604,6 +1604,7 @@
     "order-too-large": "Order value {{notional, number}} {{currency}} exceeds the {{max, number}} limit",
     "session-not-allowed": "Orders are not allowed in the {{session}} session",
     "unsupported-market": "The account does not trade {{market}} listings",
+    "unknown-listing": "No listing has the code {{symbol}}, so it can't be bought",
     "insufficient-cash": "Order value {{notional, number}} {{currency}} exceeds the {{cash, number}} {{currency}} in the account",
     "cash-unknown": "The broker can't tell how much {{currency}} the account can spend, so buys are refused",
     "insufficient-shares": "Selling {{quantity, number}} shares, but the account can sell only {{held, number}}",
@@ -2281,6 +2282,7 @@
       "running": "Running now.",
       "last-run": "Last ran {{time}}.",
       "last-failed": "Couldn't start {{time}}: {{reason}}",
+      "missed": "Missed its run of {{time}}.",
       "open-run": "Open its conversation",
       "change-failed": "Couldn't change the task",
       "run-failed": "Couldn't run the task"

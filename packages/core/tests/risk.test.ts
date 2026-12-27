@@ -26,6 +26,7 @@ const tsmc: SymbolRef = {
 };
 
 const open: RiskContext = {
+  listed: true,
   session: Session.Regular,
   markets: [Market.TW, Market.US],
   account: {
@@ -231,6 +232,17 @@ test("a limit of 0 refuses every buy, even on a day that gained", () => {
   expect(
     codes({ ...buyLimit(1000, 980), side: Side.Sell }, nothingToLose)
   ).toEqual([]);
+});
+
+test("a code no source lists cannot be bought, while shares held of it can be sold", () => {
+  const unlisted = { ...open, listed: false };
+  const sale = { ...buyLimit(1000, 980), side: Side.Sell };
+
+  expect(codes(buyLimit(1000, 980), unlisted)).toEqual([
+    RiskViolationCode.UnknownListing,
+  ]);
+  expect(codes(sale, unlisted)).toEqual([]);
+  expect(codes(buyLimit(1000, 980), { ...open, listed: null })).toEqual([]);
 });
 
 test("orders over the notional cap are rejected", () => {

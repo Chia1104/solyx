@@ -47,6 +47,8 @@ import type {
 export interface ListedTask extends ScheduledTask {
   /** Epoch ms of its next run while the app stays open; `null` while it is switched off, waits on a change or no day ahead takes it. */
   nextRunAt: number | null;
+  /** Epoch ms of the latest time of day it was dropped at since it last ran, as `missedRun` tells; `null` while it is switched off. */
+  missedAt: number | null;
   /** Whether its last run is still going, one waiting for the user among them. */
   running: boolean;
 }
@@ -190,13 +192,19 @@ function lastRunText({ lastRun, running, timeZone }: ListedTask): string {
 }
 
 function taskText(task: ListedTask): string {
-  const { name, id, schedule, timeZone, approval, enabled, nextRunAt } = task;
+  const { name, id, schedule, timeZone, approval, enabled } = task;
+  const { nextRunAt, missedAt } = task;
   const rounds = `at most ${task.maxTurns} tool rounds a run`;
 
   return [
     `## ${name} (id ${id})`,
     `Runs ${whenText(schedule, timeZone)}; calls that must ask: ${approval}; ${rounds}; ${enabled ? "switched on" : "switched off"}.`,
     lastRunText(task),
+    ...(missedAt === null
+      ? []
+      : [
+          `Missed its run of ${wallTime(timeZone, new Date(missedAt))} ${timeZone}, and any before it since it last ran: Solyx was closed then, or its last run was still going, for over half a day. It is not made up for; run_task starts one now.`,
+        ]),
     ...(nextRunAt === null
       ? []
       : [`Next run ${wallTime(timeZone, new Date(nextRunAt))} ${timeZone}.`]),

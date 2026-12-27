@@ -81,6 +81,7 @@ function paperDesk() {
     },
     tradingDays: async () => weekdays,
     priceLimits: async () => null,
+    listed: async () => null,
     lastPrice: async () => null,
     locked: () => false,
     mandate: () => null,

@@ -1604,6 +1604,7 @@
     "order-too-large": "單筆金額 {{notional, number}} {{currency}} 超過上限 {{max, number}}",
     "session-not-allowed": "目前時段（{{session}}）不允許下單",
     "unsupported-market": "此帳戶不交易{{market}}標的",
+    "unknown-listing": "查無代號 {{symbol}}，所以不能買進",
     "insufficient-cash": "單筆金額 {{notional, number}} {{currency}} 超過帳戶現金 {{cash, number}} {{currency}}",
     "cash-unknown": "券商讀不到帳戶可動用的 {{currency}}，所以不能買進",
     "insufficient-shares": "欲賣出 {{quantity, number}} 股，但帳戶只有 {{held, number}} 股可賣",
@@ -2281,6 +2282,7 @@
       "running": "執行中。",
       "last-run": "上次執行 {{time}}。",
       "last-failed": "{{time}} 無法啟動：{{reason}}",
+      "missed": "錯過了 {{time}} 的執行。",
       "open-run": "開啟對話",
       "change-failed": "無法變更任務",
       "run-failed": "無法執行任務"

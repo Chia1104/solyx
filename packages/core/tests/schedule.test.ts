@@ -11,6 +11,7 @@ import {
   collectionDue,
   collectionPlanSchema,
   isDue,
+  missedRun,
   nextCollection,
   nextRun,
   scheduledTaskDraftSchema,
@@ -115,6 +116,34 @@ test("a time of day is due from its moment on the task's clock, once a day", () 
   expect(nextRun(done, taipei("2026-10-08T15:00:00"), QUIET)).toBe(
     taipei("2026-10-09T08:30:00")
   );
+});
+
+test("a time of day dropped after the grace is told as missed until the task runs again", () => {
+  const daily = task(everyDay);
+  const moment = taipei("2026-10-08T08:30:00");
+  const dropped = moment + FIXED_TIME_GRACE_MS + 1;
+
+  expect(missedRun(daily, moment + FIXED_TIME_GRACE_MS, weekdays)).toBe(null);
+  expect(missedRun(daily, dropped, weekdays)).toBe(moment);
+  expect(
+    missedRun({ ...daily, lastRun: ran(moment + 1) }, dropped, weekdays)
+  ).toBe(null);
+  // Saved after its time, so it never owed that run.
+  expect(
+    missedRun({ ...daily, updatedAt: moment + 1 }, dropped, weekdays)
+  ).toBe(null);
+
+  // On a Sunday the last trading day's is the one missed.
+  expect(
+    missedRun(task(onTradingDays), taipei("2026-10-11T15:00:00"), weekdays)
+  ).toBe(taipei("2026-10-09T08:30:00"));
+  expect(
+    missedRun(
+      task({ kind: ScheduleKind.Interval, everyMinutes: 60 }),
+      dropped,
+      weekdays
+    )
+  ).toBe(null);
 });
 
 test("a time the app slept through is made up for within the grace, and dropped after it", () => {

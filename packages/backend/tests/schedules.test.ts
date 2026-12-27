@@ -105,6 +105,23 @@ function setup() {
   };
 }
 
+test("a run dropped while the app was closed is listed as missed, unless the task is switched off", async () => {
+  const { schedules, clock } = setup();
+
+  schedules.create(BRIEF);
+  clock.now = taipei("2026-10-08T21:00:00");
+  await schedules.work.run();
+
+  expect(await schedules.list()).toMatchObject([
+    { lastRun: null, missedAt: taipei("2026-10-08T08:30:00") },
+  ]);
+
+  schedules.update("task-1", { ...BRIEF, enabled: false });
+  clock.now = taipei("2026-10-09T21:00:00");
+
+  expect(await schedules.list()).toMatchObject([{ missedAt: null }]);
+});
+
 test("a task runs once its time comes, in a conversation its last run names", async () => {
   const { schedules, store, clock, runScheduled, onChange } = setup();
 

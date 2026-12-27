@@ -20,6 +20,8 @@ export type TaskDraft = z.infer<typeof taskDraftSchema>;
 export interface ScheduledTaskView extends ScheduledTask {
   /** Epoch ms of its next run while the app stays open; `null` while it is switched off or no day ahead takes it. */
   nextRunAt: number | null;
+  /** Epoch ms of the latest time of day it was dropped at since it last ran, as `missedRun` tells; `null` while it is switched off. */
+  missedAt: number | null;
   /** Whether its last run is still going, one waiting for the user among them. */
   running: boolean;
 }

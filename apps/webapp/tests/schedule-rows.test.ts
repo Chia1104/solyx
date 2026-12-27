@@ -80,6 +80,7 @@ const task: ScheduledTaskView = {
   updatedAt: 0,
   lastRun: null,
   nextRunAt: null,
+  missedAt: null,
   running: false,
 };
 
