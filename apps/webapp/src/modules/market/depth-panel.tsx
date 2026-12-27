@@ -276,7 +276,7 @@ function DepthLadder({
       ? format.amount.format(sizeOf(symbol.market, level.shares))
       : "";
 
-    // A level at the reference takes the neutral ink, as its price does.
+    // A level at the reference uses the neutral color, as its price does.
     const bar = level ? (
       <WashBar
         share={level.shares / largest}

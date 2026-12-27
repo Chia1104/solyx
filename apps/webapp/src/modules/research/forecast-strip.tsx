@@ -28,10 +28,9 @@ function Mark({
   if (!settled) {
     return (
       <li
-        // Pencil until it settles, as its card is.
         className={cn(
           SLOT,
-          "relative rounded-t-[2px] border border-b-0 border-dashed border-border hatch"
+          "relative rounded-t-[2px] border border-b-0 border-border bg-surface-secondary"
         )}>
         <ChartMark label={description} />
       </li>

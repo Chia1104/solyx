@@ -17,16 +17,15 @@ const UNIT_NAME: Record<MagiUnit, string> = {
   [MagiUnit.Casper]: "CASPER·3",
 };
 
-// Ink for a vote in favour and hatching for one against, since red and green belong to prices.
 const VOTE_FILL: Record<MagiVote, string> = {
   [MagiVote.Approve]: "bg-foreground text-background",
-  [MagiVote.Reject]: "hatch",
+  [MagiVote.Reject]: "bg-default text-foreground",
 };
 
 const OUTCOME_FILL: Record<CouncilOutcome, string> = {
   [CouncilOutcome.Carried]: "bg-foreground text-background",
-  [CouncilOutcome.Rejected]: "hatch",
-  [CouncilOutcome.Undecided]: "border border-dashed border-border text-muted",
+  [CouncilOutcome.Rejected]: "bg-default text-foreground",
+  [CouncilOutcome.Undecided]: "border border-border text-muted",
 };
 
 /** Says that a unit, or the vote, is still out, with the light that passes over what goes on. */

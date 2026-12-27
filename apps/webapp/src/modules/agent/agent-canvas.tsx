@@ -123,7 +123,7 @@ export function AgentCanvas({ html }: { html: string }) {
   const { t } = useTranslation();
 
   return useIsCodeFenceIncomplete() ? (
-    <div className="my-3 flex h-32 items-center justify-center rounded-sm pencil text-xs text-muted">
+    <div className="my-3 flex h-32 items-center justify-center well text-xs text-muted">
       {t("agent.canvas.drawing")}
     </div>
   ) : (

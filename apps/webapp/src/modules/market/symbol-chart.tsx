@@ -65,7 +65,7 @@ function LoadOverlay({
         <LoadErrorLine
           message={t("chart.refresh-failed", { reason: error.message })}
           onRetry={retry}
-          className="absolute bottom-8 left-14 z-20 max-w-[calc(100%-8rem)] rounded bg-surface py-1 pr-1 pl-3"
+          className="absolute bottom-8 left-14 z-20 max-w-[calc(100%-8rem)] rounded-lg bg-surface py-1 pr-1 pl-3"
         />
       ) : null}
       {isFetchingNextPage ? (

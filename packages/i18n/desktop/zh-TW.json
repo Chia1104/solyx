@@ -171,8 +171,8 @@
   },
   "heat-map": {
     "title": "今日漲跌",
-    "description": "庫存依市值分配面積，自選平分其餘面積。顏色越深，漲跌幅越大，±5% 為最深。",
-    "empty": "加入自選或持有股票後，這裡會顯示它們今天的漲跌。",
+    "description": "庫存依市值分配面積，自選股等大。漲跌幅達 ±5% 時顏色最深。",
+    "empty": "搜尋股票並加入自選，即可查看今日漲跌。",
     "zoom-in": "放大{{group}}",
     "zoom-out": "顯示全部分類",
     "sectors": {
@@ -979,7 +979,6 @@
   "inbox": {
     "title": "待處理",
     "description": "待確認的提案、等你允許的動作，以及被新聞或日期追過的研究。處理後就會從這裡消失。",
-    "empty": "目前沒有等你處理的事。",
     "proposal": "待確認：{{summary}}",
     "approval": "有動作等你允許",
     "falsifier": "新聞可能顯示已發生：{{falsifier}}",
@@ -1696,6 +1695,13 @@
     "time-zone-description": "用於訊息、記憶等 App 本身的時間；圖表與交易時段仍依各交易所的時區。",
     "theme": "主題",
     "theme-description": "「跟隨系統」會依電腦的淺色或深色外觀切換。",
+    "corner-radius": "全域圓角",
+    "corner-radius-description": "用於按鈕、欄位和面板。自訂配色可以另設圓角。",
+    "palette-radius": "配色圓角",
+    "palette-radius-description": "適用於這套配色的淺色和深色外觀。",
+    "radius-value": "{{radius}} px",
+    "radius-reset": "恢復預設",
+    "radius-inherit": "跟隨全域",
     "themes": {
       "system": "跟隨系統",
       "light": "淺色",
@@ -1706,7 +1712,7 @@
     "palette-swatch": "{{palette}}，{{scheme}}",
     "palette-count": "共 {{count}} 套",
     "palettes": {
-      "blueprint": "藍圖",
+      "blueprint": "Solyx",
       "graphite": "石墨",
       "sepia": "茶褐",
       "iris": "鳶尾",
@@ -1729,8 +1735,8 @@
       "based-on": "以「{{name}}」為基礎，沒改過的顏色會跟著它。",
       "scheme": "編輯的外觀",
       "groups": {
-        "paper": "底色",
-        "ink": "文字",
+        "surfaces": "底色",
+        "text": "文字",
         "lines": "線條",
         "accent": "強調色"
       },
@@ -2696,8 +2702,8 @@
     "answer-on-computer": "請在執行 Solyx 的電腦上回覆。"
   },
   "pairing": {
-    "title": "配對這個瀏覽器",
-    "description": "輸入電腦上 Solyx 在「設定」的「裝置」裡顯示的代碼。",
+    "title": "與 Solyx 配對",
+    "description": "在電腦上開啟 Solyx 設定中的「裝置」，再輸入畫面上的代碼。",
     "code": "代碼",
     "name": "為這個瀏覽器命名",
     "default-name": "我的瀏覽器",

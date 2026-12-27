@@ -40,10 +40,16 @@ export function SymbolQuote({
   const priceElement = usePriceFlash(last, direction, live);
 
   return (
-    <div className="flex min-w-0 items-baseline gap-3 @min-[34rem]/main:gap-4">
-      <h1 className="flex min-w-0 items-baseline gap-2">
-        <span className="text-base font-semibold">{symbol.symbol}</span>
-        {name ? <span className="truncate text-sm">{name}</span> : null}
+    <div className="flex min-w-0 items-baseline gap-2 @max-[30rem]/header:flex-1 @min-[34rem]/main:gap-4">
+      <h1 className="flex min-w-0 items-baseline gap-2 @max-[17rem]/header:gap-0">
+        <span className="shrink-0 text-base font-semibold">
+          {symbol.symbol}
+        </span>
+        {name ? (
+          <span className="truncate text-sm @max-[17rem]/header:hidden">
+            {name}
+          </span>
+        ) : null}
         <span className="hidden shrink-0 text-xs text-muted @min-[44rem]/main:inline">
           {t(`market.${symbol.market}`)}
         </span>

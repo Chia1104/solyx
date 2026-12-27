@@ -8,7 +8,7 @@ const HOLD_MS = 1200;
 
 /**
  * A button pressed and held to act, for what sends something that cannot be taken back, such as
- * an order. Ink floods it from its start edge while held and drains back if it is let go before
+ * an order. Progress fills the button while held and resets if the user releases it before
  * it fills; it stays full while the act is pending. A screen reader's press acts at once, since it
  * cannot hold.
  */
@@ -48,7 +48,7 @@ export function HoldButton({
     setHeld(false);
   };
 
-  const inked = held || isPending === true;
+  const filling = held || isPending === true;
 
   return (
     <Button
@@ -83,17 +83,16 @@ export function HoldButton({
         if (pointerType === "virtual") onConfirm();
       }}>
       {children}
-      {/* The same label in ink over the pencil one, revealed from the start edge as the hold goes on. */}
       <span
         aria-hidden
-        data-inked={inked || undefined}
+        data-filling={filling || undefined}
         // Fills at the hold's own pace and drains back at the transition's quicker one.
-        style={inked ? { transitionDuration: `${HOLD_MS}ms` } : undefined}
+        style={filling ? { transitionDuration: `${HOLD_MS}ms` } : undefined}
         className={cn(
           "absolute inset-0 flex items-center justify-center gap-2 rounded-[inherit] bg-accent text-accent-foreground",
           "transition-[clip-path] duration-200 ease-out-quint [clip-path:inset(0_100%_0_0)]",
-          "data-inked:ease-linear data-inked:[clip-path:inset(0)]",
-          "motion-reduce:opacity-0 motion-reduce:transition-opacity motion-reduce:[clip-path:none] motion-reduce:data-inked:opacity-100"
+          "data-filling:ease-linear data-filling:[clip-path:inset(0)]",
+          "motion-reduce:opacity-0 motion-reduce:transition-opacity motion-reduce:[clip-path:none] motion-reduce:data-filling:opacity-100"
         )}>
         {children}
       </span>

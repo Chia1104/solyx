@@ -14,7 +14,7 @@ interface RowFigures {
   detail?: ReactNode;
 }
 
-const ROW_CLASS = "flex flex-col gap-1 rounded-sheet px-4 py-2";
+const ROW_CLASS = "flex flex-col gap-1 rounded-lg px-2.5 py-2";
 
 /** A row's lines: the code, name and price on the first, and a chart running the width of the second beside its detail. */
 function RowLines({
@@ -27,10 +27,12 @@ function RowLines({
   return (
     <>
       <span className="flex min-w-0 items-baseline gap-2 text-sm">
-        <span className="shrink-0 font-medium">{code}</span>
+        <span className="shrink-0 font-semibold">{code}</span>
         {name}
         {price ? (
-          <span className="ml-auto shrink-0 pl-1 tabular-nums">{price}</span>
+          <span className="ml-auto shrink-0 pl-1 font-medium tabular-nums">
+            {price}
+          </span>
         ) : null}
       </span>
       {chart || detail ? (
@@ -44,7 +46,7 @@ function RowLines({
 }
 
 /**
- * A listing in a side list that opens its chart; the open one lies on a sheet of its own. The
+ * A listing in a side list that opens its chart. The
  * name gives way when the symbols pane is narrow.
  */
 export function SymbolRow({
@@ -60,7 +62,7 @@ export function SymbolRow({
       activeOptions={{ includeSearch: false }}
       // A row in a list the user reorders drags as a whole rather than as a link.
       draggable={false}
-      className={`${ROW_CLASS} outline-none hover:bg-default/60 focus-visible:bg-default data-[status=active]:sheet`}>
+      className={`${ROW_CLASS} outline-none hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset data-[status=active]:pane-selection`}>
       <RowLines code={symbol.symbol} {...figures} />
     </Link>
   );

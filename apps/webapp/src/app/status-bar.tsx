@@ -8,7 +8,7 @@ import { inWindow } from "./device.ts";
 /** The window's bottom row, under every column, for what holds wherever the user is. */
 export function StatusBar() {
   return (
-    <footer className="flex h-8 shrink-0 items-center gap-4 border-t border-separator px-3">
+    <footer className="flex min-h-9 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1 sm:px-3">
       <MarketSessions />
       <div className="ml-auto flex items-center gap-2">
         {inWindow ? <UpdateAction /> : null}

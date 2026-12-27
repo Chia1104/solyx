@@ -1,6 +1,8 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { ToggleButton, ToggleButtonGroup } from "@heroui/react";
+
+import { SEGMENT_CHOICE } from "./segment.ts";
 
 /**
  * One of an enum's values, as a row of toggles; none is on while `value` is unknown. It needs an
@@ -15,7 +17,7 @@ export function EnumToggle<T extends string>({
 }: {
   options: readonly T[];
   value: T | undefined;
-  labelOf: (option: T) => string;
+  labelOf: (option: T, index: number) => ReactNode;
   onChange: (option: T) => void;
 } & Pick<
   ComponentProps<typeof ToggleButtonGroup>,
@@ -28,6 +30,7 @@ export function EnumToggle<T extends string>({
   return (
     <ToggleButtonGroup
       {...group}
+      isDetached
       selectionMode="single"
       disallowEmptySelection
       size="sm"
@@ -38,9 +41,13 @@ export function EnumToggle<T extends string>({
 
         if (next !== undefined) onChange(next);
       }}>
-      {options.map((option) => (
-        <ToggleButton key={option} id={option} className="flex-1">
-          {labelOf(option)}
+      {options.map((option, index) => (
+        <ToggleButton
+          key={option}
+          id={option}
+          variant="ghost"
+          className={`flex-1 ${SEGMENT_CHOICE}`}>
+          {labelOf(option, index)}
         </ToggleButton>
       ))}
     </ToggleButtonGroup>

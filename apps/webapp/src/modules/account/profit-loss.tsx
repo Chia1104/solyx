@@ -17,14 +17,7 @@ import { useDirectionColors } from "../market/price-colors.ts";
 import { directionOf } from "../market/quote-figures.tsx";
 import { quoteQuery } from "../market/quote-query.ts";
 
-import { ListingLink } from "./listing-link.tsx";
-import {
-  PositionAverage,
-  PositionGain,
-  PositionLast,
-  PositionReturn,
-} from "./position-figures.tsx";
-import { PositionActions, WatchedExits } from "./positions-table.tsx";
+import { HoldingRow } from "./positions-table.tsx";
 import { RealizedTrend } from "./realized-trend.tsx";
 import { TwdTotal } from "./twd-total.tsx";
 
@@ -135,43 +128,6 @@ function CurrencyTotals({
       </div>
       <p className="text-xs text-muted tabular-nums">{details.join(" · ")}</p>
     </div>
-  );
-}
-
-/** A holding marked at its last price, with a sale or an exit of it a click away. */
-function HoldingRow({ position }: { position: Position }) {
-  const { t } = useTranslation();
-  const { instrument: symbol } = position;
-
-  return (
-    <li className="flex flex-col gap-1 px-4 py-2.5 text-sm">
-      <div className="flex items-baseline gap-3">
-        <div className="min-w-0 flex-1">
-          <ListingLink symbol={symbol} />
-        </div>
-        <span className="shrink-0 font-medium tabular-nums">
-          <PositionGain symbol={symbol} position={position} />
-        </span>
-      </div>
-      <div className="flex items-baseline gap-3 text-xs text-muted tabular-nums">
-        <span className="min-w-0 flex-1 truncate">
-          {t("order-form.count.shares", { count: position.quantity })}
-          {" · "}
-          {t("account.avg-price")} <PositionAverage position={position} />
-          {" · "}
-          {t("account.last")} <PositionLast symbol={symbol} />
-        </span>
-        <span className="shrink-0">
-          <PositionReturn symbol={symbol} position={position} />
-        </span>
-      </div>
-      <div className="flex items-center gap-3">
-        <span className="min-w-0 flex-1 truncate text-xs text-muted tabular-nums">
-          {t("account.exits")} <WatchedExits symbol={symbol} />
-        </span>
-        <PositionActions position={position} className="shrink-0" />
-      </div>
-    </li>
   );
 }
 
@@ -312,7 +268,7 @@ export function ProfitLoss() {
             {t("account.no-positions")}
           </p>
         ) : (
-          <ul className="flex flex-col">
+          <ul className="flex flex-col px-4">
             {data.positions.map((position) => (
               <HoldingRow
                 key={symbolKey(position.instrument)}

@@ -6,7 +6,6 @@ import {
   Label,
   ToggleButton,
   ToggleButtonGroup,
-  Tooltip,
   cn,
 } from "@heroui/react";
 import { dropdownVariants } from "@heroui/styles";
@@ -31,6 +30,7 @@ import { isEnumValue } from "@solyx/utils/is";
 
 import { Icon } from "../components/icon.tsx";
 import { PaneSection } from "../components/pane-section.tsx";
+import { SEGMENT_CHOICE } from "../components/segment.ts";
 import { PositionList } from "../modules/account/position-list.tsx";
 import { Watchlist } from "../modules/watchlist/watchlist.tsx";
 
@@ -87,7 +87,7 @@ function CategoryGlyph({ icon }: { icon: CategoryIcon }) {
 
 /**
  * The lists the user follows and holds in the category picked, under its name. A category picked
- * slides in from the side its dot lies on, and a sideways swipe over the lists moves to the next.
+ * slides in from its side, and a sideways swipe over the lists moves to the next.
  */
 export function CategoryLists() {
   const { t } = useTranslation();
@@ -116,17 +116,7 @@ export function CategoryLists() {
 
   return (
     <div
-      key={categoryKey(market)}
-      className={cn(
-        "flex min-h-0 flex-1 flex-col pt-4",
-        forward !== null &&
-          cn(
-            forward
-              ? "animate-[category-in-from-end_200ms_var(--ease-out-quint)]"
-              : "animate-[category-in-from-start_200ms_var(--ease-out-quint)]",
-            "motion-reduce:animate-[fade-in_200ms_var(--ease-out-quint)]"
-          )
-      )}
+      className="flex min-h-0 flex-1 flex-col pt-2"
       onWheel={(event) => {
         if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
 
@@ -147,10 +137,20 @@ export function CategoryLists() {
 
         if (next !== undefined) setMarket(next);
       }}>
-      <h2 className="shrink-0 px-4 text-sm font-semibold text-muted">
-        {name(market)}
-      </h2>
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <h2 className="sr-only">{name(market)}</h2>
+      <CategoryFilter />
+      <div
+        key={categoryKey(market)}
+        className={cn(
+          "flex min-h-0 flex-1 flex-col overflow-y-auto",
+          forward !== null &&
+            cn(
+              forward
+                ? "animate-[category-in-from-end_200ms_var(--ease-out-quint)]"
+                : "animate-[category-in-from-start_200ms_var(--ease-out-quint)]",
+              "motion-reduce:animate-[fade-in_200ms_var(--ease-out-quint)]"
+            )
+        )}>
         <PaneSection title={t("watchlist.title")}>
           <Watchlist market={market} />
         </PaneSection>
@@ -163,8 +163,7 @@ export function CategoryLists() {
 }
 
 /**
- * What a right click on a category's dot offers: the icon it is drawn as. A menu styled as HeroUI's
- * dropdown in a popover of its own, since a dropdown would also open on the dot's own press.
+ * A popover keeps the category button's primary action separate from its icon menu.
  */
 function CategoryMenu({
   category,
@@ -177,9 +176,7 @@ function CategoryMenu({
 }) {
   const { t } = useTranslation();
 
-  const icon = useLayoutStore(
-    (state) => state.categoryIcons[category] ?? CategoryIcon.Dot
-  );
+  const icon = useLayoutStore((state) => state.categoryIcons[category]);
 
   const setIcon = useLayoutStore((state) => state.setCategoryIcon);
   const slots = dropdownVariants();
@@ -200,7 +197,7 @@ function CategoryMenu({
         <Dropdown.Section
           selectionMode="single"
           disallowEmptySelection
-          selectedKeys={[icon]}
+          selectedKeys={icon ? [icon] : []}
           onSelectionChange={(keys) => {
             const [key] = keys;
 
@@ -225,11 +222,8 @@ function CategoryMenu({
   );
 }
 
-/**
- * Picks the category the lists keep to, each drawn as the icon picked for it and the one shown
- * inked; its name heads the lists, and a right click on one opens what can be changed of it.
- */
-export function CategoryDots() {
+/** The market filter for both lists. A right click on a category picks its icon. */
+function CategoryFilter() {
   const { t } = useTranslation();
   const name = useCategoryName();
   const market = useLayoutStore((state) => state.symbolsMarket);
@@ -245,6 +239,7 @@ export function CategoryDots() {
     <>
       <ToggleButtonGroup
         isDetached
+        className="w-full shrink-0 gap-1 px-1 py-1"
         aria-label={t("workspace.categories")}
         selectionMode="single"
         disallowEmptySelection
@@ -259,26 +254,23 @@ export function CategoryDots() {
           const category = categoryKey(each);
 
           return (
-            // The menu opens on the dot's box, which a right click or the menu key reaches through the
-            // dot. A flex box, so the dot is not set on a line by its own baseline.
+            // The wrapper anchors the menu for both a right click and the menu key.
             <span
               key={category}
-              className="flex"
+              className="flex grow"
               onContextMenu={(event) => {
                 event.preventDefault();
                 setMenu({ category, anchor: event.currentTarget });
               }}>
-              <Tooltip>
-                <ToggleButton
-                  isIconOnly
-                  variant="ghost"
-                  id={category}
-                  aria-label={name(each)}
-                  className="text-muted data-selected:bg-transparent data-selected:text-foreground">
-                  <CategoryGlyph icon={icons[category] ?? CategoryIcon.Dot} />
-                </ToggleButton>
-                <Tooltip.Content>{name(each)}</Tooltip.Content>
-              </Tooltip>
+              <ToggleButton
+                variant="ghost"
+                id={category}
+                className={cn(SEGMENT_CHOICE, "w-full gap-1 px-1")}>
+                {icons[category] ? (
+                  <CategoryGlyph icon={icons[category]} />
+                ) : null}
+                {name(each)}
+              </ToggleButton>
             </span>
           );
         })}

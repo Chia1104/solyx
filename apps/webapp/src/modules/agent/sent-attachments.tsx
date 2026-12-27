@@ -124,7 +124,7 @@ function SentFile({
           aria-label={t("agent.attachments.preview", {
             name: attachment.name,
           })}
-          className="flex size-12 cursor-pointer items-center justify-center overflow-hidden sheet text-muted outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent"
+          className="flex size-12 cursor-pointer items-center justify-center overflow-hidden panel text-muted outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent"
           onPress={() => setPreviewing(true)}>
           <FileMedia kind={kind} blob={blob} />
         </Button>

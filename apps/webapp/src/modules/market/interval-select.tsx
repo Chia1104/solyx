@@ -1,26 +1,12 @@
-import { useState } from "react";
-
-import { Popover, ToggleButton, ToggleButtonGroup } from "@heroui/react";
-import type { Key } from "@heroui/react";
 import { useTranslation } from "react-i18next";
 
-import { Interval, isIntraday } from "@solyx/core/candles";
-import { isEnumValue } from "@solyx/utils/is";
+import { Interval } from "@solyx/core/candles";
 
-import { MenuButton } from "../../components/menu-button.tsx";
+import { OptionSelect } from "../../components/option-select.tsx";
 
 import { ChartKind } from "./chart-kind.ts";
 
-type Option = Interval | typeof ChartKind.Session;
-
-// Minute bars, then a day and longer, then the newest session on its own.
-const ROWS: Option[][] = [
-  Object.values(Interval).filter(isIntraday),
-  Object.values(Interval).filter((interval) => !isIntraday(interval)),
-  [ChartKind.Session],
-];
-
-/** A button naming the bars on screen, which opens every interval and the session view to pick from. */
+/** Picks a candle interval or switches to the latest session. */
 export function IntervalSelect({
   value,
   kind,
@@ -32,59 +18,26 @@ export function IntervalSelect({
   onChange: (next: { interval: Interval; kind: ChartKind }) => void;
 }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-
-  const label = t("chart.intervals-label");
-
-  const selected: Option =
-    kind === ChartKind.Session ? ChartKind.Session : value;
-
-  const nameOf = (option: Option) =>
-    option === ChartKind.Session
-      ? t("chart.session")
-      : t(`chart.intervals.${option}`);
-
-  const select = (keys: Set<Key>) => {
-    const [next] = keys;
-
-    setOpen(false);
-
-    if (next === selected) return;
-
-    if (next === ChartKind.Session) {
-      onChange({ interval: value, kind: ChartKind.Session });
-    } else if (isEnumValue(Interval, next)) {
-      onChange({ interval: next, kind: ChartKind.Candles });
-    }
-  };
 
   return (
-    <Popover isOpen={open} onOpenChange={setOpen}>
-      <MenuButton aria-label={`${label}: ${nameOf(selected)}`}>
-        {nameOf(selected)}
-      </MenuButton>
-      <Popover.Content placement="bottom end" className="w-64">
-        <Popover.Dialog aria-label={label} className="flex flex-col gap-2 p-2">
-          {ROWS.map((row) => (
-            <ToggleButtonGroup
-              key={row[0]}
-              aria-label={label}
-              selectionMode="single"
-              disallowEmptySelection
-              size="sm"
-              fullWidth
-              selectedKeys={[selected]}
-              onSelectionChange={select}>
-              {row.map((option, index) => (
-                <ToggleButton key={option} id={option} className="flex-1">
-                  {index > 0 ? <ToggleButtonGroup.Separator /> : null}
-                  {nameOf(option)}
-                </ToggleButton>
-              ))}
-            </ToggleButtonGroup>
-          ))}
-        </Popover.Dialog>
-      </Popover.Content>
-    </Popover>
+    <OptionSelect
+      compact
+      aria-label={t("chart.intervals-label")}
+      value={kind === ChartKind.Session ? ChartKind.Session : value}
+      options={[
+        ...Object.values(Interval).map((id) => ({
+          id,
+          label: t(`chart.intervals.${id}`),
+        })),
+        { id: ChartKind.Session, label: t("chart.session") },
+      ]}
+      onChange={(next) =>
+        onChange(
+          next === ChartKind.Session
+            ? { interval: value, kind: ChartKind.Session }
+            : { interval: next, kind: ChartKind.Candles }
+        )
+      }
+    />
   );
 }

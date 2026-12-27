@@ -51,10 +51,10 @@ export function LoadErrorLine({
   );
 }
 
-/** A section's load that failed, on the sheet its content would fill. */
+/** Replaces a section that failed to load. */
 export function SectionLoadError(props: ComponentProps<typeof LoadError>) {
   return (
-    <div className="sheet p-4">
+    <div className="p-5">
       <LoadError {...props} />
     </div>
   );

@@ -12,9 +12,14 @@ export type ColorScheme = (typeof ColorScheme)[keyof typeof ColorScheme];
 
 export const colorSchemeSchema = z.enum(ColorScheme);
 
+export const DEFAULT_CORNER_RADIUS = 6;
+
+export const MAX_CORNER_RADIUS = 16;
+
+export const cornerRadiusSchema = z.int().min(0).max(MAX_CORNER_RADIUS);
+
 /** The palettes the app ships; the user picks one for each scheme, or one of their own. */
 export const Palette = {
-  /** Drawn like a drafting sheet: slate-blue vellum by day and blueprint by night, inked in indigo. */
   Blueprint: "blueprint",
   Graphite: "graphite",
   Sepia: "sepia",
@@ -97,37 +102,37 @@ const PRICE_COLORS: Record<
 export const PALETTES: Record<Palette, Record<ColorScheme, PaletteColors>> = {
   [Palette.Blueprint]: {
     [ColorScheme.Light]: {
-      background: "#f3f5f8",
-      foreground: "#23272f",
-      surface: "#fcfdfe",
-      surfaceSecondary: "#edeff4",
-      surfaceTertiary: "#e7eaf0",
-      overlay: "#fcfdfe",
-      fieldBackground: "#fcfdfe",
-      segment: "#fcfdfe",
-      default: "#e7eaf0",
-      muted: "#646c7b",
-      separator: "#dce0e7",
-      border: "#d2d7df",
-      accent: "#2b45d4",
-      accentForeground: "#fcfdfe",
+      background: "#eeeef0",
+      foreground: "#252529",
+      surface: "#fafafc",
+      surfaceSecondary: "#f1f1f4",
+      surfaceTertiary: "#e9e9ed",
+      overlay: "#ffffff",
+      fieldBackground: "#ffffff",
+      segment: "#e0e0e4",
+      default: "#e6e6ea",
+      muted: "#65656d",
+      separator: "#e5e5e9",
+      border: "#d9d9de",
+      accent: "#515ab7",
+      accentForeground: "#ffffff",
       ...PRICE_COLORS[ColorScheme.Light],
     },
     [ColorScheme.Dark]: {
-      background: "#0f141c",
-      foreground: "#e4e8ef",
-      surface: "#161c27",
-      surfaceSecondary: "#1b222e",
-      surfaceTertiary: "#212937",
-      overlay: "#161c27",
-      fieldBackground: "#1b222e",
-      segment: "#2b3545",
-      default: "#212937",
-      muted: "#8a94a6",
-      separator: "#232c3a",
-      border: "#2b3545",
-      accent: "#8097ff",
-      accentForeground: "#0f141c",
+      background: "#171719",
+      foreground: "#e7e7ec",
+      surface: "#1e1e21",
+      surfaceSecondary: "#252529",
+      surfaceTertiary: "#303035",
+      overlay: "#29292e",
+      fieldBackground: "#26262a",
+      segment: "#39393f",
+      default: "#303036",
+      muted: "#a3a3ac",
+      separator: "#303035",
+      border: "#3c3c42",
+      accent: "#9ba5ff",
+      accentForeground: "#16171e",
       ...PRICE_COLORS[ColorScheme.Dark],
     },
   },
@@ -512,6 +517,8 @@ export const customPaletteSchema = z.object({
   /** Shown instead of the id when set. */
   name: z.string().trim().min(1).max(60).optional().catch(undefined),
   extends: paletteSchema.catch(Palette.Blueprint),
+  /** Unset follows the global radius in both schemes. */
+  cornerRadius: cornerRadiusSchema.optional().catch(undefined),
   [ColorScheme.Light]: tokenOverridesSchema,
   [ColorScheme.Dark]: tokenOverridesSchema,
 });

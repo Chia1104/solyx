@@ -672,11 +672,11 @@ export function UpcomingEvents({ symbols }: { symbols: SymbolRef[] }) {
       mapValues(
         groupBy(rows, ({ date }) => date),
         (day) => {
-          const inked = day.filter(
+          const scheduled = day.filter(
             ({ timing }) => timing === EventTiming.Set
           ).length;
 
-          return { inked, pencilled: day.length - inked };
+          return { scheduled, estimated: day.length - scheduled };
         }
       )
     )
@@ -740,7 +740,7 @@ export function UpcomingEvents({ symbols }: { symbols: SymbolRef[] }) {
           }}
         </Agenda>
       ) : read.still ? null : (
-        <p className="rounded-sm pencil px-3 py-3 text-xs text-muted">
+        <p className="text-sm text-muted">
           {t("calendar.empty", { days: CALENDAR_DAYS })}
         </p>
       )}

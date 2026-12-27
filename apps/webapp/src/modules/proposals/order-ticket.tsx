@@ -30,7 +30,6 @@ import { tickSize } from "@solyx/core/risk";
 import type { PriceBand } from "@solyx/core/risk";
 import { TW_BOARD_LOT, twTradeCosts } from "@solyx/core/rules/tw";
 
-import { Pane, useLayoutStore } from "../../app/layout-store.ts";
 import { orpc } from "../../app/rpc.ts";
 import { EnumToggle } from "../../components/enum-toggle.tsx";
 import { ErrorAlert } from "../../components/error-alert.tsx";
@@ -65,16 +64,15 @@ const QUANTITY_PRESETS: Record<TicketUnit, Record<Market, number[]>> = {
 };
 
 /**
- * The order panel: a listing, then an order or an exit of it written out as a draft in pencil.
+ * The order panel: a listing, then an order or an exit of it as a draft.
  * Checking the draft proposes it, and the proposal waits under it as in the queue. On a listing's
  * page it trades that listing, which the page already names and quotes; elsewhere the user types
  * one.
  */
-export function OrderTicket() {
+export function OrderTicket({ paneOpen }: { paneOpen: boolean }) {
   const { t } = useTranslation();
   const held = useTicketStore((state) => state.symbol);
   const tabShown = useAgentStore((state) => state.tab === AgentTab.Ticket);
-  const paneOpen = useLayoutStore((state) => state.panes[Pane.Agent].open);
 
   const page = useMatch({
     from: "/symbol/$market/$symbol",
@@ -381,7 +379,7 @@ function Picks({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** The order as written so far, in pencil: it is a draft until checking makes it a proposal. */
+/** The order remains a draft until checking makes it a proposal. */
 function Draft({
   sentence,
   children,
@@ -390,8 +388,7 @@ function Draft({
   children?: ReactNode;
 }) {
   return (
-    <div className="relative flex flex-col gap-2 border border-dashed border-border py-2.5 pr-3 pl-5">
-      <span aria-hidden className="absolute inset-y-2.5 left-2 w-1.5 hatch" />
+    <div className="flex flex-col gap-2 well p-3">
       <p className="text-sm font-medium tabular-nums">{sentence}</p>
       {children}
     </div>

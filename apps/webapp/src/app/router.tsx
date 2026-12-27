@@ -5,7 +5,6 @@ import {
   createRouter,
   redirect,
 } from "@tanstack/react-router";
-import type { ErrorComponentProps } from "@tanstack/react-router";
 import * as z from "zod";
 
 import { OverviewTab, overviewTabSchema } from "@solyx/api/overview-tab";
@@ -19,7 +18,6 @@ import { marketSchema, symbolRefSchema } from "@solyx/core/market";
 import { strategyNameSchema } from "@solyx/core/strategy";
 
 import { ErrorFallback } from "../components/error-fallback.tsx";
-import { PageFallback } from "../components/fallback-frame.tsx";
 import { NotFound } from "../components/not-found.tsx";
 import { ChartKind, chartKindSchema } from "../modules/market/chart-kind.ts";
 import { LowerView, lowerViewSchema } from "../modules/market/lower-view.ts";
@@ -149,15 +147,6 @@ const settingsRoute = createRoute({
   component: SettingsPage,
 });
 
-/** A page that failed, under a header as every page is. */
-function RouteError(props: ErrorComponentProps) {
-  return (
-    <PageFallback>
-      <ErrorFallback {...props} />
-    </PageFallback>
-  );
-}
-
 /** A path's first segment names its kind of page. */
 const pageOf = (pathname: string) => pathname.split("/")[1];
 
@@ -172,7 +161,7 @@ export const router = createRouter({
   ]),
   // Builds load from file://, so routes live in the hash to survive reloads and open in new windows.
   history: createHashHistory(),
-  defaultErrorComponent: RouteError,
+  defaultErrorComponent: ErrorFallback,
   defaultNotFoundComponent: NotFound,
   // A page scrolls under its header rather than the window, so a new page or settings section opens at its top.
   scrollToTopSelectors: ["[data-page-body]"],

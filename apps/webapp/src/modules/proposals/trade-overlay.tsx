@@ -64,7 +64,7 @@ function fillBars(fills: Fill[], candles: Candle[]) {
 
 /**
  * What the account does in the listing, over its bars: the position's average cost, working
- * orders and watched exits in ink, proposals still waiting in pencil, the session's limits and a
+ * orders, watched exits, pending proposals, the session's limits and a
  * mark where each fill traded. While the order panel asks for one, a click picks a price.
  */
 export function TradeOverlay({

@@ -16,6 +16,8 @@ import type {
 } from "@solyx/core/news";
 import { cssPercent } from "@solyx/utils/format";
 
+import { inWindow } from "../../app/device.ts";
+
 import { NEWS_DAYS, newsCoverageQuery } from "./news-query.ts";
 
 /** The gauge's coldest and hottest ends, whose colours a day leaning that way takes. */
@@ -242,7 +244,7 @@ export function SentimentGauge({
             {t("news.gauge.stories", { count: overall.stories })}
           </span>
         </span>
-      ) : (
+      ) : inWindow ? (
         <Link
           to="/settings"
           search={{ section: SettingsSection.Decisions }}
@@ -255,7 +257,7 @@ export function SentimentGauge({
             {t("news.gauge.unscored")}
           </span>
         </Link>
-      )}
+      ) : null}
       {coverage ? (
         <Coverage market={symbol.market} coverage={coverage} />
       ) : null}

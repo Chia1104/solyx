@@ -185,6 +185,7 @@ export const priceColorsSchema = z.enum(PriceColors);
 
 export interface Appearance {
   theme: Theme;
+  cornerRadius: number;
   /**
    * The palette each scheme shows, a built-in one or a key of `palettes`; the theme or the
    * computer decides which scheme that is.

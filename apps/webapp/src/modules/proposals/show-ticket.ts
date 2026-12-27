@@ -2,7 +2,8 @@ import { useRouter } from "@tanstack/react-router";
 
 import type { SymbolRef } from "@solyx/core/market";
 
-import { Pane, useLayoutStore } from "../../app/layout-store.ts";
+import { Pane } from "../../app/layout-store.ts";
+import { showPane } from "../../app/pane-peek.ts";
 import { AgentTab, useAgentStore } from "../agent/agent-store.ts";
 
 import { useTicketStore } from "./ticket-store.ts";
@@ -10,7 +11,7 @@ import type { TicketTab } from "./ticket-store.ts";
 
 /** Brings the order panel into view: the agent pane open on its tab. */
 export function showTicket() {
-  useLayoutStore.getState().show(Pane.Agent);
+  showPane(Pane.Agent);
   useAgentStore.getState().showTab(AgentTab.Ticket);
 }
 

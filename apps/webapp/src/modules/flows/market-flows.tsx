@@ -92,11 +92,7 @@ export function MarketFlows({ market }: { market: Market }) {
     balances.length === 0 &&
     positions.length === 0
   ) {
-    return (
-      <p className="rounded-sm pencil px-3 py-3 text-xs text-muted">
-        {t("flows.market-empty")}
-      </p>
-    );
+    return <p className="text-sm text-muted">{t("flows.market-empty")}</p>;
   }
 
   return (

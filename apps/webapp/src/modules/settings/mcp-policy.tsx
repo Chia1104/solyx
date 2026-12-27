@@ -6,10 +6,8 @@ import { McpToolPolicy } from "@solyx/agent/mcp-config";
 import type { McpToolSetting } from "@solyx/api/settings";
 import { isEnumValue } from "@solyx/utils/is";
 
-/*
- * A tool's policy is drawn as a bar: a stub while it is off, full height once the agent is offered
- * it, in pencil grey while each call waits for the user and in ink once it runs on its own.
- */
+import { SEGMENT_CHOICE } from "../../components/segment.ts";
+
 const POLICIES = Object.values(McpToolPolicy);
 
 const MARK: Record<McpToolPolicy, string> = {
@@ -112,6 +110,7 @@ export function PolicyToggle({
   return (
     <ToggleButtonGroup
       aria-label={label}
+      isDetached
       selectionMode="single"
       disallowEmptySelection
       size="sm"
@@ -126,6 +125,7 @@ export function PolicyToggle({
           key={policy}
           id={policy}
           variant="ghost"
+          className={SEGMENT_CHOICE}
           isDisabled={policy === McpToolPolicy.Auto && !allowsAuto}>
           <PolicyMark policy={policy} />
           {t(`settings.mcp.policies.${policy}`)}

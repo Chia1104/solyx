@@ -101,8 +101,7 @@ function RunMarks({
 }
 
 /**
- * Where the run the listing's backtest panel shows bought and sold, in pencil since none of it
- * traded, on a chart of the bars it ran on while the panel says to mark them.
+ * Marks simulated trades on the same bars the backtest used.
  */
 export function BacktestOverlay({
   symbol,

@@ -32,8 +32,7 @@ const KEYS: Record<SplitterOrientation, { back: string; forward: string }> = {
 };
 
 /**
- * The edge between a pane and the view beside it, the gap between sheets or the rule between
- * columns, dragged or moved with the arrow keys. A drag previews sizes without rendering and
+ * The edge between two panes, dragged or moved with the arrow keys. A drag previews sizes without rendering and
  * commits once on release.
  */
 export function PaneSplitter({
@@ -120,8 +119,7 @@ export function PaneSplitter({
       aria-valuemax={maxSize()}
       aria-valuenow={size}
       className={cn(
-        // In the window's top row it still resizes rather than moving the window.
-        "group absolute z-20 flex touch-none outline-none [-webkit-app-region:no-drag]",
+        "group absolute z-20 flex touch-none outline-none",
         vertical
           ? "inset-y-0 w-2 cursor-col-resize justify-center"
           : "inset-x-0 h-2 cursor-row-resize items-center",

@@ -10,7 +10,6 @@ import { PageColumn } from "../../components/page.tsx";
 import { ONBOARDING_STEPS, OnboardingStep } from "./onboarding-step.ts";
 import { useOnboardingStore } from "./onboarding-store.ts";
 
-/** Steps behind are inked, the current one outlined in ink, and those ahead drawn in pencil. */
 function OnboardingProgress({ current }: { current: OnboardingStep }) {
   const { t } = useTranslation();
   const currentIndex = ONBOARDING_STEPS.indexOf(current);
@@ -31,7 +30,7 @@ function OnboardingProgress({ current }: { current: OnboardingStep }) {
               "flex size-5 items-center justify-center rounded-full text-xs tabular-nums",
               index < currentIndex && "bg-accent text-accent-foreground",
               index === currentIndex && "border border-accent text-accent",
-              index > currentIndex && "border border-dashed border-border"
+              index > currentIndex && "border border-border text-muted"
             )}>
             {index + 1}
           </span>
@@ -78,8 +77,8 @@ export function OnboardingFlow({
 
   return (
     // One column, at both ends of the window, keeping its header clear of the window's controls.
-    <div className="flex h-dvh flex-col overflow-hidden text-sm [--column-end:var(--window-end)] [--column-start:var(--window-start)]">
-      <ColumnHeader>
+    <div className="flex h-dvh flex-col overflow-hidden bg-surface text-sm">
+      <ColumnHeader className="ms-(--window-start) me-(--window-end) px-5 app-drag">
         <span className="text-sm font-semibold">Solyx</span>
         <span className="text-sm text-muted">{t("onboarding.title")}</span>
         <Button size="sm" variant="ghost" className="ml-auto" onPress={leave}>

@@ -110,7 +110,7 @@ export function DecisionsSettings() {
         }
         name={name}
         state={missing ?? t("settings.decisions.provider-states.ready")}
-        tone={missing ? TileTone.Pencil : TileTone.Ink}
+        tone={missing ? TileTone.Incomplete : TileTone.Ready}
         badge={
           each.provider === provider
             ? t("settings.decisions.provider-in-use")

@@ -27,7 +27,7 @@ interface TrendMark {
 }
 
 /**
- * A figure over its periods, oldest first: the newest in ink, the rest in pencil, all on zero.
+ * A figure over its periods, oldest first: with the newest highlighted.
  * The plot is only as wide as its columns, so the periods named under it sit at its two ends.
  */
 function TrendColumns({ marks }: { marks: readonly TrendMark[] }) {

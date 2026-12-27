@@ -10,11 +10,7 @@ import { Icon } from "../../components/icon.tsx";
 // How long the slip says its code was copied.
 const COPIED_MS = 1500;
 
-/**
- * The code a sign-in waits for the user to enter on the provider's page. It is a slip drawn in
- * pencil, since the provider has yet to take the code, and pressing it copies the code, which the
- * slip says in ink.
- */
+/** Copies the code the provider's sign-in page expects. */
 export function SignInCode({ code, url }: { code: string; url: string }) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
@@ -31,7 +27,7 @@ export function SignInCode({ code, url }: { code: string; url: string }) {
     <div className="flex flex-col items-start gap-1.5 text-xs text-muted">
       <p>{t("settings.sign-in.enter-code")}</p>
       <Button
-        className="flex items-stretch rounded border border-dashed border-border bg-background ring-offset-2 ring-offset-surface outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus data-hovered:border-muted"
+        className="flex items-stretch rounded-lg border border-border bg-background ring-offset-2 ring-offset-surface outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus data-hovered:border-muted"
         onPress={() =>
           void navigator.clipboard.writeText(code).then(() => setCopied(true))
         }>
@@ -41,7 +37,7 @@ export function SignInCode({ code, url }: { code: string; url: string }) {
         </span>
         <span
           className={cn(
-            "flex items-center gap-1 border-l border-dashed border-border px-2 text-foreground",
+            "flex items-center gap-1 border-l border-border px-2 text-foreground",
             copied && "text-accent"
           )}>
           <Icon icon={copied ? Tick02Icon : Copy01Icon} className="size-3" />
