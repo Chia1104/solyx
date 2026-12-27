@@ -349,6 +349,15 @@ export const bashArgumentsSchema = z.object({ command: z.string() });
 
 export const readPageArgumentsSchema = z.object({
   url: z.url({ protocol: /^https?$/ }).describe("The page's full address"),
+  find: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe(
+      "Words that stand on the page as written, such as part of a headline: only the text around each place they stand comes back"
+    ),
 });
 
 /** A theme the agent writes, or writes again whole under its id, once the user allows it. */

@@ -44,6 +44,7 @@ const contentsResponseSchema = z.object({
     z.object({
       url: z.string(),
       title: z.string().trim().min(1).nullish().catch(undefined),
+      publishedDate: z.string().optional().catch(undefined),
       text: z.string(),
     })
   ),
@@ -152,7 +153,12 @@ export function createExa(options: ExaOptions): WebSearch & WebReader {
         );
       }
 
-      return { url, title: page.title ?? null, text: page.text };
+      return {
+        url,
+        title: page.title ?? null,
+        published: published(page.publishedDate, null),
+        text: page.text,
+      };
     },
   };
 }

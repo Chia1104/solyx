@@ -221,6 +221,7 @@ test("reads a page's markdown, and says why it could not", async () => {
   await expect(tavily.read("https://investor.test/q3")).resolves.toEqual({
     url: "https://investor.test/q3",
     title: null,
+    published: null,
     text: "# Q3\n\nRevenue rose.",
   });
   expect(sent[0]).toEqual({

@@ -217,6 +217,7 @@ test("reads a page's text, and says why it could not", async () => {
   await expect(exa.read("https://investor.test/q3")).resolves.toEqual({
     url: "https://investor.test/q3",
     title: "Q3 results",
+    published: null,
     text: "Revenue rose.",
   });
   expect(sent[0]).toEqual({

@@ -47,10 +47,57 @@ const scrapeResponseSchema = z.object({
   data: z.object({
     markdown: z.string(),
     metadata: z
-      .object({ title: z.string().trim().min(1).optional().catch(undefined) })
-      .catch({}),
+      .object({
+        title: z.string().trim().min(1).optional().catch(undefined),
+        publishedTime: z.string().optional().catch(undefined),
+        "article:published_time": z.string().optional().catch(undefined),
+        /** The page's own structured data, as its publisher wrote it. */
+        jsonLd: z.array(z.unknown()).catch([]),
+      })
+      .catch({ jsonLd: [] }),
   }),
 });
+
+type PageMetadata = z.infer<typeof scrapeResponseSchema>["data"]["metadata"];
+
+// A page may write its structured data as one node or as several under a graph.
+const publicationSchema = z.object({ datePublished: z.string() });
+
+const graphSchema = z.object({ "@graph": z.array(z.unknown()) });
+
+// Names the moment wherever it is read, where a time without a zone is the site's own.
+const ZONED_TIME = /T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:?\d{2})$/;
+
+/** When a page says it was published: by its structured data, which names its article, else by its tags. */
+function pagePublished(metadata: PageMetadata): Published | null {
+  const nodes = metadata.jsonLd.flatMap(
+    (node) => graphSchema.safeParse(node).data?.["@graph"] ?? [node]
+  );
+
+  const dates = [
+    ...nodes.map(
+      (node) => publicationSchema.safeParse(node).data?.datePublished
+    ),
+    metadata["article:published_time"],
+    metadata.publishedTime,
+  ];
+
+  for (const date of dates) {
+    if (date === undefined) continue;
+
+    const at = new Date(date);
+
+    if (Number.isNaN(at.getTime())) continue;
+
+    if (ZONED_TIME.test(date)) return { at, precision: TimePrecision.Minute };
+
+    const [day] = /^\d{4}-\d{2}-\d{2}/.exec(date) ?? [];
+
+    if (day) return onDay(null, day);
+  }
+
+  return null;
+}
 
 const AGE_PATTERN = /^(\d+)\s+(minute|hour|day|week)s?\s+ago$/i;
 
@@ -211,6 +258,7 @@ export function createFirecrawl(
       return {
         url,
         title: data.metadata.title ?? null,
+        published: pagePublished(data.metadata),
         text: data.markdown,
       };
     },

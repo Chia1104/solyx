@@ -16,7 +16,7 @@ import type { NewsDesk, NewsRecord } from "@solyx/core/news";
 import type { OrderDesk } from "@solyx/core/order-desk";
 import { weekdays } from "@solyx/core/session";
 import { WebSearchKind } from "@solyx/core/web-search";
-import type { WebReader, WebSearch } from "@solyx/core/web-search";
+import type { WebPage, WebReader, WebSearch } from "@solyx/core/web-search";
 
 import { AgentThinking } from "../src/providers.ts";
 import { createAgentRuntime } from "../src/runtime.ts";
@@ -60,6 +60,7 @@ function fakeVendor() {
     read: vi.fn<WebReader["read"]>(async (url) => ({
       url,
       title: "台積電資本支出上修",
+      published: null,
       text: "全文",
     })),
   };
@@ -279,4 +280,68 @@ test("in ask, even a page the conversation found waits for the user", async () =
   expect(vendor.read).toHaveBeenCalledWith(FOUND);
 
   await runtime.close();
+});
+
+/** What `read_page` told the model of `page`. */
+async function readText(
+  page: Partial<WebPage>,
+  args: { find?: string } = {}
+): Promise<string> {
+  const vendor = fakeVendor();
+
+  vendor.read.mockResolvedValue({
+    url: FOUND,
+    title: null,
+    published: null,
+    text: "",
+    ...page,
+  });
+
+  const { runtime, results, ended, start } = setup(vendor);
+
+  await start(
+    ApprovalMode.Auto,
+    [AgentToolName.WebSearch, { query: "台積電" }],
+    [AgentToolName.ReadPage, { url: FOUND, ...args }]
+  );
+  await ended();
+  await runtime.close();
+
+  return results[1];
+}
+
+test("a page reads with the time it says it was published", async () => {
+  const text = await readText({
+    published: {
+      at: new Date("2026-08-04T03:52:00Z"),
+      precision: TimePrecision.Minute,
+    },
+    text: "全文",
+  });
+
+  expect(text).toContain("own account: 2026-08-04 03:52 UTC\n\n全文");
+  expect(await readText({ text: "全文" })).not.toContain("own account");
+});
+
+test("a page whose article stands past the cut is read around the words asked for", async () => {
+  const menu = "選單 ".repeat(8000);
+  const text = `${menu}Q3 獲利創高\n內文${"。".repeat(7000)}頁尾`;
+
+  const opening = await readText({ text });
+
+  expect(opening).toContain("[Cut off at 20,000 of 31,");
+  expect(opening).not.toContain("內文");
+
+  const found = await readText({ text }, { find: "q3 獲利" });
+
+  expect(found).toContain("Q3 獲利創高\n內文");
+  expect(found).not.toContain("頁尾");
+  expect(found.length).toBeLessThan(6500);
+});
+
+test("words a page does not hold are said to be missing, with how it opens", async () => {
+  const text = await readText({ text: "開頭" }, { find: "財測" });
+
+  expect(text).toContain('"財測" stands nowhere in the page\'s 2 characters');
+  expect(text).toContain("開頭");
 });
