@@ -18,6 +18,12 @@ export interface QuarterStatement {
   /** `null` where the industry reports none, as banks do. */
   grossProfit: number | null;
   operatingIncome: number | null;
+  /**
+   * What `operatingIncome` was lowered by for restructuring, impairments and other unusual items,
+   * negative where they were gains, where the provider lists them apart without telling whether the
+   * company counted them there; absent where operating income is as filed.
+   */
+  unusualCharges?: number;
   /** Attributable to the parent's owners. */
   netIncome: number | null;
   /** Basic, per share. */

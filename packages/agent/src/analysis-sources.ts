@@ -142,6 +142,7 @@ const quartersSchema = z.array(
     revenue: z.number(),
     grossProfit: z.number().nullable(),
     operatingIncome: z.number().nullable(),
+    unusualCharges: z.number().optional(),
     netIncome: z.number().nullable(),
     eps: z.number().nullable(),
     revenueYoY: z.number().nullable(),
@@ -299,7 +300,7 @@ export function sourceFunctions(
     scriptFunction({
       name: "fundamentals.statements",
       description:
-        "A listing's quarterly income statements, oldest first, each for that quarter alone and public from knownFrom, with what get_fundamentals computes: margins and growth as fractions, and the EPS of the quarter and the three before it. eps is as filed, or for a US listing as restated for its splits since, on the shares of sharesOn; epsYoY and trailingEps carry earlier quarters over the stock dividends and splits since onto the quarter's own shares, and comparableEps is each quarter's on the newest one's, which is the one to set quarters side by side by; the three are null where the distributions or the splits could not be read. Three requests a listing, kept half a day.",
+        "A listing's quarterly income statements, oldest first, each for that quarter alone and public from knownFrom, with what get_fundamentals computes: margins and growth as fractions, and the EPS of the quarter and the three before it. operatingIncome is as filed for a Taiwan listing; for a US one it follows Longbridge's own lines, with unusualCharges, what it lists apart as restructuring, impairments and other unusual items, taken off. eps is as filed, or for a US listing as restated for its splits since, on the shares of sharesOn; epsYoY and trailingEps carry earlier quarters over the stock dividends and splits since onto the quarter's own shares, and comparableEps is each quarter's on the newest one's, which is the one to set quarters side by side by; the three are null where the distributions or the splits could not be read. Three requests a listing, kept half a day.",
       spread: true,
       signature: "(symbol: SymbolRef): Promise<Quarter[]>",
       input: listing,
