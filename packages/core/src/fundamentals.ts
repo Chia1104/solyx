@@ -15,7 +15,7 @@ export interface QuarterStatement {
   /** The exchange-local date its figures were public: the filing's where the provider tells it, else the filing deadline. */
   knownFrom: string;
   revenue: number;
-  /** `null` where the industry reports none, as banks do. */
+  /** `null` where the industry reports none, as banks do; it may leave out those of `unusualCharges` the company counts in its cost of sales. */
   grossProfit: number | null;
   operatingIncome: number | null;
   /**
@@ -26,7 +26,7 @@ export interface QuarterStatement {
   unusualCharges?: number;
   /** Attributable to the parent's owners. */
   netIncome: number | null;
-  /** Basic, per share. */
+  /** Per share, as its market's provider gives it: basic for Taiwan, diluted for the US. */
   eps: number | null;
   /**
    * The day whose number of shares its EPS counts, where the provider restates past EPS for each

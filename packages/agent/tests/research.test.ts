@@ -1047,6 +1047,7 @@ test("the quarters whose operating income had unusual charges taken off are told
   expect(await read()).toContain(
     "as most companies file it: 2026-03-31 4070, a gain where negative"
   );
+  expect(await read()).toContain("the gross margin may leave out any that");
 });
 
 test("a fund's distributions read without statements or revenue, which it files none of", async () => {

@@ -1097,6 +1097,7 @@
       "title": "Filed figures",
       "revenue": "Quarterly revenue, {{currency}}",
       "eps": "EPS, {{currency}}",
+      "eps-diluted": "Diluted EPS, {{currency}}",
       "eps-uncompared": "Stock dividends or splits unavailable, so quarters can't be compared",
       "monthly": "Monthly revenue on the year, unaudited",
       "quarter": "{{year}} Q{{quarter}}",
@@ -1104,6 +1105,7 @@
       "month-revenue": "{{revenue}} in {{month}}",
       "mark": "{{period}}: {{figure}}",
       "margins": "Margins",
+      "unusual-charges": "One-off charges {{amount}}, perhaps not in gross",
       "margin": {
         "gross": "Gross",
         "operating": "Operating",
