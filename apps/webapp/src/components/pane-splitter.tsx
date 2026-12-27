@@ -31,6 +31,35 @@ const KEYS: Record<SplitterOrientation, { back: string; forward: string }> = {
   [SplitterOrientation.Horizontal]: { back: "ArrowUp", forward: "ArrowDown" },
 };
 
+const ORIENTATION_CLASS: Record<
+  SplitterOrientation,
+  { area: string; line: string }
+> = {
+  [SplitterOrientation.Vertical]: {
+    area: "inset-y-0 w-2 cursor-col-resize",
+    line: "inset-y-0 w-px mask-y-from-80% group-focus-visible:w-0.5",
+  },
+  [SplitterOrientation.Horizontal]: {
+    area: "inset-x-0 h-2 cursor-row-resize",
+    line: "inset-x-0 h-px mask-x-from-80% group-focus-visible:h-0.5",
+  },
+};
+
+/** The line lies on the pane's side of the edge, over the hairline that parts the panes at rest. */
+const EDGE_CLASS: Record<
+  SplitterOrientation,
+  Record<SplitterEdge, { area: string; line: string }>
+> = {
+  [SplitterOrientation.Vertical]: {
+    [SplitterEdge.Start]: { area: "right-0", line: "right-1/2" },
+    [SplitterEdge.End]: { area: "left-0", line: "left-1/2" },
+  },
+  [SplitterOrientation.Horizontal]: {
+    [SplitterEdge.Start]: { area: "bottom-0", line: "bottom-1/2" },
+    [SplitterEdge.End]: { area: "top-0", line: "top-1/2" },
+  },
+};
+
 /**
  * The edge between two panes, dragged or moved with the arrow keys. A drag previews sizes without rendering and
  * commits once on release.
@@ -72,13 +101,13 @@ export function PaneSplitter({
     size: number;
   } | null>(null);
 
-  const vertical = orientation === SplitterOrientation.Vertical;
-
   // Moving toward the view beside it grows the pane on either side.
   const direction = edge === SplitterEdge.Start ? 1 : -1;
 
   const pointer = (event: PointerEvent) =>
-    vertical ? event.clientX : event.clientY;
+    orientation === SplitterOrientation.Vertical
+      ? event.clientX
+      : event.clientY;
 
   const endDrag = (event: PointerEvent<HTMLDivElement>) => {
     const current = drag.current;
@@ -120,11 +149,8 @@ export function PaneSplitter({
       aria-valuenow={size}
       className={cn(
         "group absolute z-20 touch-none outline-none",
-        vertical
-          ? "inset-y-0 w-2 cursor-col-resize"
-          : "inset-x-0 h-2 cursor-row-resize",
-        vertical && (edge === SplitterEdge.Start ? "right-0" : "left-0"),
-        !vertical && (edge === SplitterEdge.Start ? "bottom-0" : "top-0"),
+        ORIENTATION_CLASS[orientation].area,
+        EDGE_CLASS[orientation][edge].area,
         className
       )}
       onPointerDown={(event) => {
@@ -163,12 +189,8 @@ export function PaneSplitter({
       <div
         className={cn(
           "absolute transition-colors group-hover:bg-foreground/30 group-focus-visible:bg-accent group-active:bg-foreground/30",
-          vertical
-            ? "inset-y-0 w-px mask-y-from-80% group-focus-visible:w-0.5"
-            : "inset-x-0 h-px mask-x-from-80% group-focus-visible:h-0.5",
-          // On the pane's side of the edge, over the hairline that parts the panes at rest.
-          vertical && (edge === SplitterEdge.Start ? "right-1/2" : "left-1/2"),
-          !vertical && (edge === SplitterEdge.Start ? "bottom-1/2" : "top-1/2")
+          ORIENTATION_CLASS[orientation].line,
+          EDGE_CLASS[orientation][edge].line
         )}
       />
     </div>
