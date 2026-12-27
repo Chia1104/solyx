@@ -29,6 +29,8 @@ export const agentScreenSchema = z.discriminatedUnion("kind", [
     interval: intervalSchema,
     /** What its chart draws with its bars on that interval. */
     indicators: z.array(chartIndicatorSchema),
+    /** Whether its bars make up for splits and what went ex, as the agent's indicators do, or stand as traded. */
+    adjusted: z.boolean(),
     /** The single backtest the panel under its chart shows, as the panel ran it. */
     backtest: backtestSetupSchema.optional(),
   }),

@@ -344,6 +344,8 @@
       "1w": "週",
       "1mo": "月"
     },
+    "adjusted": "還原",
+    "adjusted-hint": "補回除權息與分割的價差",
     "indicators-label": "技術指標",
     "indicators": {
       "ma": "短期均線",

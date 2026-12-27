@@ -46,13 +46,15 @@ A quote and the order book use the exchange's reference price, or the previous c
 
 ### As traded or adjusted
 
-<Callout title="Charts show prices as traded">
-  The price chart and every indicator on it, and the agent's indicator tool,
-  read bars as they traded. A dividend or split shows as a gap. Only what
-  compares a stretch of history across those gaps adjusts prices:
-  [backtests](/docs/data/backtests), the [rotation graph](/docs/data/rotation),
-  and [forecasts' base rates and settling, and stance
-  records](/docs/data/forecasts).
+<Callout title="Charts show adjusted prices">
+  The price chart, every indicator on it and the agent's indicator tool make up
+  for dividends, stock dividends and splits, carried to the newest bar's price
+  level so today's price reads as it is. **Adjusted**, above the chart, switches
+  the chart to prices as traded, where each shows as a gap. The agent's bars are
+  as traded, and name what went ex among them. What compares a stretch of
+  history adjusts too: [backtests](/docs/data/backtests), the [rotation
+  graph](/docs/data/rotation), and [forecasts' base rates and settling, and
+  stance records](/docs/data/forecasts).
 </Callout>
 
 Adjusting divides each bar by how much the events after it have lowered the price, which the reference prices measure:

@@ -20,6 +20,8 @@ import { ChartKind } from "./chart-kind.ts";
 import { PriceChart } from "./price-chart.tsx";
 import { SessionChart } from "./session-chart.tsx";
 import { useCandles } from "./use-candles.ts";
+import { useShownCandles } from "./use-shown-candles.ts";
+import type { ShownCandles } from "./use-shown-candles.ts";
 
 function SetupRequired({ source }: { source: MarketDataSource }) {
   const { t } = useTranslation();
@@ -85,6 +87,49 @@ function LoadOverlay({
   );
 }
 
+interface Drawing {
+  /** The session's reference price for the session chart, where known. */
+  reference: number | null;
+  /** What else to draw on the price pane, given the bars the chart shows and the same bars as traded. */
+  overlay?: (candles: Candle[], traded: Candle[]) => ReactNode;
+  /** Panes to draw below the indicators', given the bars and the first pane free. */
+  panes?: (candles: Candle[], firstPane: number) => ReactNode;
+}
+
+/** The bars themselves, as the newest session or as candles. */
+function Bars({
+  data,
+  session,
+  reference,
+  overlay,
+  panes,
+  onNearOldest,
+}: Drawing & {
+  data: ShownCandles;
+  session: boolean;
+  onNearOldest: () => void;
+}) {
+  const { candles, traded, interval, symbol } = data;
+
+  return session ? (
+    <SessionChart
+      candles={candles}
+      market={symbol.market}
+      reference={reference}
+      overlay={overlay}
+    />
+  ) : (
+    <PriceChart
+      candles={candles}
+      market={symbol.market}
+      interval={interval}
+      onNearOldest={onNearOldest}
+      panes={panes && ((firstPane) => panes(candles, firstPane))}>
+      {overlay?.(candles, traded)}
+    </PriceChart>
+  );
+}
+
 /**
  * One listing's chart with its load, empty and error states, filling its container; a chart
  * that fails to render leaves the toolbar usable.
@@ -93,20 +138,17 @@ export function SymbolChart({
   symbol,
   interval,
   kind,
+  adjusted,
   reference,
   overlay,
   panes,
-}: {
+}: Drawing & {
   symbol: SymbolRef;
   interval: Interval;
   /** Bars of `interval`, or the newest session on minute bars. */
   kind: ChartKind;
-  /** The session's reference price for the session chart, where known. */
-  reference: number | null;
-  /** What else to draw on the price pane, given the bars the chart shows. */
-  overlay?: (candles: Candle[]) => ReactNode;
-  /** Panes to draw below the indicators', given the bars and the first pane free. */
-  panes?: (candles: Candle[], firstPane: number) => ReactNode;
+  /** Whether the bars make up for splits and what went ex. */
+  adjusted: boolean;
 }) {
   const { t } = useTranslation();
   const session = kind === ChartKind.Session;
@@ -115,6 +157,8 @@ export function SymbolChart({
     symbol,
     session ? Interval.OneMinute : interval
   );
+
+  const data = useShownCandles(symbol, candles.data, adjusted);
 
   if (settings.error) {
     return (
@@ -150,7 +194,6 @@ export function SymbolChart({
   }
 
   const {
-    data,
     isPlaceholderData,
     hasNextPage,
     isFetchingNextPage,
@@ -185,25 +228,15 @@ export function SymbolChart({
   return (
     <div className="relative size-full" aria-busy={isPlaceholderData}>
       <CatchBoundary getResetKey={() => dataset} errorComponent={ErrorFallback}>
-        {session ? (
-          <SessionChart
-            key={dataset}
-            candles={data.candles}
-            market={data.symbol.market}
-            reference={reference}
-            overlay={overlay}
-          />
-        ) : (
-          <PriceChart
-            key={dataset}
-            candles={data.candles}
-            market={data.symbol.market}
-            interval={data.interval}
-            onNearOldest={loadOlder}
-            panes={panes && ((firstPane) => panes(data.candles, firstPane))}>
-            {overlay?.(data.candles)}
-          </PriceChart>
-        )}
+        <Bars
+          key={dataset}
+          data={data}
+          session={session}
+          reference={reference}
+          overlay={overlay}
+          panes={panes}
+          onNearOldest={loadOlder}
+        />
       </CatchBoundary>
       <LoadOverlay candles={candles} />
     </div>

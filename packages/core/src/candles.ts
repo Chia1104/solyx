@@ -261,14 +261,9 @@ export function withSessionMoves(
   });
 }
 
-/**
- * Bars on the first one's terms, so a split or what went ex reads as no move, and their volume
- * the other way, so the value traded stays as it traded. Each reads only it and the bars before.
- */
-export function adjustedCandles(candles: readonly Candle[]): Candle[] {
-  const factors = adjustmentFactors(candles);
-
-  return candles.map((candle, index) => {
+/** Each bar's prices divided by its factor and its volume multiplied by it, so the value traded stays as it traded. */
+const divided = (candles: readonly Candle[], factors: readonly number[]) =>
+  candles.map((candle, index): Candle => {
     const factor = factors[index];
 
     const adjusted = {
@@ -283,6 +278,43 @@ export function adjustedCandles(candles: readonly Candle[]): Candle[] {
     return candle.reference === undefined
       ? adjusted
       : { ...adjusted, reference: candle.reference / factor };
+  });
+
+/**
+ * Bars on the first one's terms, so a split or what went ex reads as no move. Each reads only it
+ * and the bars before, as a backtest needs.
+ */
+export const adjustedCandles = (candles: readonly Candle[]): Candle[] =>
+  divided(candles, adjustmentFactors(candles));
+
+/**
+ * Bars on the newest one's terms, so a split or what went ex reads as no move and every earlier
+ * price stands beside today's, as a chart and its levels need. The newest bars read as traded,
+ * back to the last that split or went ex.
+ */
+export function carriedCandles(candles: readonly Candle[]): Candle[] {
+  const factors = adjustmentFactors(candles);
+  const newest = factors.at(-1) ?? 1;
+
+  return divided(
+    candles,
+    factors.map((factor) => factor / newest)
+  );
+}
+
+// Merging sessions' moves into a week's leaves the reference a rounding away from the close before.
+const MOVED = 1e-6;
+
+/** The bars that split or went ex, each with its reference as a share of the close before it. */
+export function referenceMoves(
+  candles: readonly Candle[]
+): { time: number; ratio: number }[] {
+  return candles.flatMap(({ time, reference }, index) => {
+    if (index === 0 || reference === undefined) return [];
+
+    const ratio = reference / candles[index - 1].close;
+
+    return Math.abs(ratio - 1) > MOVED ? [{ time, ratio }] : [];
   });
 }
 

@@ -46,9 +46,12 @@ $$
 
 ### 照實際成交或還原 [#as-traded-or-adjusted]
 
-<Callout title="圖表顯示實際成交價">
-  價格圖與圖上的每個技術指標，以及 Agent 的技術指標工具，讀的都是實際成交的 K
-  線，除權息或分割會顯示成缺口。要比較跨越這些缺口的一段歷史時才會還原價格：[回測](/zh-TW/docs/data/backtests)、[類股輪動圖](/zh-TW/docs/data/rotation)，以及[預測的基準率與結算、立場紀錄](/zh-TW/docs/data/forecasts)。
+<Callout title="圖表顯示還原價">
+  價格圖、圖上的每個技術指標，以及 Agent
+  的技術指標工具，都會還原除權息與分割，並以最新一根 K
+  線的價格為準，所以今天的價格就是實際價格。圖表上方的**還原**可以切回實際成交價，這時除權息與分割會顯示成缺口。Agent
+  讀到的 K
+  線是實際成交價，並註明其中哪幾天除權息或分割。要比較一段歷史時也會還原：[回測](/zh-TW/docs/data/backtests)、[類股輪動圖](/zh-TW/docs/data/rotation)，以及[預測的基準率與結算、立場紀錄](/zh-TW/docs/data/forecasts)。
 </Callout>
 
 還原權值是把每根 K 線除以之後的事件讓價格降低了多少，這個幅度由參考價量出：

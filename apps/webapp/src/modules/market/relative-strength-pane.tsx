@@ -1,10 +1,9 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 
-import { useInfiniteQuery } from "@tanstack/react-query";
 import { LineSeries } from "lightweight-charts";
 import type { UTCTimestamp } from "lightweight-charts";
 
-import { Interval, alignedCloses } from "@solyx/core/candles";
+import { alignedCloses, carriedCandles } from "@solyx/core/candles";
 import type { Candle } from "@solyx/core/candles";
 import {
   RELATIVE_STRENGTH_PERIODS,
@@ -14,7 +13,6 @@ import { BENCHMARK } from "@solyx/core/market";
 import type { Market } from "@solyx/core/market";
 import { Series } from "@solyx/trading-chart/series";
 
-import { candlesQuery } from "./candles-query.ts";
 import { MOVING_AVERAGE_COLORS } from "./chart-palette.ts";
 import {
   LOWER_PANE_STRETCH,
@@ -22,6 +20,8 @@ import {
   lineOptions,
   toLine,
 } from "./chart-series.ts";
+import { useIndicatorStore } from "./indicator-store.ts";
+import { useDailyBackTo } from "./use-shown-candles.ts";
 
 // Each period takes the colour of the moving average as long: the month, quarter and half-year lines.
 const COLORS = [
@@ -59,48 +59,25 @@ export function RelativeStrengthPane({
   times: UTCTimestamp[];
   pane: number;
 }) {
-  const {
-    data,
-    hasNextPage,
-    isFetchingNextPage,
-    isFetchNextPageError,
-    fetchNextPage,
-  } = useInfiniteQuery(candlesQuery(BENCHMARK[market].symbol, Interval.OneDay));
-
-  const oldest = candles[0]?.time;
-  const benchmarkOldest = data?.candles[0]?.time;
-
-  useEffect(() => {
-    if (
-      oldest !== undefined &&
-      benchmarkOldest !== undefined &&
-      oldest < benchmarkOldest &&
-      hasNextPage &&
-      !isFetchingNextPage &&
-      !isFetchNextPageError
-    ) {
-      void fetchNextPage();
-    }
-  }, [
-    oldest,
-    benchmarkOldest,
-    hasNextPage,
-    isFetchingNextPage,
-    isFetchNextPageError,
-    fetchNextPage,
-  ]);
+  const adjusted = useIndicatorStore((state) => state.adjusted);
+  const daily = useDailyBackTo(BENCHMARK[market].symbol, candles[0]?.time);
 
   const lines = useMemo(() => {
-    if (!data) return null;
+    if (!daily) return null;
 
     const closes = candles.map((candle) => candle.close);
-    const benchmark = alignedCloses(candles, data.candles);
+
+    // The index stands on the terms the listing's bars do, since a fund standing for one goes ex too.
+    const benchmark = alignedCloses(
+      candles,
+      adjusted ? carriedCandles(daily) : daily
+    );
 
     return LINES.map((line) => ({
       ...line,
       data: toLine(times, relativeReturn(closes, benchmark, line.period)),
     }));
-  }, [data, candles, times]);
+  }, [daily, adjusted, candles, times]);
 
   if (!lines) return null;
 

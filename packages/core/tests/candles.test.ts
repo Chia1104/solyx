@@ -4,8 +4,10 @@ import {
   Interval,
   adjustedCandles,
   alignedCloses,
+  carriedCandles,
   liveBar,
   mergeCandles,
+  referenceMoves,
   olderRange,
   periodStart,
   resampleDaily,
@@ -116,6 +118,35 @@ test("adjusted bars read a split and what went ex as no move, and keep the value
   expect(adjusted[3].volume * adjusted[3].close).toBeCloseTo(1000 * 49);
   expect(adjusted[0]).not.toHaveProperty("reference");
   expect(adjusted[1].reference).toBe(200);
+});
+
+test("carried bars stand on the newest one's terms, which reads as traded", () => {
+  const bars = [
+    session("2024-09-23", 200, 200),
+    // Split one to four.
+    { ...session("2024-09-24", 50, 51), reference: 50 },
+    { ...session("2024-09-25", 51, 52.3), reference: 51 },
+  ];
+
+  const carried = carriedCandles(bars);
+
+  expect(carried.map((bar) => bar.close)).toEqual([50, 51, 52.3]);
+  expect(carried[0].volume).toBe(4000);
+  expect(carried.slice(1)).toEqual(bars.slice(1));
+  expect(carriedCandles([])).toEqual([]);
+});
+
+test("referenceMoves names the bars that split or went ex, and no rounding", () => {
+  const split = { ...session("2024-09-24", 50, 51), reference: 50 };
+
+  expect(
+    referenceMoves([
+      session("2024-09-23", 200, 200),
+      split,
+      { ...session("2024-09-25", 51, 52), reference: 51 + 1e-9 },
+      session("2024-09-26", 40, 41),
+    ])
+  ).toEqual([{ time: split.time, ratio: 0.25 }]);
 });
 
 describe("resampleDaily", () => {

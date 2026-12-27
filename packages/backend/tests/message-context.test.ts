@@ -111,10 +111,16 @@ test("the screen reaches the context in words: a listing's chart, or a page of t
       ...chart,
       interval: Interval.FiveMinutes,
       indicators: [ChartIndicator.MovingAverage, ChartIndicator.ForeignFlow],
+      adjusted: true,
     })
   ).toBe("TW 2317 (鴻海) on a 5m chart with short MAs, foreign net buying");
-  expect(viewing({ ...chart, interval: Interval.OneDay, indicators: [] })).toBe(
+  const daily = { ...chart, interval: Interval.OneDay, indicators: [] };
+
+  expect(viewing({ ...daily, adjusted: true })).toBe(
     "TW 2317 (鴻海) on a 1d chart"
+  );
+  expect(viewing({ ...daily, adjusted: false })).toBe(
+    "TW 2317 (鴻海) on a 1d chart of prices as traded, not adjusted for splits or what went ex"
   );
   expect(viewing({ kind: ScreenKind.Overview, tab: OverviewTab.News })).toBe(
     "the overview, the headlines"
@@ -147,6 +153,7 @@ test("the backtest the panel shows reaches the context as the call that runs it"
       symbol: listing(Market.TW, "2330"),
       interval: Interval.OneDay,
       indicators: [],
+      adjusted: true,
       backtest: {
         symbol: listing(Market.TW, "2330"),
         interval: Interval.OneDay,
@@ -186,6 +193,7 @@ test("a strategy the user wrote reaches the context as the agent's call for it",
       symbol: listing(Market.TW, "2330"),
       interval: Interval.OneDay,
       indicators: [],
+      adjusted: true,
       backtest: {
         symbol: listing(Market.TW, "2330"),
         interval: Interval.OneDay,

@@ -1,11 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 
-import { ToggleButton, ToggleButtonGroup, Tooltip } from "@heroui/react";
-import {
-  BarChartHorizontalIcon,
-  CrosshairIcon,
-} from "@hugeicons/core-free-icons";
+import { ToggleButton, ToggleButtonGroup } from "@heroui/react";
 import { CatchBoundary, getRouteApi } from "@tanstack/react-router";
 import { clamp } from "es-toolkit";
 import { useTranslation } from "react-i18next";
@@ -22,7 +18,6 @@ import {
 } from "../app/layout-store.ts";
 import { ColumnHeader } from "../components/column-header.tsx";
 import { ErrorFallback } from "../components/error-fallback.tsx";
-import { Icon } from "../components/icon.tsx";
 import {
   PaneSplitter,
   SplitterEdge,
@@ -35,8 +30,10 @@ import { BacktestPanel } from "../modules/backtests/backtest-panel.tsx";
 import { FlowPanes } from "../modules/flows/flow-panes.tsx";
 import { ListingFlowsPanel } from "../modules/flows/listing-flows.tsx";
 import { ChartKind } from "../modules/market/chart-kind.ts";
+import { ChartTools } from "../modules/market/chart-tools.tsx";
 import { DepthPanel } from "../modules/market/depth-panel.tsx";
 import { IndicatorMenu } from "../modules/market/indicator-menu.tsx";
+import { useIndicatorStore } from "../modules/market/indicator-store.ts";
 import { IntervalSelect } from "../modules/market/interval-select.tsx";
 import { LowerView } from "../modules/market/lower-view.ts";
 import { SymbolChart } from "../modules/market/symbol-chart.tsx";
@@ -61,14 +58,6 @@ const CHART_MIN_HEIGHT = 160;
 
 /** Widening the book stops before the chart gets narrower than this. */
 const CHART_MIN_WIDTH = 320;
-
-/** The switches beside the chart: picking a price on it, and the book. */
-const ChartTool = {
-  PickPrice: "pick-price",
-  Book: "book",
-} as const;
-
-type ChartTool = (typeof ChartTool)[keyof typeof ChartTool];
 
 /** The pane under a listing's chart, led by the switch between its views. */
 function LowerPanel({
@@ -109,11 +98,9 @@ export function SymbolPage() {
   const bookWidth = useLayoutStore((state) => state.bookWidth);
   const setBookWidth = useLayoutStore((state) => state.setBookWidth);
   const tradeRail = useLayoutStore((state) => state.tradeRail);
-  const setTradeRail = useLayoutStore((state) => state.setTradeRail);
   const pickPrice = useTicketStore((state) => state.pick);
   const setTicketSymbol = useTicketStore((state) => state.setSymbol);
-  const pickingOnChart = useTicketStore((state) => state.pickingOnChart);
-  const setPickingOnChart = useTicketStore((state) => state.setPickingOnChart);
+  const adjusted = useIndicatorStore((state) => state.adjusted);
   const { depth, error } = useDepth(tradeRail || session ? symbol : null);
   const { market, symbol: code } = symbol;
 
@@ -126,11 +113,6 @@ export function SymbolPage() {
     pickPrice(symbol, price);
     showTicket();
   };
-
-  const tools: ChartTool[] = [
-    ...(pickingOnChart ? [ChartTool.PickPrice] : []),
-    ...(tradeRail ? [ChartTool.Book] : []),
-  ];
 
   // Only Taiwan's exchanges report flows, so a US listing shows the news in their place.
   const flowsShown = symbol.market === Market.TW;
@@ -191,42 +173,11 @@ export function SymbolPage() {
           {session ? null : (
             <IndicatorMenu market={symbol.market} interval={interval} />
           )}
-          <ToggleButtonGroup
-            aria-label={t("chart.tools")}
-            selectionMode="multiple"
-            size="sm"
-            className="shrink-0"
-            selectedKeys={tools}
-            onSelectionChange={(keys) => {
-              setPickingOnChart(keys.has(ChartTool.PickPrice));
-              setTradeRail(keys.has(ChartTool.Book));
-            }}>
-            <Tooltip>
-              <ToggleButton
-                isIconOnly
-                id={ChartTool.PickPrice}
-                aria-label={t("order-form.pick-on-chart")}>
-                <Icon icon={CrosshairIcon} />
-              </ToggleButton>
-              <Tooltip.Content>
-                <p className="font-medium">{t("order-form.pick-on-chart")}</p>
-                <p className="text-xs">{t("order-form.pick-on-chart-hint")}</p>
-              </Tooltip.Content>
-            </Tooltip>
-            <Tooltip>
-              <ToggleButton
-                isIconOnly
-                id={ChartTool.Book}
-                aria-label={t(`depth.book.${symbol.market}`)}
-                aria-controls={BOOK_RAIL_ID}>
-                <ToggleButtonGroup.Separator />
-                <Icon icon={BarChartHorizontalIcon} />
-              </ToggleButton>
-              <Tooltip.Content>
-                {t(`depth.book.${symbol.market}`)}
-              </Tooltip.Content>
-            </Tooltip>
-          </ToggleButtonGroup>
+          <ChartTools
+            market={symbol.market}
+            session={session}
+            bookId={BOOK_RAIL_ID}
+          />
         </div>
       </ColumnHeader>
       {/* A margin rather than padding, so the room the splitters share out is the sheets' own. */}
@@ -238,12 +189,18 @@ export function SymbolPage() {
               symbol={symbol}
               interval={interval}
               kind={chart}
+              // One session has nothing to make up for.
+              adjusted={adjusted && !session}
               reference={depth?.reference ?? null}
               // A forecast counts sessions, so its paths are drawn on daily bars alone.
-              overlay={(candles) => (
+              overlay={(candles, traded) => (
                 <>
                   {!session && interval === Interval.OneDay ? (
-                    <ForecastOverlay symbol={symbol} candles={candles} />
+                    <ForecastOverlay
+                      symbol={symbol}
+                      candles={candles}
+                      traded={traded}
+                    />
                   ) : null}
                   <TradeOverlay symbol={symbol} candles={candles} />
                   {session ? null : (
