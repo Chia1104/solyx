@@ -46,9 +46,14 @@ export function columnScale(figures: readonly (number | null)[]): ColumnScale {
   };
 }
 
-/** The calendar quarter a statement's last day closes. */
+// A fiscal quarter counted in weeks may end this far into the next calendar quarter.
+const SPILL_DAYS = 14;
+
+/** The calendar quarter a statement's last day closes, or closed days before. */
 export function quarterOf(periodEnd: string) {
-  const { year, month } = Temporal.PlainDate.from(periodEnd);
+  const { year, month } = Temporal.PlainDate.from(periodEnd).subtract({
+    days: SPILL_DAYS,
+  });
 
   return { year, quarter: Math.ceil(month / 3) };
 }

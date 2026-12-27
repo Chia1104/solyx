@@ -1,6 +1,6 @@
-import { median, sumBy } from "es-toolkit";
+import { median, minBy, range, sumBy } from "es-toolkit";
 
-import { shiftDate, shiftMonth } from "@solyx/utils/date";
+import { dateEpochDay, shiftDate, shiftMonth } from "@solyx/utils/date";
 
 import { candleDate } from "./candles.ts";
 import type { Candle } from "./candles.ts";
@@ -503,7 +503,34 @@ function growth(
 const share = (part: number | null, whole: number) =>
   part === null || whole === 0 ? null : part / whole;
 
-const monthOf = ({ periodEnd }: { periodEnd: string }) => periodEnd.slice(0, 7);
+// Half a quarter: a last day further than this from the one looked for is another quarter's.
+const QUARTER_SLACK_DAYS = 45;
+
+/**
+ * Finds the quarter `months` before the one at an index of `quarters`, by the nearest last day
+ * rather than by month, since a fiscal year counted in weeks ends a quarter in May and the next
+ * in September; `undefined` where none ended near it.
+ */
+function quarterFinder<Quarter extends { periodEnd: string }>(
+  quarters: readonly Quarter[]
+) {
+  const ends = quarters.map(({ periodEnd }) => dateEpochDay(periodEnd));
+
+  return (index: number, months: number): number | undefined => {
+    const target = dateEpochDay(
+      Temporal.PlainDate.from(quarters[index].periodEnd)
+        .subtract({ months })
+        .toString()
+    );
+
+    const apart = (each: number) => Math.abs(ends[each] - target);
+    const nearest = minBy(range(ends.length), apart);
+
+    return nearest !== undefined && apart(nearest) <= QUARTER_SLACK_DAYS
+      ? nearest
+      : undefined;
+  };
+}
 
 /** The sum of four quarters' figures; `null` where one is missing. */
 function yearOf(
@@ -628,14 +655,17 @@ export function statementMetrics(
       ? null
       : quarter.statement.eps / sharesGrown(splits, quarter.sharesOn, day);
 
-  const byMonth = new Map(
-    quarters.map((quarter) => [monthOf(quarter.statement), quarter])
-  );
+  const earlier = quarterFinder(statements);
 
-  return quarters.map((quarter) => {
+  return quarters.map((quarter, index) => {
     const { statement, sharesOn } = quarter;
-    const month = monthOf(statement);
-    const before = (months: number) => byMonth.get(shiftMonth(month, -months));
+
+    const before = (months: number): Quarter | undefined => {
+      const found = earlier(index, months);
+
+      return found === undefined ? undefined : quarters[found];
+    };
+
     const yearAgo = before(12);
     const year = [quarter, before(3), before(6), before(9)];
 
@@ -673,14 +703,14 @@ const freeCashFlow = ({ operating, capitalExpenditure }: CashFlow) =>
 
 /** Each quarter's free cash flow and the four quarters it closes, oldest first as given. */
 export function cashFlowMetrics(flows: readonly CashFlow[]): CashFlowMetrics[] {
-  const byMonth = new Map(flows.map((flow) => [monthOf(flow), flow]));
+  const earlier = quarterFinder(flows);
 
-  return flows.map((flow) => {
-    const month = monthOf(flow);
+  return flows.map((flow, index) => {
+    const year = [0, 3, 6, 9].map((months): CashFlow | undefined => {
+      const found = earlier(index, months);
 
-    const year = [0, 3, 6, 9].map((months) =>
-      byMonth.get(shiftMonth(month, -months))
-    );
+      return found === undefined ? undefined : flows[found];
+    });
 
     return {
       flow,

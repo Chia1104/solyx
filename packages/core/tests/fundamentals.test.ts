@@ -162,6 +162,49 @@ function flow(
   };
 }
 
+/** Quarters of a fiscal year counted in weeks, one of them of fourteen, each earning a tenth more. */
+const IN_WEEKS = [
+  "2025-08-28",
+  "2025-11-27",
+  "2026-02-26",
+  "2026-05-28",
+  "2026-09-03",
+  "2026-12-03",
+].map((periodEnd, index) =>
+  quarter(periodEnd, 1000 * 1.1 ** index, 10 + index)
+);
+
+test("quarters that end on shifting days are set against the ones they follow", () => {
+  const metrics = statementMetrics(IN_WEEKS, []);
+
+  // No quarter ended in June or, a year before, in September.
+  expect(metrics[4].trailingEps).toBe(14 + 13 + 12 + 11);
+  expect(metrics[4].revenueQoQ).toBeCloseTo(0.1);
+  expect(metrics[4].revenueYoY).toBeCloseTo(1.1 ** 4 - 1);
+  expect(metrics[5].trailingEps).toBe(15 + 14 + 13 + 12);
+  expect(metrics[5].epsYoY).toBeCloseTo(4 / 11);
+
+  // A year of quarters of twelve weeks and one of sixteen.
+  const uneven = ["2025-11-23", "2026-02-15", "2026-05-10", "2026-08-30"];
+
+  expect(
+    statementMetrics(
+      uneven.map((periodEnd) => quarter(periodEnd, 1000, 5)),
+      []
+    ).at(-1)?.trailingEps
+  ).toBe(20);
+});
+
+test("a quarter that is missing is not made up by the one next to it", () => {
+  const gapped = IN_WEEKS.filter(({ periodEnd }) => periodEnd !== "2026-05-28");
+
+  expect(statementMetrics(gapped, []).at(-2)).toMatchObject({
+    statement: { periodEnd: "2026-09-03" },
+    revenueQoQ: null,
+    trailingEps: null,
+  });
+});
+
 test("cashFlowMetrics takes capital expenditure from operating cash flow and adds up the four quarters each closes", () => {
   const metrics = cashFlowMetrics([
     flow("2025-06-30", 500, 300),
