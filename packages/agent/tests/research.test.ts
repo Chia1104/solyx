@@ -1007,6 +1007,25 @@ test("the multiple and the cash paid stand on the shares after a split", async (
   expect(unread).toContain(": 7 per share, as paid, since");
 });
 
+test("a missing multiple tells a loss from a quarter that is not on file", async () => {
+  const { run, filed } = setup();
+
+  const read = async () =>
+    (await run(AgentToolName.GetFundamentals, { symbol: TSMC })).text;
+
+  filed.quarters = QUARTERS.map((each) => ({ ...each, eps: -1 }));
+
+  expect(await read()).toContain("add up to -4, which is no profit");
+
+  filed.quarters = QUARTERS.map((each) =>
+    each.periodEnd === "2026-03-31" ? { ...each, eps: null } : each
+  );
+
+  expect(await read()).toContain(
+    "the EPS of the last four quarters are not all on file"
+  );
+});
+
 test("a fund's distributions read without statements or revenue, which it files none of", async () => {
   const { run, filed } = setup();
 
