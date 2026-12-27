@@ -1062,8 +1062,9 @@ test("a proposal refused for its arguments does not take the reply's one, and an
   await runtime.send(id, { text: "Buy 2330", context: "" });
   await ended(1);
 
-  // The thread shows calls of one id as one, which the last of them leaves refused.
   expect(calls(id)).toMatchObject([
+    { status: "error" },
+    { status: "ok" },
     { error: expect.stringContaining("Only one proposal") },
   ]);
   expect(desk.propose).toHaveBeenCalledOnce();

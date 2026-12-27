@@ -342,20 +342,20 @@ test("old conversations become sessions that show and carry on as they did", asy
     { kind: "assistant" },
     {
       kind: "tool",
-      toolCallId: "allowed",
+      toolCallId: expect.stringMatching(/:allowed$/),
       status: "ok",
       details: { seen: "allowed" },
       approval: { approved: true },
     },
     {
       kind: "tool",
-      toolCallId: "refused",
+      toolCallId: expect.stringMatching(/:refused$/),
       status: "error",
       approval: { approved: false },
     },
     {
       kind: "tool",
-      toolCallId: "checked",
+      toolCallId: expect.stringMatching(/:checked$/),
       status: "ok",
       approval: { approved: true, auto: true },
     },
@@ -377,7 +377,7 @@ test("old conversations become sessions that show and carry on as they did", asy
   expect(stopped.items).toContainEqual(
     expect.objectContaining({
       kind: "tool",
-      toolCallId: "waiting",
+      toolCallId: expect.stringMatching(/:waiting$/),
       status: "aborted",
     })
   );

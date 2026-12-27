@@ -90,20 +90,20 @@ catalogs:
     pdfjs-dist: 6.5.438
     unpdf: 3.1.0
   pi:
-    "@earendil-works/chord": 1.10.0
-    "@earendil-works/pi-ai": 1.10.0
-    "@earendil-works/pi-codemode": 1.10.0
-    "@earendil-works/pi-durable": 1.10.0
-    "@earendil-works/pi-mcp": 1.10.0
-    "@earendil-works/pi-schema": 1.10.0
-  # The agent's runtime. Installed from agent-kit's packed tarballs through `overrides` until its beta
-  # is on npm; this branch is not merged before then.
+    "@earendil-works/chord": 1.11.0
+    "@earendil-works/pi-ai": 1.11.0
+    "@earendil-works/pi-codemode": 1.11.0
+    "@earendil-works/pi-durable": 1.11.0
+    "@earendil-works/pi-mcp": 1.11.0
+    "@earendil-works/pi-schema": 1.11.0
+  # The agent's runtime. A beta may change its API or what it stores in any release, so it is pinned,
+  # and it takes exactly one version of pi, so the two are upgraded together.
   motoko:
-    "@chia1104/motoko-client": 0.1.0
-    "@chia1104/motoko-core": 0.1.0
-    "@chia1104/motoko-node": 0.1.0
-    "@chia1104/motoko-pi": 0.1.0
-    "@chia1104/motoko-wire": 0.1.0
+    "@chia1104/motoko-client": 0.1.0-beta.1
+    "@chia1104/motoko-core": 0.1.0-beta.1
+    "@chia1104/motoko-node": 0.1.0-beta.1
+    "@chia1104/motoko-pi": 0.1.0-beta.1
+    "@chia1104/motoko-wire": 0.1.0-beta.1
   react:
     "@types/react": ^19.3.4
     "@types/react-dom": ^19.3.0
@@ -177,13 +177,17 @@ ignoredOptionalDependencies:
 overrides:
   vite@*: "catalog:"
   "@opentelemetry/api": "catalog:otel"
-  "@chia1104/motoko-client": "file:../motoko-tgz/5632246/chia1104-motoko-client-0.1.0.tgz"
-  "@chia1104/motoko-core": "file:../motoko-tgz/5632246/chia1104-motoko-core-0.1.0.tgz"
-  "@chia1104/motoko-node": "file:../motoko-tgz/5632246/chia1104-motoko-node-0.1.0.tgz"
-  "@chia1104/motoko-pi": "file:../motoko-tgz/5632246/chia1104-motoko-pi-0.1.0.tgz"
-  "@chia1104/motoko-wire": "file:../motoko-tgz/5632246/chia1104-motoko-wire-0.1.0.tgz"
 peerDependencyRules:
   allowAny:
     - vite
   allowedVersions:
     vite: "*"
+
+# pnpm holds back a version published within the last day; these are the maintainer's own packages,
+# taken on the day of their release.
+minimumReleaseAgeExclude:
+  - "@chia1104/motoko-client@0.1.0-beta.1"
+  - "@chia1104/motoko-core@0.1.0-beta.1"
+  - "@chia1104/motoko-node@0.1.0-beta.1"
+  - "@chia1104/motoko-pi@0.1.0-beta.1"
+  - "@chia1104/motoko-wire@0.1.0-beta.1"

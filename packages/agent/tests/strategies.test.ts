@@ -319,7 +319,7 @@ test("a call that reuses the id of one the user allowed is not taken for theirs 
   await vi.waitFor(() =>
     expect(call()).toMatchObject({ status: "awaiting_approval" })
   );
-  await runtime.approve(id, "call-0", true);
+  await runtime.approve(id, call()?.toolCallId ?? "", true);
   await ended(1);
 
   expect(approve).toHaveBeenCalledWith(

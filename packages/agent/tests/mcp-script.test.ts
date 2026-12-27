@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { modelCallId } from "@chia1104/motoko-core";
 import { emptySessionView, foldEvents } from "@chia1104/motoko-wire";
 import type { ToolItem } from "@chia1104/motoko-wire";
 import {
@@ -184,7 +185,10 @@ async function setup(
 
     const [script] = tools;
 
-    return { output: script && results.get(script.toolCallId), tools };
+    return {
+      output: script && results.get(modelCallId(script.toolCallId)),
+      tools,
+    };
   };
 
   return { runtime, events, offered, start, waiting, ended, close };
