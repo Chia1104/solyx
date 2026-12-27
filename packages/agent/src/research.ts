@@ -27,8 +27,8 @@ import {
   premium,
   priceToEarnings,
   revenueTrend,
+  shareChanges,
   sharesGrown,
-  stockSplits,
   statementMetrics,
   trailingCash,
 } from "@solyx/core/fundamentals";
@@ -759,7 +759,7 @@ function nothingFiledText(
 }
 
 /**
- * What the stock dividends that went ex among the quarters shown do to their EPS, with each
+ * What the stock dividends and splits among the quarters shown do to their EPS, with each
  * quarter's on the newest one's shares; nothing where none did.
  */
 function restatedText(quarters: readonly StatementMetrics[]): string[] {
@@ -775,7 +775,7 @@ function restatedText(quarters: readonly StatementMetrics[]): string[] {
   );
 
   return [
-    `  A stock dividend went ex among these quarters, so eps, which is as filed, falls with the number of shares and not with earnings; eps yoy and trailing eps already carry earlier quarters over it. EPS on the newest quarter's shares, to set quarters side by side by: ${each.join(", ")}.`,
+    `  A stock dividend or a split came among these quarters, so eps, which is as filed, falls with the number of shares and not with earnings; eps yoy and trailing eps already carry earlier quarters over it. EPS on the newest quarter's shares, to set quarters side by side by: ${each.join(", ")}.`,
   ];
 }
 
@@ -784,13 +784,12 @@ async function valuationText(
   symbol: SymbolRef,
   filed: {
     statements: readonly QuarterStatement[];
-    dividends: readonly Dividend[];
-    splits: readonly Split[];
+    changes: readonly Split[];
   },
   marketData: ResearchOptions["marketData"]
 ): Promise<string> {
-  const { statements, dividends, splits } = filed;
-  const newest = statementMetrics(statements, dividends).at(-1);
+  const { statements, changes } = filed;
+  const newest = statementMetrics(statements, changes).at(-1);
 
   if (!newest || newest.trailingEps === null) {
     return "Price to earnings: none, since the EPS of the last four quarters are not all on file, which says nothing of a loss.";
@@ -830,12 +829,7 @@ async function valuationText(
   if (history.length === 0) return unpriced;
 
   const trailingEps =
-    newest.trailingEps /
-    sharesGrown(
-      [...stockSplits(dividends), ...splits],
-      newest.sharesOn,
-      through
-    );
+    newest.trailingEps / sharesGrown(changes, newest.sharesOn, through);
 
   const multiples = history.map(({ pe }) => pe);
 
@@ -1037,8 +1031,10 @@ export function createResearch(options: ResearchOptions): Extension {
               : lines;
           };
 
+          const changes = shareChanges(dividends.rows, splits.rows);
+
           const quarters = takeRight(
-            statementMetrics(statements.rows, dividends.rows),
+            statementMetrics(statements.rows, changes),
             LISTED_QUARTERS
           );
 
@@ -1117,15 +1113,14 @@ export function createResearch(options: ResearchOptions): Extension {
                         symbol,
                         {
                           statements: statements.rows,
-                          dividends: dividends.rows,
-                          splits: splits.rows,
+                          changes,
                         },
                         options.marketData
                       ),
                       ...(splits.failure === null
                         ? []
                         : [
-                            `  The splits could not be read, so multiples from before one are off by its ratio: ${splits.failure}`,
+                            `  The splits could not be read, so eps yoy, trailing eps and the multiples may be off by the ratio of one: ${splits.failure}`,
                           ]),
                     ]
                   : []),

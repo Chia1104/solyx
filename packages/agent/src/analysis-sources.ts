@@ -9,7 +9,11 @@ import {
   netBuying,
 } from "@solyx/core/flows";
 import type { Flows } from "@solyx/core/flows";
-import { revenueTrend, statementMetrics } from "@solyx/core/fundamentals";
+import {
+  revenueTrend,
+  shareChanges,
+  statementMetrics,
+} from "@solyx/core/fundamentals";
 import type { Fundamentals } from "@solyx/core/fundamentals";
 import {
   Market,
@@ -34,7 +38,12 @@ export interface AnalysisSources {
   flows: Pick<Flows, "listing">;
   fundamentals: Pick<
     Fundamentals,
-    "statements" | "monthlyRevenue" | "multiples" | "dividends" | "company"
+    | "statements"
+    | "monthlyRevenue"
+    | "multiples"
+    | "dividends"
+    | "splits"
+    | "company"
   >;
 }
 
@@ -290,7 +299,7 @@ export function sourceFunctions(
     scriptFunction({
       name: "fundamentals.statements",
       description:
-        "A listing's quarterly income statements, oldest first, each for that quarter alone and public from knownFrom, with what get_fundamentals computes: margins and growth as fractions, and the EPS of the quarter and the three before it. eps is as filed, or for a US listing as restated for its splits since, on the shares of sharesOn; epsYoY and trailingEps carry earlier quarters over the stock dividends since onto the quarter's own shares, and comparableEps is each quarter's on the newest one's, which is the one to set quarters side by side by; the three are null where the distributions could not be read. Two requests a listing, kept half a day.",
+        "A listing's quarterly income statements, oldest first, each for that quarter alone and public from knownFrom, with what get_fundamentals computes: margins and growth as fractions, and the EPS of the quarter and the three before it. eps is as filed, or for a US listing as restated for its splits since, on the shares of sharesOn; epsYoY and trailingEps carry earlier quarters over the stock dividends and splits since onto the quarter's own shares, and comparableEps is each quarter's on the newest one's, which is the one to set quarters side by side by; the three are null where the distributions or the splits could not be read. Three requests a listing, kept half a day.",
       spread: true,
       signature: "(symbol: SymbolRef): Promise<Quarter[]>",
       input: listing,
@@ -298,13 +307,19 @@ export function sourceFunctions(
       async run([symbol]) {
         admit(symbol);
 
-        const [statements, dividends] = await Promise.all([
+        const [statements, changes] = await Promise.all([
           sources.fundamentals.statements(symbol),
-          // The statements still read while the distributions are out of reach.
-          sources.fundamentals.dividends(symbol).catch(() => null),
+          // The statements still read while what changed the number of shares is out of reach.
+          Promise.all([
+            sources.fundamentals.dividends(symbol),
+            sources.fundamentals.splits(symbol),
+          ]).then(
+            ([dividends, splits]) => shareChanges(dividends, splits),
+            () => null
+          ),
         ]);
 
-        return statementMetrics(statements, dividends).map(
+        return statementMetrics(statements, changes).map(
           ({ statement, ...metrics }) => ({ ...statement, ...metrics })
         );
       },

@@ -1,7 +1,11 @@
 import { takeRight } from "es-toolkit";
 
 import type { FinancialTrends } from "@solyx/api/fundamentals";
-import { revenueTrend, statementMetrics } from "@solyx/core/fundamentals";
+import {
+  revenueTrend,
+  shareChanges,
+  statementMetrics,
+} from "@solyx/core/fundamentals";
 import type { Fundamentals } from "@solyx/core/fundamentals";
 import type { SymbolRef } from "@solyx/core/market";
 
@@ -18,22 +22,28 @@ const MONTHS = 12;
 export async function financialTrends(
   fundamentals: Pick<
     Fundamentals,
-    "source" | "statements" | "monthlyRevenue" | "dividends"
+    "source" | "statements" | "monthlyRevenue" | "dividends" | "splits"
   >,
   symbol: SymbolRef
 ): Promise<FinancialTrends | null> {
   if (fundamentals.source(symbol.market) === undefined) return null;
 
-  const [statements, monthly, dividends] = await Promise.all([
+  const [statements, monthly, changes] = await Promise.all([
     fundamentals.statements(symbol),
     fundamentals.monthlyRevenue(symbol),
-    // The rest still draws while the distributions are out of reach.
-    fundamentals.dividends(symbol).catch(() => null),
+    // The rest still draws while what changed the number of shares is out of reach.
+    Promise.all([
+      fundamentals.dividends(symbol),
+      fundamentals.splits(symbol),
+    ]).then(
+      ([dividends, splits]) => shareChanges(dividends, splits),
+      () => null
+    ),
   ]);
 
   return {
-    quarters: takeRight(statementMetrics(statements, dividends), QUARTERS),
-    epsCompared: dividends !== null,
+    quarters: takeRight(statementMetrics(statements, changes), QUARTERS),
+    epsCompared: changes !== null,
     months: takeRight(revenueTrend(monthly), MONTHS),
   };
 }
