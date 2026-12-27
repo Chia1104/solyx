@@ -135,9 +135,11 @@ export function IndustryPeers({
                 <Table.Cell
                   className={cn(
                     NUMBER,
-                    directionOf(direction, peer.percent)?.text
+                    directionOf(direction, peer.percent ?? 0)?.text
                   )}>
-                  {quotePercentChange.format(peer.percent)}
+                  {peer.percent === null
+                    ? "–"
+                    : quotePercentChange.format(peer.percent)}
                 </Table.Cell>
               </Table.Row>
             ))}

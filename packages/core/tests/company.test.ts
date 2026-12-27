@@ -12,7 +12,7 @@ const DATE = "2026-12-24";
 const member = (
   symbol: string,
   shares: number | null,
-  move: { close: number; change: number; date?: string } | null,
+  move: { close: number; change: number | null; date?: string } | null,
   rest: Partial<Pick<IndustryMember, "dividends" | "figures">> = {}
 ): IndustryMember => ({
   symbol,
@@ -25,7 +25,12 @@ const member = (
 });
 
 const standing = (symbol: string, members: IndustryMember[]) =>
-  industryStanding(symbol, { name: "Chips", members, revenueMonth: null });
+  industryStanding(symbol, {
+    name: "Chips",
+    members,
+    sessionsListed: true,
+    revenueMonth: null,
+  });
 
 test("a company's place counts only those with the figure, ties sharing one, and a figure nobody has is left out", () => {
   const members = [
@@ -109,6 +114,22 @@ test("an industry moves by its market value, and only by what traded in its newe
       { from: 0, up: 1, down: 0 },
     ],
   });
+});
+
+test("a company that did not trade in the industry's session, or went ex in it, keeps its place without a move", () => {
+  const { session, peers } =
+    standing("A", [
+      member("A", 1, { close: 110, change: 10 }),
+      member("EX", 3, { close: 100, change: null }),
+      member("HALTED", 2, { close: 100, change: 50, date: "2026-12-23" }),
+    ]) ?? {};
+
+  expect(session).toMatchObject({ percent: 0.1, up: 1, down: 0, flat: 0 });
+  expect(peers).toMatchObject([
+    { symbol: "EX", place: 1, percent: null },
+    { symbol: "HALTED", place: 2, percent: null },
+    { symbol: "A", place: 3, percent: 0.1 },
+  ]);
 });
 
 test("an industry's largest are named with the company itself where it falls below them", () => {

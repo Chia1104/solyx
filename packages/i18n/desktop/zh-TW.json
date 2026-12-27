@@ -1268,8 +1268,8 @@
     "company": {
       "profile": "公司簡介",
       "officers": "經營團隊",
-      "none": "這檔不是公司。ETF 等基金沒有自己的業務、營收組成或產業。",
-      "no-description": "交易所沒有公布這家公司的業務說明。",
+      "none": "這檔沒有公司資料。ETF 等基金與台股的特別股都沒有。",
+      "no-description": "資料來源沒有這家公司的業務說明。",
       "facts": {
         "name": "全名",
         "founded": "成立",
@@ -1294,7 +1294,7 @@
       "title": "產業排名",
       "classed": {
         "TW": "交易所歸在「{{industry}}」的 {{count, number}} 家上市櫃公司。",
-        "US": "長橋歸在「{{industry}}」、有分析師評級的 {{count, number}} 檔。"
+        "US": "長橋歸在「{{industry}}」、有分析師評級的 {{count, number}} 家公司。"
       },
       "figure": "項目",
       "value": "數值",

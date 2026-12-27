@@ -1,7 +1,11 @@
 import { keyBy } from "es-toolkit";
 
 import { RankedFigure } from "@solyx/core/company";
-import type { IndustryMember, IndustryMembers } from "@solyx/core/company";
+import type {
+  IndustryMember,
+  IndustryMembers,
+  MemberSession,
+} from "@solyx/core/company";
 import type {
   Company,
   CompanyMonth,
@@ -10,13 +14,12 @@ import type {
   ListingName,
 } from "@solyx/core/fundamentals";
 import { TW_DEPOSITARY_RECEIPTS } from "@solyx/core/sectors";
-import type { SessionClose } from "@solyx/core/sectors";
 
 /** The lists of Taiwan's exchanges an industry is put together from, each its whole market's. */
 export interface ExchangeLists {
   companies: readonly Listed<Company>[];
   names: readonly Listed<ListingName>[];
-  closes: readonly Listed<SessionClose>[];
+  closes: readonly Listed<MemberSession>[];
   multiples: readonly Listed<ExchangeMultiples>[];
   months: readonly Listed<CompanyMonth>[];
 }
@@ -70,5 +73,10 @@ export function twIndustry(
       };
     });
 
-  return { name: own.industry.name, members, revenueMonth };
+  return {
+    name: own.industry.name,
+    members,
+    sessionsListed: true,
+    revenueMonth,
+  };
 }

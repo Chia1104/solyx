@@ -1017,18 +1017,64 @@ test("reads the newest quarter's revenue by segment and region, and its segments
   });
 });
 
-test("an industry's companies carry what their shares tell, and one Longbridge no longer lists keeps its name alone", async () => {
+test("a part without a share or a change still reads, and one that does not read leaves its quarter's others", async () => {
+  const phones = { name: "手機", value: "100" };
+
+  const { longbridge } = fakeLongbridge({
+    segments: {
+      total: "100",
+      currency: "USD",
+      fp_end: "2026.06.30",
+      rpt_date: "2026.08.02",
+      business: [phones],
+      regionals: [],
+    },
+    segmentHistory: {
+      historical: [
+        { fp_end: "2025.12.31", business: [{ name: "手機", value: "" }] },
+        {
+          fp_end: "2026.03.31",
+          business: [phones, { name: "平板", value: "" }],
+        },
+        { fp_end: "2026.06.30", business: [phones] },
+      ],
+    },
+  });
+
+  const parts = [{ name: "手機", revenue: 100, share: null }];
+
+  expect(await longbridge.getRevenueMix(APPLE)).toMatchObject({
+    segments: [{ name: "手機", revenue: 100, share: null, onYear: null }],
+    quarters: [
+      { periodEnd: "2026-03-31", parts },
+      { periodEnd: "2026-06-30", parts },
+    ],
+  });
+});
+
+test("an industry's companies carry what their shares tell, one of several classes counts once, and one Longbridge no longer lists is left out", async () => {
   const listed = {
     "AAPL.US": { shares: 100, eps: "2.5", bps: "10", dividend: "0.5" },
     "LOSS.US": { shares: 10, eps: "-1", bps: "-3", dividend: "0" },
+    // The same company counted in a class worth 1.5 of the other's, a share's figures rounded.
+    "AAPL.B.US": {
+      shares: 150,
+      eps: "1.666667",
+      bps: "6.666667",
+      dividend: "",
+    },
+    // Earns the same, on other books.
+    "TWIN.US": { shares: 100, eps: "2.5", bps: "11", dividend: "" },
   };
 
   const { longbridge } = fakeLongbridge({
     industry: {
       industry_name: "硬件",
       items: [
+        { symbol: "AAPL.B.US", name: "範例水果-B" },
         { symbol: "AAPL.US", name: "範例水果" },
         { symbol: "LOSS.US", name: "範例虧損" },
+        { symbol: "TWIN.US", name: "範例雙胞" },
         { symbol: "GONE.US", name: "範例下市" },
       ],
     },
@@ -1048,6 +1094,7 @@ test("an industry's companies carry what their shares tell, and one Longbridge n
 
   expect(await longbridge.getIndustry(APPLE)).toEqual({
     name: "硬件",
+    sessionsListed: false,
     revenueMonth: null,
     members: [
       {
@@ -1074,14 +1121,14 @@ test("an industry's companies carry what their shares tell, and one Longbridge n
         },
       },
       {
-        symbol: "GONE",
-        name: "範例下市",
-        shares: null,
+        symbol: "TWIN",
+        name: "範例雙胞",
+        shares: 100,
         session: null,
         dividends: null,
         figures: {
-          [RankedFigure.NetIncome]: null,
-          [RankedFigure.ReturnOnEquity]: null,
+          [RankedFigure.NetIncome]: 250,
+          [RankedFigure.ReturnOnEquity]: 2.5 / 11,
         },
       },
     ],

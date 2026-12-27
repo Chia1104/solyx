@@ -98,7 +98,7 @@ function IndustrySections({ symbol }: { symbol: SymbolRef }) {
   );
 }
 
-/** What a company is: its business, what its revenue comes from, its place in its industry, and where each part came from. A fund is told apart as none. */
+/** What a company is: its business, what its revenue comes from, its place in its industry, and where each part came from. A listing on record as no company, as a fund, is told so. */
 export function CompanyView({ symbol }: { symbol: SymbolRef }) {
   const { t } = useTranslation();
   const profile = useQuery(companyProfileQuery(symbol));

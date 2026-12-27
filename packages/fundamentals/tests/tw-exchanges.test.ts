@@ -941,7 +941,7 @@ test("reads both exchanges' newest month of revenue, listed in thousands", async
   ]);
 });
 
-test("reads the Taipei Exchange's closes, without its warrants and what did not trade", async () => {
+test("reads the Taipei Exchange's closes, one that went ex without its change, and leaves out its warrants and what did not trade", async () => {
   const close = (code: string, last: string, change: string) => ({
     Date: "1151016",
     SecuritiesCompanyCode: code,
@@ -953,6 +953,7 @@ test("reads the Taipei Exchange's closes, without its warrants and what did not 
   const { sent, exchanges } = fakeExchanges({
     [`${TPEX}tpex_mainboard_daily_close_quotes`]: [
       close("5483", "146.00", "+2.50"),
+      close("6231", "281.00", "除權 "),
       close("6488", "---", "---"),
       close("73001P", "1.00", "0.00"),
     ],
@@ -960,6 +961,7 @@ test("reads the Taipei Exchange's closes, without its warrants and what did not 
 
   expect(await exchanges.getOtherCloses(Market.TW)).toEqual([
     { symbol: "5483", date: "2026-10-16", close: 146, change: 2.5 },
+    { symbol: "6231", date: "2026-10-16", close: 281, change: null },
   ]);
   expect(sent).toEqual([`${TPEX}tpex_mainboard_daily_close_quotes`]);
 });

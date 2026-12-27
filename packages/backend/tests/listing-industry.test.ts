@@ -18,10 +18,16 @@ const member = (symbol: string): IndustryMember => ({
   figures: {},
 });
 
-function setup(members: IndustryMember[] | null) {
+function setup(members: IndustryMember[] | null, sessionsListed = false) {
   const fundamentals = {
     industry: vi.fn<Fundamentals["industry"]>(
-      async () => members && { name: "Chips", members, revenueMonth: null }
+      async () =>
+        members && {
+          name: "Chips",
+          members,
+          sessionsListed,
+          revenueMonth: null,
+        }
     ),
   };
 
@@ -52,11 +58,16 @@ test("an industry whose source lists no sessions takes them from the market's qu
   ]);
 });
 
-test("one whose exchanges list its sessions asks for no quote, nor does a listing classed in none", async () => {
-  const listed = setup([{ ...member("2330"), session: SESSION }]);
+test("one whose exchanges list its sessions asks for no quote even while their lists hold none, nor does a listing classed in none", async () => {
+  const listed = setup([{ ...member("2330"), session: SESSION }], true);
 
   expect(await listed.read(Market.TW, "2330")).toMatchObject({ companies: 1 });
   expect(listed.marketData.sessions).not.toHaveBeenCalled();
+
+  const empty = setup([member("2330")], true);
+
+  expect(await empty.read(Market.TW, "2330")).toMatchObject({ session: null });
+  expect(empty.marketData.sessions).not.toHaveBeenCalled();
 
   const fund = setup(null);
 

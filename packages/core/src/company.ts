@@ -1,7 +1,6 @@
 import { orderBy, sumBy } from "es-toolkit";
 
 import { Market } from "./market.ts";
-import type { SessionClose } from "./sectors.ts";
 
 /** The markets some source has the parts of a company's revenue in. */
 export const REVENUE_MIX_MARKETS: ReadonlySet<Market> = new Set([Market.US]);
@@ -83,6 +82,15 @@ export const RankedFigure = {
 
 export type RankedFigure = (typeof RankedFigure)[keyof typeof RankedFigure];
 
+/** How a company's newest session closed, or stands so far. */
+export interface MemberSession {
+  /** Exchange-local, `YYYY-MM-DD`. */
+  date: string;
+  close: number;
+  /** From its reference price; `null` where its exchange gives none, as TPEx on the day a listing goes ex. */
+  change: number | null;
+}
+
 /** A listed company of an industry. */
 export interface IndustryMember {
   symbol: string;
@@ -90,7 +98,7 @@ export interface IndustryMember {
   /** The shares its listing trades as; `null` where the source gives none. */
   shares: number | null;
   /** Its newest session; `null` where it has not traded or no quote of it reads. */
-  session: SessionClose | null;
+  session: MemberSession | null;
   /** Cash paid on a share over the last year, which its close makes a yield of where `figures` holds none; `null` where it paid none or the source does not say. */
   dividends: number | null;
   /** Its other figures, of those its market's sources have. */
@@ -102,6 +110,8 @@ export interface IndustryMembers {
   /** What the source calls it. */
   name: string;
   members: IndustryMember[];
+  /** Whether the source lists its companies' sessions, so one without has none to ask for. */
+  sessionsListed: boolean;
   /** The month its companies' revenue is of, `YYYY-MM`; `null` where none reports any by the month. */
   revenueMonth: string | null;
 }
@@ -143,8 +153,8 @@ export interface IndustryPeer {
   name: string;
   marketValue: number;
   place: number;
-  /** Its move over its newest session, as a fraction. */
-  percent: number;
+  /** Its move over the industry's newest session, as a fraction; `null` where it did not trade in it or its exchange gives none. */
+  percent: number | null;
 }
 
 /** Where a company stands in its industry, and what the industry did over its newest session. */
@@ -176,7 +186,7 @@ function figureOf(member: IndustryMember, figure: RankedFigure): number | null {
   return figures[figure] ?? null;
 }
 
-const moveOf = ({ close, change }: SessionClose) => {
+const moveOf = ({ close, change }: { close: number; change: number }) => {
   const before = close - change;
 
   return before > 0 ? change / before : 0;
@@ -185,22 +195,18 @@ const moveOf = ({ close, change }: SessionClose) => {
 const marketValueOf = ({ shares, session }: IndustryMember) =>
   shares === null || session === null ? null : shares * session.close;
 
-function industrySession(
-  members: readonly IndustryMember[]
-): IndustrySession | null {
-  const sessions = members.flatMap(({ shares, session }) =>
-    session ? [{ ...session, shares }] : []
+/** The members that moved in the session of `date`, or ended it where they began. */
+const tradedOn = (members: readonly IndustryMember[], date: string) =>
+  members.flatMap(({ symbol, shares, session }) =>
+    session?.date === date && session.change !== null
+      ? [{ symbol, shares, close: session.close, change: session.change }]
+      : []
   );
 
-  // ISO dates sort as text, and a company that did not trade keeps an older one.
-  const date = sessions
-    .map((session) => session.date)
-    .toSorted()
-    .at(-1);
-
-  if (date === undefined) return null;
-
-  const traded = sessions.filter((session) => session.date === date);
+function industrySession(
+  date: string,
+  traded: ReturnType<typeof tradedOn>
+): IndustrySession {
   const moves = traded.map(moveOf);
 
   const before = sumBy(
@@ -266,18 +272,27 @@ export function industryStanding(
     }
   );
 
+  // ISO dates sort as text, and a company that did not trade keeps an older one.
+  const date = members
+    .flatMap(({ session }) => (session ? [session.date] : []))
+    .toSorted()
+    .at(-1);
+
+  const traded = date === undefined ? [] : tradedOn(members, date);
+  const moves = new Map(traded.map((each) => [each.symbol, moveOf(each)]));
+
   const largest = orderBy(
     members.flatMap((member) => {
       const marketValue = marketValueOf(member);
 
-      return marketValue === null || member.session === null
+      return marketValue === null
         ? []
         : [
             {
               symbol: member.symbol,
               name: member.name,
               marketValue,
-              percent: moveOf(member.session),
+              percent: moves.get(member.symbol) ?? null,
             },
           ];
     }),
@@ -290,7 +305,7 @@ export function industryStanding(
     companies: members.length,
     ranks,
     revenueMonth,
-    session: industrySession(members),
+    session: date === undefined ? null : industrySession(date, traded),
     peers: largest.filter(
       (peer) => peer.place <= INDUSTRY_PEERS || peer.symbol === symbol
     ),

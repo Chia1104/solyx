@@ -141,7 +141,7 @@ function industryText(
     ...(peers.length === 0
       ? []
       : [
-          `Its largest companies by market value, in ${currencyOf(market)} millions, with that session's move, and the listing itself:`,
+          `Its largest companies by market value, in ${currencyOf(market)} millions, with that session's move, n/a for one that did not trade in it or went ex, and the listing itself:`,
           ...peers.map(
             (peer) =>
               `  ${peer.place}. ${peer.symbol} ${peer.name}: ${amountText(peer.marketValue)}, ${percentChange(peer.percent)}`
@@ -160,7 +160,7 @@ export function createCompanyTools({
       name: AgentToolName.GetCompany,
       tier: ToolTier.Read,
       replay: "safe",
-      description: `What a listed company is, each part with the day it is of: its registered name, when it was founded and listed, and who runs it; for a US listing, also what it does and what its newest quarter's revenue came from, by the segments it reports and by region, with each segment over the last eight quarters; and its industry: its place there by market value and other figures, the largest companies in it, and how the industry moved over its newest session. Taiwan's come from the exchanges' open data, as of their last closes, with the revenue of the newest month filed, which has no description of the business and no revenue mix: find those on the company's own pages or in its annual report when you have web_search, and say where they came from. A US listing's come from the user's Longbridge sign-in, whose industry counts only the listings analysts rate, so a place there is among those alone. A company's segments are its own, so set them beside another's with care, and some companies report by region rather than by business. A description is the source's wording, not an assessment. get_fundamentals has the filed statements and, for Taiwan, the multiples against the industry's medians. A fund is no company and has none of this.`,
+      description: `What a listed company is, each part with the day it is of: its registered name, when it was founded and listed, and who runs it; for a US listing, also what it does and what its newest quarter's revenue came from, by the segments it reports and by region, with each segment over the last eight quarters; and its industry: its place there by market value and other figures, the largest companies in it, and how the industry moved over its newest session. Taiwan's come from the exchanges' open data, as of their last closes, with the revenue of the newest month filed, which has no description of the business and no revenue mix: find those on the company's own pages or in its annual report when you have web_search, and say where they came from. A US listing's come from the user's Longbridge sign-in, whose industry counts only the companies analysts rate, one with several classes of shares once, so a place there is among those alone. A company's segments are its own, so set them beside another's with care, and some companies report by region rather than by business. A description is the source's wording, not an assessment. get_fundamentals has the filed statements and, for Taiwan, the multiples against the industry's medians. A fund is no company and has none of this.`,
       parameters: z.object({ symbol: symbolRefSchema }),
       async execute({ symbol }) {
         const listing = symbolLabel(symbol);
@@ -185,7 +185,7 @@ export function createCompanyTools({
           standing.value === null
         ) {
           return {
-            text: `${listing} is on file as no company, as a fund is not, so it has no profile, revenue mix or industry.`,
+            text: `No company is on file under ${listing}, so it has no profile, revenue mix or industry here. A fund is none, and a Taiwan company's preferred shares are on file under its common shares' code alone.`,
           };
         }
 

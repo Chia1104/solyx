@@ -1,4 +1,4 @@
-import { sumBy, uniqBy } from "es-toolkit";
+import { partition, pick, sumBy, uniqBy, uniqWith } from "es-toolkit";
 import * as z from "zod";
 
 import { RankedFigure } from "@solyx/core/company";
@@ -200,12 +200,12 @@ const officersSchema = z.object({
   ),
 });
 
-/** A part of a period's revenue, its share and its change on the year in percent, empty for none. */
+/** A part of a period's revenue, its share and its change on the year in percent, empty or left out for none. */
 const segmentRowSchema = z.object({
   name: z.string().min(1),
   value: z.string().min(1).transform(Number).pipe(z.number()),
-  percent: z.string(),
-  yoy: z.string(),
+  percent: z.string().default(""),
+  yoy: z.string().default(""),
 });
 
 const segmentsSchema = z.object({
@@ -219,7 +219,7 @@ const segmentsSchema = z.object({
 
 const segmentQuarterSchema = z.object({
   fp_end: z.string(),
-  business: z.array(segmentRowSchema),
+  business: z.array(z.unknown()),
 });
 
 const segmentHistorySchema = z.object({ historical: z.array(z.unknown()) });
@@ -409,15 +409,45 @@ const partOf = ({
   };
 };
 
+/** What a company earned in the last four quarters and is worth on its books; `null` where either is missing. */
+function wholeOf({ totalShares, epsTtm, bps }: StaticInfo) {
+  const earned = (figure(epsTtm) ?? 0) * totalShares;
+  const book = (figure(bps) ?? 0) * totalShares;
+
+  return earned === 0 || book === 0 ? null : { earned, book };
+}
+
+/** How far the wholes two classes of one company work out to may part, by the rounding of a share's figures. */
+const SAME_WHOLE = 1e-4;
+
+const isNear = (a: number, b: number) =>
+  Math.abs(a - b) <= SAME_WHOLE * Math.abs(a);
+
+/**
+ * Whether two listings are classes of one company's shares, which Longbridge names nowhere: it
+ * gives each class the whole company's shares, counted in that class, so both work out to the same
+ * earnings and book value.
+ */
+function isSameCompany(a: StaticInfo, b: StaticInfo): boolean {
+  const [one, other] = [wholeOf(a), wholeOf(b)];
+
+  return (
+    one !== null &&
+    other !== null &&
+    isNear(one.earned, other.earned) &&
+    isNear(one.book, other.book)
+  );
+}
+
 /** The figures of a share that rank a company, each times its shares where it is the company's. */
 function memberOf(
   { symbol, name }: z.infer<typeof memberRowSchema>,
-  info: StaticInfo | undefined
+  info: StaticInfo
 ): IndustryMember {
-  const shares = info && info.totalShares > 0 ? info.totalShares : null;
-  const earned = figure(info?.epsTtm ?? "");
-  const book = figure(info?.bps ?? "");
-  const paid = figure(info?.dividend ?? "");
+  const shares = info.totalShares > 0 ? info.totalShares : null;
+  const earned = figure(info.epsTtm);
+  const book = figure(info.bps);
+  const paid = figure(info.dividend);
 
   return {
     symbol: symbol.slice(0, -US_SUFFIX.length),
@@ -893,18 +923,18 @@ export function createLongbridgeFundamentals({
         .flatMap(({ fp_end, business }): RevenueQuarter[] => {
           const ended = day(fp_end);
 
-          return ended === null
-            ? []
-            : [
-                {
-                  periodEnd: ended,
-                  parts: business.map((row) => {
-                    const { name, revenue, share } = partOf(row);
+          // A row that does not read leaves out itself alone, not its quarter nor the others.
+          const sold = business.flatMap((row) => {
+            const { data } = segmentRowSchema.safeParse(row);
 
-                    return { name, revenue, share };
-                  }),
-                },
-              ];
+            return data
+              ? [pick(partOf(data), ["name", "revenue", "share"])]
+              : [];
+          });
+
+          return ended === null || sold.length === 0
+            ? []
+            : [{ periodEnd: ended, parts: sold }];
         })
         .toSorted((a, b) => a.periodEnd.localeCompare(b.periodEnd))
         .slice(-SEGMENT_QUARTERS);
@@ -947,9 +977,27 @@ export function createLongbridgeFundamentals({
 
       const known = new Map(infos.map((info) => [info.symbol, info]));
 
+      // One Longbridge ranks but no longer lists has no share data, and no quote either.
+      const listed = rows.flatMap((row) => {
+        const info = known.get(row.symbol);
+
+        return info ? [{ row, info }] : [];
+      });
+
+      // The listing asked about stands for its company, whichever class it is.
+      const [own, others] = partition(
+        listed,
+        ({ row }) => row.symbol === code(symbol)
+      );
+
+      const companies = uniqWith([...own, ...others], (a, b) =>
+        isSameCompany(a.info, b.info)
+      );
+
       return {
         name,
-        members: rows.map((row) => memberOf(row, known.get(row.symbol))),
+        members: companies.map(({ row, info }) => memberOf(row, info)),
+        sessionsListed: false,
         revenueMonth: null,
       };
     },

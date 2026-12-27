@@ -5,7 +5,12 @@ import { noop } from "es-toolkit";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import * as z from "zod";
 
-import { LongbridgeError, createLongbridge } from "../src/client.ts";
+import {
+  INVALID_SYMBOL,
+  LongbridgeError,
+  createLongbridge,
+  readListed,
+} from "../src/client.ts";
 import type { LongbridgeWebSocket, UnreadablePacket } from "../src/client.ts";
 import { Command, decodeTradePush, securitiesRequest } from "../src/wire.ts";
 
@@ -306,6 +311,25 @@ function pushPacket(command: number, body: Uint8Array) {
 
   return packet.buffer;
 }
+
+test("a symbol Longbridge does not list is left out in a few requests, however many were asked for", async () => {
+  const symbols = Array.from({ length: 300 }, (_, index) => `S${index}.US`);
+
+  const read = vi.fn<(asked: readonly string[]) => Promise<string[]>>(
+    async (asked) => {
+      if (asked.includes("S123.US")) {
+        throw new LongbridgeError("invalid symbol", INVALID_SYMBOL);
+      }
+
+      return [...asked];
+    }
+  );
+
+  expect(await readListed(symbols, read)).toEqual(
+    symbols.filter((symbol) => symbol !== "S123.US")
+  );
+  expect(read.mock.calls.length).toBeLessThan(20);
+});
 
 test("signs in with a one-time password before its first request, and keeps the connection", async () => {
   const { sockets, passwords, listing } = setup(APPLE_INFO);

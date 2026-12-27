@@ -3,7 +3,7 @@ import ky from "ky";
 import type { KyInstance } from "ky";
 import * as z from "zod";
 
-import type { CompanyProfile } from "@solyx/core/company";
+import type { CompanyProfile, MemberSession } from "@solyx/core/company";
 import { GovernanceKind, RestrictionKind } from "@solyx/core/fundamentals";
 import type {
   CompanyMonth,
@@ -789,15 +789,17 @@ const twseCloseSchema = z
     change: row.Change,
   }));
 
-// TPEx's, which marks a listing that did not trade with dashes and one that went ex a right with a word for its change.
+// TPEx's, which marks a listing that did not trade with dashes, and writes `除權` or the like for the change of one that went ex.
 const tpexCloseSchema = z
   .object({
     SecuritiesCompanyCode: codeSchema,
     Date: twRocDaySchema,
     Close: priceSchema,
-    Change: changeSchema,
+    Change: changeSchema.or(
+      textSchema.regex(/^除/).transform((): null => null)
+    ),
   })
-  .transform((row): Listed<SessionClose> => ({
+  .transform((row): Listed<MemberSession> => ({
     symbol: row.SecuritiesCompanyCode,
     date: row.Date,
     close: row.Close,

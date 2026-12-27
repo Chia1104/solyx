@@ -528,6 +528,7 @@ test("a Taiwan listing's industry is put together from both exchanges' lists, it
 
   expect(industry).toMatchObject({
     name: CHIPS.name,
+    sessionsListed: true,
     revenueMonth: "2026-09",
   });
   expect(industry?.members.map(({ symbol }) => symbol)).toEqual([

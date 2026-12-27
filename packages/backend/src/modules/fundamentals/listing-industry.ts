@@ -23,9 +23,7 @@ export async function listingIndustry(
 
   if (!industry) return null;
 
-  if (industry.members.some(({ session }) => session !== null)) {
-    return industryStanding(symbol, industry);
-  }
+  if (industry.sessionsListed) return industryStanding(symbol, industry);
 
   const sessions = await marketData.sessions(
     market,

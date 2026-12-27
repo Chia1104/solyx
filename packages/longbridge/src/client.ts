@@ -102,7 +102,8 @@ const MAX_SYMBOLS = 500;
 
 /**
  * What `read` answers for `symbols`, in requests of as many as one takes. A symbol Longbridge does
- * not list fails its request whole, so then each is asked alone and that one left out.
+ * not list fails its request whole, so then each half is asked apart, down to that one, which is
+ * left out.
  */
 export async function readListed<Answer>(
   symbols: readonly string[],
@@ -121,7 +122,9 @@ export async function readListed<Answer>(
 
       if (asked.length === 1) return [];
 
-      return (await Promise.all(asked.map((one) => ask([one])))).flat();
+      const halves = chunk(asked, Math.ceil(asked.length / 2));
+
+      return (await Promise.all(halves.map(ask))).flat();
     }
   };
 

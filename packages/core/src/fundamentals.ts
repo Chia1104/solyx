@@ -13,7 +13,12 @@ import { dateEpochDay, shiftDate, shiftMonth } from "@solyx/utils/date";
 
 import { candleDate } from "./candles.ts";
 import type { Candle } from "./candles.ts";
-import type { CompanyProfile, IndustryMembers, RevenueMix } from "./company.ts";
+import type {
+  CompanyProfile,
+  IndustryMembers,
+  MemberSession,
+  RevenueMix,
+} from "./company.ts";
 import type {
   AnalystOpinion,
   Estimates,
@@ -383,7 +388,7 @@ export interface ExchangeListsProvider {
   /** The last session's close of every listing the market's sector indices are drawn from. */
   getSectorCloses(market: Market): Promise<Listed<SessionClose>[]>;
   /** The last session's close of every other listing, warrants aside. */
-  getOtherCloses(market: Market): Promise<Listed<SessionClose>[]>;
+  getOtherCloses(market: Market): Promise<Listed<MemberSession>[]>;
   /** What the exchanges and the regulator keep on record of how each company is run, as their lists hold it now. */
   getGovernance(market: Market): Promise<Listed<GovernanceRecord>[]>;
 }

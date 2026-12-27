@@ -128,13 +128,13 @@ test("a market without revenue mixes is told from a company that breaks its reve
   );
 });
 
-test("a fund is told as no company", async () => {
+test("a listing on file as no company is told so, and not that it is a fund", async () => {
   const { fundamentals, industry, read } = setup();
 
   fundamentals.profile.mockResolvedValue(null);
   industry.mockResolvedValue(null);
 
-  expect(await read()).toContain("US AAPL is on file as no company");
+  expect(await read()).toContain("No company is on file under US AAPL");
 });
 
 test("one part that cannot be read leaves the others, and the call fails without its profile and industry", async () => {

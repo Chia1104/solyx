@@ -1268,8 +1268,8 @@
     "company": {
       "profile": "Profile",
       "officers": "Management",
-      "none": "This listing is not a company: a fund such as an ETF has no business, revenue mix or industry of its own.",
-      "no-description": "The exchanges publish no description of its business.",
+      "none": "No company is on record under this listing, as for a fund such as an ETF or, in Taiwan, a company's preferred shares.",
+      "no-description": "The source has no description of its business.",
       "facts": {
         "name": "Full name",
         "founded": "Founded",
@@ -1294,7 +1294,7 @@
       "title": "Place in its industry",
       "classed": {
         "TW": "{{industry}}: the {{count, number}} companies the exchanges class there.",
-        "US": "{{industry}}: the {{count, number}} listings Longbridge classes there that analysts rate."
+        "US": "{{industry}}: the {{count, number}} companies Longbridge classes there that analysts rate."
       },
       "figure": "Figure",
       "value": "Value",
