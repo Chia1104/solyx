@@ -12,6 +12,7 @@ import type {
   ReleaseEvent,
   ResearchEvent,
 } from "@solyx/core/calendar";
+import { quarterOf } from "@solyx/core/fundamentals";
 import {
   MacroUnit,
   macroReadings,
@@ -48,15 +49,8 @@ function EventLabel({ event }: { event: ListingEvent }) {
   const format = numberFormats(i18n.language);
 
   switch (event.kind) {
-    case ListingEventKind.QuarterlyReport: {
-      const end = Temporal.PlainDate.from(event.subject);
-
-      return t("calendar.kinds.quarterly-report", {
-        year: end.year,
-        quarter: Math.ceil(end.month / 3),
-      });
-    }
-
+    case ListingEventKind.QuarterlyReport:
+      return t("calendar.kinds.quarterly-report", quarterOf(event.subject));
     case ListingEventKind.MonthlyRevenue:
       return t("calendar.kinds.monthly-revenue", { month: event.subject });
     case ListingEventKind.ExDividend:

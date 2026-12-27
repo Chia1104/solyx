@@ -7,7 +7,7 @@ import {
   upcomingEvents,
 } from "../src/calendar.ts";
 import type { ListingFilings } from "../src/calendar.ts";
-import { RestrictionKind } from "../src/fundamentals.ts";
+import { RestrictionKind, quarterOf } from "../src/fundamentals.ts";
 import type { Dividend, QuarterStatement } from "../src/fundamentals.ts";
 import { Market } from "../src/market.ts";
 import { twFilingDeadline } from "../src/rules/tw.ts";
@@ -271,7 +271,7 @@ test("outside Taiwan no rules set a filing deadline", () => {
   ).toEqual([ListingEventKind.ExDividend]);
 });
 
-test("outside Taiwan a quarter's results come around the days the source expects, naming the quarter by the month it ended in", () => {
+test("outside Taiwan a quarter's results come around the days the source expects, naming the quarter by a day near its last", () => {
   const apple = { market: Market.US, symbol: "AAPL" };
 
   expect(
@@ -293,7 +293,7 @@ test("outside Taiwan a quarter's results come around the days the source expects
       kind: ListingEventKind.QuarterlyReport,
       date: "2026-10-30",
       timing: EventTiming.Expected,
-      subject: "2026-09-30",
+      subject: "2026-09-27",
       amount: null,
       until: null,
     },
@@ -302,7 +302,7 @@ test("outside Taiwan a quarter's results come around the days the source expects
       kind: ListingEventKind.QuarterlyReport,
       date: "2027-01-29",
       timing: EventTiming.Expected,
-      subject: "2026-12-31",
+      subject: "2026-12-27",
       amount: null,
       until: null,
     },
@@ -323,7 +323,7 @@ test("an expected release names its own quarter while the source's statements la
       "2026-10-28",
       "2026-11-30"
     ).map(({ subject }) => subject)
-  ).toEqual(["2026-09-30"]);
+  ).toEqual(["2026-09-28"]);
 
   expect(
     upcomingEvents(
@@ -333,6 +333,30 @@ test("an expected release names its own quarter while the source's statements la
       "2026-11-30"
     )
   ).toEqual([]);
+});
+
+test("results out in the month their quarter ended in are that quarter's, not the one before's", () => {
+  const micron = { market: Market.US, symbol: "MU" };
+
+  const expected = (newest: string, on: string) =>
+    upcomingEvents(
+      micron,
+      { ...NONE, statements: [quarter(newest)], reportDates: [on] },
+      "2026-12-01",
+      "2027-12-31"
+    ).map(({ subject }) => quarterOf(subject));
+
+  // A fiscal year counted in weeks ends its quarters early in a month.
+  expect(expected("2026-09-03", "2026-12-16")).toEqual([
+    { year: 2026, quarter: 4 },
+  ]);
+  expect(expected("2026-10-03", "2027-02-02")).toEqual([
+    { year: 2026, quarter: 4 },
+  ]);
+  // Counted on by months' last days.
+  expect(expected("2026-11-30", "2027-03-17")).toEqual([
+    { year: 2027, quarter: 1 },
+  ]);
 });
 
 test("in Taiwan a quarter is due by its deadline whatever day a source expects", () => {
