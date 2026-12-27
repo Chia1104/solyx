@@ -44,6 +44,7 @@ function setup(source: string | undefined) {
     source: vi.fn<Fundamentals["source"]>(() => source),
     statements: vi.fn<Fundamentals["statements"]>(async () => STATEMENTS),
     monthlyRevenue: vi.fn<Fundamentals["monthlyRevenue"]>(async () => MONTHLY),
+    dividends: vi.fn<Fundamentals["dividends"]>(async () => []),
   };
 
   return { fundamentals, read: () => financialTrends(fundamentals, TSMC) };
@@ -72,6 +73,7 @@ test("a market no source covers answers null and reads nothing", async () => {
   expect(await read()).toBeNull();
   expect(fundamentals.statements).not.toHaveBeenCalled();
   expect(fundamentals.monthlyRevenue).not.toHaveBeenCalled();
+  expect(fundamentals.dividends).not.toHaveBeenCalled();
 });
 
 test("a listing that files nothing answers with none of either", async () => {

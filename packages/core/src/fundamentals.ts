@@ -1,6 +1,6 @@
 import { median, sumBy } from "es-toolkit";
 
-import { shiftMonth } from "@solyx/utils/date";
+import { shiftDate, shiftMonth } from "@solyx/utils/date";
 
 import { candleDate } from "./candles.ts";
 import type { Candle } from "./candles.ts";
@@ -429,9 +429,12 @@ export interface StatementMetrics {
   grossMargin: number | null;
   operatingMargin: number | null;
   netMargin: number | null;
+  /** Against the year before on this quarter's shares, so a stock dividend between them reads as no fall. */
   epsYoY: number | null;
-  /** This quarter's EPS and the three before it. */
+  /** This quarter's EPS and the three before it, all on this quarter's shares. */
   trailingEps: number | null;
+  /** This quarter's EPS on the newest one's shares, which sets the quarters side by side. */
+  comparableEps: number | null;
 }
 
 /** A balance sheet with what its lines say against each other; `null` where a line it needs is missing. */
@@ -491,10 +494,48 @@ function yearOf(
   return sum;
 }
 
-/** Each quarter against the one before and the one a year before, oldest first as given. */
+// The par value of a Taiwan share unless its company set another, which no source here tells.
+const PAR_VALUE = 10;
+
+/**
+ * How many shares one became as stock dividends went ex after `after` and by `through`
+ * (`YYYY-MM-DD`). Results filed on a day count the shares of that day, for the quarters they
+ * restate as well, so an EPS filed on `after` is divided by this to stand on `through`'s shares.
+ */
+export function sharesGrown(
+  dividends: readonly Dividend[],
+  after: string,
+  through: string
+): number {
+  let grown = 1;
+
+  for (const { stock, stockExDate } of dividends) {
+    if (stockExDate !== null && stockExDate > after && stockExDate <= through) {
+      grown *= 1 + stock / PAR_VALUE;
+    }
+  }
+
+  return grown;
+}
+
+/**
+ * Each quarter against the one before and the one a year before, oldest first as given.
+ * `dividends` are the listing's distributions, over whose stock an earlier EPS is carried.
+ */
 export function statementMetrics(
-  statements: readonly QuarterStatement[]
+  statements: readonly QuarterStatement[],
+  dividends: readonly Dividend[]
 ): StatementMetrics[] {
+  const newest = statements.at(-1);
+
+  const epsOn = (
+    { knownFrom }: QuarterStatement,
+    quarter: QuarterStatement | undefined
+  ) =>
+    quarter === undefined || quarter.eps === null
+      ? null
+      : quarter.eps / sharesGrown(dividends, quarter.knownFrom, knownFrom);
+
   const byMonth = new Map(
     statements.map((statement) => [monthOf(statement), statement])
   );
@@ -513,8 +554,9 @@ export function statementMetrics(
       grossMargin: share(statement.grossProfit, statement.revenue),
       operatingMargin: share(statement.operatingIncome, statement.revenue),
       netMargin: share(statement.netIncome, statement.revenue),
-      epsYoY: growth(statement.eps, yearAgo?.eps),
-      trailingEps: yearOf(year.map((quarter) => quarter?.eps)),
+      epsYoY: growth(statement.eps, epsOn(statement, yearAgo)),
+      trailingEps: yearOf(year.map((quarter) => epsOn(statement, quarter))),
+      comparableEps: epsOn(newest ?? statement, statement),
     };
   });
 }
@@ -592,25 +634,43 @@ export function trailingCash(
 
 /**
  * Each bar's close over the trailing EPS that was public on its day, so a past multiple never
- * leans on results the market had not seen. Bars are left out before four quarters were public
- * and while the trailing EPS is not a profit.
+ * leans on results the market had not seen, on the shares of the bar's last day, since its close
+ * is a price for one of those. `today` is the last day the newest bar covers. Bars are left out
+ * before four quarters were public and while the trailing EPS is not a profit.
  */
 export function priceToEarnings(
   market: Market,
   bars: readonly Candle[],
-  statements: readonly QuarterStatement[]
+  {
+    statements,
+    dividends,
+    today,
+  }: {
+    statements: readonly QuarterStatement[];
+    dividends: readonly Dividend[];
+    today: string;
+  }
 ): { date: string; pe: number }[] {
-  const metrics = statementMetrics(statements);
+  const metrics = statementMetrics(statements, dividends);
 
-  return bars.flatMap((bar) => {
+  return bars.flatMap((bar, index) => {
     const date = candleDate(market, bar.time);
 
-    const eps = metrics.findLast(
-      ({ statement }) => statement.knownFrom <= date
-    )?.trailingEps;
+    const last =
+      index + 1 < bars.length
+        ? shiftDate(candleDate(market, bars[index + 1].time), -1)
+        : today;
 
-    return eps === null || eps === undefined || eps <= 0
-      ? []
-      : [{ date, pe: bar.close / eps }];
+    const known = metrics.findLast(
+      ({ statement }) => statement.knownFrom <= date
+    );
+
+    if (!known || known.trailingEps === null || known.trailingEps <= 0) {
+      return [];
+    }
+
+    const grown = sharesGrown(dividends, known.statement.knownFrom, last);
+
+    return [{ date, pe: (bar.close * grown) / known.trailingEps }];
   });
 }

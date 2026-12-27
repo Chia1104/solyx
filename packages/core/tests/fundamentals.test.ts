@@ -66,7 +66,7 @@ test("a filing deadline follows its quarter, the fourth into the next year", () 
 });
 
 test("statementMetrics compares each quarter with the one before and the year before", () => {
-  const metrics = statementMetrics(QUARTERS);
+  const metrics = statementMetrics(QUARTERS, []);
 
   expect(metrics[0]).toMatchObject({
     revenueYoY: null,
@@ -87,12 +87,15 @@ test("statementMetrics compares each quarter with the one before and the year be
 test("statementMetrics leaves out what a missing quarter or figure would need", () => {
   const [first, , third, fourth, fifth] = QUARTERS;
 
-  const metrics = statementMetrics([
-    first,
-    third,
-    fourth,
-    quarter("2026-03-31", 1200, null, { grossProfit: null }),
-  ]);
+  const metrics = statementMetrics(
+    [
+      first,
+      third,
+      fourth,
+      quarter("2026-03-31", 1200, null, { grossProfit: null }),
+    ],
+    []
+  );
 
   // The second quarter of 2025 is missing, so the third has no quarter before it.
   expect(metrics[1].revenueQoQ).toBe(null);
@@ -106,10 +109,10 @@ test("statementMetrics leaves out what a missing quarter or figure would need", 
 });
 
 test("growth from a loss is measured against the loss's size", () => {
-  const [metrics] = statementMetrics([
-    quarter("2025-03-31", 800, -2),
-    quarter("2026-03-31", 800, 1),
-  ]).slice(1);
+  const [metrics] = statementMetrics(
+    [quarter("2025-03-31", 800, -2), quarter("2026-03-31", 800, 1)],
+    []
+  ).slice(1);
 
   expect(metrics.epsYoY).toBeCloseTo(1.5);
 });
@@ -195,6 +198,65 @@ test("revenueTrend compares each month with the one before and the year before",
   expect(trend[2].mom).toBeCloseTo(0.125);
 });
 
+/** One share became three on `stockExDate`. */
+const tripled = (stockExDate: string | null): Dividend => ({
+  period: "114年",
+  announced: "2026-06-10",
+  cash: 0,
+  stock: 20,
+  cashExDate: null,
+  cashPaidOn: null,
+  stockExDate,
+});
+
+test("an EPS is carried over a stock dividend onto the shares of the quarter it is set against", () => {
+  // The second quarter was due on 08-14, before the ex-date, and the third after it.
+  const metrics = statementMetrics(
+    [...QUARTERS, quarter("2026-09-30", 1500, 9)],
+    [tripled("2026-09-02")]
+  );
+
+  // Fourteen a share a year before is 14 / 3 on three times the shares.
+  expect(metrics[6].epsYoY).toBeCloseTo(9 / (14 / 3) - 1);
+  expect(metrics[6].trailingEps).toBeCloseTo(9 + (16 + 20 + 24) / 3);
+  // The quarter before stands on the shares it was filed on.
+  expect(metrics[5].trailingEps).toBe(74);
+  expect(metrics[5].statement.eps).toBe(24);
+  expect(metrics[5].comparableEps).toBeCloseTo(8);
+  expect(metrics[6].comparableEps).toBe(9);
+});
+
+test("a stock dividend with no ex-date yet, or one the results already count, moves no EPS", () => {
+  const plain = statementMetrics(QUARTERS, []);
+
+  expect(statementMetrics(QUARTERS, [tripled(null)])).toEqual(plain);
+  expect(statementMetrics(QUARTERS, [tripled("2024-09-02")])).toEqual(plain);
+  // Gone ex after the newest results were filed.
+  expect(statementMetrics(QUARTERS, [tripled("2026-09-02")])).toEqual(plain);
+});
+
+test("priceToEarnings sets a close after a stock dividend against EPS on the shares it is a price for", () => {
+  const read = (today: string) =>
+    priceToEarnings(
+      Market.TW,
+      // Weekly bars, dated by their Mondays; the shares went ex on a Wednesday.
+      [bar("2026-08-24", 1480), bar("2026-08-31", 480), bar("2026-09-07", 500)],
+      { statements: QUARTERS, dividends: [tripled("2026-09-02")], today }
+    ).map(({ pe }) => pe);
+
+  expect(read("2026-09-11")).toEqual([20, (480 * 3) / 74, (500 * 3) / 74]);
+});
+
+test("a stock dividend yet to go ex leaves the newest close's multiple alone", () => {
+  expect(
+    priceToEarnings(Market.TW, [bar("2026-08-31", 1480)], {
+      statements: QUARTERS,
+      dividends: [tripled("2026-09-02")],
+      today: "2026-09-01",
+    })
+  ).toEqual([{ date: "2026-08-31", pe: 20 }]);
+});
+
 test("priceToEarnings uses only the results that were public on each bar's day", () => {
   expect(
     priceToEarnings(
@@ -207,7 +269,7 @@ test("priceToEarnings uses only the results that were public on each bar's day",
         bar("2026-05-14", 1240),
         bar("2026-05-15", 1240),
       ],
-      QUARTERS
+      { statements: QUARTERS, dividends: [], today: "2026-05-15" }
     )
   ).toEqual([
     { date: "2026-03-31", pe: 20 },
@@ -219,9 +281,13 @@ test("priceToEarnings uses only the results that were public on each bar's day",
 test("priceToEarnings has no multiple while the trailing EPS is a loss", () => {
   const losses = QUARTERS.map((each) => ({ ...each, eps: -1 }));
 
-  expect(priceToEarnings(Market.TW, [bar("2026-09-01", 100)], losses)).toEqual(
-    []
-  );
+  expect(
+    priceToEarnings(Market.TW, [bar("2026-09-01", 100)], {
+      statements: losses,
+      dividends: [],
+      today: "2026-09-01",
+    })
+  ).toEqual([]);
 });
 
 function dividend(cash: number, cashExDate: string | null): Dividend {

@@ -871,7 +871,7 @@ test("fundamentals show each quarter alone with its growth, and what the shares 
   expect(text).toContain("2025-03-31,800,n/a,n/a,60.0%,50.0%,40.0%,10,n/a,n/a");
   // The anchor's close of 1000 over the 72 earned in the four quarters through June.
   expect(text).toContain(
-    "Price to earnings: 13.89, the close of 1000 in the week of 2026-09-29 over trailing EPS 72 (four quarters through 2026-06-30)."
+    "Price to earnings: 13.89, the close of 1000 in the week of 2026-09-29 over trailing EPS 72 (four quarters through 2026-06-30, on the shares of today)."
   );
   expect(text).toContain("low 13.89, median 13.89, high 13.89");
   expect(text).toContain(
@@ -887,6 +887,40 @@ test("fundamentals show each quarter alone with its growth, and what the shares 
   expect(text).toContain(
     "Cash gone ex in the year through 2026-09-29: 7 per share."
   );
+});
+
+test("a stock dividend among the quarters is told, and the multiple stands on today's shares", async () => {
+  const { run, filed } = setup();
+
+  const wentEx = (stockExDate: string): Dividend => ({
+    period: "114年",
+    announced: "2026-06-10",
+    cash: 0,
+    stock: 10,
+    cashExDate: null,
+    cashPaidOn: null,
+    stockExDate,
+  });
+
+  const read = async () =>
+    (await run(AgentToolName.GetFundamentals, { symbol: TSMC })).text;
+
+  // After the newest results: every quarter shown is on the same shares, the price is not.
+  filed.dividends = [wentEx("2026-09-02")];
+
+  const after = await read();
+
+  expect(after).toContain("Price to earnings: 27.78, the close of 1000");
+  expect(after).toContain("over trailing EPS 36 (");
+  expect(after).not.toContain("A stock dividend went ex among");
+
+  // Before the newest results, whose EPS counts it already.
+  filed.dividends = [wentEx("2026-07-01")];
+
+  const between = await read();
+
+  expect(between).toContain("A stock dividend went ex among these quarters");
+  expect(between).not.toContain("2026-06-30 24");
 });
 
 test("a fund's distributions read without statements or revenue, which it files none of", async () => {

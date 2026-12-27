@@ -359,12 +359,14 @@ export function FinancialTrends({ symbol }: { symbol: SymbolRef }) {
                     {onYear(newestQuarter.epsYoY)}
                   </>
                 }
-                marks={quarters.map(({ period, statement: { eps } }) => ({
+                marks={quarters.map(({ period, comparableEps }) => ({
                   key: period,
-                  figure: eps,
+                  figure: comparableEps,
                   title: titled(
                     period,
-                    eps === null ? "–" : indicator.format(eps)
+                    comparableEps === null
+                      ? "–"
+                      : indicator.format(comparableEps)
                   ),
                 }))}
               />
