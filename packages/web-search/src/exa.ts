@@ -152,7 +152,13 @@ export function createExa(options: ExaOptions): WebSearch & WebReader {
         );
       }
 
-      return { url, title: page.title ?? null, text: page.text };
+      return {
+        url,
+        title: page.title ?? null,
+        // Exa dates a page by its own estimate, which is not the page's word.
+        published: null,
+        text: page.text,
+      };
     },
   };
 }

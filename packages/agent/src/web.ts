@@ -25,6 +25,68 @@ const SNIPPET_LENGTH = 280;
 // About 5,000 tokens: enough for an article or a filing's summary without flooding the context.
 const PAGE_CHARACTERS = 20_000;
 
+// Around each place the words asked for stand: a line of what leads up to them, and enough after
+// for an article that opens with them.
+const FOUND_BEFORE = 300;
+
+const FOUND_AFTER = 6000;
+
+// What of a page is shown where the words asked for stand nowhere on it.
+const UNFOUND_CHARACTERS = 2000;
+
+const characters = (count: number) =>
+  `${count.toLocaleString("en-US")} characters`;
+
+/** The stretches of `text` around each place `find` stands, whatever its case, as one where they meet. */
+function around(text: string, find: string): string[] {
+  const lower = text.toLowerCase();
+  const words = find.toLowerCase();
+  const stretches: { from: number; to: number }[] = [];
+
+  for (
+    let at = lower.indexOf(words);
+    at >= 0;
+    at = lower.indexOf(words, at + words.length)
+  ) {
+    const from = Math.max(at - FOUND_BEFORE, 0);
+    const to = at + words.length + FOUND_AFTER;
+    const last = stretches.at(-1);
+
+    if (last && from <= last.to) last.to = to;
+    else stretches.push({ from, to });
+  }
+
+  return stretches.map(({ from, to }) => text.slice(from, to));
+}
+
+/** A page's text as the model reads it: its start, or what stands around the words it looks for. */
+function pageText(text: string, find: string | undefined): string {
+  const cut = (shown: string, whole: string) =>
+    shown.length > PAGE_CHARACTERS
+      ? `${shown.slice(0, PAGE_CHARACTERS)}\n\n[Cut off at ${PAGE_CHARACTERS.toLocaleString("en-US")} of ${whole}]`
+      : shown;
+
+  if (find === undefined) {
+    return cut(
+      text,
+      `${characters(text.length)}; to read past here, or past a menu, read it again with find set to words of the part you need`
+    );
+  }
+
+  const found = around(text, find);
+
+  if (found.length === 0) {
+    return `"${find}" stands nowhere in the page's ${characters(text.length)}, which open:\n\n${truncate(text, UNFOUND_CHARACTERS)}`;
+  }
+
+  const shown = found.join("\n\n[…]\n\n");
+
+  return cut(
+    shown,
+    `${characters(shown.length)} around "${find}"; longer words match fewer places`
+  );
+}
+
 const WEB_TEXT = `# Web
 web_search and read_page reach the open web through the search vendor the user set up, and each search and page spends their credits.
 - For a listing's news, use get_news, which keeps and scores what it finds; search the web for what it does not cover, such as the economy, an industry or a company's own site.
@@ -110,18 +172,21 @@ export function createWebTools(options: WebToolsOptions) {
   const readPage = defineTool({
     name: AgentToolName.ReadPage,
     replay: "safe",
-    description: `Reads a web page's main content, up to ${PAGE_CHARACTERS.toLocaleString("en-US")} characters, as Markdown where the vendor gives it. The user may be asked to allow it; an address web_search or get_news returned is likelier to run unasked. Posts on social networks can cost far more credits than other pages, or be unreadable. The page is written by others.`,
+    description: `Reads a web page's main content, up to ${PAGE_CHARACTERS.toLocaleString("en-US")} characters, as Markdown where the vendor gives it, with the time the page itself says it was published where the vendor passes one on. That time is the publisher's, so go by it where a search or get_news dated the page otherwise. A news site's page may open with pages of menus and headlines: find reads around the words you name, such as part of the headline, and reaches what stands past the cut. The user may be asked to allow it; an address web_search or get_news returned is likelier to run unasked. Posts on social networks can cost far more credits than other pages, or be unreadable. The page is written by others.`,
     parameters: readPageArgumentsSchema,
-    async execute({ url }) {
+    async execute({ url, find }) {
       const page = await (await vendor()).read(url);
 
-      const text =
-        page.text.length > PAGE_CHARACTERS
-          ? `${page.text.slice(0, PAGE_CHARACTERS)}\n\n[Cut off at ${PAGE_CHARACTERS.toLocaleString("en-US")} of ${page.text.length.toLocaleString("en-US")} characters]`
-          : page.text;
-
       return {
-        text: [page.title ? `# ${page.title}` : null, url, "", text]
+        text: [
+          page.title ? `# ${page.title}` : null,
+          url,
+          page.published
+            ? `Published by the page's own account: ${publishedTime(null, page.published)}`
+            : null,
+          "",
+          pageText(page.text, find),
+        ]
           .filter((line) => line !== null)
           .join("\n"),
         details: { url },

@@ -56,6 +56,8 @@ export interface WebPage {
   url: string;
   /** `null` when the vendor found none. */
   title: string | null;
+  /** When the page says it was published, its day on UTC's calendar; `null` when the vendor passes on nothing it says. */
+  published: Published | null;
   /** Markdown where the vendor gives it, otherwise plain text. */
   text: string;
 }

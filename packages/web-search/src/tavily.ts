@@ -136,7 +136,7 @@ export function createTavily(options: TavilyOptions): WebSearch & WebReader {
         );
       }
 
-      return { url, title: null, text: page.raw_content };
+      return { url, title: null, published: null, text: page.raw_content };
     },
   };
 }
