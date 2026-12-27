@@ -410,6 +410,47 @@ test("reads a fund's distributions, which carry no announcement, by the date Fin
   ]);
 });
 
+test("reads each split by the prices around it, whichever way it goes and whatever FinMind calls it", async () => {
+  const split = (
+    date: string,
+    type: string,
+    before: number,
+    after: number
+  ) => ({
+    date,
+    stock_id: "2330",
+    type,
+    before_price: before,
+    after_price: after,
+    max_price: after * 1.1,
+    min_price: after * 0.9,
+    open_price: after,
+  });
+
+  const { sent, finmind } = fakeFinMind({
+    body: {
+      data: [
+        split("2026-03-31", "", 440, 20),
+        split("2025-08-25", "面額變更", 540, 135),
+        split("2025-10-22", "反分割", 5, 20),
+        // A row without the price after it tells no ratio.
+        split("2024-08-25", "分割", 100, 0),
+      ],
+    },
+  });
+
+  expect(await finmind.getSplits(TSMC, "2016-12-27")).toEqual([
+    { exDate: "2025-08-25", ratio: 4 },
+    { exDate: "2025-10-22", ratio: 0.25 },
+    { exDate: "2026-03-31", ratio: 22 },
+  ]);
+  expect(Object.fromEntries(new URL(sent[0]).searchParams)).toEqual({
+    dataset: "TaiwanStockSplitPrice",
+    data_id: "2330",
+    start_date: "2016-12-27",
+  });
+});
+
 test("fails when none of a dataset's rows read, rather than answer that nothing is filed", async () => {
   const { finmind } = fakeFinMind({
     body: { data: [{ date: "2026-06-30", type: "Revenue", value: "n/a" }] },
