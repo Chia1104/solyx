@@ -79,6 +79,7 @@ function setup(
     restored = false,
     basis = () => ({ report: null, forecast: null }),
     priceLimits = async () => null,
+    listed = async () => true,
     locked = () => false,
     maxDailyLoss = () => ({}),
     lastPrice = async () => null,
@@ -91,6 +92,7 @@ function setup(
       | "restored"
       | "basis"
       | "priceLimits"
+      | "listed"
       | "locked"
       | "maxDailyLoss"
       | "lastPrice"
@@ -144,6 +146,7 @@ function setup(
     restored,
     basis,
     priceLimits,
+    listed,
     locked,
     maxDailyLoss,
     lastPrice,
@@ -682,6 +685,23 @@ test("every change to a proposal is told, its submission included", async () => 
   desk.dismiss(other.id);
 
   expect(onChange).toHaveBeenCalledTimes(6);
+});
+
+test("a buy of a code no source lists is refused, and one whose listing cannot be told is not", async () => {
+  const listed = vi.fn(async (): Promise<boolean | null> => false);
+  const { desk } = setup(undefined, { listed });
+
+  expect(await desk.check(order)).toEqual([
+    {
+      code: RiskViolationCode.UnknownListing,
+      symbol: order.instrument.symbol,
+    },
+  ]);
+  expect(listed).toHaveBeenCalledWith(order.instrument);
+
+  listed.mockResolvedValue(null);
+
+  expect(await desk.check(order)).toEqual([]);
 });
 
 test("an order is checked against the limits its exchange set for the session it goes to", async () => {

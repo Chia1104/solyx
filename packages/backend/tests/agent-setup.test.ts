@@ -4,7 +4,11 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 
-import { McpServerState, McpTransportKind } from "@solyx/agent/mcp-config";
+import {
+  McpServerState,
+  McpTransportKind,
+  McpToolPolicy,
+} from "@solyx/agent/mcp-config";
 import type { SetupArea } from "@solyx/agent/setup";
 import { BackupInterval } from "@solyx/api/backup";
 import type { BackupSettings, BackupStatus } from "@solyx/api/backup";
@@ -111,6 +115,7 @@ function setup(scheduled: ScheduledTask[] = []) {
       error: undefined,
       servers: [],
     })),
+    policies: vi.fn<McpServers["policies"]>(() => ({})),
   };
 
   const models = createAgentModels({
@@ -465,6 +470,43 @@ test("backups say what they wait for and how the last went, and neither they nor
   for (const held of ["example.com", "pass@", "example-", "my-backups"]) {
     expect(said).not.toContain(held);
   }
+});
+
+test("an MCP server says how many of its tools the user keeps from the agent", async () => {
+  const { port, mcp } = setup();
+  const tool = (name: string) => ({ name, readOnly: true });
+
+  mcp.status.mockResolvedValue({
+    error: undefined,
+    servers: ["docs", "browser", "code"].map((name) => ({
+      name,
+      kind: McpTransportKind.Stdio,
+      target: name,
+      state: McpServerState.Connected,
+      tools: [tool("read"), tool("write")],
+      secrets: [],
+      signedIn: false,
+    })),
+  });
+  mcp.policies.mockReturnValue({
+    "docs/read": McpToolPolicy.Auto,
+    "browser/read": McpToolPolicy.Off,
+    "browser/write": McpToolPolicy.Off,
+    "code/write": McpToolPolicy.Off,
+  });
+
+  expect(area(await port.read(), "MCP servers").settings).toEqual([
+    { name: "docs", value: "connected, 2 tools" },
+    {
+      name: "browser",
+      value:
+        "connected, 2 tools, all switched off by the user, so the agent is offered none",
+    },
+    {
+      name: "code",
+      value: "connected, 2 tools, 1 of them switched off by the user",
+    },
+  ]);
 });
 
 test("an MCP server says which secrets it waits for and why it failed", async () => {

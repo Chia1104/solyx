@@ -1,7 +1,11 @@
 import { sumBy } from "es-toolkit";
 import * as z from "zod";
 
-import { McpServerState } from "@solyx/agent/mcp-config";
+import {
+  McpServerState,
+  McpToolPolicy,
+  mcpToolKey,
+} from "@solyx/agent/mcp-config";
 import { AgentThinking } from "@solyx/agent/providers";
 import { SANDBOX_SUPPORTED } from "@solyx/agent/sandbox";
 import type { SetupArea, SetupPort, SetupSetting } from "@solyx/agent/setup";
@@ -100,7 +104,7 @@ export interface AgentSetupOptions extends AgentSetupSources {
   config: ConfigFile;
   secrets: Pick<SecretStore, "available" | "states" | "saved">;
   models: Pick<AgentModels, "settings" | "setDefaultProvider">;
-  mcp: Pick<McpServers, "file" | "status">;
+  mcp: Pick<McpServers, "file" | "status" | "policies">;
   skills: () => Promise<SkillCatalog>;
   instructions: () => Promise<string | undefined>;
   memory: Pick<MemoryStore, "list">;
@@ -694,6 +698,21 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
       secrets.saved(),
     ]);
 
+    const policies = options.mcp.policies();
+
+    /** How many tools the server has, and how many of them the user keeps from the agent. */
+    const toolsText = ({ name, tools }: (typeof servers)[number]) => {
+      const off = tools.filter(
+        (tool) => policies[mcpToolKey(name, tool.name)] === McpToolPolicy.Off
+      ).length;
+
+      if (off === 0) return `${tools.length} tools`;
+
+      return off === tools.length
+        ? `${tools.length} tools, all switched off by the user, so the agent is offered none`
+        : `${tools.length} tools, ${off} of them switched off by the user`;
+    };
+
     const missing = [
       ...(error ? [`mcp.json could not be read: ${error}`] : []),
       ...servers.flatMap((server) => {
@@ -725,7 +744,7 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
         servers.length > 0
           ? servers.map((server) => ({
               name: server.name,
-              value: `${server.state}, ${server.tools.length} tools`,
+              value: `${server.state}, ${toolsText(server)}`,
             }))
           : [{ name: "servers", value: "none in mcp.json" }],
     };

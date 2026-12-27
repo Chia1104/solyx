@@ -109,6 +109,7 @@ function setup(
       updatedAt: AT,
       lastRun: null,
       nextRunAt: null,
+      missedAt: null,
       running: false,
     });
   });
@@ -362,6 +363,7 @@ test("tasks read with when they run, how their last run went and what they send"
       changes: [],
     },
     nextRunAt: taipei("2026-10-08T08:30:00"),
+    missedAt: null,
   });
 
   const { text, details } = await run(AgentToolName.GetTasks, {});
@@ -375,6 +377,16 @@ test("tasks read with when they run, how their last run went and what they send"
     "/watchlist-upkeep",
   ]);
   expect(details).toEqual({ tasks: 1 });
+
+  kept.set(id, {
+    ...task,
+    nextRunAt: null,
+    missedAt: taipei("2026-10-07T08:30:00"),
+  });
+
+  expect((await run(AgentToolName.GetTasks, {})).text).toContain(
+    "Never ran.\nMissed its run of 2026-10-07 08:30 Asia/Taipei, and any before it"
+  );
 });
 
 test("a task's runs read newest first, each with where it stands and the reply it closed with", async () => {
@@ -433,6 +445,7 @@ test("a task's runs read newest first, each with where it stands and the reply i
     updatedAt: AT,
     lastRun: null,
     nextRunAt: null,
+    missedAt: null,
     running: true,
   });
 
@@ -501,6 +514,7 @@ test("a run's reply reads without the canvases it drew", async () => {
     updatedAt: AT,
     lastRun: null,
     nextRunAt: null,
+    missedAt: null,
     running: false,
   });
 

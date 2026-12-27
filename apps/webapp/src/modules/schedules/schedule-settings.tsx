@@ -386,6 +386,13 @@ function TaskRow({ task }: { task: ScheduledTaskView }) {
             </span>
           )}
           <LastRun task={task} />
+          {task.missedAt === null ? null : (
+            <span className="text-warning">
+              {t("settings.schedules.missed", {
+                time: clock.time(task.missedAt),
+              })}
+            </span>
+          )}
         </span>
       }
       actions={

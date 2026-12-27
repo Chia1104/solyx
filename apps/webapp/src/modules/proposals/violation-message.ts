@@ -61,6 +61,8 @@ export function violationMessage(t: TFunction, violation: RiskViolation) {
       return t("risk.unsupported-market", {
         market: t(`market.${violation.market}`),
       });
+    case RiskViolationCode.UnknownListing:
+      return t("risk.unknown-listing", { symbol: violation.symbol });
     case RiskViolationCode.InsufficientCash:
       return t("risk.insufficient-cash", {
         notional: violation.notional,

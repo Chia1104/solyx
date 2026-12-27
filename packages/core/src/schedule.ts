@@ -286,6 +286,29 @@ export function nextRun(
   }
 }
 
+/**
+ * The latest time of day a task was dropped at since it last ran or was saved, in epoch ms, with
+ * any before it: the app was closed then, or a run still going held it back, for longer than
+ * `FIXED_TIME_GRACE_MS`. `null` where it owes none, and for a task no time of day sets.
+ */
+export function missedRun(
+  task: Timed,
+  now: number,
+  trades: TradingDays
+): number | null {
+  const { schedule, timeZone } = task;
+
+  if (schedule.kind !== ScheduleKind.FixedTime) return null;
+
+  const latest = fixedTime(schedule, timeZone, now, -1, trades);
+
+  return latest !== null &&
+    latest > countedFrom(task, now) &&
+    now - latest > FIXED_TIME_GRACE_MS
+    ? latest
+    : null;
+}
+
 /** What the app collects on its own while it runs, with no model and no conversation. */
 export const CollectionJob = {
   /** The news of each listing the user holds or watches. */

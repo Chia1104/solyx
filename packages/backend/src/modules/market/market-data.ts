@@ -153,6 +153,20 @@ export function createMarketData({
     return resampleDaily(daily, interval, symbol.market);
   }
 
+  /** Kept for the session once found, since news groups a listing's stories by its names on every read. */
+  async function listing(symbol: SymbolRef): Promise<Listing | null> {
+    const known = listings.get(symbolKey(symbol));
+
+    if (known) return known;
+
+    const provider = await sources.provider(symbol.market);
+    const found = provider ? await provider.getListing(symbol) : null;
+
+    if (found) listings.set(symbolKey(symbol), found);
+
+    return found;
+  }
+
   return {
     candles: (symbol: SymbolRef, interval: Interval) =>
       read(symbol, interval, lookbackRange(symbol.market, interval, now())),
@@ -220,18 +234,13 @@ export function createMarketData({
       return usListings("longbridge");
     },
 
-    /** Kept for the session once found, since news groups a listing's stories by its names on every read. */
-    async listing(symbol: SymbolRef): Promise<Listing | null> {
-      const known = listings.get(symbolKey(symbol));
+    listing,
 
-      if (known) return known;
+    /** Whether the market's source lists `symbol`; `null` while none covers the market. */
+    async lists(symbol: SymbolRef): Promise<boolean | null> {
+      if (!(await sources.provider(symbol.market))) return null;
 
-      const provider = await sources.provider(symbol.market);
-      const listing = provider ? await provider.getListing(symbol) : null;
-
-      if (listing) listings.set(symbolKey(symbol), listing);
-
-      return listing;
+      return (await listing(symbol)) !== null;
     },
 
     /** Today's bars of `symbol` in `interval` as a live stream pushes them, as `follow` tells. */
