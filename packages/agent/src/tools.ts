@@ -36,6 +36,7 @@ import { CouncilOutcome, councilOutcome } from "@solyx/core/council";
 import type { Council } from "@solyx/core/council";
 import { inTwd } from "@solyx/core/exchange-rate";
 import type { ExchangeRate } from "@solyx/core/exchange-rate";
+import { quarterOf } from "@solyx/core/fundamentals";
 import {
   MOVING_AVERAGE_PERIODS,
   RELATIVE_STRENGTH_PERIODS,
@@ -397,13 +398,12 @@ function describeEvent(event: ListingEvent): string {
 
   switch (event.kind) {
     case ListingEventKind.QuarterlyReport: {
-      const end = Temporal.PlainDate.from(event.subject);
-      const quarter = `Q${Math.ceil(end.month / 3)} ${end.year}`;
+      const { year, quarter } = quarterOf(event.subject);
 
       // A day a source expects is the results', a deadline the statements'.
       return event.timing === EventTiming.Expected
-        ? `${where} ${quarter} results expected`
-        : `${where} ${quarter} statements due`;
+        ? `${where} Q${quarter} ${year} results expected`
+        : `${where} Q${quarter} ${year} statements due`;
     }
 
     case ListingEventKind.MonthlyRevenue:

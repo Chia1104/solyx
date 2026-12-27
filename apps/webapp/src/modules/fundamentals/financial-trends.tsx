@@ -6,6 +6,7 @@ import { scaleLinear } from "d3-scale";
 import { line } from "d3-shape";
 import { useTranslation } from "react-i18next";
 
+import { quarterOf } from "@solyx/core/fundamentals";
 import type { StatementMetrics } from "@solyx/core/fundamentals";
 import { Market, currencyOf } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
@@ -17,7 +18,7 @@ import { LINE_COLORS } from "../market/chart-palette.ts";
 import { numberFormats } from "../market/number-formats.ts";
 
 import { financialTrendsQuery } from "./fundamentals-query.ts";
-import { columnScale, quarterOf } from "./trend-columns.ts";
+import { columnScale } from "./trend-columns.ts";
 
 /** One period on a tile: its figure and what hovering it says. */
 interface TrendMark {
