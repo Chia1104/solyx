@@ -395,6 +395,13 @@ test("a page's publication is read from its structured data before its tags, as 
   // Without a zone only the day it names is known.
   expect(await read({ publishedTime: "2026-08-04 11:52" })).toEqual(day);
   expect(await read({ publishedTime: "yesterday" })).toBeNull();
+
+  // `Date` reads past a comment, which a hostile page could make as long as it likes.
+  const long = `2026-08-04 (${"T00:00".repeat(50_000)})`;
+  const began = performance.now();
+
+  expect(await read({ publishedTime: long })).toEqual(day);
+  expect(performance.now() - began).toBeLessThan(1000);
 });
 
 test("what a page's structured data dates besides its article never stands before its article or tags", async () => {
