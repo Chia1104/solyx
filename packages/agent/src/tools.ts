@@ -1140,7 +1140,7 @@ function createTradingTools(
       name: AgentToolName.ListProposals,
       tier: ToolTier.Read,
       replay: "safe",
-      description: `The ${LISTED_PROPOSALS} most recent order proposals, newest first, with their status: awaiting confirmation, submitted, rejected, dismissed or failed.`,
+      description: `The ${LISTED_PROPOSALS} most recent proposals, orders and exits alike, newest first, with their status: awaiting confirmation, being checked again or sent, submitted, rejected by the app's checks, dismissed by the user or failed. Each says what was proposed and at what price, the research it was made under, why it was rejected or failed, what the trading mandate made of it and, for an exit, whether the broker still watches it.`,
       parameters: z.object({}),
       execute: async () => {
         const proposals = takeRight(
@@ -1162,7 +1162,7 @@ function createTradingTools(
       tier: ToolTier.Read,
       replay: "safe",
       description:
-        "Runs the app's risk checks on an order without proposing it: quantity and lot rules, tick size, price band, session and size limits.",
+        "Runs the app's risk checks on an order without proposing it: whether the user has locked orders or the day's loss has reached their limit, quantity and lot rules, tick size, the price band, the largest order allowed, the cash a buy needs and the shares a sale can draw on, whether the listing exists and its market is one the broker trades, and the session. It does not look at trading restrictions, coming events or how much the listing trades: get_calendar and get_candles have those.",
       parameters: z.object({ order: orderSchema }),
       execute: async ({ order }) => {
         const violations = await ports.desk.check(toOrderRequest(order));
