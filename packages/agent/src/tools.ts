@@ -867,7 +867,7 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
       name: AgentToolName.GetCandles,
       replay: "safe",
       description:
-        "Recent OHLCV bars for a listing, oldest first, with times on the exchange's clock. Volume is in shares. Prices are as traded, so a split or what goes ex reads as a fall; where one falls among the bars, the answer names it and what carries the prices before it over.",
+        "Recent OHLCV bars for a listing, oldest first, with times on the exchange's clock. Volume is in shares. Prices are as traded, so a split or what goes ex reads as a fall, but a week's or month's bar that one falls in reads whole on its last session's terms; where one falls among the bars, the answer names it and what carries the prices before it over.",
       parameters: z.object({
         symbol: symbolRefSchema,
         interval: intervalSchema,

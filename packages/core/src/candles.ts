@@ -181,8 +181,9 @@ export function periodStart(date: string, interval: CalendarInterval): string {
 }
 
 /**
- * Combines consecutive bars, oldest first, into one bar that opens with the first. Where any has
- * a reference, the merged one's makes its close's move theirs compounded, a session without one
+ * Combines consecutive bars, oldest first, into one bar that opens with the first, on the last
+ * one's terms, since one price cannot stand on both sides of a split between them. Where any has a
+ * reference, the merged one's makes its close's move theirs compounded, a session without one
  * counting from the close before it, which `before` gives for the first.
  */
 export function mergeCandles(
@@ -190,14 +191,15 @@ export function mergeCandles(
   before?: number
 ): Candle {
   const close = candles[candles.length - 1].close;
+  const carried = carriedCandles(candles);
 
   const merged = {
     time: candles[0].time,
-    open: candles[0].open,
-    high: Math.max(...candles.map((candle) => candle.high)),
-    low: Math.min(...candles.map((candle) => candle.low)),
+    open: carried[0].open,
+    high: Math.max(...carried.map((candle) => candle.high)),
+    low: Math.min(...carried.map((candle) => candle.low)),
     close,
-    volume: sumBy(candles, (candle) => candle.volume),
+    volume: sumBy(carried, (candle) => candle.volume),
   };
 
   if (candles.every(({ reference }) => reference === undefined)) return merged;

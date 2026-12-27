@@ -134,7 +134,7 @@ const barSchema = z.object({
     .number()
     .optional()
     .describe(
-      "The price the exchange set the session's move from: the close before, less what went ex that day or divided by a split. Only on closed daily bars"
+      "The price the exchange set the session's move from: the close before, less what went ex that day or divided by a split. Only on daily bars and those merged from them"
     ),
 });
 

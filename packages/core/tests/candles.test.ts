@@ -148,6 +148,69 @@ test("adjusted bars read a split and what went ex as no move, and keep the value
   expect(adjusted[1].reference).toBe(200);
 });
 
+describe("a week or month that holds a split", () => {
+  /** A session flat at `price`, which it counts its move from. */
+  const flat = (date: string, price: number): Candle => ({
+    ...session(date, price, price),
+    reference: price,
+  });
+
+  // Split one to four on Wednesday the 25th.
+  const daily = [
+    flat("2024-08-30", 400),
+    flat("2024-09-23", 400),
+    flat("2024-09-24", 400),
+    flat("2024-09-25", 100),
+    flat("2024-09-26", 100),
+  ];
+
+  test.each([Interval.OneWeek, Interval.OneMonth])(
+    "reads on its last session's terms on %s bars",
+    (interval) => {
+      const merged = resampleDaily(daily, interval, Market.TW);
+
+      expect(merged[1]).toEqual({
+        time: daily[1].time,
+        open: 100,
+        // The 401 of the days before is 100.25 on these terms.
+        high: 101,
+        low: 99,
+        close: 100,
+        // Two days' thousand shares are four thousand each.
+        volume: 10_000,
+        reference: 100,
+      });
+      // The period before is left as it traded, and carried by the reference alone.
+      expect(merged[0].close).toBe(400);
+      expect(carriedCandles(merged)[0].close).toBe(100);
+    }
+  );
+
+  test("a split on its first session leaves nothing of its own to carry", () => {
+    const [, week] = resampleDaily(
+      [
+        flat("2024-09-20", 400),
+        flat("2024-09-23", 100),
+        flat("2024-09-24", 100),
+      ],
+      Interval.OneWeek,
+      Market.TW
+    );
+
+    expect(week).toMatchObject({ open: 100, volume: 2000, reference: 100 });
+  });
+
+  test("cash paid out inside it moves its prices and not its volume", () => {
+    const [week] = resampleDaily(
+      [flat("2024-09-23", 100), flat("2024-09-24", 95)],
+      Interval.OneWeek,
+      Market.TW
+    );
+
+    expect(week).toMatchObject({ open: 95, close: 95, volume: 2000 });
+  });
+});
+
 test("carried bars stand on the newest one's terms, which reads as traded", () => {
   const bars = [
     session("2024-09-23", 200, 200),
@@ -272,6 +335,23 @@ describe("liveBar", () => {
       ...mergeCandles(minutes),
       time: Date.parse("2026-09-29T00:00:00+08:00") / 1000,
     });
+  });
+
+  test("a week still trading reads on today's terms, whichever session of it split", () => {
+    const flat = { ...session("2026-09-28", 56, 56), reference: 56 };
+    const today = { ...session("2026-09-29", 14, 14), reference: 14 };
+
+    const week = liveBar(
+      minutes,
+      minute("13:30", 0).time,
+      Interval.OneWeek,
+      Market.TW,
+      [flat, today]
+    );
+
+    // Monday's 56 and its thousand shares, on Tuesday's split of one to four.
+    expect(week?.open).toBe(14);
+    expect(week?.volume).toBe(4000 + mergeCandles(minutes).volume);
   });
 
   test("weekly bars add the week's earlier sessions", () => {
