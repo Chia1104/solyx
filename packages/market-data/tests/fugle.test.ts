@@ -202,6 +202,17 @@ test.each([Interval.OneDay, Interval.FiveMinutes])(
             data: [bar("2026-09-24T09:00:00.000+08:00", 2475, 5651)],
           },
         },
+        {
+          path: "/intraday/quote/2330",
+          body: {
+            date: "2026-09-24",
+            openPrice: 2475,
+            highPrice: 2475,
+            lowPrice: 2475,
+            closePrice: 2475,
+            referencePrice: 2475,
+          },
+        },
       ],
       new Date("2026-09-26T02:00:00Z")
     );
@@ -217,14 +228,74 @@ test.each([Interval.OneDay, Interval.FiveMinutes])(
   }
 );
 
-test("today's daily bar is built from the session's hourly bars", async () => {
+test("a listing's daily bar for today is its quote, with the reference that tells what it went ex of", async () => {
+  const quote = {
+    date: "2026-09-29",
+    openPrice: 98,
+    highPrice: 101,
+    lowPrice: 97,
+    closePrice: 100,
+    referencePrice: 99,
+    previousClose: 396,
+    total: { tradeValue: 1_000_000, tradeVolume: 10 },
+  };
+
+  const read = async (body: typeof quote, now?: Date) => {
+    const { provider, requests } = setup(
+      [
+        {
+          path: "/historical/candles/2330",
+          body: { data: [bar("2026-09-24", 396, 1000)] },
+        },
+        { path: "/intraday/quote/2330", body },
+      ],
+      now
+    );
+
+    const candles = await provider.getCandles({
+      symbol: TSMC,
+      interval: Interval.OneDay,
+      from: "2026-09-01",
+      to: "2026-09-30",
+    });
+
+    return { candles, requests };
+  };
+
+  const { candles, requests } = await read(quote);
+
+  expect(candles.at(-1)).toEqual({
+    time: Date.parse("2026-09-28T16:00:00Z") / 1000,
+    open: 98,
+    high: 101,
+    low: 97,
+    close: 100,
+    volume: 10_000,
+    reference: 99,
+  });
+  // One request beside the history's, as the hourly bars took.
+  expect(
+    requests.filter(({ pathname }) => pathname.includes("/intraday/"))
+  ).toHaveLength(1);
+
+  // The day after, while Fugle still serves the last session.
+  const closed = await read(quote, new Date("2026-09-30T00:00:00Z"));
+
+  expect(closed.candles).toHaveLength(1);
+});
+
+test("an index's daily bar for today is built from the session's hourly bars", async () => {
   const { provider, requests } = setup([
     {
-      path: "/historical/candles/2330",
+      path: "/historical/candles/IX0028",
       body: { data: [bar("2026-09-24", 2475, 14_557_662)] },
     },
     {
-      path: "/intraday/candles/2330",
+      path: "/intraday/quote/IX0028",
+      body: { date: "2026-09-29", closePrice: 2490, previousClose: 2475 },
+    },
+    {
+      path: "/intraday/candles/IX0028",
       body: {
         date: "2026-09-29",
         data: [
@@ -250,7 +321,7 @@ test("today's daily bar is built from the session's hourly bars", async () => {
   ]);
 
   const candles = await provider.getCandles({
-    symbol: TSMC,
+    symbol: { market: Market.TW, symbol: "IX0028" },
     interval: Interval.OneDay,
     from: "2026-09-01",
     to: "2026-09-29",
@@ -264,9 +335,9 @@ test("today's daily bar is built from the session's hourly bars", async () => {
     close: 2490,
     volume: 10_000_000,
   });
-  expect(requestTo(requests, "intraday")?.searchParams.get("timeframe")).toBe(
-    "60"
-  );
+  expect(
+    requestTo(requests, "intraday/candles")?.searchParams.get("timeframe")
+  ).toBe("60");
 });
 
 test("today's bars already in the history are not repeated", async () => {
@@ -368,7 +439,7 @@ test("symbols Fugle does not list have no candles", async () => {
       status: 404,
     },
     {
-      path: "/intraday/candles/ZZZZ",
+      path: "/intraday/quote/ZZZZ",
       status: 404,
     },
   ]);

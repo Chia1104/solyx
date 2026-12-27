@@ -197,6 +197,30 @@ function toCandle(bar: Bar, interval: BarInterval): Candle {
     : { ...candle, reference: round(bar.close - bar.change, PRICE_DECIMALS) };
 }
 
+/** A session so far as its daily bar, its move counting from `reference`; `null` before its first trade. */
+function quotedBar(quote: FugleQuote, reference: number): Candle | null {
+  const { openPrice, highPrice, lowPrice, closePrice } = quote;
+
+  if (
+    openPrice === undefined ||
+    highPrice === undefined ||
+    lowPrice === undefined ||
+    closePrice === undefined
+  ) {
+    return null;
+  }
+
+  return {
+    time: exchangeMidnight(Market.TW, quote.date),
+    open: openPrice,
+    high: highPrice,
+    low: lowPrice,
+    close: closePrice,
+    volume: (quote.total?.tradeVolume ?? 0) * TW_BOARD_LOT,
+    reference,
+  };
+}
+
 function splitRange(from: string, to: string): [string, string][] {
   const ranges: [string, string][] = [];
 
@@ -283,7 +307,19 @@ export function createFugleApiProvider(
     interval: BarInterval,
     date: string
   ): Promise<Candle[]> {
-    // Today's daily bar is built from the session's hourly bars.
+    if (interval === Interval.OneDay) {
+      const quote = await intradayQuote(symbol);
+
+      if (!quote || quote.date !== date) return [];
+
+      if (quote.referencePrice !== undefined) {
+        const bar = quotedBar(quote, quote.referencePrice);
+
+        return bar ? [bar] : [];
+      }
+    }
+
+    // An index, which has no reference price, builds today's daily bar from its hourly bars.
     const timeframe = isIntraday(interval) ? interval : Interval.OneHour;
 
     const response = await api.get(
@@ -295,7 +331,7 @@ export function createFugleApiProvider(
 
     const session = intradayCandlesSchema.parse(await response.json());
 
-    // A session already closed is history's to serve, with the reference this one lacks.
+    // A session already closed is history's to serve.
     if (session.date !== date) return [];
 
     const bars = session.data.map((bar) => toCandle(bar, timeframe));
@@ -316,11 +352,9 @@ export function createFugleApiProvider(
     }
   }
 
-  async function intradayQuote(symbol: SymbolRef): Promise<FugleQuote | null> {
-    assertTaiwan(symbol);
-
+  async function intradayQuote(symbol: string): Promise<FugleQuote | null> {
     const response = await api.get(
-      `intraday/quote/${encodeURIComponent(symbol.symbol)}`,
+      `intraday/quote/${encodeURIComponent(symbol)}`,
       intradayOptions
     );
 
@@ -380,7 +414,9 @@ export function createFugleApiProvider(
     },
 
     async getQuote(symbol: SymbolRef): Promise<Quote | null> {
-      const quote = await intradayQuote(symbol);
+      assertTaiwan(symbol);
+
+      const quote = await intradayQuote(symbol.symbol);
 
       if (!quote) return null;
 
@@ -399,7 +435,9 @@ export function createFugleApiProvider(
     },
 
     async getDepth(symbol: SymbolRef): Promise<Depth | null> {
-      const quote = await intradayQuote(symbol);
+      assertTaiwan(symbol);
+
+      const quote = await intradayQuote(symbol.symbol);
 
       return quote ? toDepth(quote) : null;
     },

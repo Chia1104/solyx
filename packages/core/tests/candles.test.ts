@@ -4,8 +4,10 @@ import {
   Interval,
   adjustedCandles,
   alignedCloses,
+  carriedCandles,
   liveBar,
   mergeCandles,
+  referenceMoves,
   olderRange,
   periodStart,
   resampleDaily,
@@ -89,12 +91,40 @@ test("a merged bar's reference makes its close's move its sessions' moves compou
 
   expect(merged.close / (merged.reference ?? 0) - 1).toBeCloseTo(0.21);
   expect(merged.reference).toBeCloseTo(50);
-  expect(
-    mergeCandles([
-      { ...session("2024-09-23", 100, 110), reference: 100 },
-      session("2024-09-24", 110, 120),
-    ])
-  ).not.toHaveProperty("reference");
+});
+
+test("a session without a reference counts from the close before it, so its period keeps the others' moves", () => {
+  // Split one to four on the Monday; today's bar has no reference.
+  const split = { ...session("2024-09-23", 100, 110), reference: 100 };
+  const merged = mergeCandles([split, session("2024-09-24", 110, 121)]);
+
+  expect(merged.reference).toBeCloseTo(100);
+
+  // The first of them counts from the close its caller knows, and moves nothing told without it.
+  const later = [session("2024-09-24", 400, 440), { ...split, reference: 110 }];
+
+  expect(mergeCandles(later, 400).reference).toBeCloseTo(100);
+  expect(mergeCandles(later)).not.toHaveProperty("reference");
+});
+
+test("weekly bars carry a split from earlier in a week still trading", () => {
+  const weekly = resampleDaily(
+    [
+      { ...session("2024-09-20", 400, 400), reference: 400 },
+      { ...session("2024-09-23", 100, 100), reference: 100 },
+      session("2024-09-24", 100, 110),
+    ],
+    Interval.OneWeek,
+    Market.TW
+  );
+
+  expect(carriedCandles(weekly).map((bar) => bar.close)).toEqual([
+    expect.closeTo(100),
+    110,
+  ]);
+  expect(referenceMoves(weekly)).toEqual([
+    { time: weekly[1].time, ratio: expect.closeTo(0.25) },
+  ]);
 });
 
 test("adjusted bars read a split and what went ex as no move, and keep the value traded", () => {
@@ -116,6 +146,48 @@ test("adjusted bars read a split and what went ex as no move, and keep the value
   expect(adjusted[3].volume * adjusted[3].close).toBeCloseTo(1000 * 49);
   expect(adjusted[0]).not.toHaveProperty("reference");
   expect(adjusted[1].reference).toBe(200);
+});
+
+test("carried bars stand on the newest one's terms, which reads as traded", () => {
+  const bars = [
+    session("2024-09-23", 200, 200),
+    // Split one to four.
+    { ...session("2024-09-24", 50, 51), reference: 50 },
+    { ...session("2024-09-25", 51, 52.3), reference: 51 },
+  ];
+
+  const carried = carriedCandles(bars);
+
+  expect(carried.map((bar) => bar.close)).toEqual([50, 51, 52.3]);
+  expect(carried[0].volume).toBe(4000);
+  expect(carried.slice(1)).toEqual(bars.slice(1));
+  expect(carriedCandles([])).toEqual([]);
+});
+
+test("carried volume counts a split's shares and leaves what cash paid out moved as traded", () => {
+  const [first, second] = carriedCandles([
+    session("2024-09-23", 400, 400),
+    // Split one to four.
+    { ...session("2024-09-24", 100, 100), reference: 100 },
+    // Went ex of 10 in cash.
+    { ...session("2024-09-25", 90, 90), reference: 90 },
+  ]);
+
+  expect([first.close, first.volume]).toEqual([expect.closeTo(90), 4000]);
+  expect([second.close, second.volume]).toEqual([expect.closeTo(90), 1000]);
+});
+
+test("referenceMoves names the bars that split or went ex, and no rounding", () => {
+  const split = { ...session("2024-09-24", 50, 51), reference: 50 };
+
+  expect(
+    referenceMoves([
+      session("2024-09-23", 200, 200),
+      split,
+      { ...session("2024-09-25", 51, 52), reference: 51 + 1e-9 },
+      session("2024-09-26", 40, 41),
+    ])
+  ).toEqual([{ time: split.time, ratio: 0.25 }]);
 });
 
 describe("resampleDaily", () => {

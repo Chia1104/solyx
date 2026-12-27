@@ -408,6 +408,96 @@ test("indicators report the latest and previous values", async () => {
   expect(text).toMatch(/support zones: .*MA60 1028\.51-1070\.49/);
 });
 
+/** Eighty days that split one to four on the newest, a share worth the same before and after. */
+const splitBars = () =>
+  dailyBars(80).map((bar, index) =>
+    index < 79
+      ? { ...bar, open: 400, high: 404, low: 396, close: 400 }
+      : { ...bar, open: 100, high: 101, low: 99, close: 100, reference: 100 }
+  );
+
+test("indicators carry prices from before a split onto today's terms", async () => {
+  const { run } = setup(splitBars());
+
+  const { text } = await run(AgentToolName.GetIndicators, {
+    symbol: TSMC,
+    interval: Interval.OneDay,
+  });
+
+  expect(text).toContain(
+    "Every price before one that split or went ex is carried to the newest bar's terms: 2026-09-29 x0.25"
+  );
+  expect(text).toContain("close: 100 (previous 100)");
+  expect(text).toContain("MA60: 100 (previous 100)");
+  expect(text).toContain("BB lower: 100");
+  expect(text).toContain("52-week range: 99-101");
+});
+
+test("bars read as traded, with what split or went ex among them named", async () => {
+  const { run } = setup(splitBars());
+
+  const read = async (count: number) =>
+    (
+      await run(AgentToolName.GetCandles, {
+        symbol: TSMC,
+        interval: Interval.OneDay,
+        count,
+      })
+    ).text;
+
+  const across = await read(2);
+
+  expect(across).toContain("Split or went ex: 2026-09-29 x0.25.");
+  expect(across).toContain("2026-09-28,400,404,396,400,79000");
+  // Nothing before the split is among the bars, so nothing is out of terms.
+  expect(await read(1)).not.toContain("Split or went ex");
+});
+
+test("intraday indicators take a split from the daily bars", async () => {
+  const at = (date: string) => Date.parse(`${date}T09:00:00+08:00`) / 1000;
+  const flat = { open: 1, high: 1, low: 1, volume: 10 };
+
+  const { run, marketData } = setup();
+
+  marketData.candles.mockImplementation(async (_symbol, interval) =>
+    interval === Interval.OneDay
+      ? splitBars()
+      : [
+          { ...flat, time: at("2026-09-28"), high: 404, close: 400 },
+          { ...flat, time: at("2026-09-29"), close: 100 },
+        ]
+  );
+
+  const { text } = await run(AgentToolName.GetIndicators, {
+    symbol: TSMC,
+    interval: Interval.OneHour,
+  });
+
+  expect(text).toContain("close: 100 (previous 100)");
+  expect(text).toContain("previous session: high 101, low 0.25, close 100");
+});
+
+test("intraday bars still read while the daily ones cannot, and say what that leaves unknown", async () => {
+  const { run, marketData } = setup();
+  const bars = dailyBars(3);
+
+  marketData.candles.mockImplementation(async (_symbol, interval) => {
+    if (interval === Interval.OneDay) throw new Error("over the limit");
+
+    return bars;
+  });
+
+  for (const tool of [AgentToolName.GetCandles, AgentToolName.GetIndicators]) {
+    const { text } = await run(tool, {
+      symbol: TSMC,
+      interval: Interval.FiveMinutes,
+    });
+
+    expect(text).toContain("could not be read: over the limit");
+    expect(text).toContain(String(bars[2].close));
+  }
+});
+
 test("indicators measure a daily listing against the market's index", async () => {
   const { run, marketData } = setup();
   const flatIndex = dailyBars(80).map((bar) => ({ ...bar, close: 20_000 }));

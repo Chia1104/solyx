@@ -248,7 +248,7 @@ const indicators: CodemodeTool[] = [
   scriptFunction({
     name: "indicators.adjustment",
     description:
-      "For each bar `tools.candles` returns, how far its prices stand below the first bar's terms: each reference up to it over the close before it, compounded, so a split or what went ex reads as no move and a bar without a reference moves none. A return from bar i to a later bar j is (close[j] / adjustment[j]) / (close[i] / adjustment[i]), as the app judges a forecast and measures its base rates.",
+      "For each bar `tools.candles` returns, how far its prices stand below the first bar's terms: each reference up to it over the close before it, compounded, so a split or what went ex reads as no move and a bar without a reference moves none. A return from bar i to a later bar j is (close[j] / adjustment[j]) / (close[i] / adjustment[i]), as the app judges a forecast and measures its base rates. close[i] * adjustment.at(-1) / adjustment[i] is a close on the newest bar's terms, which get_indicators and the chart read their averages and levels from.",
     spread: true,
     signature: "(bars: Bar[]): Promise<number[]>",
     input: z.tuple([z.array(barSchema)]),

@@ -78,7 +78,7 @@ export function screenContext(
         .join(", ");
 
       return {
-        viewing: `${listingText(screen)} on a ${screen.interval} chart${drawn && ` with ${drawn}`}`,
+        viewing: `${listingText(screen)} on a ${screen.interval} chart${screen.adjusted ? "" : " of prices as traded, not adjusted for splits or what went ex"}${drawn && ` with ${drawn}`}`,
         backtest: screen.backtest && backtestCall(screen.backtest, now),
       };
     }

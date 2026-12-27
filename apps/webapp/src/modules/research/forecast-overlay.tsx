@@ -35,9 +35,11 @@ const DIRECTION_MARKS: Record<ForecastDirection, SeriesMarker<Time>["shape"]> =
 function ForecastPaths({
   forecast,
   candles,
+  traded,
 }: {
   forecast: Forecast;
   candles: Candle[];
+  traded: Candle[];
 }) {
   const { t } = useTranslation();
   const colors = usePaletteColors();
@@ -59,19 +61,30 @@ function ForecastPaths({
     [forecast, colors]
   );
 
+  // A forecast is priced on its anchor's terms, so it is carried as the chart carries that bar.
+  const carried = useMemo(() => {
+    const [anchor] = forecastTimeline(forecast, traded);
+    const index = traded.findIndex(({ time }) => time === anchor);
+
+    return index < 0 ? 1 : candles[index].close / traded[index].close;
+  }, [forecast, candles, traded]);
+
   const paths = useMemo(() => {
     const timeline = forecastTimeline(forecast, candles);
 
     if (timeline.length === 0) return [];
 
     return forecast.scenarios.map((scenario) => [
-      { time: utcTimestamp(timeline[0]), value: forecast.anchor.price },
+      {
+        time: utcTimestamp(timeline[0]),
+        value: forecast.anchor.price * carried,
+      },
       ...scenario.path.map((point) => ({
         time: utcTimestamp(timeline[point.session]),
-        value: point.price,
+        value: point.price * carried,
       })),
     ]);
-  }, [forecast, candles]);
+  }, [forecast, candles, carried]);
 
   const levels = useMemo(() => {
     const { plan } = forecast;
@@ -79,7 +92,7 @@ function ForecastPaths({
     if (!plan) return undefined;
 
     const level = (price: number, title: string): CreatePriceLineOptions => ({
-      price,
+      price: price * carried,
       title,
       color: colors.muted,
       lineWidth: 1,
@@ -92,7 +105,7 @@ function ForecastPaths({
       level(plan.stop, t("research.forecast.stop")),
       level(plan.target, t("research.forecast.target")),
     ];
-  }, [forecast, colors, t]);
+  }, [forecast, carried, colors, t]);
 
   // The paths fan out from the anchor, so its mark says which way the forecast went and, once
   // settled, how it came out.
@@ -144,14 +157,17 @@ function ForecastPaths({
 export function ForecastOverlay({
   symbol,
   candles,
+  traded,
 }: {
   symbol: SymbolRef;
   candles: Candle[];
+  /** The same bars as traded, which a forecast's prices were set against. */
+  traded: Candle[];
 }) {
   const { data } = useQuery(researchCoverageQuery(symbol));
   const forecast = data?.forecasts.at(-1);
 
   return forecast ? (
-    <ForecastPaths forecast={forecast} candles={candles} />
+    <ForecastPaths forecast={forecast} candles={candles} traded={traded} />
   ) : null;
 }

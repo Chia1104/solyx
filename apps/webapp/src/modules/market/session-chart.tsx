@@ -96,7 +96,7 @@ export function SessionChart({
   /** The session's reference price, where known; else the close before it. */
   reference: number | null;
   /** What else to draw on the price pane, given the session's bars. */
-  overlay?: (bars: Candle[]) => ReactNode;
+  overlay?: (bars: Candle[], traded: Candle[]) => ReactNode;
 }) {
   const { t, i18n } = useTranslation();
   const colors = usePaletteColors();
@@ -245,7 +245,7 @@ export function SessionChart({
         data={series.vwap}
         options={VWAP_OPTIONS}
       />
-      {overlay?.(series.bars)}
+      {overlay?.(series.bars, series.bars)}
       <Series
         definition={HistogramSeries}
         data={series.volume}

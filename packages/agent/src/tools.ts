@@ -29,8 +29,11 @@ import {
   Interval,
   alignedCloses,
   barTime,
+  carriedCandles,
   intervalSchema,
   isIntraday,
+  referenceMoves,
+  withSessionMoves,
 } from "@solyx/core/candles";
 import type { Candle, IntradayInterval } from "@solyx/core/candles";
 import { CouncilOutcome, councilOutcome } from "@solyx/core/council";
@@ -332,6 +335,19 @@ function dailyLevels(
     `relative strength vs ${benchmark.name}, percentage points: ${strength.join(", ")}`,
   ];
 }
+
+/** When bars split or went ex, each with the factor that carries the prices before it over. */
+const movesText = (
+  market: Market,
+  interval: Interval,
+  moves: ReturnType<typeof referenceMoves>
+) =>
+  moves
+    .map(
+      ({ time, ratio }) =>
+        `${barTime(market, interval, time)} x${figure(ratio, 4)}`
+    )
+    .join(", ");
 
 const valueAt = (line: IndicatorLine, offset: number) => {
   const value = line.at(offset);
@@ -794,6 +810,35 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
   const sessionOf = async (market: Market) =>
     getSession(market, now(), (await readTradingDays(ports, market)).trades);
 
+  /**
+   * Bars with every split and what went ex marked on them, which those shorter than a day take from
+   * the daily ones; `unmarked` says why they carry none where the daily ones cannot be read.
+   */
+  async function markedCandles(
+    symbol: SymbolRef,
+    interval: Interval
+  ): Promise<{ candles: Candle[]; unmarked: string[] }> {
+    const candles = await candlesOf(symbol, interval);
+
+    if (!isIntraday(interval)) return { candles, unmarked: [] };
+
+    try {
+      const daily = await ports.marketData.candles(symbol, Interval.OneDay);
+
+      return {
+        candles: withSessionMoves(symbol.market, candles, daily),
+        unmarked: [],
+      };
+    } catch (error) {
+      return {
+        candles,
+        unmarked: [
+          `Prices are as traded, and whether any split or went ex among these bars is not known, since the daily bars that tell could not be read: ${errorMessage(error)}`,
+        ],
+      };
+    }
+  }
+
   const heading = async (symbol: SymbolRef, interval: Interval, last: Candle) =>
     `${symbolLabel(symbol)}, ${interval} bars, as_of ${barTime(symbol.market, interval, last.time)} (session ${await sessionOf(symbol.market)}; the latest bar is still forming while its session is open)`;
 
@@ -822,15 +867,16 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
       name: AgentToolName.GetCandles,
       replay: "safe",
       description:
-        "Recent OHLCV bars for a listing, oldest first, with times on the exchange's clock. Volume is in shares.",
+        "Recent OHLCV bars for a listing, oldest first, with times on the exchange's clock. Volume is in shares. Prices are as traded, so a split or what goes ex reads as a fall; where one falls among the bars, the answer names it and what carries the prices before it over.",
       parameters: z.object({
         symbol: symbolRefSchema,
         interval: intervalSchema,
         count: z.number().int().min(1).max(MAX_BARS).default(60),
       }),
       execute: async ({ symbol, interval, count }) => {
-        const candles = await candlesOf(symbol, interval);
+        const { candles, unmarked } = await markedCandles(symbol, interval);
         const recent = takeRight(candles, count);
+        const moves = referenceMoves(recent);
 
         const rows = recent.map((candle) =>
           [
@@ -846,6 +892,12 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
         return {
           text: [
             await heading(symbol, interval, recent[recent.length - 1]),
+            ...unmarked,
+            ...(moves.length > 0
+              ? [
+                  `As traded. Split or went ex: ${movesText(symbol.market, interval, moves)}. Multiply a price before each by its factor to set it beside a later one, as get_indicators and the chart do.`,
+                ]
+              : []),
             "time,open,high,low,close,volume",
             ...rows,
           ].join("\n"),
@@ -857,7 +909,7 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
     defineTool({
       name: AgentToolName.GetIndicators,
       replay: "safe",
-      description: `The latest and previous bar's MA(${MOVING_AVERAGES.join(", ")}), EMA(12, 26), RSI(14), MACD(12, 26, 9) as DIF/MACD/OSC, KD(9), Bollinger Bands(20, 2) and volume over its 20-bar average for a listing. On daily bars also the levels its chart marks: the 52-week range, the support zones (within 2% of MA60 and 3% of MA120 while the close is above each, and the densest trading under the close) and the volume profile's point of control over the last ${PROFILE_SESSIONS} sessions; and relative strength against the market's index (${BENCHMARK[Market.TW].name} in Taiwan, ${BENCHMARK[Market.US].name} in the US), the percentage points by which the listing's return beat the index's over the last ${RELATIVE_STRENGTH_PERIODS.join(", ")} sessions. On intraday bars also the newest session's VWAP, the high, low and close of the session before it, and its opening range, the high and low of its first 30 minutes of regular trading, on bars of 30 minutes or less once those minutes have passed.`,
+      description: `The latest and previous bar's MA(${MOVING_AVERAGES.join(", ")}), EMA(12, 26), RSI(14), MACD(12, 26, 9) as DIF/MACD/OSC, KD(9), Bollinger Bands(20, 2) and volume over its 20-bar average for a listing. All of it reads prices with splits and what went ex made up for, on the newest bar's terms, so a level from before one stands beside the close; get_candles gives them as traded. On daily bars also the levels its chart marks: the 52-week range, the support zones (within 2% of MA60 and 3% of MA120 while the close is above each, and the densest trading under the close) and the volume profile's point of control over the last ${PROFILE_SESSIONS} sessions; and relative strength against the market's index (${BENCHMARK[Market.TW].name} in Taiwan, ${BENCHMARK[Market.US].name} in the US), the percentage points by which the listing's return beat the index's over the last ${RELATIVE_STRENGTH_PERIODS.join(", ")} sessions. On intraday bars also the newest session's VWAP, the high, low and close of the session before it, and its opening range, the high and low of its first 30 minutes of regular trading, on bars of 30 minutes or less once those minutes have passed.`,
       parameters: z.object({
         symbol: symbolRefSchema,
         interval: intervalSchema,
@@ -866,11 +918,14 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
         const daily = interval === Interval.OneDay;
         const benchmark = BENCHMARK[symbol.market];
 
-        const [candles, benchmarkBars] = await Promise.all([
-          candlesOf(symbol, interval),
-          daily ? candlesOf(benchmark.symbol, interval) : [],
-        ]);
+        const [{ candles: traded, unmarked }, benchmarkBars] =
+          await Promise.all([
+            markedCandles(symbol, interval),
+            daily ? candlesOf(benchmark.symbol, interval) : [],
+          ]);
 
+        const candles = carriedCandles(traded);
+        const moves = referenceMoves(traded);
         const closes = candles.map((candle) => candle.close);
         const lines = macd(closes);
         const stochastic = kd(candles);
@@ -882,6 +937,12 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
         return {
           text: [
             await heading(symbol, interval, candles[candles.length - 1]),
+            ...unmarked,
+            ...(moves.length > 0
+              ? [
+                  `Every price before one that split or went ex is carried to the newest bar's terms: ${movesText(symbol.market, interval, moves)}`,
+                ]
+              : []),
             `close: ${closes[closes.length - 1]} (previous ${closes.at(-2) ?? "n/a"})`,
             ...MOVING_AVERAGES.map((period) =>
               row(`MA${period}`, sma(closes, period))
@@ -901,7 +962,9 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
               "Volume/MA20",
               volumeRatio(candles.map((candle) => candle.volume))
             ),
-            ...(daily ? dailyLevels(candles, benchmark, benchmarkBars) : []),
+            ...(daily
+              ? dailyLevels(candles, benchmark, carriedCandles(benchmarkBars))
+              : []),
             ...(isIntraday(interval)
               ? sessionLevels(symbol.market, interval, candles)
               : []),

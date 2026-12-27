@@ -545,6 +545,10 @@ function replayPlan(
       };
 }
 
+// Taiwan puts a close off by up to three minutes where the last prices swing, and a source passes
+// the closing auction on a moment after it.
+const CLOSING_SECONDS = 10 * 60;
+
 /**
  * How a forecast came out, from its listing's daily bars, oldest first: `null` until its horizon's
  * session has closed, as `trades` tells its hours, and when the bars start after its anchor, since
@@ -568,11 +572,11 @@ export function judgeForecast(
   const traded = daily[from + horizon];
   const date = dateOf(traded);
 
-  // Today's bar moves until the close, and may take its reference only once its source serves the
-  // session as history; one that serves a later session without it gives none.
+  // Today's bar moves until the closing auction's trades are in, and may take its reference only once
+  // its source serves the session as history; one that serves a later session without it gives none.
   if (
     now.getTime() / 1000 <
-      regularHours(instrument.market, date, trades).close ||
+      regularHours(instrument.market, date, trades).close + CLOSING_SECONDS ||
     (traded.reference === undefined && daily.length === from + horizon + 1)
   ) {
     return null;

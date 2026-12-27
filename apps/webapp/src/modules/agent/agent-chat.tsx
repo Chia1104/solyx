@@ -48,6 +48,7 @@ function useScreen(): AgentScreen | null {
   });
 
   const enabled = useIndicatorStore((state) => state.enabled);
+  const adjusted = useIndicatorStore((state) => state.adjusted);
 
   // The single run the backtest panel under the chart shows, which the agent can run as it ran.
   const backtest = useBacktestStore((state) => {
@@ -71,6 +72,8 @@ function useScreen(): AgentScreen | null {
         symbol: { market, symbol },
         interval: Interval.OneMinute,
         indicators: [ChartIndicator.Vwap],
+        // One session has nothing to make up for.
+        adjusted: true,
         backtest,
       };
     }
@@ -81,6 +84,7 @@ function useScreen(): AgentScreen | null {
       interval,
       // An indicator the chart cannot draw on this interval stays switched on but is not shown.
       indicators: enabled.filter((indicator) => offered.includes(indicator)),
+      adjusted,
       backtest,
     };
   }

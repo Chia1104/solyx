@@ -28,13 +28,13 @@ Weekly and monthly bars are built on your computer from daily bars, so every sou
 
 ### Today's bars
 
-For Taiwan listings, a provider's history never includes today: Solyx asks it for history up to yesterday and for today in one intraday request, and today's daily bar is the session's hourly bars merged. Fugle refuses ranges of a year or more, so longer histories are read in 360-day pieces.
+For Taiwan listings, a provider's history never includes today: Solyx asks it for history up to yesterday and for today in one intraday request, and a listing's daily bar for today is its quote, which carries the day's reference price. An index has none, so its hourly bars are merged. Fugle refuses ranges of a year or more, so longer histories are read in 360-day pieces.
 
 Taiwan's intraday bars and order book arrive in board lots and are multiplied by 1,000; its daily bars, and everything from the US, already count shares.
 
 ## The reference price
 
-Each closed session's bar keeps its **reference price**: the price the exchange counted that session's move from. It is the previous close, lowered by what went ex-dividend that day or divided by a split. For a Taiwan listing, Solyx reads it as the close less the session's change, which Fugle reports with its daily bars:
+Each daily bar keeps its **reference price**: the price the exchange counted that session's move from. It is the previous close, lowered by what went ex-dividend that day or divided by a split. For a Taiwan listing, Solyx reads it as the close less the session's change, which Fugle reports with its daily bars, and for today from the quote:
 
 $$
 \text{reference} = \text{close} - \text{change}
@@ -42,14 +42,18 @@ $$
 
 It is rounded to four decimal places. For a US listing, it is worked out from how far Longbridge's adjusted closes step from one session to the next.
 
-A quote and the order book use the exchange's reference price, or the previous close where none is given. Fugle now and then gives a daily bar no change, even on an ex-dividend day, and that bar has no reference.
+A quote and the order book use the exchange's reference price, or the previous close where none is given. Fugle now and then gives a daily bar no change, even on an ex-dividend day, and that bar has no reference, so it counts from the close before it.
 
 ### As traded or adjusted
 
-<Callout title="Charts show prices as traded">
-  The price chart and every indicator on it, and the agent's indicator tool,
-  read bars as they traded. A dividend or split shows as a gap. Only what
-  compares a stretch of history across those gaps adjusts prices:
+<Callout title="Charts show adjusted prices">
+  The price chart, every indicator on it and the agent's indicator tool make up
+  for dividends, stock dividends and splits, carried to the newest bar's price
+  level so today's price reads as it is. Past volume is restated only for moves
+  as large as a split's, since a cash dividend changes no number of shares.
+  **Adjusted**, above the chart, switches the chart to prices as traded, where
+  each shows as a gap. The agent's bars are as traded, and name what went ex
+  among them. What compares a stretch of history adjusts too:
   [backtests](/docs/data/backtests), the [rotation graph](/docs/data/rotation),
   and [forecasts' base rates and settling, and stance
   records](/docs/data/forecasts).

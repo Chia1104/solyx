@@ -101,8 +101,8 @@ export interface Candle {
   volume: number;
   /**
    * The price its session's move counts from, as the exchange set it: the close before, lowered
-   * by what the shares went ex of that day, or divided as they split. Only on a closed session's
-   * bar whose source gives it.
+   * by what the shares went ex of that day, or divided as they split. Only on a daily bar whose
+   * source gives it, and those merged from such.
    */
   reference?: number;
 }
@@ -181,10 +181,14 @@ export function periodStart(date: string, interval: CalendarInterval): string {
 }
 
 /**
- * Combines consecutive bars, oldest first, into one bar that opens with the first. Where each has
- * a reference, the merged one's makes its close's move theirs compounded.
+ * Combines consecutive bars, oldest first, into one bar that opens with the first. Where any has
+ * a reference, the merged one's makes its close's move theirs compounded, a session without one
+ * counting from the close before it, which `before` gives for the first.
  */
-export function mergeCandles(candles: readonly Candle[]): Candle {
+export function mergeCandles(
+  candles: readonly Candle[],
+  before?: number
+): Candle {
   const close = candles[candles.length - 1].close;
 
   const merged = {
@@ -196,15 +200,33 @@ export function mergeCandles(candles: readonly Candle[]): Candle {
     volume: sumBy(candles, (candle) => candle.volume),
   };
 
-  let moved = 1;
+  if (candles.every(({ reference }) => reference === undefined)) return merged;
 
-  for (const { close: each, reference } of candles) {
+  let moved = 1;
+  let previous = before;
+
+  for (const { close: each, reference = previous } of candles) {
     if (reference === undefined) return merged;
 
     moved *= each / reference;
+    previous = each;
   }
 
   return { ...merged, reference: close / moved };
+}
+
+/** Each bar's reference as a share of the close before it: 1 where nothing split or went ex, or no reference tells. */
+const movesOf = (candles: readonly Candle[]) =>
+  candles.map(({ reference }, index) =>
+    index === 0 || reference === undefined
+      ? 1
+      : reference / candles[index - 1].close
+  );
+
+function compounded(ratios: readonly number[]): number[] {
+  let product = 1;
+
+  return ratios.map((ratio) => (product *= ratio));
 }
 
 /**
@@ -212,17 +234,8 @@ export function mergeCandles(candles: readonly Candle[]): Candle {
  * close before it, compounded, so a bar's factor reads only it and the bars before. A bar without
  * a reference moved none.
  */
-export function adjustmentFactors(candles: readonly Candle[]): number[] {
-  let factor = 1;
-
-  return candles.map((candle, index) => {
-    if (index > 0 && candle.reference !== undefined) {
-      factor *= candle.reference / candles[index - 1].close;
-    }
-
-    return factor;
-  });
-}
+export const adjustmentFactors = (candles: readonly Candle[]): number[] =>
+  compounded(movesOf(candles));
 
 /**
  * Intraday bars with each split or what went ex their daily bars tell of, on the first bar of its
@@ -261,14 +274,13 @@ export function withSessionMoves(
   });
 }
 
-/**
- * Bars on the first one's terms, so a split or what went ex reads as no move, and their volume
- * the other way, so the value traded stays as it traded. Each reads only it and the bars before.
- */
-export function adjustedCandles(candles: readonly Candle[]): Candle[] {
-  const factors = adjustmentFactors(candles);
-
-  return candles.map((candle, index) => {
+/** Each bar's prices divided by its factor and its volume multiplied by its own. */
+const divided = (
+  candles: readonly Candle[],
+  factors: readonly number[],
+  volumeFactors: readonly number[]
+) =>
+  candles.map((candle, index): Candle => {
     const factor = factors[index];
 
     const adjusted = {
@@ -277,13 +289,64 @@ export function adjustedCandles(candles: readonly Candle[]): Candle[] {
       high: candle.high / factor,
       low: candle.low / factor,
       close: candle.close / factor,
-      volume: candle.volume * factor,
+      volume: candle.volume * volumeFactors[index],
     };
 
     return candle.reference === undefined
       ? adjusted
       : { ...adjusted, reference: candle.reference / factor };
   });
+
+/**
+ * Bars on the first one's terms, so a split or what went ex reads as no move, and their volume
+ * the other way, so the value traded stays as it traded. Each reads only it and the bars before,
+ * as a backtest needs.
+ */
+export function adjustedCandles(candles: readonly Candle[]): Candle[] {
+  const factors = adjustmentFactors(candles);
+
+  return divided(candles, factors, factors);
+}
+
+const onNewest = (factors: readonly number[]) => {
+  const newest = factors.at(-1) ?? 1;
+
+  return factors.map((factor) => factor / newest);
+};
+
+// A reference does not say whether shares or cash moved it, but cash seldom takes this much of a price.
+const SHARES_MOVED = 0.2;
+
+/**
+ * Bars on the newest one's terms, so a split or what went ex reads as no move and every earlier
+ * price stands beside today's, as a chart and its levels need. The newest bars read as traded,
+ * back to the last that split or went ex. Volume counts today's shares only over a move as large
+ * as a split's, since cash paid out changes no number of shares.
+ */
+export function carriedCandles(candles: readonly Candle[]): Candle[] {
+  const moves = movesOf(candles);
+
+  const shareMoves = moves.map((move) =>
+    Math.abs(move - 1) < SHARES_MOVED ? 1 : move
+  );
+
+  return divided(
+    candles,
+    onNewest(compounded(moves)),
+    onNewest(compounded(shareMoves))
+  );
+}
+
+// Merging sessions' moves into a week's leaves the reference a rounding away from the close before.
+const MOVED = 1e-6;
+
+/** The bars that split or went ex, each with its reference as a share of the close before it. */
+export function referenceMoves(
+  candles: readonly Candle[]
+): { time: number; ratio: number }[] {
+  return movesOf(candles).flatMap((ratio, index) =>
+    Math.abs(ratio - 1) > MOVED ? [{ time: candles[index].time, ratio }] : []
+  );
 }
 
 /** Merges daily bars into weekly or monthly bars of the market's calendar; each opens with its first session. */
@@ -296,7 +359,9 @@ export function resampleDaily(
     periodStart(candleDate(market, candle.time), interval)
   );
 
-  return Object.values(periods).map(mergeCandles);
+  return Object.values(periods).map((sessions, index, each) =>
+    mergeCandles(sessions, each[index - 1]?.at(-1)?.close)
+  );
 }
 
 const INTRADAY_SECONDS: Record<IntradayInterval, number> = {
@@ -314,15 +379,16 @@ export function barSeconds(interval: IntradayInterval): number {
 
 /**
  * The bar of `interval` holding the minute at `time`, merged from one session's minute bars in
- * time order; weekly and monthly bars also merge the period's earlier daily bars. Intraday bars
- * align to the clock, as providers align them for a session that opens on the hour.
+ * time order. Longer bars take the session's reference from `daily`, the listing's daily bars
+ * through that session, and weekly and monthly ones merge the period's earlier bars of it.
+ * Intraday bars align to the clock, as providers align them for a session that opens on the hour.
  */
 export function liveBar(
   minutes: readonly Candle[],
   time: number,
   interval: Interval,
   market: Market,
-  earlierDaily: readonly Candle[] = []
+  daily: readonly Candle[] = []
 ): Candle | undefined {
   if (isIntraday(interval)) {
     const size = INTRADAY_SECONDS[interval];
@@ -339,14 +405,17 @@ export function liveBar(
 
   if (minutes.length === 0) return undefined;
 
-  const day = {
-    ...mergeCandles(minutes),
-    time: exchangeMidnight(market, candleDate(market, time)),
-  };
+  const opened = exchangeMidnight(market, candleDate(market, time));
+  const served = daily.find((candle) => candle.time === opened);
+  const session: Candle = { ...mergeCandles(minutes), time: opened };
 
-  return interval === Interval.OneDay
-    ? day
-    : mergeCandles([...earlierDaily, day]);
+  if (served?.reference !== undefined) session.reference = served.reference;
+
+  if (interval === Interval.OneDay) return session;
+
+  const earlier = daily.filter((candle) => candle.time < opened);
+
+  return resampleDaily([...earlier, session], interval, market).at(-1);
 }
 
 /** `other`'s close at each of `bars`' times, `null` where it has no bar then. */

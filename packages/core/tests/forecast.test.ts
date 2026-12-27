@@ -461,8 +461,9 @@ describe("judgeForecast", () => {
     const at = (time: string) =>
       judgeForecast(early, bars, trades, new Date(`2026-11-27T${time}-05:00`));
 
-    expect(at("12:59:00")).toBe(null);
-    expect(at("13:00:00")).toMatchObject({ date: "2026-11-27", close: 1005 });
+    // The closing auction's trades can be a few minutes behind the close.
+    expect(at("13:09:59")).toBe(null);
+    expect(at("13:10:00")).toMatchObject({ date: "2026-11-27", close: 1005 });
   });
 
   test("cannot count sessions once the bars start after the anchor", () => {

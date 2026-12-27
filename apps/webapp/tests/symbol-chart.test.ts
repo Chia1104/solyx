@@ -7,6 +7,7 @@ import { noop } from "es-toolkit";
 import { expect, test, vi } from "vite-plus/test";
 
 import { Interval } from "@solyx/core/candles";
+import type { Candle } from "@solyx/core/candles";
 import { Market } from "@solyx/core/market";
 
 import { candlesQuery } from "../src/modules/market/candles-query.ts";
@@ -33,8 +34,8 @@ vi.mock("../src/modules/settings/settings-query.ts", () => ({
 
 // Both draw on a canvas.
 vi.mock("../src/modules/market/price-chart.tsx", () => ({
-  PriceChart: ({ candles: { length } }: { candles: unknown[] }) =>
-    `${length} bars drawn`,
+  PriceChart: ({ candles }: { candles: Candle[] }) =>
+    `${candles.length} bars drawn at ${candles.map(({ close }) => close).join(", ")}`,
 }));
 
 vi.mock("../src/modules/market/session-chart.tsx", () => ({
@@ -57,10 +58,16 @@ function setup() {
   });
 
   /** Reads the chart's bars as many pages back, and shows what it then draws, in the catalog's keys. */
-  const read = async (pages: number) => {
+  const read = async (
+    pages: number,
+    {
+      interval = Interval.FiveMinutes,
+      adjusted = true,
+    }: { interval?: Interval; adjusted?: boolean } = {}
+  ) => {
     await queryClient
       .infiniteQuery({
-        ...candlesQuery(TSMC, Interval.FiveMinutes),
+        ...candlesQuery(TSMC, interval),
         staleTime: 0,
         pages,
       })
@@ -72,8 +79,9 @@ function setup() {
         { client: queryClient },
         createElement(SymbolChart, {
           symbol: TSMC,
-          interval: Interval.FiveMinutes,
+          interval,
           kind: ChartKind.Candles,
+          adjusted,
           reference: null,
         })
       )
@@ -111,4 +119,26 @@ test("a chart whose first read fails shows why in its place", async () => {
 
   expect(failed).toContain("common.load-failed");
   expect(failed).toContain("Fugle did not answer");
+});
+
+test("a chart carries prices from before a split onto today's terms, or shows them as traded", async () => {
+  const { read } = setup();
+  const day = { open: 1, high: 1, low: 1, volume: 1 };
+
+  candles.mockResolvedValue({
+    symbol: TSMC,
+    interval: Interval.OneDay,
+    candles: [
+      { ...day, time: 86_400, close: 200 },
+      // Split one to four.
+      { ...day, time: 172_800, close: 51, reference: 50 },
+    ],
+  });
+
+  const daily = { interval: Interval.OneDay };
+
+  expect(await read(1, daily)).toContain("drawn at 50, 51");
+  expect(await read(1, { ...daily, adjusted: false })).toContain(
+    "drawn at 200, 51"
+  );
 });
