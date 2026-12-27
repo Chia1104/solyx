@@ -6,6 +6,7 @@ import {
   cashFlowMetrics,
   premium,
   priceToEarnings,
+  quarterOf,
   revenueTrend,
   shareChanges,
   statementMetrics,
@@ -535,4 +536,13 @@ test("trailingCash counts what was paid before a split on the shares after it", 
       "2026-09-16"
     )
   ).toBeCloseTo(0.46);
+});
+
+test("a statement's last day names its calendar quarter", () => {
+  expect(quarterOf("2026-03-31")).toEqual({ year: 2026, quarter: 1 });
+  expect(quarterOf("2026-06-30")).toEqual({ year: 2026, quarter: 2 });
+  expect(quarterOf("2025-12-31")).toEqual({ year: 2025, quarter: 4 });
+  // Fiscal quarters counted in weeks, ended days into the next calendar quarter.
+  expect(quarterOf("2025-10-03")).toEqual({ year: 2025, quarter: 3 });
+  expect(quarterOf("2028-01-01")).toEqual({ year: 2027, quarter: 4 });
 });

@@ -135,12 +135,18 @@ export interface ListingFilings {
   meetings: readonly ShareholdersMeeting[];
 }
 
+/**
+ * About when the quarter `quarters` after the one that ended on `periodEnd` ends: a month's last
+ * day after a month's last day, and else the same day, since a fiscal year counted in weeks can
+ * end a quarter days into a month and report it within that month.
+ */
 function quarterEnd(periodEnd: string, quarters: number): string {
-  const month = Temporal.PlainDate.from(periodEnd)
-    .toPlainYearMonth()
-    .add({ months: 3 * quarters });
+  const end = Temporal.PlainDate.from(periodEnd);
+  const next = end.add({ months: 3 * quarters });
 
-  return month.toPlainDate({ day: month.daysInMonth }).toString();
+  return (
+    end.day === end.daysInMonth ? next.with({ day: next.daysInMonth }) : next
+  ).toString();
 }
 
 /**
@@ -201,8 +207,8 @@ function expectedReports(
  * due, the days its distributions go ex and are paid, the days its exchange gives notice its shares
  * go ex where no distribution tells of them, its shareholders' meetings, and its restrictions,
  * those in force today among them. Only Taiwan's rules set filing deadlines, so elsewhere a
- * quarter's statements come on the day its source expects its results, at the end of a month
- * near enough to name the quarter.
+ * quarter's statements come on the day its source expects its results, with a last day near enough
+ * to name the quarter by `quarterOf`.
  */
 export function upcomingEvents(
   symbol: SymbolRef,
