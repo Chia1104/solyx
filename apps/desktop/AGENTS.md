@@ -4,7 +4,7 @@ The Electron app: the main process starts the backend in a utility process and d
 
 ## Layout
 
-`src` splits by process first, so each tsconfig keeps Node and DOM apart, then by module (`account`, `market`, `proposals`, …). A module keeps one name across every process and package.
+`src` splits by process (`main`, `preload`, `utility`), so each tsconfig keeps Node and DOM apart. Modules (`account`, `market`, `proposals`, …) live in `@solyx/api`, `@solyx/backend` and `@solyx/webapp`, and a module keeps one name across them.
 
 - `utility/<name>.ts` is a utility process's entry, which serves its oRPC contract on the port the main process hands it. The backend's is beside it, in `utility/backend.contract.ts`; Fubon's and the kernel's are in `@solyx/backend`, which calls them. `utility/backend-host.ts` implements the backend's `Host` by asking the main process over `utility/host.contract.ts`.
 - Native code runs only in a utility process of its own, which the main process starts when the backend asks and hands no port but the backend's: Fubon's SDK, since its calls block and it could crash, and the kernel, since it could crash and loads from outside the `app.asar` the fuses check.
