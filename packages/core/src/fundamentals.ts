@@ -22,6 +22,11 @@ export interface QuarterStatement {
   netIncome: number | null;
   /** Basic, per share. */
   eps: number | null;
+  /**
+   * The day whose number of shares its EPS counts, where the provider restates past EPS for each
+   * split; absent where the EPS is as filed.
+   */
+  sharesOn?: string;
 }
 
 /** What a company held and owed on a quarter's last day, in the market's currency; a line is `null` where it reports none, as a bank reports no inventories. */
@@ -83,6 +88,14 @@ export interface Dividend {
   stockExDate: string | null;
 }
 
+/** A split of a listing's shares, or a reverse split. */
+export interface Split {
+  /** The first session the shares trade split, `YYYY-MM-DD`. */
+  exDate: string;
+  /** How many shares one became, below one for a reverse split. */
+  ratio: number;
+}
+
 /** A limit the exchange puts on how a listing trades. */
 export const RestrictionKind = {
   /** Selling short on margin is suspended, as around an ex-date or a shareholders' meeting. */
@@ -131,6 +144,8 @@ export interface FundamentalsProvider {
   ): Promise<MonthlyRevenue[]>;
   /** Distributions announced on or after `since` (`YYYY-MM-DD`), or dated so by the provider where none says when, oldest first, those still to go ex among them. */
   getDividends(symbol: SymbolRef, since: string): Promise<Dividend[]>;
+  /** Splits that go ex on or after `since` (`YYYY-MM-DD`), oldest first, those still to come among them; none where the provider's EPS stays as filed. */
+  getSplits(symbol: SymbolRef, since: string): Promise<Split[]>;
   /**
    * The days (`YYYY-MM-DD`) the provider expects the company's coming results out, soonest
    * first; none where the market's rules set the days instead, as Taiwan's deadlines do.
@@ -348,6 +363,8 @@ export interface Fundamentals {
   monthlyRevenue(symbol: SymbolRef): Promise<MonthlyRevenue[]>;
   /** As many years of distributions as of daily bars, further back than the statements go. */
   dividends(symbol: SymbolRef): Promise<Dividend[]>;
+  /** As many years of splits; none for a market whose source keeps EPS as filed. */
+  splits(symbol: SymbolRef): Promise<Split[]>;
   /** The days its source expects its coming results out, soonest first. */
   reportDates(symbol: SymbolRef): Promise<string[]>;
   /** What its exchange lists today, oldest first: the restrictions in force and those announced; none while no source lists its market's. */
@@ -430,8 +447,9 @@ export interface StatementMetrics {
   operatingMargin: number | null;
   netMargin: number | null;
   /**
-   * The day whose number of shares its EPS counts: the one its figures were public, or the one
-   * before a stock dividend went ex where it was filed ahead of that.
+   * The day whose number of shares its EPS counts: the one its provider restated it on, or else
+   * the one its figures were public, or the one before a stock dividend went ex where it was filed
+   * ahead of that.
    */
   sharesOn: string;
   /**
@@ -505,22 +523,29 @@ function yearOf(
 // The par value of a Taiwan share unless its company set another, which no source here tells.
 const PAR_VALUE = 10;
 
+/** Each stock dividend with an ex-date as the split it amounts to. */
+export const stockSplits = (dividends: readonly Dividend[]): Split[] =>
+  dividends.flatMap(({ stock, stockExDate }) =>
+    stock > 0 && stockExDate !== null
+      ? [{ exDate: stockExDate, ratio: 1 + stock / PAR_VALUE }]
+      : []
+  );
+
 /**
- * How many shares one became as stock dividends went ex after `after` and by `through`
- * (`YYYY-MM-DD`). An EPS that counts the shares of `after` is divided by this to stand on
- * `through`'s.
+ * How many shares one of `from`'s is on `to` (`YYYY-MM-DD`), which may be the earlier day. A
+ * figure per share of `from`'s is divided by this to stand on `to`'s.
  */
 export function sharesGrown(
-  dividends: readonly Dividend[],
-  after: string,
-  through: string
+  splits: readonly Split[],
+  from: string,
+  to: string
 ): number {
+  if (to < from) return 1 / sharesGrown(splits, to, from);
+
   let grown = 1;
 
-  for (const { stock, stockExDate } of dividends) {
-    if (stockExDate !== null && stockExDate > after && stockExDate <= through) {
-      grown *= 1 + stock / PAR_VALUE;
-    }
+  for (const { exDate, ratio } of splits) {
+    if (exDate > from && exDate <= to) grown *= ratio;
   }
 
   return grown;
@@ -540,22 +565,21 @@ function countedShares({ netIncome, eps }: QuarterStatement): number | null {
  */
 function sharesDays(
   statements: readonly QuarterStatement[],
-  dividends: readonly Dividend[]
+  splits: readonly Split[]
 ): string[] {
   const days: string[] = [];
 
   for (const [index, statement] of statements.entries()) {
-    const { periodEnd, knownFrom } = statement;
+    const { periodEnd, knownFrom, sharesOn } = statement;
 
-    const [exDate] = dividends
-      .flatMap(({ stock, stockExDate }) =>
-        stock > 0 &&
-        stockExDate !== null &&
-        stockExDate > periodEnd &&
-        stockExDate <= knownFrom
-          ? [stockExDate]
-          : []
-      )
+    if (sharesOn !== undefined) {
+      days.push(sharesOn);
+      continue;
+    }
+
+    const [exDate] = splits
+      .map((split) => split.exDate)
+      .filter((date) => date > periodEnd && date <= knownFrom)
       .toSorted();
 
     const shares = countedShares(statement);
@@ -569,11 +593,10 @@ function sharesDays(
     const dayBefore = shiftDate(exDate, -1);
 
     const grown =
-      shares / (before * sharesGrown(dividends, days[index - 1], dayBefore));
+      shares / (before * sharesGrown(splits, days[index - 1], dayBefore));
 
     // Nearer the count from before it went ex than the one after.
-    const ahead =
-      grown < Math.sqrt(sharesGrown(dividends, dayBefore, knownFrom));
+    const ahead = grown < Math.sqrt(sharesGrown(splits, dayBefore, knownFrom));
 
     days.push(ahead ? dayBefore : knownFrom);
   }
@@ -590,7 +613,8 @@ export function statementMetrics(
   statements: readonly QuarterStatement[],
   dividends: readonly Dividend[] | null
 ): StatementMetrics[] {
-  const days = sharesDays(statements, dividends ?? []);
+  const splits = stockSplits(dividends ?? []);
+  const days = sharesDays(statements, splits);
 
   const quarters = statements.map((statement, index) => ({
     statement,
@@ -602,7 +626,7 @@ export function statementMetrics(
   const epsOn = (day: string, quarter: Quarter | undefined) =>
     dividends === null || !quarter || quarter.statement.eps === null
       ? null
-      : quarter.statement.eps / sharesGrown(dividends, quarter.sharesOn, day);
+      : quarter.statement.eps / sharesGrown(splits, quarter.sharesOn, day);
 
   const byMonth = new Map(
     quarters.map((quarter) => [monthOf(quarter.statement), quarter])
@@ -683,21 +707,23 @@ export function revenueTrend(
   }));
 }
 
-/** Cash per share of the distributions that went ex in the year through `date` (`YYYY-MM-DD`). */
+/**
+ * Cash of the distributions that went ex in the year through `date` (`YYYY-MM-DD`), per share of
+ * `date`'s once `splits` are carried over.
+ */
 export function trailingCash(
   dividends: readonly Dividend[],
+  splits: readonly Split[],
   date: string
 ): number {
   const yearBefore = Temporal.PlainDate.from(date)
     .subtract({ years: 1 })
     .toString();
 
-  return sumBy(
-    dividends.filter(
-      ({ cashExDate }) =>
-        cashExDate !== null && cashExDate > yearBefore && cashExDate <= date
-    ),
-    ({ cash }) => cash
+  return sumBy(dividends, ({ cash, cashExDate }) =>
+    cashExDate !== null && cashExDate > yearBefore && cashExDate <= date
+      ? cash / sharesGrown(splits, cashExDate, date)
+      : 0
   );
 }
 
@@ -714,14 +740,17 @@ export function priceToEarnings(
   {
     statements,
     dividends,
+    splits,
     through,
   }: {
     statements: readonly QuarterStatement[];
     dividends: readonly Dividend[];
+    splits: readonly Split[];
     through: string;
   }
 ): { date: string; pe: number }[] {
   const metrics = statementMetrics(statements, dividends);
+  const changes = [...stockSplits(dividends), ...splits];
 
   return bars.flatMap((bar, index) => {
     const date = candleDate(market, bar.time);
@@ -739,7 +768,7 @@ export function priceToEarnings(
       return [];
     }
 
-    const grown = sharesGrown(dividends, known.sharesOn, last);
+    const grown = sharesGrown(changes, known.sharesOn, last);
 
     return [{ date, pe: (bar.close * grown) / known.trailingEps }];
   });

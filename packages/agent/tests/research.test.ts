@@ -29,6 +29,7 @@ import type {
   NetAssetValue,
   PeerStanding,
   QuarterStatement,
+  Split,
 } from "@solyx/core/fundamentals";
 import { Market, symbolKey } from "@solyx/core/market";
 import { TimePrecision } from "@solyx/core/news";
@@ -277,6 +278,7 @@ interface Filed {
   flows: CashFlow[];
   months: MonthlyRevenue[];
   dividends: Dividend[];
+  splits: Split[] | Error;
   /** Why the months cannot be read, while they cannot. */
   monthsFailure?: string;
   /** What the listing is as a fund, where its exchange lists it as one. */
@@ -313,6 +315,7 @@ function setup(councils?: Council[], read?: string[], watched = false) {
     flows: FLOWS,
     months: MONTHS,
     dividends: DIVIDENDS,
+    splits: [],
   };
 
   const store = fakeStore();
@@ -337,6 +340,11 @@ function setup(councils?: Council[], read?: string[], watched = false) {
       return filed.months;
     },
     dividends: async () => filed.dividends,
+    splits: async () => {
+      if (filed.splits instanceof Error) throw filed.splits;
+
+      return filed.splits;
+    },
     reportDates: async () => [],
     restrictions: async () => [],
     fund: async () => {
@@ -929,6 +937,40 @@ test("a stock dividend among the quarters is told, and the multiple stands on to
 
   expect(between).toContain("A stock dividend went ex among these quarters");
   expect(between).toContain("2026-03-31 10.");
+});
+
+test("the multiple and the cash paid stand on the shares after a split", async () => {
+  const { run, filed } = setup();
+
+  const read = async () =>
+    (await run(AgentToolName.GetFundamentals, { symbol: TSMC })).text;
+
+  // Restated onto the shares of the day it was read, one into ten since the newest close.
+  filed.quarters = QUARTERS.map((each) => ({
+    ...each,
+    sharesOn: "2026-09-30",
+  }));
+  filed.splits = [{ exDate: "2026-09-30", ratio: 10 }];
+
+  const restated = await read();
+
+  expect(restated).toContain("Price to earnings: 1.39, the close of 1000");
+  expect(restated).toContain("low 1.39, median 1.39, high 1.39");
+
+  filed.splits = [{ exDate: "2026-09-21", ratio: 10 }];
+
+  expect(await read()).toContain(
+    "Cash gone ex in the year through 2026-09-29: 0.7 per share."
+  );
+
+  filed.splits = new Error("over the limit");
+
+  const unread = await read();
+
+  expect(unread).toContain(
+    "The splits could not be read, so multiples from before one are off by its ratio: over the limit"
+  );
+  expect(unread).toContain(": 7 per share, as paid, since");
 });
 
 test("a fund's distributions read without statements or revenue, which it files none of", async () => {

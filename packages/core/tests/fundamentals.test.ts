@@ -264,6 +264,7 @@ test("a stock dividend between a filing and its deadline is carried as the share
     priceToEarnings(Market.TW, [bar("2026-08-14", 480)], {
       statements: ahead,
       dividends,
+      splits: [],
       through: "2026-08-14",
     })
   ).toEqual([{ date: "2026-08-14", pe: (480 * 3) / 74 }]);
@@ -293,7 +294,12 @@ test("priceToEarnings sets a close after a stock dividend against EPS on the sha
       Market.TW,
       // Weekly bars, dated by their Mondays; the shares went ex on a Wednesday.
       [bar("2026-08-24", 1480), bar("2026-08-31", 480), bar("2026-09-07", 500)],
-      { statements: QUARTERS, dividends: [tripled("2026-09-02")], through }
+      {
+        statements: QUARTERS,
+        dividends: [tripled("2026-09-02")],
+        splits: [],
+        through,
+      }
     ).map(({ pe }) => pe);
 
   expect(read("2026-09-11")).toEqual([20, (480 * 3) / 74, (500 * 3) / 74]);
@@ -304,9 +310,67 @@ test("a stock dividend yet to go ex leaves the newest close's multiple alone", (
     priceToEarnings(Market.TW, [bar("2026-08-31", 1480)], {
       statements: QUARTERS,
       dividends: [tripled("2026-09-02")],
+      splits: [],
       through: "2026-09-01",
     })
   ).toEqual([{ date: "2026-08-31", pe: 20 }]);
+});
+
+/** `QUARTERS` as a provider gives them on `sharesOn`, every EPS restated onto that day's shares. */
+const restatedOn = (sharesOn: string) =>
+  QUARTERS.map((each) => ({ ...each, sharesOn }));
+
+/** The multiples of three weeks' closes around a split of one share into ten on a Monday. */
+const aroundSplit = (statements: QuarterStatement[], through: string) =>
+  priceToEarnings(
+    Market.TW,
+    [
+      bar("2026-08-17", 14_800),
+      bar("2026-08-24", 1480),
+      bar("2026-08-31", 740),
+    ],
+    {
+      statements,
+      dividends: [],
+      splits: [{ exDate: "2026-08-24", ratio: 10 }],
+      through,
+    }
+  ).map(({ pe }) => pe);
+
+test("a close from before a split is set against EPS taken back to the shares it is a price for", () => {
+  // The 74 of four quarters counts the shares after the split, so before it one earned 740.
+  expect(aroundSplit(restatedOn("2026-09-30"), "2026-09-04")).toEqual([
+    20, 20, 10,
+  ]);
+});
+
+test("EPS read before a split stands on the shares after it once the bars are split", () => {
+  // Kept from the day before, when the 74 still counted the shares of then.
+  expect(aroundSplit(restatedOn("2026-08-23"), "2026-09-04")).toEqual([
+    200, 200, 100,
+  ]);
+});
+
+test("a reverse split carries EPS the other way", () => {
+  expect(
+    priceToEarnings(Market.TW, [bar("2026-08-17", 148)], {
+      statements: restatedOn("2026-09-30"),
+      dividends: [],
+      splits: [{ exDate: "2026-08-24", ratio: 0.1 }],
+      through: "2026-08-21",
+    })
+  ).toEqual([{ date: "2026-08-17", pe: 20 }]);
+});
+
+test("quarters restated on one day compare as they are, whatever split in between", () => {
+  const newest = statementMetrics(restatedOn("2026-09-30"), []).at(-1);
+
+  expect(newest).toMatchObject({
+    sharesOn: "2026-09-30",
+    epsYoY: 1,
+    trailingEps: 74,
+    comparableEps: 24,
+  });
 });
 
 test("priceToEarnings uses only the results that were public on each bar's day", () => {
@@ -321,7 +385,7 @@ test("priceToEarnings uses only the results that were public on each bar's day",
         bar("2026-05-14", 1240),
         bar("2026-05-15", 1240),
       ],
-      { statements: QUARTERS, dividends: [], through: "2026-05-15" }
+      { statements: QUARTERS, dividends: [], splits: [], through: "2026-05-15" }
     )
   ).toEqual([
     { date: "2026-03-31", pe: 20 },
@@ -337,6 +401,7 @@ test("priceToEarnings has no multiple while the trailing EPS is a loss", () => {
     priceToEarnings(Market.TW, [bar("2026-09-01", 100)], {
       statements: losses,
       dividends: [],
+      splits: [],
       through: "2026-09-01",
     })
   ).toEqual([]);
@@ -366,9 +431,9 @@ test("trailingCash adds the cash that went ex in the year through the day, and n
     dividend(7, null),
   ];
 
-  expect(trailingCash(dividends, "2026-09-16")).toBe(24);
-  expect(trailingCash(dividends, "2026-09-15")).toBe(21.5);
-  expect(trailingCash([], "2026-09-16")).toBe(0);
+  expect(trailingCash(dividends, [], "2026-09-16")).toBe(24);
+  expect(trailingCash(dividends, [], "2026-09-15")).toBe(21.5);
+  expect(trailingCash([], [], "2026-09-16")).toBe(0);
 });
 
 test("premium is the price over the net asset value less one, and a discount below it", () => {
@@ -377,4 +442,16 @@ test("premium is the price over the net asset value less one, and a discount bel
   expect(premium(51, nav)).toBeCloseTo(0.02);
   expect(premium(49.5, nav)).toBeCloseTo(-0.01);
   expect(premium(50, nav)).toBe(0);
+});
+
+test("trailingCash counts what was paid before a split on the shares after it", () => {
+  const splits = [{ exDate: "2026-06-12", ratio: 10 }];
+
+  expect(
+    trailingCash(
+      [dividend(2.3, "2026-05-18"), dividend(0.23, "2026-08-17")],
+      splits,
+      "2026-09-16"
+    )
+  ).toBeCloseTo(0.46);
 });
