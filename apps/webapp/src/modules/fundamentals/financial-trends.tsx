@@ -7,7 +7,7 @@ import { line } from "d3-shape";
 import { useTranslation } from "react-i18next";
 
 import type { StatementMetrics } from "@solyx/core/fundamentals";
-import { currencyOf } from "@solyx/core/market";
+import { Market, currencyOf } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
 import { cssPercent } from "@solyx/utils/format";
 
@@ -104,6 +104,68 @@ function Tile({
   );
 }
 
+/** How a period's figure and its change on the year are written. */
+function useTrendText() {
+  const { t, i18n } = useTranslation();
+  const { percentChange } = numberFormats(i18n.language);
+
+  return {
+    titled: (period: string, figure: string) =>
+      t("fundamentals.trends.mark", { period, figure }),
+    onYear: (change: number | null) =>
+      change === null
+        ? null
+        : ` · ${t("fundamentals.trends.on-year", { change: percentChange.format(change) })}`,
+  };
+}
+
+/** The newest quarter's EPS over each quarter's on its shares; nothing where it reports none. */
+function EpsTile({
+  market,
+  quarters,
+  compared,
+}: {
+  market: Market;
+  quarters: readonly (StatementMetrics & { period: string })[];
+  /** Whether the quarters could be put on one count of shares. */
+  compared: boolean;
+}) {
+  const { t, i18n } = useTranslation();
+  const { titled, onYear } = useTrendText();
+  const { indicator } = numberFormats(i18n.language);
+  const newest = quarters.at(-1);
+
+  if (!newest || newest.statement.eps === null) return null;
+
+  return (
+    <Tile
+      label={t(
+        market === Market.US
+          ? "fundamentals.trends.eps-diluted"
+          : "fundamentals.trends.eps",
+        { currency: currencyOf(market) }
+      )}
+      figure={indicator.format(newest.statement.eps)}
+      note={
+        <>
+          {newest.period}
+          {compared
+            ? onYear(newest.epsYoY)
+            : ` · ${t("fundamentals.trends.eps-uncompared")}`}
+        </>
+      }
+      marks={quarters.map(({ period, comparableEps }) => ({
+        key: period,
+        figure: comparableEps,
+        title: titled(
+          period,
+          comparableEps === null ? "–" : indicator.format(comparableEps)
+        ),
+      }))}
+    />
+  );
+}
+
 /** The margins drawn, from what is left after the cost of sales to what is left after everything. */
 const MARGINS = [
   {
@@ -137,7 +199,7 @@ function MarginLines({
   quarters: readonly (StatementMetrics & { period: string })[];
 }) {
   const { t, i18n } = useTranslation();
-  const { percent, fineShare } = numberFormats(i18n.language);
+  const { percent, fineShare, compactAmount } = numberFormats(i18n.language);
 
   const lines = MARGINS.map((margin) => ({
     ...margin,
@@ -169,6 +231,14 @@ function MarginLines({
 
   const shown = (value: number | null, format = fineShare) =>
     value === null ? "–" : format.format(value);
+
+  /** What was taken off the quarter's operating income as unusual, which its margins alone do not tell. */
+  const charges = ({ statement: { unusualCharges } }: StatementMetrics) =>
+    unusualCharges
+      ? t("fundamentals.trends.unusual-charges", {
+          amount: compactAmount.format(unusualCharges),
+        })
+      : null;
 
   const last = quarters.length - 1;
 
@@ -225,11 +295,14 @@ function MarginLines({
                 <ChartMark
                   label={t("fundamentals.trends.mark", {
                     period: quarter.period,
-                    figure: lines
-                      .map(
+                    figure: [
+                      ...lines.map(
                         ({ key, of }) =>
                           `${t(`fundamentals.trends.margin.${key}`)} ${shown(of(quarter))}`
-                      )
+                      ),
+                      charges(quarter),
+                    ]
+                      .filter((part) => part !== null)
                       .join(" · "),
                   })}
                   tooltip={
@@ -250,6 +323,9 @@ function MarginLines({
                           </span>
                         </span>
                       ))}
+                      {charges(quarter) && (
+                        <span className="text-muted">{charges(quarter)}</span>
+                      )}
                     </>
                   }
                   // Light enough that the lines show through the band.
@@ -291,10 +367,8 @@ function MarginLines({
  */
 export function FinancialTrends({ symbol }: { symbol: SymbolRef }) {
   const { t, i18n } = useTranslation();
-
-  const { compactAmount, indicator, percentChange } = numberFormats(
-    i18n.language
-  );
+  const { titled, onYear } = useTrendText();
+  const { compactAmount, percentChange } = numberFormats(i18n.language);
 
   const { data, error, refetch } = useQuery(financialTrendsQuery(symbol));
 
@@ -315,14 +389,6 @@ export function FinancialTrends({ symbol }: { symbol: SymbolRef }) {
 
   const newestQuarter = quarters.at(-1);
   const newestMonth = data.months.at(-1);
-
-  const titled = (period: string, figure: string) =>
-    t("fundamentals.trends.mark", { period, figure });
-
-  const onYear = (change: number | null) =>
-    change === null
-      ? null
-      : ` · ${t("fundamentals.trends.on-year", { change: percentChange.format(change) })}`;
 
   if (!newestQuarter && !newestMonth) return null;
 
@@ -349,30 +415,11 @@ export function FinancialTrends({ symbol }: { symbol: SymbolRef }) {
                 title: titled(period, compactAmount.format(statement.revenue)),
               }))}
             />
-            {newestQuarter.statement.eps === null ? null : (
-              <Tile
-                label={t("fundamentals.trends.eps", { currency })}
-                figure={indicator.format(newestQuarter.statement.eps)}
-                note={
-                  <>
-                    {newestQuarter.period}
-                    {data.epsCompared
-                      ? onYear(newestQuarter.epsYoY)
-                      : ` · ${t("fundamentals.trends.eps-uncompared")}`}
-                  </>
-                }
-                marks={quarters.map(({ period, comparableEps }) => ({
-                  key: period,
-                  figure: comparableEps,
-                  title: titled(
-                    period,
-                    comparableEps === null
-                      ? "–"
-                      : indicator.format(comparableEps)
-                  ),
-                }))}
-              />
-            )}
+            <EpsTile
+              market={symbol.market}
+              quarters={quarters}
+              compared={data.epsCompared}
+            />
             <MarginLines quarters={quarters} />
           </>
         ) : null}
