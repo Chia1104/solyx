@@ -344,6 +344,60 @@ test("a stock dividend after a change of par value counts at the new one", () =>
   });
 });
 
+test("results that count a capital reduction before its shares trade are not carried over it again", () => {
+  const changes: Split[] = [
+    { exDate: "2026-09-28", ratio: 0.5, reduction: true },
+  ];
+
+  const newest = (statements: QuarterStatement[]) =>
+    statementMetrics(statements, changes).at(-1);
+
+  // Filed by 08-14 on half the shares, weeks before the reduced shares trade.
+  const counted = newest(filedOver(100, { eps: 48, shares: 50 }));
+
+  expect(counted?.sharesOn).toBe("2026-09-28");
+  expect(counted?.epsYoY).toBeCloseTo(48 / (12 * 2) - 1);
+  expect(counted?.trailingEps).toBeCloseTo(48 + (20 + 16 + 14) * 2);
+
+  // Filed on the shares there were.
+  const uncounted = newest(filedOver(100, { eps: 24, shares: 101 }));
+
+  expect(uncounted).toMatchObject({
+    sharesOn: "2026-08-14",
+    epsYoY: 1,
+    trailingEps: 74,
+  });
+});
+
+test("a multiple from before a capital reduction trades stands on the shares its close is a price for", () => {
+  const changes: Split[] = [
+    { exDate: "2026-09-28", ratio: 0.5, reduction: true },
+  ];
+
+  const read = (statements: QuarterStatement[]) =>
+    priceToEarnings(
+      Market.TW,
+      [bar("2026-09-14", 1480), bar("2026-09-28", 2960)],
+      { statements, changes, through: "2026-10-02" }
+    ).map(({ pe }) => pe);
+
+  expect(read(filedOver(100, { eps: 24, shares: 100 }))).toEqual([20, 20]);
+  expect(read(filedOver(100, { eps: 48, shares: 50 }))).toEqual([20, 20]);
+});
+
+test("a capital reduction leaves the par value a stock dividend counts at", () => {
+  const reduction: Split = {
+    exDate: "2026-03-09",
+    ratio: 0.5,
+    reduction: true,
+  };
+
+  expect(tripled("2026-09-02", [reduction])).toContainEqual({
+    exDate: "2026-09-02",
+    ratio: 3,
+  });
+});
+
 test("EPS as filed is carried over a split onto the shares of the quarter it is set against", () => {
   const splits = [{ exDate: "2026-08-25", ratio: 4 }];
 
