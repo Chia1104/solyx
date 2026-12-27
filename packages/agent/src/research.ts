@@ -77,7 +77,7 @@ import type {
   PreparedForecast,
   ResearchDesk,
 } from "@solyx/core/research";
-import { regularHours } from "@solyx/core/session";
+import { finishedBars } from "@solyx/core/session";
 import type { TradingDays } from "@solyx/core/session";
 import { errorMessage } from "@solyx/utils/error";
 import { counted, truncate } from "@solyx/utils/text";
@@ -661,10 +661,7 @@ function peersText(peers: PeerStanding): string {
   ].join("; ")}.`;
 }
 
-/**
- * The shares a company has issued, and what they were worth and how many of them traded in its
- * last finished session: a bar of a session still under way is no close.
- */
+/** The shares a company has issued, and what they were worth and how many of them traded in its last finished session. */
 async function sharesText(
   symbol: SymbolRef,
   { shares }: Company,
@@ -682,20 +679,12 @@ async function sharesText(
     .candles(symbol, Interval.OneDay)
     .catch(() => []);
 
-  const today = exchangeDate(symbol.market, now);
-
-  const { close } = regularHours(
+  const bar = finishedBars(
     symbol.market,
-    today,
+    daily,
+    now,
     await tradingDays(symbol.market)
-  );
-
-  const closed = daily.filter(
-    ({ time }) =>
-      candleDate(symbol.market, time) < today || now.getTime() >= close * 1000
-  );
-
-  const bar = closed.at(-1);
+  ).at(-1);
 
   if (!bar) return issued;
 
@@ -801,7 +790,8 @@ async function valuationText(
     statements: readonly QuarterStatement[];
     changes: readonly Split[];
   },
-  marketData: ResearchOptions["marketData"]
+  { marketData, tradingDays }: ResearchOptions,
+  now: Date
 ): Promise<string> {
   const { statements, changes } = filed;
   const newest = statementMetrics(statements, changes).at(-1);
@@ -828,16 +818,27 @@ async function valuationText(
     return unpriced;
   }
 
-  const valued = earningsValuation(symbol.market, { weekly, daily, ...filed });
+  const valued = earningsValuation(symbol.market, {
+    weekly,
+    daily: finishedBars(
+      symbol.market,
+      daily,
+      now,
+      await tradingDays(symbol.market)
+    ),
+    ...filed,
+  });
+
+  const first = valued?.weeks.find(({ pe }) => pe !== null);
   const week = valued?.weeks.at(-1);
 
-  if (!valued?.range || !week) return unpriced;
+  if (!valued?.range || !first || !week) return unpriced;
 
   const { range } = valued;
 
   return [
     `Price to earnings: ${figure(valued.priceToEarnings)}, the close of ${valued.close} in the week of ${week.date} over trailing EPS ${figure(valued.trailingEps)} (four quarters through ${valued.periodEnd}, on the shares of that close).`,
-    `  Over weekly closes since ${valued.weeks[0].date}, each against the trailing EPS public by its last session: low ${figure(range.low.pe)} in the week of ${range.low.date}, median ${figure(range.median)}, high ${figure(range.high.pe)} in the week of ${range.high.date}.`,
+    `  Over weekly closes since ${first.date}, each against the trailing EPS public by its last session: low ${figure(range.low.pe)} in the week of ${range.low.date}, median ${figure(range.median)}, high ${figure(range.high.pe)} in the week of ${range.high.date}.`,
   ].join("\n");
 }
 
@@ -1151,7 +1152,8 @@ export function createResearch(options: ResearchOptions) {
                           statements: statements.rows,
                           changes,
                         },
-                        options.marketData
+                        options,
+                        now()
                       ),
                       ...(splits.failure === null
                         ? []

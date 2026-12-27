@@ -1,12 +1,4 @@
-import {
-  dropWhile,
-  maxBy,
-  median,
-  minBy,
-  percentile,
-  range,
-  sumBy,
-} from "es-toolkit";
+import { maxBy, median, minBy, percentile, range, sumBy } from "es-toolkit";
 
 import { dateEpochDay, shiftDate, shiftMonth } from "@solyx/utils/date";
 
@@ -834,8 +826,7 @@ export interface WeeklyMultiple {
  * inside a week count in its close and a past multiple never leans on results the market had not
  * seen, on the shares of that session, since the close is a price for one of those, over the
  * listing's `shareChanges`. `through` is the newest bar's last session, which the bar's own time
- * does not tell; an earlier one is taken to close its week on the Friday. The weeks begin at the
- * first that has a multiple.
+ * does not tell; an earlier one is taken to close its week on the Friday.
  */
 export function priceToEarnings(
   market: Market,
@@ -852,7 +843,7 @@ export function priceToEarnings(
 ): WeeklyMultiple[] {
   const metrics = statementMetrics(statements, changes);
 
-  const weeks = bars.map((bar, index): WeeklyMultiple => {
+  return bars.map((bar, index): WeeklyMultiple => {
     const date = candleDate(market, bar.time);
 
     const friday = shiftDate(
@@ -874,8 +865,6 @@ export function priceToEarnings(
 
     return { date, pe: (bar.close * grown) / known.trailingEps };
   });
-
-  return dropWhile(weeks, ({ pe }) => pe === null);
 }
 
 /** Where a listing's multiple has stood over the weeks that had one. */
@@ -901,7 +890,7 @@ export interface EarningsValuation {
   trailingEps: number | null;
   /** `null` where the trailing EPS is no profit or is not known. */
   priceToEarnings: number | null;
-  /** Each week over the results public by it, so the newest may stand on a quarter before `periodEnd`'s until those are due. */
+  /** Each week its bars reach through `asOf`, a past one over the results public by it and the newest at `priceToEarnings`. */
   weeks: WeeklyMultiple[];
   /** `null` where no week had a multiple. */
   range: MultipleRange | null;
@@ -935,7 +924,7 @@ function multipleRange(
   };
 }
 
-/** A listing's multiple of its trailing earnings from its bars as traded and its filings, `null` without a statement or a bar. */
+/** A listing's multiple of its trailing earnings from its bars as traded and its filings, `null` without a statement or a finished session. */
 export function earningsValuation(
   market: Market,
   {
@@ -945,6 +934,7 @@ export function earningsValuation(
     changes,
   }: {
     weekly: readonly Candle[];
+    /** Its `finishedBars`, the last of which the newest week is priced at. */
     daily: readonly Candle[];
     statements: readonly QuarterStatement[];
     /** The listing's `shareChanges`. */
@@ -952,13 +942,18 @@ export function earningsValuation(
   }
 ): EarningsValuation | null {
   const newest = statementMetrics(statements, changes).at(-1);
-  const latest = weekly.at(-1);
   const session = daily.at(-1);
 
-  if (!newest || !latest || !session) return null;
+  if (!newest || !session) return null;
 
   // Before a session opens, or while a listing is halted, the newest close is of an earlier day's shares.
   const asOf = candleDate(market, session.time);
+
+  // A week whose first session is still under way has no close yet.
+  const bars = weekly.filter(({ time }) => candleDate(market, time) <= asOf);
+  const latest = bars.at(-1);
+
+  if (!latest) return null;
 
   const trailingEps =
     newest.trailingEps === null
@@ -968,18 +963,24 @@ export function earningsValuation(
   const multiple =
     trailingEps === null || trailingEps <= 0
       ? null
-      : latest.close / trailingEps;
+      : session.close / trailingEps;
 
-  const weeks = priceToEarnings(market, weekly, {
+  const past = priceToEarnings(market, bars, {
     statements,
     changes,
     through: asOf,
-  });
+  }).slice(0, -1);
+
+  // A quarter on file is out, however long before the deadline a past week counts it from.
+  const weeks = [
+    ...past,
+    { date: candleDate(market, latest.time), pe: multiple },
+  ];
 
   return {
     periodEnd: newest.statement.periodEnd,
     asOf,
-    close: latest.close,
+    close: session.close,
     trailingEps,
     priceToEarnings: multiple,
     weeks,

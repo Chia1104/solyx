@@ -1121,7 +1121,10 @@
     },
     "valuation": {
       "title": "本益比",
-      "description": "每週收盤價除以當時已公布的近四季每股盈餘。",
+      "description": {
+        "TW": "每週收盤價除以近四季每股盈餘。過去各週從申報期限起才計入該季，可能比實際公布晚幾週。",
+        "US": "每週收盤價除以當時已公布的近四季每股盈餘。"
+      },
       "times": "{{multiple}} 倍",
       "above": "高於 {{weeks, number}} 週中 {{share}} 的週",
       "basis": "{{date}} 收盤 {{close}} ÷ 近四季每股盈餘 {{eps}}（至 {{period}}）",
@@ -1132,7 +1135,7 @@
       "median": "中位數 {{multiple}}",
       "middle": "半數的週落在 {{from}}–{{to}}",
       "extremes": "最低 {{low}}（{{lowDate}} 當週），最高 {{high}}（{{highDate}} 當週）。",
-      "gaps": "線中斷處當時近四季沒有獲利，或每股盈餘不齊。"
+      "gaps": "沒有線的各週，當時近四季沒有獲利，或每股盈餘不齊。"
     },
     "peers": {
       "title": "同業比較",

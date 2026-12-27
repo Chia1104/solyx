@@ -527,6 +527,7 @@ test("priceToEarnings sets each week's close against the results public by its l
     );
 
   const before = [
+    { date: "2026-03-23", pe: null },
     { date: "2026-03-30", pe: 20 },
     { date: "2026-05-04", pe: 20 },
   ];
@@ -570,7 +571,7 @@ test("priceToEarnings has no multiple while the trailing EPS is a loss", () => {
       changes: [],
       through: "2026-09-01",
     })
-  ).toEqual([]);
+  ).toEqual([{ date: "2026-09-01", pe: null }]);
 });
 
 function dividend(cash: number, cashExDate: string | null): Dividend {
@@ -631,7 +632,7 @@ test("a statement's last day names its calendar quarter", () => {
   expect(quarterOf("2028-01-01")).toEqual({ year: 2027, quarter: 4 });
 });
 
-test("a week behind which four quarters made no profit has no multiple, and one before any has none to begin at", () => {
+test("a week keeps its place without a multiple while the four quarters behind it are not all public or made no profit", () => {
   const statements = [
     ...QUARTERS.slice(0, 4),
     quarter("2026-03-31", 1200, -60),
@@ -652,6 +653,7 @@ test("a week behind which four quarters made no profit has no multiple, and one 
       { statements, changes: [], through: "2026-08-21" }
     )
   ).toEqual([
+    { date: "2026-03-23", pe: null },
     { date: "2026-04-06", pe: 20 },
     { date: "2026-05-18", pe: null },
     { date: "2026-08-17", pe: 20 },
@@ -699,12 +701,55 @@ test("a loss and an EPS not on file both leave no multiple, told apart by the tr
   expect(valuedAt([1040], -60)).toMatchObject({
     trailingEps: -24,
     priceToEarnings: null,
-    weeks: [],
+    weeks: [{ date: "2026-04-06", pe: null }],
     range: null,
   });
   expect(valuedAt([1040], null)).toMatchObject({
     trailingEps: null,
     priceToEarnings: null,
+  });
+});
+
+test("the newest week stands on a quarter already on file, as the multiple now does, and a past one only from its deadline", () => {
+  // The second quarter of 2026 is due on 08-14.
+  const valued = earningsValuation(Market.TW, {
+    weekly: [bar("2026-07-27", 1240), bar("2026-08-03", 1480)],
+    daily: [bar("2026-08-07", 1480)],
+    statements: QUARTERS,
+    changes: [],
+  });
+
+  expect(valued).toMatchObject({
+    periodEnd: "2026-06-30",
+    trailingEps: 74,
+    priceToEarnings: 20,
+    weeks: [
+      { date: "2026-07-27", pe: 20 },
+      { date: "2026-08-03", pe: 20 },
+    ],
+  });
+});
+
+test("a listing is valued at its last finished session, without the week or the price of one still under way", () => {
+  const read = (newest: string) =>
+    earningsValuation(Market.TW, {
+      weekly: [bar("2026-08-17", 1480), bar("2026-08-24", 2960)],
+      daily: [bar(newest, 1480)],
+      statements: QUARTERS,
+      changes: [],
+    });
+
+  // On a Tuesday the week's bar already moves with that day's price.
+  expect(read("2026-08-24")).toMatchObject({
+    asOf: "2026-08-24",
+    close: 1480,
+    weeks: [{ pe: 20 }, { date: "2026-08-24", pe: 20 }],
+  });
+  // On a Monday its first session is still under way.
+  expect(read("2026-08-21")).toMatchObject({
+    asOf: "2026-08-21",
+    close: 1480,
+    weeks: [{ date: "2026-08-17", pe: 20 }],
   });
 });
 

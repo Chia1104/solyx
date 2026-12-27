@@ -127,7 +127,20 @@ test("the screen reaches the context in words: a listing's chart, or a page of t
   // The chart is not on screen beside the valuation.
   expect(
     viewing({ ...daily, tab: ListingTab.Valuation, adjusted: false })
-  ).toBe("the valuation of TW 2317 (鴻海), its price to earnings week by week");
+  ).toBe(
+    "the valuation of TW 2317 (鴻海): its price to earnings week by week, and its price to earnings, price to book and dividend yield beside its industry's medians, none of which shows for a fund"
+  );
+  expect(
+    viewing({
+      ...daily,
+      symbol: listing(Market.US, "AAPL"),
+      name: "Apple",
+      tab: ListingTab.Valuation,
+      adjusted: true,
+    })
+  ).toBe(
+    "the valuation of US AAPL (Apple): its price to earnings week by week, none of which shows for a fund"
+  );
   expect(viewing({ kind: ScreenKind.Overview, tab: OverviewTab.News })).toBe(
     "the overview, the headlines"
   );

@@ -1121,7 +1121,10 @@
     },
     "valuation": {
       "title": "Price to earnings",
-      "description": "Each week's close over the last four quarters' EPS public by then.",
+      "description": {
+        "TW": "Each week's close over the last four quarters' EPS. A past week counts a quarter only from its filing deadline, which can be weeks after its results came out.",
+        "US": "Each week's close over the last four quarters' EPS public by then."
+      },
       "times": "{{multiple}}×",
       "above": "Above {{share}} of {{weeks, number}} weeks",
       "basis": "Close of {{close}} on {{date}} ÷ trailing EPS {{eps}} (through {{period}})",
@@ -1132,7 +1135,7 @@
       "median": "Median {{multiple}}",
       "middle": "Half the weeks fell in {{from}}–{{to}}",
       "extremes": "Low {{low}} in the week of {{lowDate}}, high {{high}} in the week of {{highDate}}.",
-      "gaps": "Where the line breaks, the four quarters then made no profit or were not all on file."
+      "gaps": "Weeks without a line are those whose last four quarters made no profit or were not all on file."
     },
     "peers": {
       "title": "Against its industry",

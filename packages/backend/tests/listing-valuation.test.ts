@@ -5,6 +5,7 @@ import type { Candle } from "@solyx/core/candles";
 import type { Fundamentals, QuarterStatement } from "@solyx/core/fundamentals";
 import { Market } from "@solyx/core/market";
 import type { MarketData } from "@solyx/core/market-data";
+import { weekdays } from "@solyx/core/session";
 
 import { listingValuation } from "../src/modules/fundamentals/listing-valuation.ts";
 
@@ -47,14 +48,22 @@ function setup() {
   const candles = vi.fn<MarketData["candles"]>(async (_, interval) =>
     interval === Interval.OneWeek
       ? [bar("2026-08-17", 800), bar("2026-08-24", 200)]
-      : [bar("2026-08-28", 200)]
+      : [bar("2026-08-27", 180), bar("2026-08-28", 200)]
   );
 
   return {
     fundamentals,
     candles,
-    read: () =>
-      listingValuation({ fundamentals, marketData: { candles } }, TSMC),
+    read: (at = "2026-08-28T13:30:00+08:00") =>
+      listingValuation(
+        {
+          fundamentals,
+          marketData: { candles },
+          marketDays: async () => weekdays,
+        },
+        TSMC,
+        new Date(at)
+      ),
   };
 }
 
@@ -72,6 +81,16 @@ test("a listing's multiple carries its EPS over the splits its source tells", as
       { date: "2026-08-17", pe: 20 },
       { date: "2026-08-24", pe: 20 },
     ],
+  });
+});
+
+test("a session still under way is no close, so the multiple stands on the one before", async () => {
+  const { read } = setup();
+
+  expect(await read("2026-08-28T10:00:00+08:00")).toMatchObject({
+    asOf: "2026-08-27",
+    close: 180,
+    priceToEarnings: 4.5,
   });
 });
 

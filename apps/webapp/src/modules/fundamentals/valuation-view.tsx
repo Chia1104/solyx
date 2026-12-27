@@ -120,7 +120,9 @@ export function ValuationView({ symbol }: { symbol: SymbolRef }) {
       <PageColumn>
         <Section
           title={t("fundamentals.valuation.title")}
-          description={t("fundamentals.valuation.description")}>
+          description={t(
+            `fundamentals.valuation.description.${symbol.market}`
+          )}>
           <PriceToEarnings symbol={symbol} />
         </Section>
         <PeerMultiples symbol={symbol} />
