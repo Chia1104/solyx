@@ -280,22 +280,28 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     },
   });
 
-  /** pi-durable's settings as they are now, with room left in every small window among the models. */
-  const settings = (): HarnessSettings => ({
-    ...options.settings,
-    compaction: {
-      ...options.settings?.compaction,
-      modelOverrides: Object.fromEntries(
-        options.models
-          .getModels()
-          .filter(({ contextWindow }) => contextWindow <= SMALL_WINDOW)
-          .map(({ provider, id }) => [
-            `${provider}/${id}`,
-            SMALL_WINDOW_COMPACTION,
-          ])
-      ),
-    },
-  });
+  // pi-durable reads its settings many times a commit, so what they hold is worked out as a run
+  // starts and only handed over at each read.
+  let settings: HarnessSettings = { ...options.settings };
+
+  /** Leaves room in every small window among the models of the moment. */
+  function fitSmallWindows() {
+    settings = {
+      ...options.settings,
+      compaction: {
+        ...options.settings?.compaction,
+        modelOverrides: Object.fromEntries(
+          options.models
+            .getModels()
+            .filter(({ contextWindow }) => contextWindow <= SMALL_WINDOW)
+            .map(({ provider, id }) => [
+              `${provider}/${id}`,
+              SMALL_WINDOW_COMPACTION,
+            ])
+        ),
+      },
+    };
+  }
 
   const runtime = createPiRuntime({
     agents: [solyx],
@@ -303,7 +309,7 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     models: options.models,
     ports: {},
     defaultModel: PLACEHOLDER_MODEL,
-    settings,
+    settings: () => settings,
     onReport: options.onReport,
     onEvent({ sessionId, event }) {
       if (!metadata.has(sessionId)) return;
@@ -460,6 +466,8 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     const { model, thinking } = await options.model(pick);
     const withheld = (await options.withheld?.()) ?? [];
 
+    fitSmallWindows();
+
     return {
       model,
       change: {
@@ -476,6 +484,7 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
      * conversation's metadata. Runs once, as the app starts; until then nothing runs.
      */
     async resume() {
+      fitSmallWindows();
       await listed();
     },
 

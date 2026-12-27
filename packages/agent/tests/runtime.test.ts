@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { defineTool } from "@chia1104/motoko-core";
 import {
+  createModels,
   fauxAssistantMessage,
   fauxProvider,
   fauxToolCall,
@@ -563,6 +564,24 @@ test("compacting while a run goes on leaves that run on its own model", async ()
   expect(used).toEqual(["steady", "steady"]);
 
   await runtime.close();
+});
+
+test("a message lists every model once, however often pi-durable reads its settings", async () => {
+  const faux = fauxProvider();
+  const models = createModels();
+
+  models.setProvider(faux.provider);
+
+  const getModels = vi.spyOn(models, "getModels");
+  const { start, ended } = agentFixture({ faux, models });
+
+  await start(ApprovalMode.Ask);
+  await ended();
+
+  // Each request also looks its own model up, by its provider.
+  expect(
+    getModels.mock.calls.filter(([provider]) => provider === undefined)
+  ).toHaveLength(1);
 });
 
 test("a window the agent's prompt fills by half still holds several messages between two summaries", async () => {

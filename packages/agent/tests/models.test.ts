@@ -494,6 +494,16 @@ test("a request goes to the endpoint set for its provider, read for every reques
   expect(requested[1]).toMatch(new RegExp(`^${escapeRegExp(gateway)}/`));
 });
 
+test("listing a provider's models reads its endpoint once, not once a model", () => {
+  const endpoint = vi.fn(() => "https://gateway.example/anthropic");
+  const { catalog } = setup(endpoint);
+
+  endpoint.mockClear();
+
+  expect(catalog.models.getModels("anthropic").length).toBeGreaterThan(1);
+  expect(endpoint).toHaveBeenCalledTimes(1);
+});
+
 test("a provider whose models use several endpoints keeps its own", () => {
   const { catalog } = setup(() => "https://gateway.example");
 

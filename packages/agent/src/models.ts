@@ -256,16 +256,21 @@ function withEndpoint(
 ): Provider {
   const { getAllModels } = provider;
 
-  const served = <T extends { baseUrl: string }>(model: T): T => {
+  // `endpoint` may read a file, so a listing asks once for all its models.
+  const served = <T extends { baseUrl: string }>(
+    listed: readonly T[]
+  ): readonly T[] => {
     const baseUrl = endpoint();
 
-    return baseUrl === undefined ? model : { ...model, baseUrl };
+    return baseUrl === undefined
+      ? listed
+      : listed.map((model) => ({ ...model, baseUrl }));
   };
 
   return {
     ...provider,
-    getModels: () => provider.getModels().map(served),
-    getAllModels: getAllModels && (() => getAllModels().map(served)),
+    getModels: () => served(provider.getModels()),
+    getAllModels: getAllModels && (() => served(getAllModels())),
   };
 }
 
