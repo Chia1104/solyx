@@ -178,9 +178,6 @@ const PLACEHOLDER_MODEL: ModelRef = {
   modelId: "claude-fable-5-1",
 };
 
-// A call a script made waits for the user as a direct call does, who may be away for a day.
-const NESTED_APPROVAL_MS = 24 * 60 * 60 * 1000;
-
 const BUSY = "The agent is still answering in this conversation";
 
 const encoder = new TextEncoder();
@@ -324,7 +321,6 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
         void titles.answered(sessionId);
       }
     },
-    nestedApprovalTimeoutMs: NESTED_APPROVAL_MS,
     autoApprove: autoApproveBy(options.autoChecks ?? {}),
     ...(options.env && { envFor: () => options.env! }),
     extensionsFor: async () => [

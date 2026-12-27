@@ -1,3 +1,4 @@
+import { modelCallId } from "@chia1104/motoko-core";
 import type { ToolDefinition } from "@chia1104/motoko-core";
 import type { AppExtension } from "@chia1104/motoko-pi";
 import type { MotokoEvent, RunEndReason } from "@chia1104/motoko-wire";
@@ -57,8 +58,8 @@ interface Run {
   tools: Map<string, Span>;
   /** By tool call, those that ended among them, which what a call handed out goes under. */
   calls: Map<string, Span>;
-  /** The sub-agents its calls handed work to, by session. */
-  delegated: Map<string, { agent: string; toolCallId: string }>;
+  /** The sub-agents its calls handed work to, by session, each with the span of its call. */
+  delegated: Map<string, { agent: string; parent: Span }>;
 }
 
 /** A request a sub-agent made, and what came back once it did. */
@@ -221,13 +222,8 @@ export function createRunTraces(tracer: Tracer) {
 
     runs.delete(conversationId);
 
-    for (const [sessionId, { agent, toolCallId }] of run.delegated) {
-      traceDelegated(
-        run.calls.get(toolCallId) ?? run.span,
-        sessionId,
-        agent,
-        reason
-      );
+    for (const [sessionId, { agent, parent }] of run.delegated) {
+      traceDelegated(parent, sessionId, agent, reason);
     }
 
     for (const span of [...run.requests.values(), ...run.tools.values()]) {
@@ -357,11 +353,16 @@ export function createRunTraces(tracer: Tracer) {
       if (event.type === "run:start") runOf(sessionId);
       else if (event.type === "run:end") endRun(sessionId, event.reason);
       else if (event.type === "tool:update") {
-        for (const child of event.children ?? []) {
-          runs.get(sessionId)?.delegated.set(child.sessionId, {
-            agent: child.agent,
-            toolCallId: event.toolCallId,
-          });
+        const run = runs.get(sessionId);
+
+        if (!run) return;
+
+        // Hooks know a call by the model's id, which a later round may give again, so its span is
+        // looked up now, while the call is its newest.
+        const parent = run.calls.get(modelCallId(event.toolCallId)) ?? run.span;
+
+        for (const { sessionId: child, agent } of event.children ?? []) {
+          run.delegated.set(child, { agent, parent });
         }
       }
     },
