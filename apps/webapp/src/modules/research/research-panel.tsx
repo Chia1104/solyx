@@ -107,7 +107,7 @@ function Falsifier({
       {signals.map(({ source, item, support }) => (
         <span
           key={`${source}:${item.id}`}
-          className="rounded-sm border border-dashed border-separator px-2 py-1 text-xs text-muted">
+          className="rounded-sm border border-separator px-2 py-1 text-xs text-muted">
           {t("research.report.falsifier-stated", {
             share: percent.format(support.supported),
           })}{" "}
@@ -154,7 +154,7 @@ function WatchStatus({
 
   if (gap !== undefined) {
     return (
-      <p className="rounded-sm border border-dashed border-separator px-3 py-2 text-xs text-muted">
+      <p className="rounded-sm border border-separator px-3 py-2 text-xs text-muted">
         {[
           t("research.watch.off"),
           ...gaps.map((each) =>
@@ -288,7 +288,7 @@ function ReportView({
       ) : null}
       <StanceHistory market={market} spells={stances} />
       {newerFinancials ? (
-        <p className="rounded-sm border border-dashed border-separator px-3 py-2 text-xs text-muted">
+        <p className="rounded-sm border border-separator px-3 py-2 text-xs text-muted">
           {t("research.report.stale", { date: newerFinancials })}
         </p>
       ) : null}

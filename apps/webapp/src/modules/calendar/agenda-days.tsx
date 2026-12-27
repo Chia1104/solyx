@@ -2,10 +2,10 @@ import { ToggleButton, ToggleButtonGroup, cn } from "@heroui/react";
 import { range } from "es-toolkit";
 import { useTranslation } from "react-i18next";
 
-/** What falls on a day, by how surely: in ink where someone set the day, in pencil where it is only the latest or an expected one. */
+/** Count scheduled events separately from deadlines and estimates. */
 export interface DayMarks {
-  inked: number;
-  pencilled: number;
+  scheduled: number;
+  estimated: number;
 }
 
 /** A place in the grid, holding a day or squaring a month's first and last weeks. */
@@ -19,25 +19,25 @@ export interface DaySlot {
 // Marks past these are counted instead, so a deadline every listing shares keeps to its cell.
 const MARK_LIMIT = 5;
 
-const INK_MARK = "size-1.5 shrink-0 bg-foreground";
+const SCHEDULED_MARK = "size-1.5 shrink-0 rounded-full bg-foreground";
 
-const PENCIL_MARK = "size-1.5 shrink-0 border border-muted";
+const ESTIMATED_MARK = "size-1.5 shrink-0 rounded-full border border-muted";
 
 /** Midnight UTC of a `YYYY-MM-DD` day, which a formatter set to UTC reads back as that day. */
 export const utcDay = (day: string) => new Date(`${day}T00:00:00Z`);
 
-function Marks({ inked, pencilled }: DayMarks) {
-  const ink = Math.min(inked, MARK_LIMIT);
-  const pencil = Math.min(pencilled, MARK_LIMIT - ink);
-  const rest = inked + pencilled - ink - pencil;
+function Marks({ scheduled, estimated }: DayMarks) {
+  const events = Math.min(scheduled, MARK_LIMIT);
+  const estimates = Math.min(estimated, MARK_LIMIT - events);
+  const rest = scheduled + estimated - events - estimates;
 
   return (
     <span aria-hidden className="flex h-2.5 items-center gap-[3px]">
-      {range(ink).map((index) => (
-        <span key={`ink-${index}`} className={INK_MARK} />
+      {range(events).map((index) => (
+        <span key={`scheduled-${index}`} className={SCHEDULED_MARK} />
       ))}
-      {range(pencil).map((index) => (
-        <span key={`pencil-${index}`} className={PENCIL_MARK} />
+      {range(estimates).map((index) => (
+        <span key={`estimates-${index}`} className={ESTIMATED_MARK} />
       ))}
       {rest > 0 ? (
         <span className="text-[0.625rem] leading-none text-muted tabular-nums">
@@ -125,7 +125,7 @@ export function AgendaDays({
                 isDisabled={day < from || day > to}
                 aria-label={label(
                   day,
-                  (dayMarks?.inked ?? 0) + (dayMarks?.pencilled ?? 0)
+                  (dayMarks?.scheduled ?? 0) + (dayMarks?.estimated ?? 0)
                 )}
                 className="h-14 w-full min-w-0 flex-col items-start justify-start gap-1.5 px-2 py-1.5 font-normal">
                 <span
@@ -145,11 +145,11 @@ export function AgendaDays({
       </div>
       <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
         <span className="flex items-center gap-1.5">
-          <span aria-hidden className={INK_MARK} />
+          <span aria-hidden className={SCHEDULED_MARK} />
           {t("calendar.legend.set")}
         </span>
         <span className="flex items-center gap-1.5">
-          <span aria-hidden className={PENCIL_MARK} />
+          <span aria-hidden className={ESTIMATED_MARK} />
           {t("calendar.legend.open")}
         </span>
       </p>

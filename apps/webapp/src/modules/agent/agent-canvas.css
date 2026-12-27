@@ -5,10 +5,6 @@
  * fails when the two part.
  */
 
-:root {
-  --hatch: color-mix(in oklab, var(--muted) 40%, transparent);
-}
-
 figure {
   margin: 0;
 }
@@ -39,13 +35,13 @@ figcaption {
   font-weight: 500;
 }
 
-/* Pencil for every mark, and ink for the one a reply is about. */
+/* Highlight the reply's subject. */
 :where(.bars, .cols, .ranges) > li {
-  --ink: var(--muted);
+  --mark-color: var(--muted);
 }
 
 .key {
-  --ink: var(--accent);
+  --mark-color: var(--accent);
 }
 
 .key > span {
@@ -65,7 +61,7 @@ figcaption {
 /* A price move takes its market's colour from its own sign, so a reply never names a red or a green. */
 :is(.tw, .us) > li,
 li:is(.tw, .us) {
-  --ink: color-mix(
+  --mark-color: color-mix(
     in srgb,
     var(--rise) calc((sign(var(--v)) + 1) * 50%),
     var(--fall)
@@ -121,7 +117,7 @@ li:is(.tw, .us) {
     (min(var(--v), 0) - var(--base)) / var(--span) * 100%
   );
   border-radius: 2px;
-  background: var(--ink);
+  background: var(--mark-color);
 }
 
 /* The zero every bar starts from, joined across the rows. */
@@ -156,7 +152,8 @@ li:is(.tw, .us) {
     linear-gradient(
       to right,
       transparent var(--from),
-      color-mix(in oklab, var(--ink) 55%, transparent) var(--from) var(--to),
+      color-mix(in oklab, var(--mark-color) 55%, transparent) var(--from)
+        var(--to),
       transparent var(--to)
     ),
     linear-gradient(var(--border), var(--border)) center / 100% 1px no-repeat;
@@ -210,7 +207,7 @@ li:is(.tw, .us) {
   height: calc(abs(var(--v)) / var(--span) * var(--plot));
   margin-top: calc((var(--top) - max(var(--v), 0)) / var(--span) * var(--plot));
   border-radius: 2px;
-  background: var(--ink);
+  background: var(--mark-color);
 }
 
 .cols > li::after {
@@ -254,7 +251,7 @@ li:is(.tw, .us) {
   content: "";
   flex: var(--v) 0 0;
   height: 8px;
-  background: var(--ink);
+  background: var(--mark-color);
 }
 
 .shares > li:first-child::before {
@@ -290,45 +287,40 @@ li:is(.tw, .us) {
   width: 8px;
   height: 8px;
   border-radius: 2px;
-  background: var(--ink);
+  background: var(--mark-color);
 }
 
-/* One ink in steps, largest part darkest: a palette has no second hue to tell parts apart by. */
+/* Graduated opacity, largest part darkest: a palette has no second hue to tell parts apart by. */
 .shares > li:nth-child(1) {
-  --ink: color-mix(in oklab, var(--foreground) 82%, transparent);
+  --mark-color: color-mix(in oklab, var(--foreground) 82%, transparent);
 }
 
 .shares > li:nth-child(2) {
-  --ink: color-mix(in oklab, var(--foreground) 60%, transparent);
+  --mark-color: color-mix(in oklab, var(--foreground) 60%, transparent);
 }
 
 .shares > li:nth-child(3) {
-  --ink: color-mix(in oklab, var(--foreground) 43%, transparent);
+  --mark-color: color-mix(in oklab, var(--foreground) 43%, transparent);
 }
 
 .shares > li:nth-child(4) {
-  --ink: color-mix(in oklab, var(--foreground) 30%, transparent);
+  --mark-color: color-mix(in oklab, var(--foreground) 30%, transparent);
 }
 
 .shares > li:nth-child(5) {
-  --ink: color-mix(in oklab, var(--foreground) 20%, transparent);
+  --mark-color: color-mix(in oklab, var(--foreground) 20%, transparent);
 }
 
 .shares > li:nth-child(n + 6) {
-  --ink: color-mix(in oklab, var(--foreground) 12%, transparent);
+  --mark-color: color-mix(in oklab, var(--foreground) 12%, transparent);
 }
 
 .shares > li.key {
-  --ink: var(--accent);
+  --mark-color: var(--accent);
 }
 
-/* What is left unbroken is hatched, as the app pencils whatever is not a figure of its own. */
 .shares > li.rest {
-  --ink: repeating-linear-gradient(
-    315deg,
-    var(--hatch) 0 1px,
-    transparent 1px 4px
-  );
+  --mark-color: var(--surface-secondary);
 }
 
 /*
@@ -346,7 +338,7 @@ li:is(.tw, .us) {
 
 .line > * {
   fill: none;
-  stroke: var(--ink);
+  stroke: var(--mark-color);
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.5px;
@@ -355,7 +347,7 @@ li:is(.tw, .us) {
 
 /* A level drawn across the plot. */
 .line > line {
-  --ink: var(--border);
+  --mark-color: var(--border);
   stroke-width: 1px;
 }
 
@@ -377,21 +369,21 @@ li:is(.tw, .us) {
   width: 12px;
   height: 2px;
   border-radius: 1px;
-  background: var(--ink);
+  background: var(--mark-color);
 }
 
-/* The subject in ink, then what it is read against. */
+/* The subject first, then what it is read against. */
 .line > polyline:nth-of-type(1),
 .keys > li:nth-child(1) {
-  --ink: var(--accent);
+  --mark-color: var(--accent);
 }
 
 .line > polyline:nth-of-type(2),
 .keys > li:nth-child(2) {
-  --ink: color-mix(in oklab, var(--foreground) 60%, transparent);
+  --mark-color: color-mix(in oklab, var(--foreground) 60%, transparent);
 }
 
 .line > polyline:nth-of-type(n + 3),
 .keys > li:nth-child(n + 3) {
-  --ink: color-mix(in oklab, var(--foreground) 30%, transparent);
+  --mark-color: color-mix(in oklab, var(--foreground) 30%, transparent);
 }

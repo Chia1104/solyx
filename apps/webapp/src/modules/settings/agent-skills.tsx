@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { Alert, Button, ToggleButton, ToggleButtonGroup } from "@heroui/react";
+import { Alert, Button } from "@heroui/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { partition } from "es-toolkit";
 import { useTranslation } from "react-i18next";
@@ -8,10 +8,10 @@ import { useTranslation } from "react-i18next";
 import { SkillSource } from "@solyx/agent/skill-source";
 import { AppLocation } from "@solyx/api/settings";
 import type { AgentSkillInfo } from "@solyx/api/settings";
-import { isEnumValue } from "@solyx/utils/is";
 import { matchesFilter } from "@solyx/utils/search";
 
 import { client, orpc } from "../../app/rpc.ts";
+import { EnumToggle } from "../../components/enum-toggle.tsx";
 import { ErrorAlert } from "../../components/error-alert.tsx";
 import { FilterField } from "../../components/filter-field.tsx";
 import { SectionLoadError } from "../../components/load-error.tsx";
@@ -169,33 +169,22 @@ export function AgentSkills() {
         </SettingsList>
         <div className="flex flex-wrap items-center gap-3">
           {shared.length > 0 && !filtering ? (
-            <ToggleButtonGroup
+            <EnumToggle
               aria-label={t("settings.skills.scope-label")}
-              selectionMode="single"
-              disallowEmptySelection
-              size="sm"
-              selectedKeys={[scope]}
-              onSelectionChange={(keys) => {
-                const next = [...keys].find((key) =>
-                  isEnumValue(SkillScope, key)
-                );
-
-                if (next) setScope(next);
-              }}>
-              <ToggleButton id={SkillScope.Always}>
-                {t("settings.skills.scopes.always")}
-                <span className="text-xs tabular-nums opacity-70">
-                  {always.length}
-                </span>
-              </ToggleButton>
-              <ToggleButton id={SkillScope.Shared}>
-                {t("settings.skills.scopes.shared")}
-                <span className="text-xs tabular-nums opacity-70">
-                  {shared.filter((skill) => skill.offered).length}/
-                  {shared.length}
-                </span>
-              </ToggleButton>
-            </ToggleButtonGroup>
+              options={Object.values(SkillScope)}
+              value={scope}
+              onChange={setScope}
+              labelOf={(option) => (
+                <>
+                  {t(`settings.skills.scopes.${option}`)}
+                  <span className="text-xs tabular-nums opacity-70">
+                    {option === SkillScope.Always
+                      ? always.length
+                      : `${shared.filter((skill) => skill.offered).length}/${shared.length}`}
+                  </span>
+                </>
+              )}
+            />
           ) : null}
           <FilterField
             label={t("settings.skills.filter")}

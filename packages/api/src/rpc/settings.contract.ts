@@ -25,6 +25,7 @@ import { newsRetentionSchema } from "../news.ts";
 import type { NewsRetentionSettings } from "../news.ts";
 import {
   colorSchemeSchema,
+  cornerRadiusSchema,
   hexColorSchema,
   paletteTokenSchema,
 } from "../palette.ts";
@@ -86,6 +87,14 @@ export const settingsContract = {
   appearance: deviceOc.output(type<Appearance>()),
   /** Saves the theme; every window switches at once. */
   setTheme: oc.input(themeSchema).output(type<void>()),
+  setCornerRadius: oc
+    .input(
+      z.object({
+        palette: paletteIdSchema.optional(),
+        radius: cornerRadiusSchema.nullable(),
+      })
+    )
+    .output(type<void>()),
   setPalette: oc
     .input(z.object({ scheme: colorSchemeSchema, palette: paletteIdSchema }))
     .output(type<void>()),

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { Tabs, cn } from "@heroui/react";
+import { Button, Tabs } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -16,7 +16,7 @@ import { LoadingState } from "../components/loading-state.tsx";
 import { MarketFilter } from "../components/market-filter.tsx";
 import { Page } from "../components/page.tsx";
 import { Section } from "../components/section.tsx";
-import { SEGMENT } from "../components/segment.ts";
+import { ViewOptions } from "../components/view-options.tsx";
 import { AccountSummary } from "../modules/account/account-summary.tsx";
 import { TradeReview } from "../modules/account/trade-review.tsx";
 import { CALENDAR_DAYS } from "../modules/calendar/calendar-query.ts";
@@ -25,6 +25,7 @@ import { MarketFlows } from "../modules/flows/market-flows.tsx";
 import { InboxSection } from "../modules/inbox/inbox-section.tsx";
 import { FollowedRotation } from "../modules/market/followed-rotation.tsx";
 import { IndexFunds } from "../modules/market/index-funds.tsx";
+import { useListingSearchStore } from "../modules/market/listing-search-store.ts";
 import { QuoteHeatMap } from "../modules/market/quote-heat-map.tsx";
 import { SectorFundRotation } from "../modules/market/sector-fund-rotation.tsx";
 import { SectorHeatMap } from "../modules/market/sector-heat-map.tsx";
@@ -42,6 +43,20 @@ const route = getRouteApi("/");
 /** Whether `symbol` is in `market`, every one where it is `null`. */
 const inMarket = (market: Market | null) => (symbol: SymbolRef) =>
   market === null || symbol.market === market;
+
+function FindListing({ message }: { message: string }) {
+  const { t } = useTranslation();
+  const open = useListingSearchStore((state) => state.open);
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <p className="max-w-prose text-sm text-muted">{message}</p>
+      <Button variant="secondary" onPress={open}>
+        {t("search.trigger")}
+      </Button>
+    </div>
+  );
+}
 
 /** Today's moves of what the user holds and watches in `market`; a listing held and watched shows as held. */
 function TodaysMoves({ market }: { market: Market | null }) {
@@ -82,11 +97,9 @@ function TodaysMoves({ market }: { market: Market | null }) {
   return (
     <Section
       title={t("heat-map.title")}
-      description={t("heat-map.description")}>
+      description={empty ? undefined : t("heat-map.description")}>
       {loaded && empty ? (
-        <p className="rounded-sm pencil px-3 py-3 text-xs text-muted">
-          {t("heat-map.empty")}
-        </p>
+        <FindListing message={t("heat-map.empty")} />
       ) : (
         <QuoteHeatMap groups={groups} />
       )}
@@ -117,15 +130,13 @@ function FollowedSection({
   if (pending) {
     body = <LoadingState />;
   } else if (symbols.length === 0) {
-    body = (
-      <p className="rounded-sm pencil px-3 py-3 text-xs text-muted">
-        {unfollowed}
-      </p>
-    );
+    body = <FindListing message={unfollowed} />;
   }
 
   return (
-    <Section title={title} description={description}>
+    <Section
+      title={title}
+      description={symbols.length ? description : undefined}>
       {body}
     </Section>
   );
@@ -210,14 +221,20 @@ function MarketTab({ market }: { market: Market }) {
 
 /**
  * What the user holds and watches, a tab for each question asked of it: how it moves today, what
- * is said of it, what comes next and how its market trades, in one market or every one. What
- * waits for the user shows whichever is picked. Only the open tab reads its sources.
+ * is said of it, what comes next and how its market trades, in one market or every one. Only
+ * the open tab reads its sources.
  */
 export function OverviewPage() {
   const { t } = useTranslation();
   const { tab, market } = route.useSearch();
   const navigate = route.useNavigate();
   const shown = overviewMarket(tab, market);
+
+  const selectTab = (next: OverviewTab) =>
+    void navigate({
+      search: (search) => ({ ...search, tab: next }),
+      replace: true,
+    });
 
   const panels: Record<OverviewTab, ReactNode> = {
     [OverviewTab.Today]: (
@@ -262,30 +279,23 @@ export function OverviewPage() {
     <Tabs
       selectedKey={tab}
       onSelectionChange={(key) => {
-        if (isEnumValue(OverviewTab, key)) {
-          void navigate({
-            search: (search) => ({ ...search, tab: key }),
-            replace: true,
-          });
-        }
+        if (isEnumValue(OverviewTab, key)) selectTab(key);
       }}
       className="h-full gap-0">
       <Page
         title={t("nav.overview")}
         header={
-          <Tabs.ListContainer>
-            <Tabs.List aria-label={t("nav.overview")}>
-              {Object.values(OverviewTab).map((each) => (
-                <Tabs.Tab
-                  key={each}
-                  id={each}
-                  className={cn(SEGMENT, "w-auto")}>
-                  {t(`overview.tabs.${each}`)}
-                  <Tabs.Indicator />
-                </Tabs.Tab>
-              ))}
-            </Tabs.List>
-          </Tabs.ListContainer>
+          <ViewOptions
+            tabs
+            label={t("nav.overview")}
+            options={Object.values(OverviewTab).map((id) => ({
+              id,
+              label: t(`overview.tabs.${id}`),
+            }))}
+            value={tab}
+            onChange={selectTab}
+            className="min-w-0 @max-[36rem]/header:compact-options"
+          />
         }
         controls={
           <MarketFilter
@@ -303,7 +313,7 @@ export function OverviewPage() {
           <Tabs.Panel
             key={each}
             id={each}
-            className="mt-0 flex flex-col gap-2 p-0">
+            className="mt-0 flex flex-col gap-0 p-0">
             {panels[each]}
           </Tabs.Panel>
         ))}

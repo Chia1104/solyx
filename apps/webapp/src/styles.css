@@ -5,13 +5,7 @@
 @import "streamdown/styles.css";
 @source "../node_modules/streamdown/dist/*.js";
 
-/*
- * Solyx is drawn like a drafting table: the window is the table, ruled into columns, and what
- * each column shows lies on sheets on it. Agents draft in pencil and the user signs in ink.
- * Pencil (hatching, dashed rules) marks what is not real yet, such as paper trading or a
- * proposal awaiting confirmation; ink (the accent) marks what is. The palette itself comes from
- * `@solyx/api/palette`, which app/theme.ts writes as custom properties; these derive from it.
- */
+/* The window and the renderer share the palette from @solyx/api/palette. */
 :root,
 .light,
 [data-theme="light"],
@@ -21,26 +15,17 @@
   --segment-foreground: var(--foreground);
   --default-foreground: var(--foreground);
 
-  --hatch: color-mix(in oklab, var(--muted) 40%, transparent);
-  --sheet-edge: color-mix(in oklab, var(--foreground) 8%, transparent);
   --floating-shadow: var(--overlay-shadow);
 
-  --radius: 0.375rem;
+  --field-radius: var(--radius);
 }
 
-/*
- * What the window's own controls take at each end of its top row (the traffic lights on macOS,
- * the buttons Windows and Linux draw), and how far the columns at the window's ends keep their
- * headers' text from its edges: past those and the pane toggles beside them (`WindowControls`,
- * 68px and 36px), a header's 12px gap beyond, less the 16px every header insets its text anyway.
- */
+/* Space reserved for native window buttons. */
 :root {
   --window-start: env(titlebar-area-x, 0px);
   --window-end: calc(
     100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)
   );
-  --chrome-start: calc(var(--window-start) + 4rem);
-  --chrome-end: calc(var(--window-end) + 2rem);
 
   /* HeroUI's tooltips wait this long, unless one sets a delay of its own. */
   --tooltip-delay: 600ms;
@@ -48,8 +33,6 @@
 
 .dark,
 [data-theme="dark"] {
-  --hatch: color-mix(in oklab, var(--muted) 35%, transparent);
-  /* HeroUI's dark overlays carry only a light edge, which leaves a sheet over sheets flat. */
   --floating-shadow: var(--overlay-shadow), 0 20px 48px -16px rgb(0 0 0 / 0.6);
 }
 
@@ -68,23 +51,9 @@ html:not([data-palette]) body {
     "Noto Serif CJK TC", "Noto Serif TC", ui-serif, serif;
 }
 
-/*
- * One corner radius for controls and what sits inside a sheet, instead of HeroUI's scale up to
- * pills; form fields keep HeroUI's own. Only a sheet rounds wider, and what holds sheets a gap
- * inside its edge (a pane floating over the page, the composer) wider by that gap, so their
- * corners nest.
- */
 @theme inline {
-  --radius-xs: var(--radius);
-  --radius-sm: var(--radius);
-  --radius-md: var(--radius);
-  --radius-lg: var(--radius);
-  --radius-xl: var(--radius);
-  --radius-2xl: var(--radius);
-  --radius-3xl: var(--radius);
-  --radius-4xl: var(--radius);
-  --radius-sheet: 0.625rem;
-  --radius-tray: 1.125rem;
+  --radius-panel: calc(var(--radius) * 5 / 3);
+  --radius-tray: calc(var(--radius) * 7 / 3);
 }
 
 @theme inline {
@@ -92,59 +61,31 @@ html:not([data-palette]) body {
   --color-quote-green: var(--quote-green);
 }
 
-/* Pencil hatching: 1px strokes on an 8px repeat. `--hatch-color` recolours it. */
-@utility hatch {
-  background-image: repeating-linear-gradient(
-    315deg,
-    var(--hatch-color, var(--hatch)) 0 1px,
-    transparent 0 50%
-  );
-  background-size: 8px 8px;
+@utility compact-options {
+  & .option-menu {
+    display: flex;
+  }
+
+  & .option-row {
+    display: none;
+  }
 }
 
-/* A pencilled box: hatching inside a dashed outline. */
-@utility pencil {
-  @apply border border-dashed border-border bg-background hatch;
+@utility panel {
+  @apply rounded-panel border border-separator bg-surface;
 }
 
-/*
- * A sheet on the table: no shadow, since it lies flat, and an edge drawn inside it, so a view
- * that clips its overflow never cuts the edge off.
- */
-@utility sheet {
-  @apply rounded-sheet bg-surface;
-  outline: 1px solid var(--sheet-edge);
-  outline-offset: -1px;
-}
-
-/* A group set into a sheet that needs ground of its own, such as a list that scrolls apart from the sheet. */
 @utility well {
   @apply rounded-sm bg-surface-secondary;
 }
 
-/*
- * A pane lifted over the page, as a closed one shows while the pointer rests on it, on a paler
- * ground than the sheets it passes over; its header moves nothing.
- */
 @utility floating {
-  @apply rounded-tray bg-surface-secondary;
+  @apply rounded-tray border border-separator bg-overlay;
   box-shadow: var(--floating-shadow);
-  /* Fields on it take the sheets' colour, which by night a field's own would match the ground. */
-  --field-background: var(--surface);
-  --color-field: var(--surface);
-
-  & .app-drag {
-    -webkit-app-region: no-drag;
-  }
 }
 
-/* The band under every column's header: pencil hatching while orders are paper, a solid ink line once they are real. */
-@utility broker-rule {
-  @apply h-1.5 hatch;
-
-  [data-broker-mode="live"] & {
-    @apply h-0.5 bg-accent bg-none;
-  }
+@utility pane-selection {
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
 }
 
 /*
@@ -219,7 +160,7 @@ html:not([data-palette]) body {
   }
 }
 
-/* A watchlist category picked slides in from the side its dot lies on. */
+/* Watchlist categories enter from the direction of navigation. */
 @keyframes category-in-from-end {
   from {
     opacity: 0;
@@ -272,7 +213,7 @@ html[data-pane-resizing="horizontal"] {
 @layer components {
   .button,
   .toggle-button {
-    @apply h-8 px-3;
+    @apply h-8 rounded-lg px-3;
   }
 
   .button--sm,
@@ -302,7 +243,7 @@ html[data-pane-resizing="horizontal"] {
   }
 
   .select__trigger {
-    @apply min-h-8 py-1.5;
+    @apply min-h-8 rounded-lg py-1.5 text-[0.8125rem];
   }
 
   .kbd {
@@ -314,15 +255,24 @@ html[data-pane-resizing="horizontal"] {
     @apply min-w-24 whitespace-nowrap;
   }
 
-  /* Radios stay round under the unified radius. */
+  /* Keep radio controls circular across themes. */
   .radio__control,
   .radio__indicator:empty::before {
     @apply rounded-full;
   }
 
-  /* A tab list's track nests its tabs' corners: theirs plus the padding around them. */
+  .select__popover,
+  .dropdown__popover,
+  .popover {
+    border-radius: var(--radius-panel);
+  }
+
   .tabs__list-container {
-    border-radius: calc(var(--radius) + var(--spacing));
+    @apply rounded-none bg-transparent p-0;
+  }
+
+  .tabs__indicator {
+    @apply rounded-lg bg-segment shadow-none;
   }
 
   /* Overlays arrive and leave on a strong ease-out instead of HeroUI's plain ease. */

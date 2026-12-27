@@ -1,6 +1,5 @@
-/** A tab or a choice in a row of them on a track, one size across the columns' headers. */
-export const SEGMENT = "h-6 px-2.5 text-[0.8125rem] whitespace-nowrap";
+/** The tabs and filters share a hit area and type size across panes. */
+export const SEGMENT =
+  "h-7 rounded-lg px-2.5 text-[0.8125rem] whitespace-nowrap";
 
-/** The track a row of choices lies on, drawn as a tab list's so it stands off the ground beside it. */
-export const SEGMENT_TRACK =
-  "rounded-[calc(var(--radius)+var(--spacing))] bg-default p-1";
+export const SEGMENT_CHOICE = `${SEGMENT} text-muted data-selected:bg-segment data-selected:text-foreground`;

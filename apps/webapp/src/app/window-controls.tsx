@@ -1,4 +1,4 @@
-import { Button, Kbd, Tooltip } from "@heroui/react";
+import { Button, Kbd, Tooltip, cn } from "@heroui/react";
 import {
   ArrowLeft01Icon,
   SidebarLeft01Icon,
@@ -12,10 +12,22 @@ import { useTranslation } from "react-i18next";
 
 import { Icon } from "../components/icon.tsx";
 import { SplitterEdge } from "../components/pane-splitter.tsx";
+import { ListingSearchButton } from "../modules/market/listing-search.tsx";
 
-import { BACK_HOTKEYS, PANE_HOTKEY, toggleAtOnce } from "./hotkeys.ts";
-import { PANE_EDGE, Pane, paneId, useLayoutStore } from "./layout-store.ts";
-import { usePeekStore } from "./pane-peek.ts";
+import {
+  BACK_HOTKEYS,
+  PANE_HOTKEY,
+  SEARCH_HOTKEY,
+  toggleAtOnce,
+} from "./hotkeys.ts";
+import {
+  PANE_EDGE,
+  Pane,
+  paneId,
+  useCanDock,
+  useLayoutStore,
+} from "./layout-store.ts";
+import { togglePane, usePeekStore } from "./pane-peek.ts";
 import { useHeldPane, useSettingsOpen } from "./settings-open.ts";
 
 // The window with the pane at each edge, drawn differently while the pane is open.
@@ -28,14 +40,16 @@ const PANE_ICON = {
 function PaneToggle({ pane }: { pane: Pane }) {
   const { t } = useTranslation();
   const held = useHeldPane() === pane;
-  const open = useLayoutStore((state) => state.panes[pane].open) || held;
-  const toggle = useLayoutStore((state) => state.toggle);
+  const fits = useCanDock(pane);
+  const docked = useLayoutStore((state) => state.panes[pane].open) && fits;
+  const pinned = usePeekStore((state) => state.pane === pane && state.pinned);
+  const open = docked || held || pinned;
   const peeking = usePeekStore((state) => state.pane === pane) && !open;
   const peek = usePeekStore((state) => state.peek);
   const leave = usePeekStore((state) => state.leave);
   const formatForDisplay = useFormatForDisplay();
 
-  const label = t(peeking ? "workspace.pin" : "workspace.toggle", {
+  const label = t(peeking && fits ? "workspace.pin" : "workspace.toggle", {
     pane: t(`workspace.${pane}`),
   });
 
@@ -56,7 +70,7 @@ function PaneToggle({ pane }: { pane: Pane }) {
         onHoverEnd={leave}
         // A pane shown over the page snaps into place rather than sliding in from the edge.
         onPress={() =>
-          peeking ? toggleAtOnce(() => toggle(pane)) : toggle(pane)
+          peeking ? toggleAtOnce(() => togglePane(pane)) : togglePane(pane)
         }>
         <Icon icon={PANE_ICON[PANE_EDGE[pane]][open ? "open" : "closed"]} />
       </Button>
@@ -106,20 +120,23 @@ function BackButton() {
   );
 }
 
-/**
- * What stays at the window's top corners whichever columns show: the symbols pane's toggle and
- * back beside the window's controls at its start, the agent pane's toggle at its end.
- */
-export function WindowControls() {
+export function WindowControls({ sidebar }: { sidebar: boolean }) {
   return (
-    <>
-      <div className="absolute top-0 left-(--window-start) z-40 flex h-11 items-center gap-1 ps-2 app-drag">
+    <header className="relative z-40 col-span-full grid grid-cols-subgrid items-center app-drag">
+      <div className="absolute left-(--window-start) flex items-center gap-1 ps-2">
         <PaneToggle pane={Pane.Symbols} />
         <BackButton />
       </div>
-      <div className="absolute top-0 right-(--window-end) z-40 flex h-11 items-center pe-2 app-drag">
+      <div
+        className={cn(
+          "col-start-2 col-end-4 me-[calc(var(--window-end)+3rem)] min-w-0",
+          !sidebar && "ms-[calc(var(--window-start)+5rem)]"
+        )}>
+        <ListingSearchButton hotkey={SEARCH_HOTKEY} />
+      </div>
+      <div className="absolute right-(--window-end) flex items-center pe-2">
         <PaneToggle pane={Pane.Agent} />
       </div>
-    </>
+    </header>
   );
 }

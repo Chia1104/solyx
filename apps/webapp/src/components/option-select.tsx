@@ -23,6 +23,7 @@ export function OptionSelect<Id extends string>({
   "aria-label": ariaLabel,
   className,
   isDisabled,
+  compact,
 }: {
   options: Option<Id>[];
   value: NoInfer<Id>;
@@ -33,6 +34,7 @@ export function OptionSelect<Id extends string>({
   "aria-label"?: string;
   className?: string;
   isDisabled?: boolean;
+  compact?: boolean;
 }) {
   return (
     <Select
@@ -47,15 +49,18 @@ export function OptionSelect<Id extends string>({
         if (next && next.id !== value) onChange(next.id);
       }}>
       {label === undefined ? null : <Label>{label}</Label>}
-      <Select.Trigger>
-        <Select.Value />
+      <Select.Trigger
+        className={
+          compact ? "h-7 min-h-7 items-center py-0 ps-2.5 pe-7" : undefined
+        }>
+        <Select.Value className="truncate text-[0.8125rem]" />
         <Select.Indicator />
       </Select.Trigger>
       {description === undefined ? null : (
         <Description>{description}</Description>
       )}
       <FieldError>{errorMessage}</FieldError>
-      <Select.Popover>
+      <Select.Popover className="min-w-[max(var(--trigger-width),9rem)]">
         <ListBox>
           {options.map((option) => (
             <ListBox.Item

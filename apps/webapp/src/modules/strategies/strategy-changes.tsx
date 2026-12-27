@@ -40,7 +40,7 @@ const MARK: Record<PartKind, string> = {
   [PartKind.Removed]: "-",
 };
 
-// Added in ink and removed in pencil, since red and green mark a price's direction alone.
+// Reserve red and green for prices.
 const STYLE: Record<PartKind, string> = {
   [PartKind.Kept]: "text-muted",
   [PartKind.Added]: "font-semibold text-foreground",

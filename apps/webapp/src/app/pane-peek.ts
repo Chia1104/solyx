@@ -1,9 +1,10 @@
 import { useEffect } from "react";
 
+import { useRouter } from "@tanstack/react-router";
 import { create } from "zustand";
 
 import type { Pane } from "./layout-store.ts";
-import { useLayoutStore } from "./layout-store.ts";
+import { canDock, useLayoutStore } from "./layout-store.ts";
 
 /** How long the pointer rests on a closed pane's edge or toggle before the pane shows over the page. */
 const PEEK_DELAY = 90;
@@ -14,9 +15,12 @@ const LEAVE_GRACE = 240;
 interface PeekState {
   /** The closed pane shown over the page, held in no storage. */
   pane: Pane | null;
+  /** On narrow views a press keeps the pane over the page until dismissed. */
+  pinned: boolean;
 }
 
 interface PeekActions {
+  pin: (pane: Pane) => void;
   /** Shows a closed pane over the page after `PEEK_DELAY`, unless the pointer leaves first. */
   peek: (pane: Pane) => void;
   /** Hides the pane shown after a grace, or cancels one about to show. */
@@ -32,7 +36,15 @@ let hiding: ReturnType<typeof setTimeout> | undefined;
 
 export const usePeekStore = create<PeekState & PeekActions>()((set, get) => ({
   pane: null,
+  pinned: false,
+  pin: (pane) => {
+    clearTimeout(showing);
+    get().stay();
+    set({ pane, pinned: true });
+  },
   peek: (pane) => {
+    if (get().pinned) return;
+
     clearTimeout(hiding);
     hiding = undefined;
     clearTimeout(showing);
@@ -43,11 +55,11 @@ export const usePeekStore = create<PeekState & PeekActions>()((set, get) => ({
   leave: () => {
     clearTimeout(showing);
 
-    if (get().pane === null || hiding !== undefined) return;
+    if (get().pinned || get().pane === null || hiding !== undefined) return;
 
     hiding = setTimeout(() => {
       hiding = undefined;
-      set({ pane: null });
+      set({ pane: null, pinned: false });
     }, LEAVE_GRACE);
   },
   stay: () => {
@@ -58,16 +70,30 @@ export const usePeekStore = create<PeekState & PeekActions>()((set, get) => ({
     clearTimeout(showing);
     clearTimeout(hiding);
     hiding = undefined;
-    set({ pane: null });
+    set({ pane: null, pinned: false });
   },
 }));
 
-// A pane opened is no longer shown over the page.
-useLayoutStore.subscribe(({ panes }) => {
-  const { pane, dismiss } = usePeekStore.getState();
+/** An explicit request opens a pane even when there is only room to float it. */
+export function showPane(pane: Pane) {
+  const layout = useLayoutStore.getState();
 
-  if (pane !== null && panes[pane].open) dismiss();
-});
+  if (canDock(pane, layout.panes, window.innerWidth)) {
+    usePeekStore.getState().dismiss();
+    layout.show(pane);
+  } else usePeekStore.getState().pin(pane);
+}
+
+export function togglePane(pane: Pane) {
+  const layout = useLayoutStore.getState();
+  const peek = usePeekStore.getState();
+
+  if (canDock(pane, layout.panes, window.innerWidth)) {
+    peek.dismiss();
+    layout.toggle(pane);
+  } else if (peek.pinned && peek.pane === pane) peek.dismiss();
+  else peek.pin(pane);
+}
 
 // Whether the pointer last moved onto the pane shown, or onto what it opened, such as a menu.
 let pointerInside = false;
@@ -122,13 +148,28 @@ export const peekSurface = {
  * edge or toggle, which carry `data-peek` with the pane's name. A press outside, or Escape that
  * nothing else took, hides the pane at once, as either closes a menu.
  */
-export function useFollowPeek() {
+export function useFollowPeek(docked: Record<Pane, boolean>) {
   const pane = usePeekStore((state) => state.pane);
+  const pinned = usePeekStore((state) => state.pinned);
+  const router = useRouter();
+  const open = pane !== null && docked[pane];
+
+  useEffect(() => {
+    if (open) usePeekStore.getState().dismiss();
+  }, [open]);
+
+  useEffect(
+    () =>
+      router.subscribe("onBeforeNavigate", () => {
+        usePeekStore.getState().dismiss();
+      }),
+    [router]
+  );
 
   useEffect(() => {
     if (pane === null) return;
 
-    // It shows only while the pointer rests on its edge or toggle.
+    // The first move after a keyboard toggle establishes where the pointer is.
     pointerInside = true;
     focusInside = false;
 
@@ -147,9 +188,19 @@ export function useFollowPeek() {
       settle();
     };
 
-    // A press lands where the pointer last moved, and capture sees it even where a chart stops it.
+    // Opening a select on pointerdown can redirect its click to the body. Use the original
+    // press to decide what was outside, keeping the backdrop through the synthesized touch click.
+    let startedOutside = false;
+
     const press = () => {
-      if (!pointerInside) usePeekStore.getState().dismiss();
+      startedOutside = !pointerInside;
+
+      if (startedOutside && !pinned) usePeekStore.getState().dismiss();
+    };
+
+    const click = () => {
+      if (startedOutside) usePeekStore.getState().dismiss();
+      startedOutside = false;
     };
 
     // A menu that handles Escape stops it before it bubbles here.
@@ -163,13 +214,17 @@ export function useFollowPeek() {
     document.addEventListener("pointerover", before, true);
     document.addEventListener("pointerover", after);
     document.addEventListener("pointerdown", press, true);
+
+    if (pinned) document.addEventListener("click", click, true);
+
     document.addEventListener("keydown", escape);
 
     return () => {
       document.removeEventListener("pointerover", before, true);
       document.removeEventListener("pointerover", after);
       document.removeEventListener("pointerdown", press, true);
+      document.removeEventListener("click", click, true);
       document.removeEventListener("keydown", escape);
     };
-  }, [pane]);
+  }, [pane, pinned]);
 }

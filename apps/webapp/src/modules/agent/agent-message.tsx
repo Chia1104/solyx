@@ -117,7 +117,7 @@ export function AgentThinking({ message }: { message: MessageItem }) {
       <Disclosure.Content>
         <div className="flex gap-2 pt-1">
           <span aria-hidden className="flex w-3.5 shrink-0 justify-center">
-            <span className="border-l border-dashed border-border" />
+            <span className="border-l border-border" />
           </span>
           <p className="min-w-0 text-xs leading-relaxed whitespace-pre-wrap text-muted">
             {message.thinking}

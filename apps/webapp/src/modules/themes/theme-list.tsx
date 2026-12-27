@@ -27,7 +27,7 @@ function DevelopmentRow({ development }: { development: Development }) {
   const { signpost, item, support } = development;
 
   return (
-    <li className="flex flex-col gap-0.5 rounded-sm border border-dashed border-separator px-2 py-1.5 text-xs">
+    <li className="flex flex-col gap-0.5 rounded-sm border border-separator px-2 py-1.5 text-xs">
       <span className="text-muted">{signpost}</span>
       {item.url ? (
         <a
@@ -118,7 +118,7 @@ function WatchGaps() {
   if (searched && audited) return null;
 
   return (
-    <p className="rounded-sm border border-dashed border-separator px-3 py-2 text-xs text-muted">
+    <p className="rounded-sm border border-separator px-3 py-2 text-xs text-muted">
       {[
         ...(searched ? [] : [t("themes.no-web-search")]),
         ...(audited ? [] : [t("themes.no-decisions")]),
@@ -152,9 +152,7 @@ export function ThemeList() {
   return (
     <div className="flex flex-col gap-2">
       {data.length === 0 ? (
-        <p className="rounded-sm pencil px-3 py-3 text-xs text-muted">
-          {t("themes.empty")}
-        </p>
+        <p className="text-sm text-muted">{t("themes.empty")}</p>
       ) : (
         <>
           <WatchGaps />

@@ -23,9 +23,56 @@ export function EmptyThread() {
   const { t } = useTranslation();
 
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-1 px-6 text-center">
-      <p className="text-sm font-medium">{t("agent.empty-title")}</p>
-      <p className="text-xs text-muted">{t("agent.empty-description")}</p>
+    <div className="mx-auto flex h-full max-w-xs flex-col items-center justify-center gap-2 px-6 text-center">
+      <svg
+        aria-hidden
+        viewBox="0 0 120 104"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="mb-2 w-28 shrink text-muted">
+        <g transform="translate(4 29) skewY(-12)">
+          <rect x="10" y="14" width="76" height="58" rx="7" opacity=".18" />
+          <rect
+            x="5"
+            y="7"
+            width="76"
+            height="58"
+            rx="7"
+            className="fill-surface"
+            strokeOpacity=".38"
+          />
+          <rect
+            width="76"
+            height="58"
+            rx="7"
+            className="fill-surface"
+            strokeOpacity=".75"
+          />
+          <path d="M0 12h76M8 6h1m4 0h1m4 0h1" opacity=".55" />
+          <path d="M9 43l11-8 7 4 13-16 10 8 8-7" />
+          <path d="M9 50h51" opacity=".35" />
+        </g>
+        <g
+          transform="translate(78 49) rotate(-9)"
+          className="text-foreground/80">
+          <circle r="21" className="fill-surface" />
+          <path d="M-16 0a16 16 0 0 1 16-16" opacity=".4" />
+          <path d="M-9 5v6m0-15v3m9-10v5m0 11v3m9-20v3m0 9v4" />
+          <rect x="-11" y="-1" width="4" height="6" rx="1" />
+          <rect x="-2" y="-6" width="4" height="11" rx="1" />
+          <rect x="7" y="-9" width="4" height="9" rx="1" />
+          <path d="M10 18l4 6m1-9 4 6M13 25l7-5 11 16a4.3 4.3 0 0 1-7 5Z" />
+        </g>
+      </svg>
+      <p className="text-sm font-medium text-balance">
+        {t("agent.empty-title")}
+      </p>
+      <p className="text-[0.8125rem] leading-5 text-pretty text-muted">
+        {t("agent.empty-description")}
+      </p>
     </div>
   );
 }

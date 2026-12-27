@@ -1,6 +1,6 @@
 import { useMatchRoute } from "@tanstack/react-router";
 
-import { Pane } from "./layout-store.ts";
+import { Pane, useCanDock } from "./layout-store.ts";
 
 export function useSettingsOpen() {
   const matchRoute = useMatchRoute();
@@ -13,5 +13,7 @@ export function useSettingsOpen() {
  * page's sections, which are reached nowhere else.
  */
 export function useHeldPane(): Pane | undefined {
-  return useSettingsOpen() ? Pane.Symbols : undefined;
+  const fits = useCanDock(Pane.Symbols);
+
+  return useSettingsOpen() && fits ? Pane.Symbols : undefined;
 }

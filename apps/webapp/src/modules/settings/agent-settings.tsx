@@ -59,10 +59,6 @@ const DECISION_MODE_ICON: Record<DecisionMode, ReactNode> = {
   ),
 };
 
-/**
- * A provider's tile: drawn quiet while switched off, in pencil while switched on but unable to run
- * for want of a key or sign-in, and in ink once its models can run.
- */
 function ProviderTab({
   settings,
   isDefault,
@@ -96,7 +92,13 @@ function ProviderTab({
       }
       name={name}
       state={state}
-      tone={!enabled ? TileTone.Quiet : usable ? TileTone.Ink : TileTone.Pencil}
+      tone={
+        !enabled
+          ? TileTone.Quiet
+          : usable
+            ? TileTone.Ready
+            : TileTone.Incomplete
+      }
       badge={isDefault ? t("settings.agent.provider-default") : undefined}
     />
   );

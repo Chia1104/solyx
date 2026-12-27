@@ -79,7 +79,7 @@ export function HeadlineList({ symbols }: { symbols: SymbolRef[] }) {
 
   if (data.length === 0) {
     return (
-      <p className="rounded-sm pencil px-3 py-3 text-xs text-muted">
+      <p className="text-sm text-muted">
         {t("news.headlines.empty", { days: HEADLINE_DAYS })}
       </p>
     );

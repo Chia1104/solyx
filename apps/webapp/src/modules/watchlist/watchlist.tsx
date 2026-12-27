@@ -83,7 +83,6 @@ function MarketWatchlist({
 
       if (symbol && at) onMove(symbol, at, target.dropPosition === "after");
     },
-    // Where the row will land is inked; the row in flight is still pencil.
     renderDropIndicator: (target) => (
       <DropIndicator
         target={target}
@@ -91,7 +90,7 @@ function MarketWatchlist({
       />
     ),
     renderDragPreview: ([item]) => (
-      <div className="rounded-sm pencil px-3 py-1.5 text-sm font-medium">
+      <div className="rounded-lg border border-separator bg-overlay px-3 py-1.5 text-sm font-medium shadow-sm">
         {item["text/plain"]}
       </div>
     ),
@@ -219,7 +218,7 @@ export function Watchlist({ market }: { market: Market | null }) {
 
   if (markets.length === 0) {
     return (
-      <p className="rounded-sm pencil px-4 py-3 text-xs text-muted">
+      <p className="px-4 pb-3 text-xs leading-5 text-muted">
         {market && data.length > 0
           ? t("watchlist.empty-market", { market: t(`market.${market}`) })
           : t("watchlist.empty")}

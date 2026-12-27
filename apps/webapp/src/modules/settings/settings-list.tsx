@@ -6,7 +6,6 @@ import { useTranslation } from "react-i18next";
 import { ErrorAlert } from "../../components/error-alert.tsx";
 import { OptionSelect } from "../../components/option-select.tsx";
 
-/** Settings as rows, which space alone parts, since the section's sheet holds them together. */
 export function SettingsList({ children }: { children: ReactNode }) {
   return <ul className="flex flex-col">{children}</ul>;
 }

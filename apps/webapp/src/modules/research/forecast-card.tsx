@@ -92,11 +92,10 @@ export function ForecastBody({ forecast }: { forecast: Forecast }) {
   const { anchor, plan, outcome, evidence } = forecast;
 
   return (
-    // Pencil until it settles: a forecast is a claim about sessions that have not traded yet.
     <article
       className={cn(
         "flex flex-col gap-2.5 rounded-sm border border-separator p-3 text-sm",
-        !outcome && "border-dashed"
+        !outcome && "bg-surface-secondary"
       )}>
       <header className="flex items-center gap-2">
         <Chip size="sm">{t(`research.direction.${forecast.direction}`)}</Chip>

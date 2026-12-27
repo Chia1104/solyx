@@ -1,4 +1,5 @@
-import { Pane, useLayoutStore } from "../../app/layout-store.ts";
+import { Pane } from "../../app/layout-store.ts";
+import { showPane } from "../../app/pane-peek.ts";
 
 import { AgentTab, useAgentStore } from "./agent-store.ts";
 
@@ -6,7 +7,7 @@ import { AgentTab, useAgentStore } from "./agent-store.ts";
 export function showConversation(id: string | null) {
   const { select, showTab } = useAgentStore.getState();
 
-  useLayoutStore.getState().show(Pane.Agent);
+  showPane(Pane.Agent);
   showTab(AgentTab.Chat);
   select(id);
 }

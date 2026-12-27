@@ -30,12 +30,13 @@ import { useColorScheme } from "../../app/theme.ts";
 import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
 import { EnumToggle } from "../../components/enum-toggle.tsx";
 
+import { CornerRadius } from "./corner-radius.tsx";
 import { usePaletteName } from "./palette-name.ts";
 import { SaveError } from "./settings-list.tsx";
 
 const TokenGroup = {
-  Paper: "paper",
-  Ink: "ink",
+  Surfaces: "surfaces",
+  Text: "text",
   Lines: "lines",
   Accent: "accent",
 } as const;
@@ -43,7 +44,7 @@ const TokenGroup = {
 type TokenGroup = (typeof TokenGroup)[keyof typeof TokenGroup];
 
 const GROUP_TOKENS: Record<TokenGroup, PaletteToken[]> = {
-  [TokenGroup.Paper]: [
+  [TokenGroup.Surfaces]: [
     PaletteToken.Background,
     PaletteToken.Surface,
     PaletteToken.SurfaceSecondary,
@@ -53,7 +54,7 @@ const GROUP_TOKENS: Record<TokenGroup, PaletteToken[]> = {
     PaletteToken.Segment,
     PaletteToken.Default,
   ],
-  [TokenGroup.Ink]: [PaletteToken.Foreground, PaletteToken.Muted],
+  [TokenGroup.Text]: [PaletteToken.Foreground, PaletteToken.Muted],
   [TokenGroup.Lines]: [PaletteToken.Separator, PaletteToken.Border],
   [TokenGroup.Accent]: [PaletteToken.Accent, PaletteToken.AccentForeground],
 };
@@ -61,8 +62,14 @@ const GROUP_TOKENS: Record<TokenGroup, PaletteToken[]> = {
 // Lower case, as the backend saves it, so a preview and its save read the same.
 const hex = (color: Color) => color.toString("hex").toLowerCase();
 
-/** The palette's paper, ink, accent and price pair, drawn as a small panel. */
-function PalettePreview({ colors }: { colors: PaletteColors }) {
+/** Preview text, surfaces, accent and price colors together. */
+function PalettePreview({
+  colors,
+  radius,
+}: {
+  colors: PaletteColors;
+  radius: number;
+}) {
   const { t, i18n } = useTranslation();
 
   const percent = new Intl.NumberFormat(i18n.language, {
@@ -74,10 +81,14 @@ function PalettePreview({ colors }: { colors: PaletteColors }) {
   return (
     <div
       aria-hidden
-      className="rounded border p-3"
-      style={{ background: colors.background, borderColor: colors.border }}>
+      className="rounded-tray border p-3"
+      style={{
+        background: colors.background,
+        borderColor: colors.border,
+        ...{ "--radius": `${radius}px` },
+      }}>
       <div
-        className="flex flex-col gap-2 rounded border p-3"
+        className="flex flex-col gap-2 rounded-panel border p-3"
         style={{
           background: colors.surface,
           borderColor: colors.separator,
@@ -91,7 +102,7 @@ function PalettePreview({ colors }: { colors: PaletteColors }) {
         </p>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span
-            className="rounded px-2 py-1 font-medium"
+            className="rounded-lg px-2 py-1 font-medium"
             style={{
               background: colors.accent,
               color: colors.accentForeground,
@@ -99,7 +110,7 @@ function PalettePreview({ colors }: { colors: PaletteColors }) {
             {t("settings.palette-editor.preview-action")}
           </span>
           <span
-            className="rounded px-2 py-1"
+            className="rounded-lg px-2 py-1"
             style={{ background: colors.default }}>
             {t("common.cancel")}
           </span>
@@ -301,10 +312,12 @@ function DeletePalette({
 export function PaletteEditor({
   id,
   palette,
+  globalRadius,
   onClose,
 }: {
   id: string;
   palette: CustomPalette;
+  globalRadius: number;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -363,6 +376,7 @@ export function PaletteEditor({
           name: paletteName(palette.extends),
         })}
       </p>
+      <CornerRadius palette={id} />
       <div className="flex flex-col gap-2">
         <span id={schemeLabelId} className="text-sm font-medium">
           {t("settings.palette-editor.scheme")}
@@ -375,7 +389,10 @@ export function PaletteEditor({
           onChange={setScheme}
         />
       </div>
-      <PalettePreview colors={colors} />
+      <PalettePreview
+        colors={colors}
+        radius={palette.cornerRadius ?? globalRadius}
+      />
       {Object.values(TokenGroup).map((group) => (
         <fieldset key={group} className="flex flex-col gap-2">
           <legend className="mb-2 text-xs font-medium text-muted">

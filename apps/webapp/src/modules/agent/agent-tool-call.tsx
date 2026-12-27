@@ -424,10 +424,7 @@ function useApprovalRequest(tool: CallRequest): ApprovalRequest {
   }
 }
 
-/**
- * A call that waits for the user, with what it is about to send. Neither answer is ink: only
- * confirming a proposal makes anything real.
- */
+/** Shows the arguments a pending call would send. */
 function ApprovalCard({
   sessionId,
   tool,
@@ -448,7 +445,7 @@ function ApprovalCard({
   });
 
   return (
-    <div className="flex flex-col gap-2 rounded-sm border border-dashed border-separator p-3">
+    <div className="flex flex-col gap-2 rounded-sm border border-separator p-3">
       <p className="text-sm font-medium">{t("agent.approval.title")}</p>
       <p className="text-xs text-muted">{description}</p>
       <pre className="max-h-40 overflow-auto rounded-sm bg-surface-secondary p-2 font-mono text-xs whitespace-pre-wrap">

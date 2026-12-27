@@ -18,7 +18,7 @@ export function MenuButton({
       size="sm"
       variant="tertiary"
       aria-label={ariaLabel}
-      className="group shrink-0 gap-1.5">
+      className="group shrink-0 gap-1.5 rounded-lg bg-field shadow-field">
       {children}
       <Icon
         icon={ArrowDown01Icon}

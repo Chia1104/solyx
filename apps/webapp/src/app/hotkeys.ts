@@ -4,7 +4,8 @@ import { useHotkeys } from "@tanstack/react-hotkeys";
 import type { Hotkey } from "@tanstack/react-hotkeys";
 import { useRouter } from "@tanstack/react-router";
 
-import { Pane, useLayoutStore } from "./layout-store.ts";
+import { Pane } from "./layout-store.ts";
+import { togglePane } from "./pane-peek.ts";
 import { useHeldPane } from "./settings-open.ts";
 
 export const PANE_HOTKEY: Record<Pane, Hotkey> = {
@@ -41,7 +42,6 @@ export function toggleAtOnce(toggle: () => void) {
  * at once, since a shortcut is for getting somewhere fast.
  */
 export function useWorkspaceHotkeys(openSearch: () => void) {
-  const toggle = useLayoutStore((state) => state.toggle);
   const held = useHeldPane();
   const { history } = useRouter();
 
@@ -54,7 +54,7 @@ export function useWorkspaceHotkeys(openSearch: () => void) {
     ...Object.values(Pane).map((pane) => ({
       hotkey: PANE_HOTKEY[pane],
       callback: () => {
-        if (pane !== held) toggleAtOnce(() => toggle(pane));
+        if (pane !== held) toggleAtOnce(() => togglePane(pane));
       },
     })),
     ...BACK_HOTKEYS.map((hotkey) => ({ hotkey, callback: back })),

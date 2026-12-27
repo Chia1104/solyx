@@ -1,4 +1,6 @@
-import { Button, ButtonGroup, EmptyState, Table } from "@heroui/react";
+import { useLayoutEffect, useRef, useState } from "react";
+
+import { Button, ButtonGroup, Table } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -81,33 +83,121 @@ export function PositionActions({
   );
 }
 
-/** What the account holds, marked at each listing's last price, with a sale or an exit a click away. */
+/** A holding marked at its last price, with a sale or an exit of it a click away. */
+export function HoldingRow({ position }: { position: Position }) {
+  const { t } = useTranslation();
+  const { instrument: symbol } = position;
+
+  return (
+    <li className="flex flex-col gap-1 py-2.5 text-sm">
+      <div className="flex items-baseline gap-3">
+        <div className="min-w-0 flex-1">
+          <ListingLink symbol={symbol} />
+        </div>
+        <span className="shrink-0 font-medium tabular-nums">
+          <PositionGain symbol={symbol} position={position} />
+        </span>
+      </div>
+      <div className="flex items-baseline gap-3 text-xs text-muted tabular-nums">
+        <span className="min-w-0 flex-1">
+          {t("order-form.count.shares", { count: position.quantity })}
+          {" · "}
+          {t("account.avg-price")} <PositionAverage position={position} />
+          {" · "}
+          {t("account.last")} <PositionLast symbol={symbol} />
+        </span>
+        <span className="shrink-0">
+          <PositionReturn symbol={symbol} position={position} />
+        </span>
+      </div>
+      <div className="flex items-center gap-3">
+        <span className="min-w-0 flex-1 text-xs text-muted tabular-nums">
+          {t("account.exits")} <WatchedExits symbol={symbol} />
+        </span>
+        <PositionActions position={position} className="shrink-0" />
+      </div>
+    </li>
+  );
+}
+
+/** A narrow column shows the same holdings as the profit and loss pane, keeping actions in reach. */
 export function PositionsTable({ positions }: { positions: Position[] }) {
+  const { t } = useTranslation();
+  const container = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+
+  useLayoutEffect(() => {
+    const element = container.current;
+
+    if (!element) return;
+
+    const observer = new ResizeObserver(([entry]) => {
+      setCompact(entry.contentRect.width < 760);
+    });
+
+    observer.observe(element);
+
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div ref={container}>
+      {positions.length === 0 ? (
+        <p className="text-sm text-muted">{t("account.no-positions")}</p>
+      ) : compact ? (
+        <ul aria-label={t("account.positions")}>
+          {positions.map((position) => (
+            <HoldingRow
+              key={symbolKey(position.instrument)}
+              position={position}
+            />
+          ))}
+        </ul>
+      ) : (
+        <PositionGrid positions={positions} />
+      )}
+    </div>
+  );
+}
+
+/** What the account holds, marked at each listing's last price, with a sale or an exit a click away. */
+function PositionGrid({ positions }: { positions: Position[] }) {
   const { t, i18n } = useTranslation();
   const format = numberFormats(i18n.language);
 
   return (
-    <Table variant="secondary">
+    <Table
+      variant="secondary"
+      className="[&_td]:px-1.5 [&_th]:min-w-0 [&_th]:px-1.5">
       <Table.ScrollContainer>
         <Table.Content aria-label={t("account.positions")}>
           <Table.Header>
-            <Table.Column isRowHeader>{t("account.symbol")}</Table.Column>
-            <Table.Column>{t("account.shares")}</Table.Column>
-            <Table.Column>{t("account.avg-price")}</Table.Column>
-            <Table.Column>{t("account.last")}</Table.Column>
-            <Table.Column>{t("account.unrealized-gain")}</Table.Column>
-            <Table.Column>{t("account.return")}</Table.Column>
-            <Table.Column>{t("account.exits")}</Table.Column>
+            <Table.Column isRowHeader className="w-34">
+              {t("account.symbol")}
+            </Table.Column>
+            <Table.Column className="text-right">
+              {t("account.shares")}
+            </Table.Column>
+            <Table.Column className="text-right">
+              {t("account.avg-price")}
+            </Table.Column>
+            <Table.Column className="text-right">
+              {t("account.last")}
+            </Table.Column>
+            <Table.Column className="text-right">
+              {t("account.unrealized-gain")}
+            </Table.Column>
+            <Table.Column className="text-right">
+              {t("account.return")}
+            </Table.Column>
+            <Table.Column className="text-right">
+              {t("account.exits")}
+            </Table.Column>
             <Table.Column>
               <span className="sr-only">{t("account.actions")}</span>
             </Table.Column>
           </Table.Header>
-          <Table.Body
-            renderEmptyState={() => (
-              <EmptyState className="text-center">
-                {t("account.no-positions")}
-              </EmptyState>
-            )}>
+          <Table.Body>
             <Table.Collection items={positions}>
               {(position) => {
                 const { instrument: symbol } = position;
@@ -117,28 +207,28 @@ export function PositionsTable({ positions }: { positions: Position[] }) {
                     <Table.Cell>
                       <ListingLink symbol={symbol} />
                     </Table.Cell>
-                    <Table.Cell className="tabular-nums">
+                    <Table.Cell className="text-right tabular-nums">
                       {format.price.format(position.quantity)}
                     </Table.Cell>
-                    <Table.Cell className="tabular-nums">
+                    <Table.Cell className="text-right tabular-nums">
                       <PositionAverage position={position} />
                     </Table.Cell>
-                    <Table.Cell className="tabular-nums">
+                    <Table.Cell className="text-right tabular-nums">
                       <PositionLast symbol={symbol} />
                     </Table.Cell>
-                    <Table.Cell className="tabular-nums">
+                    <Table.Cell className="text-right tabular-nums">
                       <PositionGain symbol={symbol} position={position} />
                     </Table.Cell>
-                    <Table.Cell className="tabular-nums">
+                    <Table.Cell className="text-right tabular-nums">
                       <PositionReturn symbol={symbol} position={position} />
                     </Table.Cell>
-                    <Table.Cell className="tabular-nums">
+                    <Table.Cell className="text-right tabular-nums">
                       <WatchedExits symbol={symbol} />
                     </Table.Cell>
                     <Table.Cell>
                       <PositionActions
                         position={position}
-                        className="ml-auto"
+                        className="ml-auto flex w-fit"
                       />
                     </Table.Cell>
                   </Table.Row>

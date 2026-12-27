@@ -106,15 +106,15 @@ export function TradeReview({ market }: { market: Market | null }) {
   const records = data && recordsByStance(data);
 
   return (
-    <Section title={t("review.title")} description={t("review.description")}>
+    <Section
+      title={t("review.title")}
+      description={records?.length ? t("review.description") : undefined}>
       {error ? (
         <LoadError error={error} onRetry={() => void refetch()} />
       ) : !records ? (
         <LoadingState />
       ) : records.length === 0 ? (
-        <p className="rounded-sm pencil px-3 py-3 text-xs text-muted">
-          {t("review.empty")}
-        </p>
+        <p className="text-sm text-muted">{t("review.empty")}</p>
       ) : (
         <div className="flex flex-col gap-4">
           {records.map((record) => (

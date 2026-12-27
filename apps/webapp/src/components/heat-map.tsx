@@ -13,7 +13,7 @@ import type { SymbolRef } from "@solyx/core/market";
 
 import { Icon } from "./icon.tsx";
 
-const GROUP_LABEL_HEIGHT = 20;
+const GROUP_LABEL_HEIGHT = 26;
 
 /** A resize counts as over once the width has held this long. */
 const RESIZE_SETTLE_MS = 150;
@@ -96,6 +96,38 @@ interface Zoom {
   toggle: () => void;
 }
 
+function TileLabel({
+  tile,
+  width,
+  height,
+}: {
+  tile: HeatMapTile;
+  width: number;
+  height: number;
+}) {
+  const roomy = width >= 96 && height >= 64;
+
+  // The padding is the text's, since a tile's own would keep it wider than a sliver's share.
+  return (
+    <span
+      className={cn(
+        "flex min-w-0 flex-col items-center px-1",
+        roomy && "gap-0.5 text-sm",
+        (width < 52 || height < 32) && "px-0 text-[0.6875rem]",
+        (width < 38 || height < 28) && "sr-only"
+      )}>
+      <span className="max-w-full truncate font-semibold">{tile.label}</span>
+      {tile.name && roomy && height >= 80 ? (
+        <span className="max-w-full truncate text-xs">{tile.name}</span>
+      ) : null}
+      <span
+        className={cn("whitespace-nowrap", roomy && "text-base font-medium")}>
+        {tile.value}
+      </span>
+    </span>
+  );
+}
+
 function Tile({
   tile,
   width,
@@ -112,14 +144,13 @@ function Tile({
   /** Left out where the map has one group, which leaves nothing to zoom into. */
   zoom?: Zoom;
 }) {
-  // The direction's colour over the surface, from a quarter at no strength to all of it.
-  const depth = Math.round(25 + 75 * tile.strength);
+  // Leave enough of the palette's surface beneath the text in both schemes.
+  const depth = Math.round(9 + 35 * tile.strength);
   const title = [tile.label, tile.name].filter(Boolean).join(" ");
   const description = `${title} ${tile.value}`;
 
   const className = cn(
-    "absolute flex overflow-hidden text-left text-xs leading-tight tabular-nums",
-    tile.color && depth >= 65 ? "text-white" : "text-foreground",
+    "absolute flex items-center justify-center overflow-hidden rounded-[3px] text-center text-xs leading-tight text-foreground tabular-nums",
     settling && SETTLING,
     FOCUS_RING
   );
@@ -131,20 +162,7 @@ function Tile({
       : "var(--default)",
   };
 
-  // The padding is the text's, since a tile's own would keep it wider than a sliver's share.
-  const content = (
-    <span
-      className={cn(
-        "flex min-w-0 flex-col px-1.5 py-1",
-        (width < 44 || height < 32) && "sr-only"
-      )}>
-      <span className="truncate font-semibold">{tile.label}</span>
-      {tile.name && width >= 96 && height >= 52 ? (
-        <span className="truncate opacity-80">{tile.name}</span>
-      ) : null}
-      <span>{tile.value}</span>
-    </span>
-  );
+  const content = <TileLabel tile={tile} width={width} height={height} />;
 
   let trigger: ReactNode;
 
@@ -239,7 +257,7 @@ export function HeatMap({
   const root = treemap<Datum>()
     .tile(treemapSquarify)
     .size([width, height])
-    .paddingInner((node) => (node.depth === 0 ? 8 : 1))
+    .paddingInner((node) => (node.depth === 0 ? 8 : 2))
     .paddingTop((node) => (node.depth === 1 ? GROUP_LABEL_HEIGHT : 0))(
     hierarchy<Datum>({
       children: (zoomed ? [zoomed] : groups).map((group) => ({
@@ -284,7 +302,7 @@ export function HeatMap({
                   height: groupNode.y1 - groupNode.y0,
                 }}>
                 <h3
-                  className="flex text-xs text-muted"
+                  className="flex text-xs font-medium text-muted"
                   style={{ lineHeight: `${GROUP_LABEL_HEIGHT}px` }}>
                   {zoom ? (
                     <Button

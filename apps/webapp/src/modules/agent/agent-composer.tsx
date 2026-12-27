@@ -587,7 +587,7 @@ export function AgentComposer({
           types.has(DIRECTORY_DRAG_TYPE) ? "cancel" : "copy"
         }
         onDrop={files.drop}
-        className="relative rounded-tray border border-border bg-surface shadow-xs transition-colors focus-within:border-field-border-focus data-drop-target:border-accent">
+        className="relative rounded-tray border border-border bg-field shadow-xs transition-colors focus-within:border-field-border-focus data-drop-target:border-accent">
         <MessageAttachments
           focus={focus}
           files={files.files}
