@@ -150,7 +150,7 @@ afterEach(async () => {
 const analyzeOver = (bars: Candle[], ...scripts: string[]) =>
   analyzeWith({ bars }, ...scripts);
 
-/** As `analyzeOver`, with the user's strategies where `strategies` gives them and the distributions `dividends` gives. */
+/** As `analyzeOver`, with the user's strategies where `strategies` gives them and the distributions `dividends` gives, which cannot be read where it is `null`. */
 async function analyzeWith(
   {
     bars,
@@ -159,7 +159,7 @@ async function analyzeWith(
   }: {
     bars: Candle[];
     strategies?: AnalysisPorts["strategies"];
-    dividends?: Dividend[];
+    dividends?: Dividend[] | null;
   },
   ...scripts: string[]
 ) {
@@ -170,7 +170,12 @@ async function analyzeWith(
   const candlesSince = vi.fn(async () => bars);
   const sources = fakeSources();
 
-  sources.fundamentals.dividends.mockResolvedValue(dividends);
+  if (dividends) {
+    sources.fundamentals.dividends.mockResolvedValue(dividends);
+  } else {
+    sources.fundamentals.dividends.mockRejectedValue(new Error("over limit"));
+  }
+
   models.setProvider(faux.provider);
 
   const runner = createScriptRunner();
@@ -592,6 +597,18 @@ test("a script reads quotes, sectors, flows and filings, with the figures the ap
     market: Market.TW,
     symbol: "2330",
   });
+});
+
+test("a script's statements read without what compares EPS while the distributions cannot be read", async () => {
+  const { results } = await analyzeWith(
+    { bars: BARS, dividends: null },
+    `const [quarter] = await fundamentals.statements({ market: "${Market.TW}", symbol: "2330" });
+    return [quarter.eps, quarter.grossMargin, quarter.comparableEps];`
+  );
+
+  expect(results).toEqual([
+    { status: ToolCallStatus.Ok, output: "Result: [15,0.55,null]" },
+  ]);
 });
 
 test("a script reads the counted sources for a limited number of listings, and the exchange's own list for any", async () => {

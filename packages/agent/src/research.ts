@@ -783,41 +783,52 @@ async function valuationText(
   filed: {
     statements: readonly QuarterStatement[];
     dividends: readonly Dividend[];
-    today: string;
   },
   marketData: ResearchOptions["marketData"]
 ): Promise<string> {
-  const { statements, dividends, today } = filed;
+  const { statements, dividends } = filed;
   const newest = statementMetrics(statements, dividends).at(-1);
 
   if (!newest || newest.trailingEps === null || newest.trailingEps <= 0) {
     return "Price to earnings: none, since the last four quarters have no EPS that adds up to a profit.";
   }
 
-  // On today's shares, as the newest close is.
-  const trailingEps =
-    newest.trailingEps /
-    sharesGrown(dividends, newest.statement.knownFrom, today);
-
-  const unpriced = `Price to earnings: no bars to price trailing EPS ${figure(trailingEps)} against.`;
+  const unpriced = `Price to earnings: no bars to price trailing EPS ${figure(newest.trailingEps)} against.`;
   let weekly;
+  let daily;
 
   try {
-    weekly = await marketData.candles(symbol, Interval.OneWeek);
+    [weekly, daily] = await Promise.all([
+      marketData.candles(symbol, Interval.OneWeek),
+      marketData.candles(symbol, Interval.OneDay),
+    ]);
   } catch {
     // The statements still read while bars are out of reach.
     return unpriced;
   }
 
-  const history = priceToEarnings(symbol.market, weekly, filed);
   const latest = weekly.at(-1);
+  const session = daily.at(-1);
 
-  if (!latest || history.length === 0) return unpriced;
+  if (!latest || !session) return unpriced;
+
+  // Before a session opens, or while a listing is halted, the newest close is of an earlier day's shares.
+  const through = candleDate(symbol.market, session.time);
+
+  const history = priceToEarnings(symbol.market, weekly, {
+    ...filed,
+    through,
+  });
+
+  if (history.length === 0) return unpriced;
+
+  const trailingEps =
+    newest.trailingEps / sharesGrown(dividends, newest.sharesOn, through);
 
   const multiples = history.map(({ pe }) => pe);
 
   return [
-    `Price to earnings: ${figure(latest.close / trailingEps)}, the close of ${latest.close} in the week of ${candleDate(symbol.market, latest.time)} over trailing EPS ${figure(trailingEps)} (four quarters through ${newest.statement.periodEnd}, on the shares of today).`,
+    `Price to earnings: ${figure(latest.close / trailingEps)}, the close of ${latest.close} in the week of ${candleDate(symbol.market, latest.time)} over trailing EPS ${figure(trailingEps)} (four quarters through ${newest.statement.periodEnd}, on the shares of that close).`,
     `  Over weekly closes since ${history[0].date}, each against the trailing EPS public that week: low ${figure(Math.min(...multiples))}, median ${figure(median(multiples))}, high ${figure(Math.max(...multiples))}.`,
   ].join("\n");
 }
@@ -1093,7 +1104,6 @@ export function createResearch(options: ResearchOptions): Extension {
                         {
                           statements: statements.rows,
                           dividends: dividends.rows,
-                          today,
                         },
                         options.marketData
                       ),

@@ -4,6 +4,8 @@ import type { RevenueTrend, StatementMetrics } from "@solyx/core/fundamentals";
 export interface FinancialTrends {
   /** Its quarters' income statements. */
   quarters: StatementMetrics[];
+  /** Whether their EPS could be compared, which takes the listing's distributions. */
+  epsCompared: boolean;
   /** Its months of revenue, which are unaudited. */
   months: RevenueTrend[];
 }

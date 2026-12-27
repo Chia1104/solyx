@@ -1095,6 +1095,7 @@
       "title": "Filed figures",
       "revenue": "Quarterly revenue, {{currency}}",
       "eps": "EPS, {{currency}}",
+      "eps-uncompared": "Stock dividends unavailable, so quarters can't be compared",
       "monthly": "Monthly revenue on the year, unaudited",
       "quarter": "{{year}} Q{{quarter}}",
       "on-year": "{{change}} on the year",

@@ -27,11 +27,13 @@ export async function financialTrends(
   const [statements, monthly, dividends] = await Promise.all([
     fundamentals.statements(symbol),
     fundamentals.monthlyRevenue(symbol),
-    fundamentals.dividends(symbol),
+    // The rest still draws while the distributions are out of reach.
+    fundamentals.dividends(symbol).catch(() => null),
   ]);
 
   return {
     quarters: takeRight(statementMetrics(statements, dividends), QUARTERS),
+    epsCompared: dividends !== null,
     months: takeRight(revenueTrend(monthly), MONTHS),
   };
 }

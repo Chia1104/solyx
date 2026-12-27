@@ -82,5 +82,23 @@ test("a listing that files nothing answers with none of either", async () => {
   fundamentals.statements.mockResolvedValue([]);
   fundamentals.monthlyRevenue.mockResolvedValue([]);
 
-  expect(await read()).toEqual({ quarters: [], months: [] });
+  expect(await read()).toEqual({
+    quarters: [],
+    epsCompared: true,
+    months: [],
+  });
+});
+
+test("a failed read of the distributions costs only what compares EPS", async () => {
+  const { fundamentals, read } = setup("fake");
+
+  fundamentals.dividends.mockRejectedValue(new Error("over the limit"));
+
+  const trends = await read();
+  const newest = trends?.quarters.at(-1);
+
+  expect(trends?.epsCompared).toBe(false);
+  expect(trends?.months).toHaveLength(12);
+  expect(newest?.revenueYoY).toBeCloseTo(1.1 ** 4 - 1);
+  expect(newest?.epsYoY).toBeNull();
 });

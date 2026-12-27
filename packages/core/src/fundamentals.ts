@@ -429,7 +429,15 @@ export interface StatementMetrics {
   grossMargin: number | null;
   operatingMargin: number | null;
   netMargin: number | null;
-  /** Against the year before on this quarter's shares, so a stock dividend between them reads as no fall. */
+  /**
+   * The day whose number of shares its EPS counts: the one its figures were public, or the one
+   * before a stock dividend went ex where it was filed ahead of that.
+   */
+  sharesOn: string;
+  /**
+   * Against the year before on this quarter's shares, so a stock dividend between them reads as no
+   * fall. This, `trailingEps` and `comparableEps` are `null` while the distributions are not known.
+   */
   epsYoY: number | null;
   /** This quarter's EPS and the three before it, all on this quarter's shares. */
   trailingEps: number | null;
@@ -499,8 +507,8 @@ const PAR_VALUE = 10;
 
 /**
  * How many shares one became as stock dividends went ex after `after` and by `through`
- * (`YYYY-MM-DD`). Results filed on a day count the shares of that day, for the quarters they
- * restate as well, so an EPS filed on `after` is divided by this to stand on `through`'s shares.
+ * (`YYYY-MM-DD`). An EPS that counts the shares of `after` is divided by this to stand on
+ * `through`'s.
  */
 export function sharesGrown(
   dividends: readonly Dividend[],
@@ -518,45 +526,106 @@ export function sharesGrown(
   return grown;
 }
 
+/** The shares a quarter's EPS was worked out over; `null` where its figures do not tell. */
+function countedShares({ netIncome, eps }: QuarterStatement): number | null {
+  const shares = netIncome === null || !eps ? 0 : netIncome / eps;
+
+  return shares > 0 ? shares : null;
+}
+
+/**
+ * The day whose shares each statement's EPS counts, oldest first as given. A company often files
+ * before the deadline `knownFrom` may be, so where a stock dividend went ex between a quarter's end
+ * and that day, the shares its EPS was worked out over tell which side of it the filing fell on.
+ */
+function sharesDays(
+  statements: readonly QuarterStatement[],
+  dividends: readonly Dividend[]
+): string[] {
+  const days: string[] = [];
+
+  for (const [index, statement] of statements.entries()) {
+    const { periodEnd, knownFrom } = statement;
+
+    const [exDate] = dividends
+      .flatMap(({ stock, stockExDate }) =>
+        stock > 0 &&
+        stockExDate !== null &&
+        stockExDate > periodEnd &&
+        stockExDate <= knownFrom
+          ? [stockExDate]
+          : []
+      )
+      .toSorted();
+
+    const shares = countedShares(statement);
+    const before = index > 0 ? countedShares(statements[index - 1]) : null;
+
+    if (exDate === undefined || shares === null || before === null) {
+      days.push(knownFrom);
+      continue;
+    }
+
+    const dayBefore = shiftDate(exDate, -1);
+
+    const grown =
+      shares / (before * sharesGrown(dividends, days[index - 1], dayBefore));
+
+    // Nearer the count from before it went ex than the one after.
+    const ahead =
+      grown < Math.sqrt(sharesGrown(dividends, dayBefore, knownFrom));
+
+    days.push(ahead ? dayBefore : knownFrom);
+  }
+
+  return days;
+}
+
 /**
  * Each quarter against the one before and the one a year before, oldest first as given.
- * `dividends` are the listing's distributions, over whose stock an earlier EPS is carried.
+ * `dividends` are the listing's distributions, over whose stock an earlier EPS is carried, or
+ * `null` where they could not be read, which leaves out every figure they could move.
  */
 export function statementMetrics(
   statements: readonly QuarterStatement[],
-  dividends: readonly Dividend[]
+  dividends: readonly Dividend[] | null
 ): StatementMetrics[] {
-  const newest = statements.at(-1);
+  const days = sharesDays(statements, dividends ?? []);
 
-  const epsOn = (
-    { knownFrom }: QuarterStatement,
-    quarter: QuarterStatement | undefined
-  ) =>
-    quarter === undefined || quarter.eps === null
+  const quarters = statements.map((statement, index) => ({
+    statement,
+    sharesOn: days[index],
+  }));
+
+  type Quarter = (typeof quarters)[number];
+
+  const epsOn = (day: string, quarter: Quarter | undefined) =>
+    dividends === null || !quarter || quarter.statement.eps === null
       ? null
-      : quarter.eps / sharesGrown(dividends, quarter.knownFrom, knownFrom);
+      : quarter.statement.eps / sharesGrown(dividends, quarter.sharesOn, day);
 
   const byMonth = new Map(
-    statements.map((statement) => [monthOf(statement), statement])
+    quarters.map((quarter) => [monthOf(quarter.statement), quarter])
   );
 
-  return statements.map((statement) => {
+  return quarters.map((quarter) => {
+    const { statement, sharesOn } = quarter;
     const month = monthOf(statement);
     const before = (months: number) => byMonth.get(shiftMonth(month, -months));
     const yearAgo = before(12);
-
-    const year = [statement, before(3), before(6), before(9)];
+    const year = [quarter, before(3), before(6), before(9)];
 
     return {
       statement,
-      revenueYoY: growth(statement.revenue, yearAgo?.revenue),
-      revenueQoQ: growth(statement.revenue, before(3)?.revenue),
+      revenueYoY: growth(statement.revenue, yearAgo?.statement.revenue),
+      revenueQoQ: growth(statement.revenue, before(3)?.statement.revenue),
       grossMargin: share(statement.grossProfit, statement.revenue),
       operatingMargin: share(statement.operatingIncome, statement.revenue),
       netMargin: share(statement.netIncome, statement.revenue),
-      epsYoY: growth(statement.eps, epsOn(statement, yearAgo)),
-      trailingEps: yearOf(year.map((quarter) => epsOn(statement, quarter))),
-      comparableEps: epsOn(newest ?? statement, statement),
+      sharesOn,
+      epsYoY: growth(statement.eps, epsOn(sharesOn, yearAgo)),
+      trailingEps: yearOf(year.map((each) => epsOn(sharesOn, each))),
+      comparableEps: epsOn(days[days.length - 1], quarter),
     };
   });
 }
@@ -635,8 +704,9 @@ export function trailingCash(
 /**
  * Each bar's close over the trailing EPS that was public on its day, so a past multiple never
  * leans on results the market had not seen, on the shares of the bar's last day, since its close
- * is a price for one of those. `today` is the last day the newest bar covers. Bars are left out
- * before four quarters were public and while the trailing EPS is not a profit.
+ * is a price for one of those. `through` is the newest bar's last session, which a weekly bar's own
+ * time does not tell. Bars are left out before four quarters were public and while the trailing EPS
+ * is not a profit.
  */
 export function priceToEarnings(
   market: Market,
@@ -644,11 +714,11 @@ export function priceToEarnings(
   {
     statements,
     dividends,
-    today,
+    through,
   }: {
     statements: readonly QuarterStatement[];
     dividends: readonly Dividend[];
-    today: string;
+    through: string;
   }
 ): { date: string; pe: number }[] {
   const metrics = statementMetrics(statements, dividends);
@@ -659,7 +729,7 @@ export function priceToEarnings(
     const last =
       index + 1 < bars.length
         ? shiftDate(candleDate(market, bars[index + 1].time), -1)
-        : today;
+        : through;
 
     const known = metrics.findLast(
       ({ statement }) => statement.knownFrom <= date
@@ -669,7 +739,7 @@ export function priceToEarnings(
       return [];
     }
 
-    const grown = sharesGrown(dividends, known.statement.knownFrom, last);
+    const grown = sharesGrown(dividends, known.sharesOn, last);
 
     return [{ date, pe: (bar.close * grown) / known.trailingEps }];
   });
