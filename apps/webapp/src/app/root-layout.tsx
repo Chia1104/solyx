@@ -55,7 +55,8 @@ const EDGE_CLASS: Record<
   [SplitterEdge.End]: {
     content: "left-0",
     peeking: "-translate-x-[calc(100%+--spacing(2))]",
-    splitter: "-left-1",
+    // A pixel further out than its twin, since the pane's border is on this edge.
+    splitter: "-left-1.25",
   },
 };
 
