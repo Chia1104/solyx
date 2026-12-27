@@ -881,7 +881,9 @@ test("fundamentals show each quarter alone with its growth, and what the shares 
   expect(text).toContain(
     "Price to earnings: 13.89, the close of 1000 in the week of 2026-09-29 over trailing EPS 72 (four quarters through 2026-06-30, on the shares of that close)."
   );
-  expect(text).toContain("low 13.89, median 13.89, high 13.89");
+  expect(text).toContain(
+    "low 13.89 in the week of 2026-09-29, median 13.89, high 13.89 in the week of 2026-09-29"
+  );
   expect(text).toContain(
     "2026-06-30,120,570,530,1380,1150,1.2,425,58,n/a,1500,1200,80.0%,300"
   );
@@ -941,6 +943,29 @@ test("a stock dividend among the quarters is told, and the multiple stands on to
   expect(between).toContain("2026-03-31 10.");
 });
 
+test("a distribution keeps the tenths of a cent it pays a share", async () => {
+  const { run, filed } = setup();
+
+  filed.dividends = [
+    {
+      period: "Q3",
+      announced: "2026-08-20",
+      cash: 0.115,
+      stock: 0,
+      cashExDate: "2026-09-08",
+      cashPaidOn: "2026-09-22",
+      stockExDate: null,
+    },
+  ];
+
+  const { text } = await run(AgentToolName.GetFundamentals, { symbol: TSMC });
+
+  expect(text).toContain("2026-08-20,Q3,0.115,2026-09-08,2026-09-22,0,none");
+  expect(text).toContain(
+    "Cash gone ex in the year through 2026-09-29: 0.115 per share."
+  );
+});
+
 test("the multiple and the cash paid stand on the shares after a split", async () => {
   const { run, filed } = setup();
 
@@ -957,7 +982,9 @@ test("the multiple and the cash paid stand on the shares after a split", async (
   const restated = await read();
 
   expect(restated).toContain("Price to earnings: 1.39, the close of 1000");
-  expect(restated).toContain("low 1.39, median 1.39, high 1.39");
+  expect(restated).toContain(
+    "low 1.39 in the week of 2026-09-29, median 1.39, high 1.39"
+  );
 
   filed.splits = [{ exDate: "2026-09-21", ratio: 10 }];
 

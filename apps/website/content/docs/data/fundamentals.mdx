@@ -3,7 +3,7 @@ title: Fundamentals and flows
 description: The figures Solyx works out from statements, funds' reports, investor flows and economic releases.
 ---
 
-The app works out every growth rate, margin and multiple itself, so the agent quotes a figure rather than computing it in its head. Amounts the agent reads are in millions, percentages to one decimal place and changes to two, with a missing figure written as n/a.
+The app works out every growth rate, margin and multiple itself, so the agent quotes a figure rather than computing it in its head. Amounts the agent reads are in millions, percentages to one decimal place, changes to two and dividends per share to four, with a missing figure written as n/a.
 
 ## Statements
 
@@ -51,7 +51,7 @@ Each Taiwan quarter is taken as known from its filing deadline, so a past multip
 | Free cash flow                | Operating cash flow − capital spending, per quarter and over four quarters                                      |
 | Trailing cash dividend        | Cash paid with an ex-dividend day in the past year                                                              |
 | P/E now                       | The latest weekly close ÷ the newest trailing EPS                                                               |
-| P/E history                   | Each weekly close over three years ÷ the trailing EPS public by then, as its low, median and high               |
+| P/E history                   | Each weekly close over three years ÷ the trailing EPS public by that week's last session: low, median and high  |
 
 For a US listing, Longbridge restates past EPS onto today's shares after a split. Solyx carries that EPS back over the split for the weeks before it, and counts the cash paid before it on the shares after.
 

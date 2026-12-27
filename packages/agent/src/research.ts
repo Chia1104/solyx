@@ -4,7 +4,7 @@ import type {
   Extension,
   ToolExecutionApi,
 } from "@earendil-works/pi-durable";
-import { median, takeRight } from "es-toolkit";
+import { maxBy, median, minBy, takeRight } from "es-toolkit";
 import * as z from "zod";
 
 import { Interval, candleDate } from "@solyx/core/candles";
@@ -532,14 +532,17 @@ const inMillions = (value: number | null) =>
 const distributionDay = (amount: number, day: string | null) =>
   amount === 0 ? "none" : (day ?? "not set");
 
+/** An amount paid a share, which US companies set to a tenth of a cent. */
+const perShare = (amount: number) => figure(amount, 4);
+
 function dividendRow(dividend: Dividend): string {
   return [
     dividend.announced ?? "not given",
     dividend.period,
-    figure(dividend.cash),
+    perShare(dividend.cash),
     distributionDay(dividend.cash, dividend.cashExDate),
     distributionDay(dividend.cash, dividend.cashPaidOn),
-    figure(dividend.stock),
+    perShare(dividend.stock),
     distributionDay(dividend.stock, dividend.stockExDate),
   ].join(",");
 }
@@ -841,16 +844,17 @@ async function valuationText(
     through,
   });
 
-  if (history.length === 0) return unpriced;
+  const low = minBy(history, ({ pe }) => pe);
+  const high = maxBy(history, ({ pe }) => pe);
+
+  if (!low || !high) return unpriced;
 
   const trailingEps =
     newest.trailingEps / sharesGrown(changes, newest.sharesOn, through);
 
-  const multiples = history.map(({ pe }) => pe);
-
   return [
     `Price to earnings: ${figure(latest.close / trailingEps)}, the close of ${latest.close} in the week of ${candleDate(symbol.market, latest.time)} over trailing EPS ${figure(trailingEps)} (four quarters through ${newest.statement.periodEnd}, on the shares of that close).`,
-    `  Over weekly closes since ${history[0].date}, each against the trailing EPS public that week: low ${figure(Math.min(...multiples))}, median ${figure(median(multiples))}, high ${figure(Math.max(...multiples))}.`,
+    `  Over weekly closes since ${history[0].date}, each against the trailing EPS public by its last session: low ${figure(low.pe)} in the week of ${low.date}, median ${figure(median(history.map(({ pe }) => pe)))}, high ${figure(high.pe)} in the week of ${high.date}.`,
   ].join("\n");
 }
 
@@ -1210,7 +1214,7 @@ export function createResearch(options: ResearchOptions): Extension {
                 `Distributions, oldest first, per share in ${currency}, stock at its par value:`,
                 "announced,period,cash,cash ex,cash paid,stock,stock ex",
                 ...takeRight(dividends.rows, LISTED_DIVIDENDS).map(dividendRow),
-                `Cash gone ex in the year through ${today}: ${figure(trailingCash(dividends.rows, splits.rows, today))} per share${splits.failure === null ? "" : ", as paid, since the splits could not be read"}.`,
+                `Cash gone ex in the year through ${today}: ${perShare(trailingCash(dividends.rows, splits.rows, today))} per share${splits.failure === null ? "" : ", as paid, since the splits could not be read"}.`,
               ]),
             ].join("\n"),
             details: { symbol },

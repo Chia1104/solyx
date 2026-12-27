@@ -811,12 +811,16 @@ export function trailingCash(
   );
 }
 
+// ISO weekday numbering, Monday 1 to Sunday 7.
+const FRIDAY = 5;
+
 /**
- * Each bar's close over the trailing EPS that was public on its day, so a past multiple never
- * leans on results the market had not seen, on the shares of the bar's last day, since its close
- * is a price for one of those, over the listing's `shareChanges`. `through` is the newest bar's last session, which a weekly bar's own
- * time does not tell. Bars are left out before four quarters were public and while the trailing EPS
- * is not a profit.
+ * Each weekly bar's close over the trailing EPS that was public by its last session, so results out
+ * inside a week count in its close and a past multiple never leans on results the market had not
+ * seen, on the shares of that session, since the close is a price for one of those, over the
+ * listing's `shareChanges`. `through` is the newest bar's last session, which the bar's own time
+ * does not tell; an earlier one is taken to close its week on the Friday. Bars are left out before
+ * four quarters were public and while the trailing EPS is not a profit.
  */
 export function priceToEarnings(
   market: Market,
@@ -836,13 +840,15 @@ export function priceToEarnings(
   return bars.flatMap((bar, index) => {
     const date = candleDate(market, bar.time);
 
-    const last =
-      index + 1 < bars.length
-        ? shiftDate(candleDate(market, bars[index + 1].time), -1)
-        : through;
+    const friday = shiftDate(
+      date,
+      FRIDAY - Temporal.PlainDate.from(date).dayOfWeek
+    );
+
+    const last = index + 1 < bars.length ? friday : through;
 
     const known = metrics.findLast(
-      ({ statement }) => statement.knownFrom <= date
+      ({ statement }) => statement.knownFrom <= last
     );
 
     if (!known || known.trailingEps === null || known.trailingEps <= 0) {
