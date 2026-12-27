@@ -194,6 +194,8 @@ test("reads a page's text, and says why it could not", async () => {
           {
             url: "https://investor.test/q3",
             title: "Q3 results",
+            // Exa's own estimate, which the page never gave.
+            publishedDate: "2026-12-25T00:00:00.000Z",
             text: "Revenue rose.",
           },
         ],

@@ -358,11 +358,7 @@ test("a page's publication is read from its structured data before its tags, as 
   };
 
   const read = async (metadata: {
-    jsonLd?: (
-      | typeof article
-      | { "@type": string }
-      | { "@graph": (typeof article)[] }
-    )[];
+    jsonLd?: object[];
     "article:published_time"?: string;
     publishedTime?: string;
   }) => {
@@ -391,8 +387,46 @@ test("a page's publication is read from its structured data before its tags, as 
   expect(await read({ jsonLd: [{ "@graph": [article] }] })).toEqual(
     minute("2026-08-04T03:52:01Z")
   );
+  // A page may write its nodes as a list of its own.
+  expect(await read({ ...tag, jsonLd: [[article]] })).toEqual(
+    minute("2026-08-04T03:52:01Z")
+  );
   expect(await read(tag)).toEqual(minute("2026-12-24T21:30:00Z"));
   // Without a zone only the day it names is known.
   expect(await read({ publishedTime: "2026-08-04 11:52" })).toEqual(day);
   expect(await read({ publishedTime: "yesterday" })).toBeNull();
+});
+
+test("what a page's structured data dates besides its article never stands before its article or tags", async () => {
+  const site = { "@type": "WebPage", datePublished: "2019-05-01" };
+
+  const article = {
+    "@type": ["Report", "NewsArticle"],
+    datePublished: "2026-08-04",
+  };
+
+  const read = async (metadata: {
+    jsonLd: object[];
+    "article:published_time"?: string;
+  }) => {
+    const { firecrawl } = fakeFirecrawl({
+      body: { success: true, data: { markdown: "", metadata } },
+    });
+
+    return (
+      await firecrawl.read("https://news.test/1")
+    ).published?.at.toISOString();
+  };
+
+  expect(await read({ jsonLd: [site, article] })).toBe(
+    "2026-08-04T00:00:00.000Z"
+  );
+  expect(
+    await read({
+      jsonLd: [site],
+      "article:published_time": "2026-08-05T00:00:00Z",
+    })
+  ).toBe("2026-08-05T00:00:00.000Z");
+  // All the page says of when it was published.
+  expect(await read({ jsonLd: [site] })).toBe("2019-05-01T00:00:00.000Z");
 });
