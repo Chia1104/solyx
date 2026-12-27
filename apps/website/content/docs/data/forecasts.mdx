@@ -70,7 +70,7 @@ Fewer than 60 moves give no base rate. The agent also reads the 10th, 25th, 50th
 
 ## Judging at the horizon
 
-A forecast settles after the regular close of the session `h` daily bars after its anchor.
+A forecast settles ten minutes after the regular close of the session `h` daily bars after its anchor.
 
 - **Dividends, splits and capital reductions.** The bars after the anchor are adjusted to the anchor's terms from the exchange's reference prices, so a cash or stock dividend, a split or a capital reduction does not count as a move. A bar whose source gives no reference price is read as it traded. The record keeps the raw close beside the adjusted close it was judged at.
 - **No reference price, no verdict yet.** A verdict is written once, so the forecast waits until the horizon's bar carries its reference price, which a Taiwan listing's bar gets only the next day, or until a later session's bar arrives.

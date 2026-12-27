@@ -13,12 +13,17 @@ import type { Candle } from "@solyx/core/candles";
 import { exchangeDate, symbolKey } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
 import type { CandleRequest, MarketDataStream } from "@solyx/core/market-data";
-import { shiftDate } from "@solyx/utils/date";
+import { MINUTE_MS, shiftDate } from "@solyx/utils/date";
 
 import type { LiveStream } from "./live-stream.ts";
 
 // A busy symbol pushes several times a second; windows hear about it at most four times.
 const FLUSH_MS = 250;
+
+const DAILY_RETRY_MS = MINUTE_MS;
+
+// Longer than any closure, so the session before a period is always among the bars read.
+const DAYS_BEFORE = 21;
 
 /** Where one watch's bars go. */
 interface LiveSender {
@@ -30,11 +35,12 @@ interface LiveSender {
 
 interface Watch {
   interval: Interval;
-  /** Due the whole session on the next flush, as after it starts or its period loads. */
+  /** Due the whole session on the next flush, as after it starts or its daily bars load. */
   fresh: boolean;
-  /** The current week's or month's closed daily bars, for the date they were loaded. */
-  period?: { date: string; daily: Candle[] };
-  loading?: string;
+  /** The daily bars its own starts from on `date`, as `readDaily` reads them. */
+  daily?: { date: string; bars: Candle[] };
+  /** When its daily bars were last asked for, and for which date. */
+  asked?: { date: string; at: number };
 }
 
 interface LiveSymbol {
@@ -49,7 +55,7 @@ interface LiveSymbol {
 
 interface LiveCandlesOptions {
   stream: LiveStream;
-  /** Closed daily bars, which the current week's and month's bars start from. */
+  /** Daily bars, whose references today's bars count from and which the current week's and month's start from. */
   dailyCandles(request: CandleRequest): Promise<Candle[]>;
   /** @default () => new Date() */
   now?: () => Date;
@@ -64,26 +70,61 @@ export function createLiveCandles(options: LiveCandlesOptions) {
   const now = options.now ?? (() => new Date());
   const live = new Map<string, LiveSymbol>();
 
-  function loadPeriod(state: LiveSymbol, watch: Watch, date: string) {
-    if (!isCalendarInterval(watch.interval) || watch.loading === date) return;
+  /**
+   * Reads what a watch of daily or longer bars starts from on `date`: the period's sessions through
+   * today's, whose reference the stream does not push, after the last one before it. Asked again
+   * after a while until today's is among them, since a source serves it only once it has traded.
+   */
+  function readDaily(state: LiveSymbol, watch: Watch, date: string) {
+    const { interval, asked } = watch;
 
-    watch.loading = date;
+    if (isIntraday(interval)) return;
+
+    const { market } = state.symbol;
+    const newest = watch.daily?.bars.at(-1);
+    const at = now().getTime();
+
+    if (
+      (newest && candleDate(market, newest.time) === date) ||
+      (asked?.date === date && at - asked.at < DAILY_RETRY_MS)
+    ) {
+      return;
+    }
+
+    watch.asked = { date, at };
+
+    const start = isCalendarInterval(interval)
+      ? periodStart(date, interval)
+      : date;
+
+    const read = (bars: Candle[]) => {
+      watch.daily = { date, bars };
+      watch.fresh = true;
+      flush();
+    };
 
     options
       .dailyCandles({
         symbol: state.symbol,
         interval: Interval.OneDay,
-        from: periodStart(date, watch.interval),
-        to: shiftDate(date, -1),
+        from: shiftDate(start, -DAYS_BEFORE),
+        to: date,
       })
       .then(
-        (daily) => {
-          watch.period = { date, daily };
-          watch.fresh = true;
-          flush();
-        },
+        (bars) =>
+          read(
+            bars.slice(
+              Math.max(
+                bars.findLastIndex(
+                  (bar) => candleDate(market, bar.time) < start
+                ),
+                0
+              )
+            )
+          ),
         () => {
-          // Without the period's earlier sessions the bar would be wrong, so history keeps it.
+          // Without the period's earlier sessions a longer bar would be wrong, so history keeps it.
+          if (interval === Interval.OneDay) read([]);
         }
       );
   }
@@ -95,11 +136,9 @@ export function createLiveCandles(options: LiveCandlesOptions) {
     touched: number[],
     today: string
   ): Candle[] {
-    if (isCalendarInterval(watch.interval) && watch.period?.date !== today) {
-      loadPeriod(state, watch, today);
+    readDaily(state, watch, today);
 
-      return [];
-    }
+    if (!isIntraday(watch.interval) && watch.daily?.date !== today) return [];
 
     const changed = watch.fresh
       ? minutes.map((minute) => minute.time)
@@ -122,7 +161,7 @@ export function createLiveCandles(options: LiveCandlesOptions) {
         time,
         watch.interval,
         state.symbol.market,
-        watch.period?.daily
+        watch.daily?.bars
       );
 
       if (bar) bars.set(bar.time, bar);
@@ -219,7 +258,7 @@ export function createLiveCandles(options: LiveCandlesOptions) {
     const added: Watch = { interval, fresh: true };
 
     state.watches.set(sender, added);
-    loadPeriod(state, added, exchangeDate(symbol.market, now()));
+    readDaily(state, added, exchangeDate(symbol.market, now()));
 
     if (state.minutes.size > 0) flush();
 

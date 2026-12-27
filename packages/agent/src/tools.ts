@@ -810,17 +810,33 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
   const sessionOf = async (market: Market) =>
     getSession(market, now(), (await readTradingDays(ports, market)).trades);
 
-  /** Bars with every split and what went ex marked on them, which those shorter than a day take from the daily ones. */
-  async function markedCandles(symbol: SymbolRef, interval: Interval) {
+  /**
+   * Bars with every split and what went ex marked on them, which those shorter than a day take from
+   * the daily ones; `unmarked` says why they carry none where the daily ones cannot be read.
+   */
+  async function markedCandles(
+    symbol: SymbolRef,
+    interval: Interval
+  ): Promise<{ candles: Candle[]; unmarked: string[] }> {
     const candles = await candlesOf(symbol, interval);
 
-    return isIntraday(interval)
-      ? withSessionMoves(
-          symbol.market,
-          candles,
-          await ports.marketData.candles(symbol, Interval.OneDay)
-        )
-      : candles;
+    if (!isIntraday(interval)) return { candles, unmarked: [] };
+
+    try {
+      const daily = await ports.marketData.candles(symbol, Interval.OneDay);
+
+      return {
+        candles: withSessionMoves(symbol.market, candles, daily),
+        unmarked: [],
+      };
+    } catch (error) {
+      return {
+        candles,
+        unmarked: [
+          `Prices are as traded, and whether any split or went ex among these bars is not known, since the daily bars that tell could not be read: ${errorMessage(error)}`,
+        ],
+      };
+    }
   }
 
   const heading = async (symbol: SymbolRef, interval: Interval, last: Candle) =>
@@ -858,7 +874,7 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
         count: z.number().int().min(1).max(MAX_BARS).default(60),
       }),
       execute: async ({ symbol, interval, count }) => {
-        const candles = await markedCandles(symbol, interval);
+        const { candles, unmarked } = await markedCandles(symbol, interval);
         const recent = takeRight(candles, count);
         const moves = referenceMoves(recent);
 
@@ -876,6 +892,7 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
         return {
           text: [
             await heading(symbol, interval, recent[recent.length - 1]),
+            ...unmarked,
             ...(moves.length > 0
               ? [
                   `As traded. Split or went ex: ${movesText(symbol.market, interval, moves)}. Multiply a price before each by its factor to set it beside a later one, as get_indicators and the chart do.`,
@@ -901,10 +918,11 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
         const daily = interval === Interval.OneDay;
         const benchmark = BENCHMARK[symbol.market];
 
-        const [traded, benchmarkBars] = await Promise.all([
-          markedCandles(symbol, interval),
-          daily ? candlesOf(benchmark.symbol, interval) : [],
-        ]);
+        const [{ candles: traded, unmarked }, benchmarkBars] =
+          await Promise.all([
+            markedCandles(symbol, interval),
+            daily ? candlesOf(benchmark.symbol, interval) : [],
+          ]);
 
         const candles = carriedCandles(traded);
         const moves = referenceMoves(traded);
@@ -919,6 +937,7 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
         return {
           text: [
             await heading(symbol, interval, candles[candles.length - 1]),
+            ...unmarked,
             ...(moves.length > 0
               ? [
                   `Every price before one that split or went ex is carried to the newest bar's terms: ${movesText(symbol.market, interval, moves)}`,

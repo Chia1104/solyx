@@ -89,8 +89,15 @@ async function openWindow(
 /** As long as bars wait to go out together. */
 const settle = () => vi.advanceTimersByTimeAsync(250);
 
-function setup(today = "2026-09-29") {
+function setup(
+  today = "2026-09-29",
+  daily: () => Promise<Candle[]> = async () => [
+    minute("00:00", 90, "2026-09-28"),
+  ]
+) {
   const streams = [fakeStream()];
+  const began = Date.now();
+  const elapsed = () => Date.now() - began;
   const dailyRequests: CandleRequest[] = [];
 
   const stream = createLiveStream(async () => streams.at(-1)?.stream);
@@ -100,9 +107,9 @@ function setup(today = "2026-09-29") {
     dailyCandles: async (request) => {
       dailyRequests.push(request);
 
-      return [minute("00:00", 90, "2026-09-28")];
+      return daily();
     },
-    now: () => new Date(`${today}T10:00:00+08:00`),
+    now: () => new Date(Date.parse(`${today}T10:00:00+08:00`) + elapsed()),
   });
 
   return {
@@ -216,8 +223,9 @@ describe("createLiveCandles", () => {
       {
         symbol: TSMC,
         interval: Interval.OneDay,
-        from: "2026-09-28",
-        to: "2026-09-28",
+        // The session before the week is among them, whose close the week's move counts from.
+        from: "2026-09-07",
+        to: "2026-09-29",
       },
     ]);
     expect(window.bars().at(-1)).toMatchObject({
@@ -226,6 +234,81 @@ describe("createLiveCandles", () => {
       close: 10,
       volume: 2000,
     });
+  });
+
+  // Friday closed at 400 and Monday split one to four; Tuesday trades from Monday's close.
+  const acrossSplit = [
+    { ...minute("00:00", 400, "2026-09-25"), reference: 400 },
+    { ...minute("00:00", 100, "2026-09-28"), reference: 100 },
+  ];
+
+  const today = { ...minute("00:00", 100), reference: 95 };
+
+  test("today's daily and longer bars carry the reference its source serves", async () => {
+    const { live, stream } = setup("2026-09-29", async () => [
+      ...acrossSplit,
+      today,
+    ]);
+
+    const daily = await openWindow(live, Interval.OneDay);
+    const weekly = await openWindow(live, Interval.OneWeek);
+
+    stream()
+      .listener()
+      .onSession([minute("09:00", 96)]);
+    await settle();
+
+    expect(daily.bars().at(-1)).toMatchObject({ close: 96, reference: 95 });
+    // The split's quarter of Friday's close, then what went ex on Tuesday.
+    expect(weekly.bars().at(-1)?.reference).toBeCloseTo(95);
+  });
+
+  test("a session its source does not serve yet is asked for again until it is", async () => {
+    const answers = [acrossSplit, [...acrossSplit, today]];
+
+    const { live, stream, dailyRequests } = setup(
+      "2026-09-29",
+      async () => answers.shift() ?? []
+    );
+
+    const window = await openWindow(live, Interval.OneDay);
+
+    stream()
+      .listener()
+      .onSession([minute("09:00", 96)]);
+    await settle();
+
+    expect(window.bars().at(-1)).not.toHaveProperty("reference");
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    stream().listener().onMinute(minute("09:01", 97));
+    await settle();
+
+    expect(window.bars().at(-1)).toMatchObject({ close: 97, reference: 95 });
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    stream().listener().onMinute(minute("09:02", 98));
+    await settle();
+
+    expect(dailyRequests).toHaveLength(2);
+  });
+
+  test("a daily bar goes on without its reference while its source cannot be read", async () => {
+    const { live, stream } = setup("2026-09-29", async () => {
+      throw new Error("over the limit");
+    });
+
+    const daily = await openWindow(live, Interval.OneDay);
+    const weekly = await openWindow(live, Interval.OneWeek);
+
+    stream()
+      .listener()
+      .onSession([minute("09:00", 96)]);
+    await settle();
+
+    expect(daily.bars().at(-1)).toMatchObject({ close: 96 });
+    // Without the week's earlier sessions its bar would be wrong.
+    expect(weekly.received).toEqual([]);
   });
 
   test("a symbol stays live until its last watch ends", async () => {

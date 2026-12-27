@@ -477,6 +477,27 @@ test("intraday indicators take a split from the daily bars", async () => {
   expect(text).toContain("previous session: high 101, low 0.25, close 100");
 });
 
+test("intraday bars still read while the daily ones cannot, and say what that leaves unknown", async () => {
+  const { run, marketData } = setup();
+  const bars = dailyBars(3);
+
+  marketData.candles.mockImplementation(async (_symbol, interval) => {
+    if (interval === Interval.OneDay) throw new Error("over the limit");
+
+    return bars;
+  });
+
+  for (const tool of [AgentToolName.GetCandles, AgentToolName.GetIndicators]) {
+    const { text } = await run(tool, {
+      symbol: TSMC,
+      interval: Interval.FiveMinutes,
+    });
+
+    expect(text).toContain("could not be read: over the limit");
+    expect(text).toContain(String(bars[2].close));
+  }
+});
+
 test("indicators measure a daily listing against the market's index", async () => {
   const { run, marketData } = setup();
   const flatIndex = dailyBars(80).map((bar) => ({ ...bar, close: 20_000 }));
