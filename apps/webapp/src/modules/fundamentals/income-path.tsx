@@ -2,29 +2,15 @@ import { useState } from "react";
 
 import { cn } from "@heroui/react";
 import { scaleLinear } from "d3-scale";
+import { sumBy } from "es-toolkit";
 import { useTranslation } from "react-i18next";
 
-import { IncomeLine, incomePath, quarterOf } from "@solyx/core/fundamentals";
+import { incomePath, quarterOf } from "@solyx/core/fundamentals";
 import type { QuarterStatement } from "@solyx/core/fundamentals";
 import { cssPercent } from "@solyx/utils/format";
 
 import { OptionSelect } from "../../components/option-select.tsx";
 import { numberFormats } from "../market/number-formats.ts";
-
-/** What lies between two lines of a statement, which it does not split. */
-function between(from: IncomeLine, to: IncomeLine) {
-  if (to === IncomeLine.GrossProfit) return "cost";
-
-  const afterCost = from !== IncomeLine.Revenue;
-
-  if (to === IncomeLine.OperatingIncome) {
-    return afterCost ? "expenses" : "cost-and-expenses";
-  }
-
-  if (from === IncomeLine.OperatingIncome) return "rest";
-
-  return afterCost ? "expenses-and-rest" : "everything";
-}
 
 interface PathRow {
   key: string;
@@ -32,7 +18,7 @@ interface PathRow {
   amount: number;
   /** Where its bar starts and ends, on the statement's amounts. */
   bar: [number, number];
-  /** Whether it is what lies between two lines rather than a line. */
+  /** Whether it is a change between two lines rather than a line. */
   step: boolean;
 }
 
@@ -57,8 +43,8 @@ function PathBar({ row, scale }: { row: PathRow; scale(at: number): number }) {
 }
 
 /**
- * How a quarter's revenue becomes its net income, each line's bar from zero and what lies between
- * two lines from the one to the other, so a loss reads left of zero. The newest quarter shows
+ * How a quarter's revenue becomes its net income, each line's bar from zero and each change between
+ * two lines from where the last left off, so a loss reads left of zero. The newest quarter shows
  * until another is picked.
  */
 export function IncomePath({
@@ -81,29 +67,35 @@ export function IncomePath({
 
   if (!statement) return null;
 
+  const { revenue } = statement;
+
   const rows = incomePath(statement).flatMap(
-    ({ line, amount, since }): PathRow[] => [
-      ...(since
-        ? [
-            {
-              key: `to-${line}`,
-              label: t(
-                `fundamentals.income.between.${between(since.line, line)}`
-              ),
-              amount: since.change,
-              bar: [amount - since.change, amount] satisfies [number, number],
-              step: true,
-            },
-          ]
-        : []),
-      {
-        key: line,
-        label: t(`fundamentals.income.lines.${line}`),
-        amount,
-        bar: [0, amount],
-        step: false,
-      },
-    ]
+    ({ line, amount, changes }): PathRow[] => {
+      let at = amount - sumBy(changes, (change) => change.amount);
+
+      return [
+        ...changes.map((change): PathRow => {
+          const from = at;
+
+          at += change.amount;
+
+          return {
+            key: `${line}-${change.item}`,
+            label: t(`fundamentals.income.between.${change.item}`),
+            amount: change.amount,
+            bar: [from, at],
+            step: true,
+          };
+        }),
+        {
+          key: line,
+          label: t(`fundamentals.income.lines.${line}`),
+          amount,
+          bar: [0, amount],
+          step: false,
+        },
+      ];
+    }
   );
 
   const reached = rows.flatMap(({ bar }) => bar);
@@ -154,13 +146,19 @@ export function IncomePath({
               )}
             </span>
             <span className="text-end text-xs text-muted tabular-nums">
-              {statement.revenue === 0
+              {/* Of revenue below zero, a loss would read as a gain. */}
+              {revenue === null || revenue <= 0
                 ? "–"
-                : percent.format(row.amount / statement.revenue)}
+                : percent.format(row.amount / revenue)}
             </span>
           </li>
         ))}
       </ol>
+      {revenue === null ? (
+        <p className="text-xs text-muted">
+          {t("fundamentals.income.no-revenue")}
+        </p>
+      ) : null}
       {statement.unusualCharges ? (
         <p className="text-xs text-muted tabular-nums">
           {t("fundamentals.trends.unusual-charges", {

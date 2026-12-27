@@ -278,6 +278,10 @@ export function FinancialTrends({
   }));
 
   const newestQuarter = quarters.at(-1);
+
+  const revenueOf = ({ statement: { revenue } }: StatementMetrics) =>
+    revenue === null ? "–" : compactAmount.format(revenue);
+
   const newestMonth = trends.months.at(-1);
 
   return (
@@ -286,17 +290,17 @@ export function FinancialTrends({
         <>
           <Tile
             label={t("fundamentals.trends.revenue", { currency })}
-            figure={compactAmount.format(newestQuarter.statement.revenue)}
+            figure={revenueOf(newestQuarter)}
             note={
               <>
                 {newestQuarter.period}
                 {onYear(newestQuarter.revenueYoY)}
               </>
             }
-            marks={quarters.map(({ period, statement }) => ({
-              key: period,
-              figure: statement.revenue,
-              title: titled(period, compactAmount.format(statement.revenue)),
+            marks={quarters.map((quarter) => ({
+              key: quarter.period,
+              figure: quarter.statement.revenue,
+              title: titled(quarter.period, revenueOf(quarter)),
             }))}
           />
           <EpsTile

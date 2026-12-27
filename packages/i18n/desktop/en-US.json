@@ -1165,15 +1165,19 @@
       },
       "between": {
         "cost": "Cost of sales",
-        "expenses": "Operating expenses",
-        "cost-and-expenses": "Cost and operating expenses",
-        "rest": "Non-operating items, tax and minorities",
-        "expenses-and-rest": "Expenses, non-operating items, tax and minorities",
+        "operating-expenses": "Operating expenses",
+        "other-operating": "Other operating gains and losses",
+        "all-operating": "Operating expenses and other operating items",
+        "cost-and-operating": "Cost and operating expenses",
+        "below-operating": "Non-operating items, tax and minorities",
+        "all-after-cost": "Expenses, non-operating items, tax and minorities",
         "everything": "Costs, expenses, tax and all else"
-      }
+      },
+      "no-revenue": "This quarter was filed without revenue, as Taiwan's insurers have since 2026."
     },
     "balance": {
       "title": "Balance sheet",
+      "unit": "At each quarter's end, in {{currency}}.",
       "assets": "Total assets",
       "liabilities": "Liabilities to assets",
       "cash": "Cash",
@@ -1189,7 +1193,7 @@
     "distributions": {
       "title": "Distributions",
       "description": "By the day they went ex, cash per share of today's.",
-      "trailing": "Cash gone ex over the last year, per share",
+      "trailing": "Cash of the last year's distributions, per share",
       "yield": "Yield {{share}}",
       "against": "on the close of {{close}} on {{date}}",
       "empty": "No distributions in the last 10 years.",

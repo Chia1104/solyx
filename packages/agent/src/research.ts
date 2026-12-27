@@ -768,6 +768,14 @@ function restatedText(quarters: readonly StatementMetrics[]): string[] {
   ];
 }
 
+/** Why quarters shown have no revenue; nothing where each has one. */
+const withoutRevenueText = (quarters: readonly StatementMetrics[]) =>
+  quarters.some(({ statement }) => statement.revenue === null)
+    ? [
+        "  A quarter whose revenue is n/a was filed without one, as Taiwan's insurers have since 2026, so it has no margins either.",
+      ]
+    : [];
+
 /** The quarters shown whose operating income had unusual charges taken off it, with how much; nothing where none did. */
 function unusualChargesText(quarters: readonly StatementMetrics[]): string[] {
   const each = quarters.flatMap(({ statement }) =>
@@ -1137,6 +1145,7 @@ export function createResearch(options: ResearchOptions) {
                     figure(each.trailingEps),
                   ].join(",")
                 ),
+                ...withoutRevenueText(quarters),
                 ...restatedText(quarters),
                 ...unusualChargesText(quarters),
                 ...(dividends.failure === null
@@ -1232,7 +1241,7 @@ export function createResearch(options: ResearchOptions) {
                 `Distributions, oldest first, per share in ${currency}, stock at its par value:`,
                 "announced,period,cash,cash ex,cash paid,stock,stock ex",
                 ...takeRight(dividends.rows, LISTED_DIVIDENDS).map(dividendRow),
-                `Cash gone ex in the year through ${today}: ${perShare(trailingCash(dividends.rows, changes, today))} per share of today's${splits.failure === null ? "" : ", but for any split, since the splits could not be read"}.`,
+                `Cash of the last year's distributions as of ${today}, each counted from its ex day until the next year's goes ex: ${perShare(trailingCash(dividends.rows, changes, today))} per share of today's${splits.failure === null ? "" : ", but for any split, since the splits could not be read"}.`,
               ]),
             ].join("\n"),
           };

@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
-import { currencyOf } from "@solyx/core/market";
+import { currencyOf, symbolKey } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
 
 import { LoadError } from "../../components/load-error.tsx";
@@ -56,6 +56,8 @@ function IncomeSection({ symbol }: { symbol: SymbolRef }) {
           ) : (
             <div className="flex flex-col gap-6">
               <IncomePath
+                // A quarter picked on one listing is not the next one's.
+                key={symbolKey(symbol)}
                 statements={trends.quarters.map(({ statement }) => statement)}
               />
               <FinancialTrends market={symbol.market} trends={trends} />
@@ -76,7 +78,11 @@ function BalanceSheetSection({ symbol }: { symbol: SymbolRef }) {
   if (query.data?.length === 0) return null;
 
   return (
-    <Section title={t("fundamentals.balance.title")}>
+    <Section
+      title={t("fundamentals.balance.title")}
+      description={t("fundamentals.balance.unit", {
+        currency: currencyOf(symbol.market),
+      })}>
       <Loaded query={query}>
         {(quarters) => (
           <FiledTiles
@@ -127,7 +133,11 @@ function CashFlowSection({ symbol }: { symbol: SymbolRef }) {
         });
 
   return (
-    <Section title={t("fundamentals.cash-flow.title")}>
+    <Section
+      title={t("fundamentals.cash-flow.title")}
+      description={t("fundamentals.financials.unit", {
+        currency: currencyOf(symbol.market),
+      })}>
       <Loaded query={query}>
         {(quarters) => (
           <FiledTiles

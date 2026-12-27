@@ -929,7 +929,7 @@ test("fundamentals show each quarter alone with its growth, and what the shares 
   );
   expect(text).toContain("2026-09-25,115年第2季,7.5,not set,not set,0,none");
   expect(text).toContain(
-    "Cash gone ex in the year through 2026-09-29: 7 per share of today's."
+    "Cash of the last year's distributions as of 2026-09-29, each counted from its ex day until the next year's goes ex: 7 per share of today's."
   );
 });
 
@@ -1005,8 +1005,23 @@ test("the cash of a year is told on the shares after the stock dividend that fol
   const { text } = await run(AgentToolName.GetFundamentals, { symbol: TSMC });
 
   expect(text).toContain(
-    "Cash gone ex in the year through 2026-09-29: 6 per share of today's."
+    "Cash of the last year's distributions as of 2026-09-29, each counted from its ex day until the next year's goes ex: 6 per share of today's."
   );
+});
+
+test("a quarter filed without revenue is told from one that could not be read", async () => {
+  const { run, filed } = setup();
+  const told = "was filed without one, as Taiwan's insurers have since 2026";
+  const read = () => run(AgentToolName.GetFundamentals, { symbol: TSMC });
+
+  expect((await read()).text).not.toContain(told);
+
+  filed.quarters = QUARTERS.map((each) => ({ ...each, revenue: null }));
+
+  const { text } = await read();
+
+  expect(text).toContain(told);
+  expect(text).toContain("2026-06-30,n/a,n/a,n/a,n/a,n/a,n/a,");
 });
 
 test("a distribution keeps the tenths of a cent it pays a share", async () => {
@@ -1028,7 +1043,7 @@ test("a distribution keeps the tenths of a cent it pays a share", async () => {
 
   expect(text).toContain("2026-08-20,Q3,0.115,2026-09-08,2026-09-22,0,none");
   expect(text).toContain(
-    "Cash gone ex in the year through 2026-09-29: 0.115 per share of today's."
+    "Cash of the last year's distributions as of 2026-09-29, each counted from its ex day until the next year's goes ex: 0.115 per share of today's."
   );
 });
 
@@ -1055,7 +1070,7 @@ test("the multiple and the cash paid stand on the shares after a split", async (
   filed.splits = [{ exDate: "2026-09-21", ratio: 10 }];
 
   expect(await read()).toContain(
-    "Cash gone ex in the year through 2026-09-29: 0.7 per share of today's."
+    "Cash of the last year's distributions as of 2026-09-29, each counted from its ex day until the next year's goes ex: 0.7 per share of today's."
   );
 
   filed.splits = new Error("over the limit");
@@ -1520,7 +1535,9 @@ test("a part that cannot be read says why and leaves the others to read", async 
     "Monthly revenue could not be read: FinMind answered 402: Requests reach the upper limit."
   );
   expect(text).toContain("Quarters, each for the quarter alone");
-  expect(text).toContain("Cash gone ex in the year through 2026-09-29");
+  expect(text).toContain(
+    "Cash of the last year's distributions as of 2026-09-29, each counted from its ex day until the next year's goes ex"
+  );
 });
 
 test("a report older than the newest quarter is flagged and refuses a forecast", async () => {

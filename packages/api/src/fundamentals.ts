@@ -16,6 +16,6 @@ export interface FinancialTrends {
 
 /** What a listing distributes, against its newest close. */
 export interface ListingDistributions extends DistributionRecord {
-  /** Its cash over the year through `asOf`, its last finished session, as a share of that close; `null` while its bars cannot be read. */
+  /** Its `trailingCash` as of `asOf`, its last finished session, as a share of that close; `null` while its bars cannot be read. */
   yield: { share: number; close: number; asOf: string } | null;
 }

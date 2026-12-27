@@ -2,6 +2,7 @@ import { expect, test } from "vite-plus/test";
 
 import type { Candle } from "../src/candles.ts";
 import {
+  IncomeItem,
   IncomeLine,
   balanceSheetMetrics,
   cashFlowMetrics,
@@ -92,7 +93,7 @@ test("statementMetrics compares each quarter with the one before and the year be
 });
 
 test("statementMetrics leaves out what a missing quarter or figure would need", () => {
-  const [first, , third, fourth, fifth] = QUARTERS;
+  const [first, , third, fourth] = QUARTERS;
 
   const metrics = statementMetrics(
     [
@@ -112,7 +113,7 @@ test("statementMetrics leaves out what a missing quarter or figure would need", 
     epsYoY: null,
     trailingEps: null,
   });
-  expect(metrics[3].revenueYoY).toBeCloseTo(fifth.revenue / first.revenue - 1);
+  expect(metrics[3].revenueYoY).toBeCloseTo(1200 / 800 - 1);
 });
 
 test("growth from a loss is measured against the loss's size", () => {
@@ -589,7 +590,7 @@ function dividend(cash: number, cashExDate: string | null): Dividend {
   };
 }
 
-test("trailingCash adds the cash that went ex in the year through the day, and none set to come", () => {
+test("trailingCash adds the cash of a year's distributions gone ex by the day, and none set to come", () => {
   const dividends = [
     dividend(4.5, "2025-09-16"),
     dividend(5, "2025-12-11"),
@@ -604,6 +605,64 @@ test("trailingCash adds the cash that went ex in the year through the day, and n
   expect(trailingCash(dividends, [], "2026-09-16")).toBe(24);
   expect(trailingCash(dividends, [], "2026-09-15")).toBe(21.5);
   expect(trailingCash([], [], "2026-09-16")).toBe(0);
+});
+
+test("an annual distribution counts once however its ex day moves from year to year", () => {
+  const cashOn = (dividends: Dividend[], date: string) =>
+    trailingCash(dividends, [], date);
+
+  // The next one goes ex two days sooner in its year.
+  const sooner = [dividend(74, "2025-06-24"), dividend(144, "2026-06-22")];
+
+  expect(cashOn(sooner, "2026-06-21")).toBe(74);
+  expect(cashOn(sooner, "2026-06-22")).toBe(144);
+
+  // Twenty days later, for which the last one still stands.
+  const later = [dividend(1, "2025-05-22"), dividend(2, "2026-06-11")];
+
+  expect(cashOn(later, "2026-06-10")).toBe(1);
+  expect(cashOn(later, "2026-06-11")).toBe(2);
+  // One no other follows is dropped once the next is long overdue.
+  expect(cashOn(later.slice(0, 1), "2026-07-21")).toBe(0);
+});
+
+test("a year holds four quarterly distributions and twelve monthly ones on every day", () => {
+  const quarterly = [
+    "2025-12-11",
+    "2026-03-17",
+    "2026-06-11",
+    "2026-09-16",
+    "2026-12-10",
+  ].map((date) => dividend(1, date));
+
+  expect(trailingCash(quarterly, [], "2026-12-09")).toBe(4);
+  expect(trailingCash(quarterly, [], "2026-12-10")).toBe(4);
+
+  // Each on a day of its month's own, in both years.
+  const monthly = Array.from({ length: 24 }, (_, index) =>
+    dividend(
+      1,
+      Temporal.PlainDate.from("2025-01-16")
+        .add({ months: index })
+        .add({ days: (index * 5) % 7 })
+        .toString()
+    )
+  );
+
+  for (const date of ["2026-02-10", "2026-07-17", "2026-12-15", "2026-12-31"]) {
+    expect(trailingCash(monthly, [], date)).toBe(12);
+  }
+});
+
+test("two distributions that go ex on one day both give way to the next year's", () => {
+  const dividends = [
+    dividend(3, "2025-07-03"),
+    dividend(1, "2025-07-03"),
+    dividend(5, "2026-07-01"),
+  ];
+
+  expect(trailingCash(dividends, [], "2026-06-30")).toBe(4);
+  expect(trailingCash(dividends, [], "2026-07-01")).toBe(5);
 });
 
 test("premium is the price over the net asset value less one, and a discount below it", () => {
@@ -786,9 +845,9 @@ test("cash that goes ex together with stock is paid on the shares held before bo
 
 test("distributions gather by the year they went ex, on today's shares, from the first year with any", () => {
   const dividends = [
-    dividend(4, "2024-07-01"),
-    dividend(1, "2024-12-30"),
-    dividend(3, "2026-07-01"),
+    { ...dividend(4, "2024-07-01"), announced: "2024-06-12" },
+    { ...dividend(1, "2024-12-30"), announced: "2024-12-11" },
+    { ...dividend(3, "2026-07-01"), cashPaidOn: "2026-07-30" },
     dividend(9, "2026-12-01"),
   ];
 
@@ -832,25 +891,49 @@ test("a distribution is ahead until it is paid, and one whose days were never se
   expect(ahead).toEqual([unset, unpaid]);
 });
 
+test("a distribution gone ex stays ahead while its payment day or its stock's ex day is not set", () => {
+  const announced = "2026-08-12";
+  const unpaid = { ...dividend(3, "2026-09-10"), announced };
+
+  const stockUnset = {
+    ...unpaid,
+    cashPaidOn: "2026-09-14",
+    stock: 1,
+  };
+
+  const paid = { ...unpaid, cashPaidOn: "2026-09-14" };
+  // Cash is all it pays, and it went ex too long ago for its payment day to be still to come.
+  const gap = { ...dividend(3, "2025-09-10"), announced: "2025-08-12" };
+
+  const { ahead } = distributionRecord(
+    [gap, unpaid, stockUnset, paid],
+    [],
+    "2026-09-16",
+    10
+  );
+
+  expect(ahead).toEqual([unpaid, stockUnset]);
+});
+
 test("a statement goes from revenue to net income by the lines it reports", () => {
   const filed = quarter("2026-06-30", 1000, 1, { netIncome: -100 });
 
   expect(incomePath(filed)).toEqual([
-    { line: IncomeLine.Revenue, amount: 1000, since: null },
+    { line: IncomeLine.Revenue, amount: 1000, changes: [] },
     {
       line: IncomeLine.GrossProfit,
       amount: 500,
-      since: { line: IncomeLine.Revenue, change: -500 },
+      changes: [{ item: IncomeItem.Cost, amount: -500 }],
     },
     {
       line: IncomeLine.OperatingIncome,
       amount: 400,
-      since: { line: IncomeLine.GrossProfit, change: -100 },
+      changes: [{ item: IncomeItem.AllOperating, amount: -100 }],
     },
     {
       line: IncomeLine.NetIncome,
       amount: -100,
-      since: { line: IncomeLine.OperatingIncome, change: -500 },
+      changes: [{ item: IncomeItem.BelowOperating, amount: -500 }],
     },
   ]);
 
@@ -860,6 +943,49 @@ test("a statement goes from revenue to net income by the lines it reports", () =
   ).toEqual({
     line: IncomeLine.NetIncome,
     amount: -100,
-    since: { line: IncomeLine.Revenue, change: -1100 },
+    changes: [{ item: IncomeItem.Everything, amount: -1100 }],
   });
+
+  // As an insurer files it since 2026.
+  expect(incomePath({ ...filed, revenue: null, grossProfit: null })).toEqual([
+    { line: IncomeLine.OperatingIncome, amount: 400, changes: [] },
+    {
+      line: IncomeLine.NetIncome,
+      amount: -100,
+      changes: [{ item: IncomeItem.BelowOperating, amount: -500 }],
+    },
+  ]);
+});
+
+test("operating expenses stand as filed, apart from other operating gains and losses", () => {
+  const operating = (operatingExpenses: number) =>
+    incomePath(quarter("2026-06-30", 1000, 1, { operatingExpenses })).find(
+      ({ line }) => line === IncomeLine.OperatingIncome
+    )?.changes;
+
+  // Gross profit of 500 down to an operating income of 400.
+  expect(operating(130)).toEqual([
+    { item: IncomeItem.OperatingExpenses, amount: -130 },
+    { item: IncomeItem.OtherOperating, amount: 30 },
+  ]);
+  expect(operating(100)).toEqual([
+    { item: IncomeItem.OperatingExpenses, amount: -100 },
+  ]);
+});
+
+test("a quarter has no margins on revenue it did not file or that is not above zero", () => {
+  const margins = { grossMargin: null, operatingMargin: null, netMargin: null };
+
+  const metrics = statementMetrics(
+    [
+      quarter("2026-03-31", -357, 1, { netIncome: -3232 }),
+      quarter("2026-06-30", 0, 1, { revenue: null, netIncome: 100 }),
+    ],
+    []
+  );
+
+  expect(metrics).toMatchObject([
+    margins,
+    { ...margins, revenueQoQ: null, revenueYoY: null },
+  ]);
 });
