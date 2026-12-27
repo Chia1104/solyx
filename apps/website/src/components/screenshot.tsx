@@ -40,7 +40,7 @@ function PendingFrame() {
   const { t } = useTranslation();
 
   return (
-    <div className="flex aspect-video items-center justify-center rounded-lg pencil">
+    <div className="pencil flex aspect-video items-center justify-center rounded-lg">
       <span className="text-graphite bg-background px-2 font-mono text-xs tracking-widest uppercase">
         {t("docs.screenshot-pending")}
       </span>

@@ -159,7 +159,7 @@ export function ComingSoon({ onShowNightly }: { onShowNightly: () => void }) {
   const { t } = useTranslation();
 
   return (
-    <div className="border-graphite/45 rounded-lg border border-dashed hatch px-6 py-14 text-center [--hatch-color:color-mix(in_oklab,var(--graphite)_16%,transparent)]">
+    <div className="border-graphite/45 hatch rounded-lg border border-dashed px-6 py-14 text-center [--hatch-color:color-mix(in_oklab,var(--graphite)_16%,transparent)]">
       <p className="text-2xl font-[470] tracking-[-0.02em] [font-stretch:108%]">
         {t("download.coming-soon.title")}
       </p>

@@ -16,7 +16,7 @@ export function PencilBanner({
   return (
     <Banner
       id={id}
-      className="border-graphite/45 border-b border-dashed bg-background hatch px-12 font-normal text-foreground [--hatch-color:color-mix(in_oklab,var(--graphite)_16%,transparent)]">
+      className="border-graphite/45 hatch border-b border-dashed bg-background px-12 font-normal text-foreground [--hatch-color:color-mix(in_oklab,var(--graphite)_16%,transparent)]">
       {children}
     </Banner>
   );

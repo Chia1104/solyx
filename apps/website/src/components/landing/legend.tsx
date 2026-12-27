@@ -84,7 +84,7 @@ function DraftSlip({ draft }: { draft: Draft }) {
   return (
     <span
       className={cn(
-        "flex shrink-0 items-baseline gap-5 rounded-md pencil bg-background px-3.5 py-2.5 text-sm whitespace-nowrap",
+        "pencil flex shrink-0 items-baseline gap-5 rounded-md bg-background px-3.5 py-2.5 text-sm whitespace-nowrap",
         draft.status === DraftStatus.Awaiting && "font-semibold"
       )}>
       {t(`legend.drafts.${draft.key}`)}
