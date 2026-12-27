@@ -241,6 +241,13 @@ export function createFundamentals({
       )
     ),
 
+    splits: fresh("splits", (provider, symbol, today) =>
+      provider.getSplits(
+        symbol,
+        today.subtract({ years: DISTRIBUTION_YEARS }).toString()
+      )
+    ),
+
     restrictions: listed(
       "restrictions",
       exchanges,

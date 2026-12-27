@@ -290,7 +290,7 @@ export function sourceFunctions(
     scriptFunction({
       name: "fundamentals.statements",
       description:
-        "A listing's quarterly income statements, oldest first, each for that quarter alone and public from knownFrom, with what get_fundamentals computes: margins and growth as fractions, and the EPS of the quarter and the three before it. eps is as filed, on the shares of sharesOn; epsYoY and trailingEps carry earlier quarters over the stock dividends since onto the quarter's own shares, and comparableEps is each quarter's on the newest one's, which is the one to set quarters side by side by; the three are null where the distributions could not be read. Two requests a listing, kept half a day.",
+        "A listing's quarterly income statements, oldest first, each for that quarter alone and public from knownFrom, with what get_fundamentals computes: margins and growth as fractions, and the EPS of the quarter and the three before it. eps is as filed, or for a US listing as restated for its splits since, on the shares of sharesOn; epsYoY and trailingEps carry earlier quarters over the stock dividends since onto the quarter's own shares, and comparableEps is each quarter's on the newest one's, which is the one to set quarters side by side by; the three are null where the distributions could not be read. Two requests a listing, kept half a day.",
       spread: true,
       signature: "(symbol: SymbolRef): Promise<Quarter[]>",
       input: listing,

@@ -28,6 +28,7 @@ import {
   priceToEarnings,
   revenueTrend,
   sharesGrown,
+  stockSplits,
   statementMetrics,
   trailingCash,
 } from "@solyx/core/fundamentals";
@@ -44,6 +45,7 @@ import type {
   NetAssetValue,
   PeerStanding,
   QuarterStatement,
+  Split,
   StatementMetrics,
 } from "@solyx/core/fundamentals";
 import {
@@ -781,10 +783,11 @@ async function valuationText(
   filed: {
     statements: readonly QuarterStatement[];
     dividends: readonly Dividend[];
+    splits: readonly Split[];
   },
   marketData: ResearchOptions["marketData"]
 ): Promise<string> {
-  const { statements, dividends } = filed;
+  const { statements, dividends, splits } = filed;
   const newest = statementMetrics(statements, dividends).at(-1);
 
   if (!newest || newest.trailingEps === null || newest.trailingEps <= 0) {
@@ -821,7 +824,12 @@ async function valuationText(
   if (history.length === 0) return unpriced;
 
   const trailingEps =
-    newest.trailingEps / sharesGrown(dividends, newest.sharesOn, through);
+    newest.trailingEps /
+    sharesGrown(
+      [...stockSplits(dividends), ...splits],
+      newest.sharesOn,
+      through
+    );
 
   const multiples = history.map(({ pe }) => pe);
 
@@ -988,7 +996,7 @@ export function createResearch(options: ResearchOptions) {
         name: AgentToolName.GetFundamentals,
         tier: ToolTier.Read,
         replay: "safe",
-        description: `A listing's filed figures, computed by the app: its last ${LISTED_QUARTERS} quarterly income statements, each for that quarter alone, with margins, growth on the year and on the quarter, and trailing four-quarter EPS; its monthly revenue with growth; its price-to-earnings multiple now against the range it has traded in; its balance sheets at those quarters' ends, with the current ratio and liabilities against assets; its cash flows for each quarter alone, with free cash flow and the four quarters each closes; and its last ${LISTED_DIVIDENDS} distributions with the days they go ex and are paid, those still to come among them, and the cash gone ex over the last year. Beside the app's own price-to-earnings multiple, the answer gives the multiples the listing's exchange works out from its last close, price to earnings, dividend yield and price to book, each "n/a" where the exchange works none out, as it does no price to earnings for a company whose earnings add up to a loss; a fund has none. Under them it says where each stands in the listing's industry, as the exchanges class it: against the median of the industry's other listings and the share of them it is above, counting only those with that multiple. For a fund the Taiwan Stock Exchange lists, the answer opens with what it is: its kind in the exchange's words, such as a leveraged, inverse, futures or actively managed fund, the index it tracks or what it measures itself against, whether it may hold securities listed abroad, the day it listed, its manager and its units outstanding. The Taipei Exchange publishes no such list, so a fund listed there, as bond ETFs are, opens with none. For a fund listed on either exchange, it then gives the newest net asset value its issuer struck, with the close of that session as a premium or a discount to it, and what the fund paid out of its assets over the newest month its issuer reported: management, custody, a guarantee, commission and tax on its own trades and the rest, each in percent of its net assets, and that month's pace over a year. A futures fund, or one listed abroad and offered here, has neither. A Taiwan listing also gets the shares its exchange lists it with, what they were worth at the last session's close and how many of them traded in it, and what its exchanges and the regulator keep on record of how it is run: its directors' pledges, sanctions, fines and changes of control. The answer names its source, and each part says when that source has none on file, as it has no statements for a fund, or could not be read, which says nothing of the listing. A US listing's figures come from the user's Longbridge sign-in: quarterly statements dated by the release of their results, balance sheets without current assets and liabilities, borrowings or cash, so no current ratio, cash flows and distributions, but no monthly revenue, exchange multiples, peers, fund data or records of how the company is run. Cite these rather than work them out again.`,
+        description: `A listing's filed figures, computed by the app: its last ${LISTED_QUARTERS} quarterly income statements, each for that quarter alone, with margins, growth on the year and on the quarter, and trailing four-quarter EPS; its monthly revenue with growth; its price-to-earnings multiple now against the range it has traded in; its balance sheets at those quarters' ends, with the current ratio and liabilities against assets; its cash flows for each quarter alone, with free cash flow and the four quarters each closes; and its last ${LISTED_DIVIDENDS} distributions with the days they go ex and are paid, those still to come among them, and the cash gone ex over the last year. Beside the app's own price-to-earnings multiple, the answer gives the multiples the listing's exchange works out from its last close, price to earnings, dividend yield and price to book, each "n/a" where the exchange works none out, as it does no price to earnings for a company whose earnings add up to a loss; a fund has none. Under them it says where each stands in the listing's industry, as the exchanges class it: against the median of the industry's other listings and the share of them it is above, counting only those with that multiple. For a fund the Taiwan Stock Exchange lists, the answer opens with what it is: its kind in the exchange's words, such as a leveraged, inverse, futures or actively managed fund, the index it tracks or what it measures itself against, whether it may hold securities listed abroad, the day it listed, its manager and its units outstanding. The Taipei Exchange publishes no such list, so a fund listed there, as bond ETFs are, opens with none. For a fund listed on either exchange, it then gives the newest net asset value its issuer struck, with the close of that session as a premium or a discount to it, and what the fund paid out of its assets over the newest month its issuer reported: management, custody, a guarantee, commission and tax on its own trades and the rest, each in percent of its net assets, and that month's pace over a year. A futures fund, or one listed abroad and offered here, has neither. A Taiwan listing also gets the shares its exchange lists it with, what they were worth at the last session's close and how many of them traded in it, and what its exchanges and the regulator keep on record of how it is run: its directors' pledges, sanctions, fines and changes of control. The answer names its source, and each part says when that source has none on file, as it has no statements for a fund, or could not be read, which says nothing of the listing. A US listing's figures come from the user's Longbridge sign-in: quarterly statements dated by the release of their results, whose EPS Longbridge restates onto today's shares after a split, balance sheets without current assets and liabilities, borrowings or cash, so no current ratio, cash flows and distributions, but no monthly revenue, exchange multiples, peers, fund data or records of how the company is run. Cite these rather than work them out again.`,
         parameters: z.object({ symbol: symbolRefSchema }),
         async execute({ symbol }) {
           const listing = symbolLabel(symbol);
@@ -1006,6 +1014,7 @@ export function createResearch(options: ResearchOptions) {
             flows,
             monthly,
             dividends,
+            splits,
             funds,
             navs,
             costs,
@@ -1019,6 +1028,7 @@ export function createResearch(options: ResearchOptions) {
             filed(fundamentals.cashFlows(symbol)),
             filed(fundamentals.monthlyRevenue(symbol)),
             filed(fundamentals.dividends(symbol)),
+            filed(fundamentals.splits(symbol)),
             filedOne(fundamentals.fund(symbol)),
             filedOne(fundamentals.netAssetValue(symbol)),
             filedOne(fundamentals.fundCosts(symbol)),
@@ -1135,9 +1145,15 @@ export function createResearch(options: ResearchOptions) {
                         {
                           statements: statements.rows,
                           dividends: dividends.rows,
+                          splits: splits.rows,
                         },
                         options.marketData
                       ),
+                      ...(splits.failure === null
+                        ? []
+                        : [
+                            `  The splits could not be read, so multiples from before one are off by its ratio: ${splits.failure}`,
+                          ]),
                     ]
                   : []),
               ]),
@@ -1210,7 +1226,7 @@ export function createResearch(options: ResearchOptions) {
                 `Distributions, oldest first, per share in ${currency}, stock at its par value:`,
                 "announced,period,cash,cash ex,cash paid,stock,stock ex",
                 ...takeRight(dividends.rows, LISTED_DIVIDENDS).map(dividendRow),
-                `Cash gone ex in the year through ${today}: ${figure(trailingCash(dividends.rows, today))} per share.`,
+                `Cash gone ex in the year through ${today}: ${figure(trailingCash(dividends.rows, splits.rows, today))} per share${splits.failure === null ? "" : ", as paid, since the splits could not be read"}.`,
               ]),
             ].join("\n"),
           };
