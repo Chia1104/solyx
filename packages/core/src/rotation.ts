@@ -450,17 +450,6 @@ export function rotationPaths(
   });
 }
 
-/** Readings as of one session, with the sessions they may be taken back to. */
-export interface RotationSet<Entry> {
-  /** What every entry was read against; `null` where each names its own. */
-  benchmark: SymbolRef | null;
-  /** The session the readings are of. */
-  asOf: string;
-  /** The sessions the readings may be taken back to, oldest first and ending with the newest. */
-  sessions: string[];
-  entries: Entry[];
-}
-
 /** How many sessions back a rotation may be taken: half a year of them. */
 export const PLAYBACK_SESSIONS = 120;
 

@@ -59,7 +59,7 @@ const BUILT_IN_SKILLS: readonly AgentSkill[] = [
       "# Exit plan",
       "",
       "1. Read get_account: the position, and the exits the broker already watches. Sell only shares no working sale or other exit sells.",
-      "2. Read get_research for the listing. The stop is where the thesis is wrong: a price one of the report's falsifiers names, or the invalidation the buy was proposed with, placed beyond a level the data shows (a swing low, a moving average, a range edge). Where no level is near, use a multiple of the average true range from get_indicators. Never a round percentage.",
+      "2. Read get_research for the listing. The stop is where the thesis is wrong: a price one of the report's falsifiers names, or the invalidation the buy was proposed with, placed beyond a level the data shows (a swing low, a moving average, a range edge). Where no level is near, use a multiple of the average true range, worked out from daily bars with run_analysis. Never a round percentage.",
       "3. The target comes from the forecast's bands or the order's first target. Either price may be left out, but say what that leaves unprotected.",
       "4. Read get_base_rates over the horizon you mean to watch, and say how often the listing's past moves reached the stop and the target from here.",
       "5. Watch until the forecast's horizon or the day the thesis should have played out by, from tomorrow to 60 days on. Put both prices on the market's tick grid, the stop below the last price and the target above it.",
@@ -149,7 +149,7 @@ const BUILT_IN_SKILLS: readonly AgentSkill[] = [
       "- A board lot is 1,000 shares. One order is either whole board lots or an odd lot of 1 to 999 shares, which trades in its own book. Market orders are not accepted for odd lots.",
       "- Quantities are always in shares: 2 lots is 2000.",
       "- Stock ticks: 0.01 below 10, 0.05 below 50, 0.1 below 100, 0.5 below 500, 1 below 1,000, then 5. ETF, ETN and REIT ticks: 0.01 below 50, then 0.05. The app tells which a listing takes from its code.",
-      "- Prices move at most 10% from the previous close in a day; some ETFs have no limit. The exchanges set each listing's limits after every session for the next, and check_order refuses a limit price outside them. A market order is sized at the limit-up, the most it could fill at, so it is refused for a listing with no limits or whose next limits are not out yet, as between the close and the exchanges' lists in the afternoon.",
+      "- Prices move at most 10% in a day from the session's reference price: the close before, lowered by what goes ex that day or divided by a split; some ETFs have no limit. The exchanges set each listing's limits after every session for the next, and check_order refuses a limit price outside them. A market order is sized at the limit-up, the most it could fill at, so it is refused for a listing with no limits or whose next limits are not out yet, as between the close and the exchanges' lists in the afternoon.",
       "- Costs: brokers charge up to 0.1425% commission on each side, and selling pays securities transaction tax (0.3% for stocks, lower for ETFs and day trades). Include them when the edge is small.",
       "- Settlement is T+2; cash must be in the account by then.",
       "- Taiwan quotes rising prices in red and falling prices in green, the opposite of the US.",
@@ -256,6 +256,7 @@ const BUILT_IN_SKILLS: readonly AgentSkill[] = [
       "   - A plan is apart from the lean and only for one you would trade: entry, stop and target on the tick grid, the stop beyond a level the bars show, the target paying at least what the stop risks and 1.5 times it before you would ever propose it. Where no level pays that, lean without a plan and say why; a forecast without one is scored on its probabilities alone. Neutral takes no plan.",
       "   - Where get_calendar lists a restriction inside the horizon, say in the rationale what it does to the plan: under disposition or altered trading orders match in batches and may need paying for in advance, so an entry or a stop may fill far from its price, a run of attention notices may put the listing under disposition at the next one, and a short cannot be made while short selling is suspended.",
       "   - claims are the facts the rationale rests on, each saying no more than its quote, as in the report. What you make of them goes in the rationale.",
+      '   - The rationale argues from the evidence alone. Leave out every probability, base rate and adjustment of one, in figures and in words such as "slightly raised" or "close to history": the scenarios carry them, the app shows them beside history\'s, and the MAGI\'s units, who read the rationale, must judge without your answer.',
       "   - When the direction goes against the report's stance, give the reason in contrary.",
       "5. When a call is refused, fix what it names and call again.",
       "6. Tell the user the stance and thesis in two sentences, the scenarios with their probabilities, the plan, and what would change your mind. Say the forecast is scored once its horizon closes. The app draws the scenarios under the call and on the listing's chart, so link the chart rather than draw them again.",
@@ -392,7 +393,7 @@ const BUILT_IN_SKILLS: readonly AgentSkill[] = [
       "- If the user pastes one, do not repeat it. Tell them it is now in the conversation and was sent to the model's provider, and that they should revoke it with whoever issued it and save a new one on the tab.",
       "",
       "## Conversations",
-      "- Each conversation has an approval mode the user sets in the composer: ask, where calls that need it wait for them; auto, where a shell command the decisions model judges harmless runs and a page your searches found is read; and bypass, where they all run unasked. Order proposals wait for the user to confirm, whatever the mode, unless their trading mandate covers one.",
+      "- Each conversation has an approval mode the user sets in the composer: ask, where calls that need it wait for them; auto, where a shell command or a strategy's code the decisions model judges harmless runs, a page your searches found is read and a new note is saved; and bypass, where they all run unasked. Order proposals wait for the user to confirm, whatever the mode, unless their trading mandate covers one.",
       "- A conversation may pick its own model and thinking; otherwise it runs on the default.",
       "- The user may start a message with /name to ask for a skill, and write @ before a code to name a listing: one they have on screen, hold or watch, or any whose code the app's search finds exactly. The composer suggests both as they type, and the Skills tab shows each skill that can be asked for as /name.",
       "",
@@ -404,7 +405,7 @@ const BUILT_IN_SKILLS: readonly AgentSkill[] = [
       "",
       "## Themes",
       "- A theme is a topic in the world the user has the app watch because it could reach what they hold over quarters. The overview lists them, and the Themes tab is where they are written, searched now and removed. You may write one with save_theme once the user allows it; only they remove one.",
-      "- Each theme's queries are searched for news once a day through the web search vendor, so nothing is searched until its key is saved, and a decisions model reads what is found against the theme's signposts, so without one nothing is read. A theme stays quiet until an item reads as stating a signpost.",
+      "- Each theme's queries are searched for news on the app's schedule through the web search vendor, so nothing is searched until its key is saved, and a decisions model reads what is found against the theme's signposts, so without one nothing is read. A theme stays quiet until an item reads as stating a signpost.",
       "",
       "## Files the user writes for you",
       "- The config folder (get_setup gives its path) holds config.json, every setting as JSON with config.schema.json documenting each entry; a saved edit applies without a restart. Beside it: skills/<name>/SKILL.md for their own playbooks, which replace a built-in of the same name, and which user-invocable: false in the frontmatter keeps from being asked for with /name; AGENTS.md for standing instructions sent with every message; mcp.json for MCP servers.",
@@ -439,11 +440,7 @@ export interface SkillFolders {
 export interface SkillCatalog {
   /** Every skill found, the user's own first, each name once. */
   skills: (AgentSkill & { offered: boolean })[];
-  /**
-   * Problems in the user's own skill files and in shared skills they switched on; a skill whose
-   * metadata breaks the Agent Skills format is still offered when it has a description and its
-   * folder's name.
-   */
+  /** Problems in the user's own skill files and in shared skills they switched on. */
   warnings: string[];
 }
 
@@ -473,8 +470,7 @@ interface SkillProblem {
 /**
  * Every `<folder>/<name>/SKILL.md` under `root`. A skill without a description or whose name
  * differs from its folder is left out, and one hidden with `disable-model-invocation` too; other
- * breaks of the format are reported but keep the skill. `user-invocable: false` keeps it from being asked for with `/name`, as other
- * agents read it.
+ * breaks of the format are reported but keep the skill.
  */
 async function readSkillFolder(root: string, source: SkillSource) {
   const skills: AgentSkill[] = [];
@@ -585,8 +581,7 @@ async function readSkillFolder(root: string, source: SkillSource) {
 /**
  * The skills the agent may be offered: the user's own in the config folder, then the built-ins,
  * then shared skills whose folders the user switched on in `sharedEnabled`. A name taken by an
- * earlier source hides later ones, so a shared skill never replaces a trading playbook. Skills
- * marked `disable-model-invocation` are left out.
+ * earlier source hides later ones, so a shared skill never replaces a trading playbook.
  */
 export async function loadSkillCatalog(
   folders: SkillFolders,

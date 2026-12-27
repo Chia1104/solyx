@@ -68,6 +68,21 @@ export function createAppearance({ config, onChange }: AppearanceOptions) {
       config.set(["appearance", "theme"], theme);
     },
 
+    /** Clearing a palette override restores inheritance. Clearing the global value restores the default. */
+    setCornerRadius(radius: number | null, palette?: string) {
+      if (palette === undefined) {
+        config.set(["appearance", "cornerRadius"], radius ?? undefined);
+
+        return;
+      }
+
+      customPalette(palette);
+      config.set(
+        ["appearance", "palettes", palette, "cornerRadius"],
+        radius ?? undefined
+      );
+    },
+
     setPalette(scheme: ColorScheme, palette: string) {
       if (!hasPalette(palette, read().palettes)) {
         throw new Error(`No palette "${palette}"`);

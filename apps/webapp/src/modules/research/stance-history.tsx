@@ -11,7 +11,6 @@ import { cssPercent } from "@solyx/utils/format";
 import { ChartMark } from "../../components/chart-mark.tsx";
 import { numberFormats } from "../market/number-formats.ts";
 
-/** Ink for a view the report held, and grey for none. */
 const STANCE_FILL: Record<ReportStance, string> = {
   [ReportStance.Bullish]: "bg-accent",
   [ReportStance.Bearish]: "bg-warning",

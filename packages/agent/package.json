@@ -6,6 +6,7 @@
   "exports": {
     "./analysis": "./src/analysis.ts",
     "./attachment": "./src/attachment.ts",
+    "./conversion": "./src/conversion.ts",
     "./flows": "./src/flows.ts",
     "./macro": "./src/macro.ts",
     "./headlines": "./src/headlines.ts",
@@ -44,11 +45,15 @@
   },
   "dependencies": {
     "@anthropic-ai/sandbox-runtime": "catalog:sandbox",
+    "@chia1104/motoko-core": "catalog:motoko",
+    "@chia1104/motoko-pi": "catalog:motoko",
+    "@chia1104/motoko-wire": "catalog:motoko",
     "@earendil-works/chord": "catalog:pi",
     "@earendil-works/pi-ai": "catalog:pi",
     "@earendil-works/pi-codemode": "catalog:pi",
     "@earendil-works/pi-durable": "catalog:pi",
     "@earendil-works/pi-mcp": "catalog:pi",
+    "@earendil-works/pi-schema": "catalog:pi",
     "@opentelemetry/api": "catalog:otel",
     "@solyx/core": "workspace:*",
     "@solyx/utils": "workspace:*",

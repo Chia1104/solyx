@@ -44,6 +44,32 @@ export const unitVoteSchema = z.object({
 
 export type UnitVote = z.infer<typeof unitVoteSchema>;
 
+const reasonSchema = (length: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .describe("In the language the rationale is written in")
+    // Cut rather than refused, since a reason run long says nothing against the vote.
+    .transform((reason) => reason.slice(0, length));
+
+/** What a unit answers to one motion. */
+export const ballotSchema = z.object({
+  vote: z.enum(MagiVote),
+  reason: reasonSchema(600),
+});
+
+/** What a unit answers to a forecast's scenarios, each a motion by its number from one. */
+export const scenarioBallotSchema = z.object({
+  votes: z.array(
+    z.object({
+      motion: z.number().int().describe("The motion's number"),
+      vote: z.enum(MagiVote),
+      reason: reasonSchema(300),
+    })
+  ),
+});
+
 /** A motion's votes and whether they carried it. */
 export const councilSchema = z.object({
   votes: z.array(unitVoteSchema),
@@ -55,7 +81,9 @@ export type Council = z.infer<typeof councilSchema>;
 // Two of the three units; a unit that gave no vote counts for neither side.
 const MAJORITY = 2;
 
-export function resolveCouncil(votes: UnitVote[]): Council {
+export function resolveCouncil<Cast extends Pick<UnitVote, "vote">>(
+  votes: Cast[]
+) {
   return {
     votes,
     carried:
@@ -79,7 +107,13 @@ export const CouncilOutcome = {
 export type CouncilOutcome =
   (typeof CouncilOutcome)[keyof typeof CouncilOutcome];
 
-export function councilOutcome({ votes, carried }: Council): CouncilOutcome {
+export function councilOutcome({
+  votes,
+  carried,
+}: {
+  votes: readonly Pick<UnitVote, "vote">[];
+  carried: boolean;
+}): CouncilOutcome {
   if (carried) return CouncilOutcome.Carried;
 
   const open = votes.filter(({ vote }) => vote !== MagiVote.Reject).length;

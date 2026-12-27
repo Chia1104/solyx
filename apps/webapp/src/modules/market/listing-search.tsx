@@ -1,6 +1,6 @@
 import { Kbd, ListBox, Modal, SearchField } from "@heroui/react";
 import { Search01Icon } from "@hugeicons/core-free-icons";
-import { formatForDisplay } from "@tanstack/react-hotkeys";
+import { useFormatForDisplay } from "@tanstack/react-hotkeys";
 import type { Hotkey } from "@tanstack/react-hotkeys";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -29,20 +29,21 @@ interface Found {
   name: string | undefined;
 }
 
-/** Where the symbols pane's search sits: it opens the search over the page. */
+/** Opens the listing search from any page. */
 export function ListingSearchButton({ hotkey }: { hotkey: Hotkey }) {
   const { t } = useTranslation();
   const open = useListingSearchStore((state) => state.open);
+  const formatForDisplay = useFormatForDisplay();
 
   return (
     <Button
       aria-label={t("search.title")}
-      className="flex h-8 w-full items-center gap-2 rounded-field bg-field px-3 text-sm text-field-placeholder shadow-field outline-none hover:bg-field-hover focus-visible:status-focused-field"
+      className="flex h-7 w-full items-center gap-2 rounded-lg bg-field px-2.5 text-[0.8125rem] text-muted shadow-xs outline-none hover:bg-field-hover focus-visible:status-focused-field sm:max-w-64"
       onPress={open}>
       <Icon icon={Search01Icon} />
       <span className="flex-1 truncate text-left">{t("search.trigger")}</span>
-      <Kbd>
-        <Kbd.Content>{formatForDisplay(hotkey, {})}</Kbd.Content>
+      <Kbd className="bg-transparent px-0 max-sm:hidden">
+        <Kbd.Content>{formatForDisplay(hotkey)}</Kbd.Content>
       </Kbd>
     </Button>
   );

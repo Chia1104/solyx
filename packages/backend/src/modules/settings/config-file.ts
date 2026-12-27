@@ -24,7 +24,9 @@ import type { BackupSetting } from "@solyx/api/backup";
 import { NewsRetention, newsRetentionSchema } from "@solyx/api/news";
 import {
   ColorScheme,
+  DEFAULT_CORNER_RADIUS,
   Palette,
+  cornerRadiusSchema,
   customPalettesSchema,
   hasPalette,
 } from "@solyx/api/palette";
@@ -172,6 +174,10 @@ const configSchema = section(
           theme: themeSchema
             .catch(Theme.System)
             .meta({ description: "Light or dark, or follow the computer." }),
+          cornerRadius: cornerRadiusSchema.catch(DEFAULT_CORNER_RADIUS).meta({
+            description:
+              "Base corner radius in pixels. A custom palette can override it with cornerRadius.",
+          }),
           palette: section(
             z.looseObject({
               [ColorScheme.Light]: paletteIdSchema,
@@ -565,10 +571,13 @@ const DEFAULTS: Config = configSchema.parse({});
 
 /** The values the app edits; the file may hold others a person added. */
 export type ConfigPath =
-  | ["appearance", "theme" | "priceColors" | "language" | "timeZone"]
+  | [
+      "appearance",
+      "cornerRadius" | "theme" | "priceColors" | "language" | "timeZone",
+    ]
   | ["appearance", "palette", ColorScheme]
   | ["appearance", "palettes", string]
-  | ["appearance", "palettes", string, "name"]
+  | ["appearance", "palettes", string, "name" | "cornerRadius"]
   | ["appearance", "palettes", string, ColorScheme, PaletteToken]
   | ["tray", "show" | "hideDock"]
   | ["remote", "enabled"]

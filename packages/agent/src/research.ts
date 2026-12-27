@@ -1,10 +1,10 @@
-import { defineExtension } from "@earendil-works/pi-durable";
-import type {
-  ConversationId,
-  Extension,
-  ToolExecutionApi,
-} from "@earendil-works/pi-durable";
-import { maxBy, median, minBy, takeRight } from "es-toolkit";
+import { defineDelegate, defineTool } from "@chia1104/motoko-core";
+import type { DelegateDefinition } from "@chia1104/motoko-core";
+import type { Context } from "@earendil-works/chord/context";
+import type { JsonRepresentation } from "@earendil-works/chord/json";
+import { ToolTask, defineExtension, hook } from "@earendil-works/pi-durable";
+import type { HookApi, ToolHookCall } from "@earendil-works/pi-durable";
+import { maxBy, median, minBy, pick, takeRight } from "es-toolkit";
 import * as z from "zod";
 
 import { Interval, candleDate } from "@solyx/core/candles";
@@ -74,6 +74,8 @@ import { WatchGap } from "@solyx/core/research";
 import type {
   FalsifierCheck,
   FalsifierWatch,
+  ForecastResult,
+  PreparedForecast,
   ResearchDesk,
 } from "@solyx/core/research";
 import { regularHours } from "@solyx/core/session";
@@ -81,6 +83,8 @@ import type { TradingDays } from "@solyx/core/session";
 import { errorMessage } from "@solyx/utils/error";
 import { counted, truncate } from "@solyx/utils/text";
 
+import { ToolTier } from "./approval.ts";
+import { idOfCall } from "./call-id.ts";
 import { evidenceText } from "./evidence-text.ts";
 import {
   bandText,
@@ -91,16 +95,17 @@ import {
   signed,
 } from "./figures.ts";
 import {
-  durableScenarioBox,
+  countScenarios,
   forecastMotion,
+  holdScenarios,
+  scenarioAgents,
   scenarioCouncilsText,
 } from "./magi.ts";
-import type { MagiPort } from "./magi.ts";
+import type { MagiPort, Seats } from "./magi.ts";
 import { quoteChecker } from "./provenance.ts";
-import { defineTool, eventDay, publishedTime } from "./tools.ts";
-import type { ToolOutput } from "./tools.ts";
+import { eventDay, publishedTime } from "./tools.ts";
 import { AgentToolName } from "./wire.ts";
-import type { ReviseReportDetails, SubmitForecastDetails } from "./wire.ts";
+import type { SubmitForecastDetails } from "./wire.ts";
 
 export interface ResearchOptions {
   desk: ResearchDesk;
@@ -108,13 +113,8 @@ export interface ResearchOptions {
   marketData: Pick<MarketData, "candles">;
   /** The days a market trades, which tell whether its session has closed. */
   tradingDays: (market: Market) => Promise<TradingDays>;
-  /** Puts each forecast to a vote while the user has decisions go to the MAGI. */
-  magi?: MagiPort;
-  /**
-   * Everything a conversation's tools returned and its user wrote, which a new quote must be the
-   * words of; without it no quote is checked.
-   */
-  read?: (conversationId: ConversationId) => Promise<string[]>;
+  /** Everything a conversation's tools returned and its user wrote, which a new quote must be the words of. */
+  read: (api: HookApi, context: Context) => Promise<string[]>;
   /** @default () => new Date() */
   now?: () => Date;
 }
@@ -175,7 +175,7 @@ const forecastParameters = forecastDraftSchema.extend({
     "Bands for the horizon's close that together hold every price once: the lowest has low null, the highest has high null, and each band's high is the next band's low. A band holds its low and not its high. Probabilities are whole percents adding to 100. Each path gives expected closes by session, 1 being the next session, and ends at the horizon inside its band"
   ),
   rationale: forecastDraftSchema.shape.rationale.describe(
-    "Why, with the evidence and its as_of times, in the user's language"
+    "What the evidence shows and why it bears on where the close lands, with its as_of times, in the user's language. It is read by others who judge the scenarios for themselves, so it never says how likely you make one, what history gives one, or which way you moved a probability: the scenarios hold that"
   ),
   claims: z
     .array(claimSchema)
@@ -558,6 +558,10 @@ async function filed<Row>(
   }
 }
 
+/** `filed` for what a source has one of at most, `null` where it has none on file. */
+const filedOne = <Row>(asked: Promise<Row | null>) =>
+  filed(asked.then((row) => (row === null ? [] : [row])));
+
 /** What a fund is, as its exchange lists it, a line for each thing the exchange says. */
 function fundText(fund: FundProfile): string[] {
   return [
@@ -586,14 +590,11 @@ async function netAssetValueText(
 ): Promise<string> {
   const value = `Net asset value as its issuer struck it for ${nav.date}: ${nav.value} ${currencyOf(symbol.market)} a unit.`;
   const unpriced = `${value} No close of that session to set it against.`;
-  let daily;
 
-  try {
-    daily = await marketData.candles(symbol, Interval.OneDay);
-  } catch {
-    // The value still reads while bars are out of reach.
-    return unpriced;
-  }
+  // The value still reads while bars are out of reach.
+  const daily = await marketData
+    .candles(symbol, Interval.OneDay)
+    .catch(() => []);
 
   const bar = daily.find(
     ({ time }) => candleDate(symbol.market, time) === nav.date
@@ -676,14 +677,11 @@ async function sharesText(
   }
 
   const issued = `Shares issued, as its exchange lists them: ${shares}.`;
-  let daily;
 
-  try {
-    daily = await marketData.candles(symbol, Interval.OneDay);
-  } catch {
-    // The count still reads while bars are out of reach.
-    return issued;
-  }
+  // The count still reads while bars are out of reach.
+  const daily = await marketData
+    .candles(symbol, Interval.OneDay)
+    .catch(() => []);
 
   const today = exchangeDate(symbol.market, now);
 
@@ -858,56 +856,114 @@ async function valuationText(
   ].join("\n");
 }
 
+/** What a call would keep that quotes a source. */
+interface Quoting {
+  symbol: SymbolRef;
+  quoted: Quoted[];
+  /** What the model is told before the quotes nothing it read holds. */
+  refusal: string;
+}
+
+/** What each call that keeps quotes would keep; `undefined` for arguments its tool refuses itself. */
+const QUOTING = new Map<
+  string,
+  (args: ToolHookCall["arguments"]) => Quoting | undefined
+>([
+  [
+    AgentToolName.ReviseReport,
+    (args) => {
+      const draft = reviseParameters.safeParse(args).data;
+
+      return (
+        draft && {
+          symbol: draft.symbol,
+          quoted: [
+            ...[...(draft.drivers ?? []), ...(draft.risks ?? [])].map(
+              ({ text, quote }) => ({ about: text, quote })
+            ),
+            ...(draft.events ?? []).map(({ label, quote }) => ({
+              about: label,
+              quote,
+            })),
+          ],
+          refusal: "The report was not kept.",
+        }
+      );
+    },
+  ],
+  [
+    AgentToolName.SubmitForecast,
+    (args) => {
+      const draft = forecastParameters.safeParse(args).data;
+
+      return (
+        draft && {
+          symbol: draft.instrument,
+          quoted: draft.claims.map(({ text, quote }) => ({
+            about: text,
+            quote,
+          })),
+          refusal: "The forecast was not kept. Fix these and submit again.",
+        }
+      );
+    },
+  ],
+]);
+
+/**
+ * Refuses a report or a forecast before it is kept while a new quote in it is not the words of
+ * something its conversation read. A quote the listing's report already holds was read when it was
+ * first kept.
+ */
+const readQuotes = ({ desk, read }: Pick<ResearchOptions, "desk" | "read">) =>
+  hook(ToolTask, {
+    async beforeTool(call, api, context) {
+      const quoting = QUOTING.get(call.name)?.(call.arguments);
+
+      if (!quoting) return undefined;
+
+      const report = desk.report(quoting.symbol);
+
+      const kept = new Set(
+        [
+          ...(report?.drivers ?? []),
+          ...(report?.risks ?? []),
+          ...(report?.events ?? []),
+        ].map(({ quote }) => quote)
+      );
+
+      const fresh = quoting.quoted.filter(({ quote }) => !kept.has(quote));
+
+      if (fresh.length === 0) return undefined;
+
+      const unfound = quoteChecker(await read(api, context));
+
+      const unread = fresh.flatMap((each) => {
+        const line = unfound(each.quote);
+
+        return line === undefined ? [] : [unreadQuoteText(each, line)];
+      });
+
+      return unread.length > 0
+        ? { block: [quoting.refusal, ...unread].join("\n") }
+        : undefined;
+    },
+  });
+
 /**
  * The agent's research on a listing: `get_research` to read it, `revise_report` to keep its view
- * over quarters, and `submit_forecast` to put a forecast on record, where it is frozen and later
- * scored. `get_fundamentals` reads the filed figures a report rests on. None of them reaches an
- * order, and none changes anything outside the app, so none asks.
+ * over quarters. `get_fundamentals` reads the filed figures a report rests on. None of them reaches
+ * an order, and none changes anything outside the app, so none asks.
  */
-export function createResearch(options: ResearchOptions): Extension {
+export function createResearch(options: ResearchOptions) {
   const { desk, fundamentals } = options;
   const now = options.now ?? (() => new Date());
 
-  /**
-   * Why each of `quoted` that is new cannot be kept: a quote the listing's report already holds
-   * was read when it was first kept, and any other must be the words of something this
-   * conversation read.
-   */
-  async function unreadQuotes(
-    api: ToolExecutionApi,
-    symbol: SymbolRef,
-    quoted: readonly Quoted[]
-  ): Promise<string[]> {
-    if (!options.read) return [];
-
-    const report = desk.report(symbol);
-
-    const kept = new Set(
-      [
-        ...(report?.drivers ?? []),
-        ...(report?.risks ?? []),
-        ...(report?.events ?? []),
-      ].map(({ quote }) => quote)
-    );
-
-    const fresh = quoted.filter(({ quote }) => !kept.has(quote));
-
-    if (fresh.length === 0) return [];
-
-    const unfound = quoteChecker(await options.read(api.conversationId));
-
-    return fresh.flatMap((each) => {
-      const line = unfound(each.quote);
-
-      return line === undefined ? [] : [unreadQuoteText(each, line)];
-    });
-  }
-
-  return defineExtension({
-    name: "solyx-research",
+  return {
     tools: [
       defineTool({
         name: AgentToolName.GetResearch,
+        tier: ToolTier.Read,
         replay: "safe",
         description: `What the app holds of a listing's research: its report with when each part was written and which of its events have passed, how each stretch it kept one stance did against the market's index, its last ${LISTED_FORECASTS} forecasts with how those past their horizon came out, news a decisions model read as stating that one of its falsifiers happened and whether the news is read against them at all, and how your forecasts have held, for this listing and for every listing. A report is what you thought when you wrote it, never current data.`,
         parameters: z.object({ symbol: symbolRefSchema }),
@@ -949,24 +1005,23 @@ export function createResearch(options: ResearchOptions): Extension {
             ]
               .flat()
               .join("\n"),
-            details: { symbol },
           };
         },
       }),
 
       defineTool({
         name: AgentToolName.GetFundamentals,
+        tier: ToolTier.Read,
         replay: "safe",
-        description: `A listing's filed figures, computed by the app: its last ${LISTED_QUARTERS} quarterly income statements, each for that quarter alone, with margins, growth on the year and on the quarter, and trailing four-quarter EPS; its monthly revenue with growth; its price-to-earnings multiple now against the range it has traded in; its balance sheets at those quarters' ends, with the current ratio and liabilities against assets; its cash flows for each quarter alone, with free cash flow and the four quarters each closes; and its last ${LISTED_DIVIDENDS} distributions with the days they go ex and are paid, those still to come among them, and the cash gone ex over the last year. Beside the app's own price-to-earnings multiple, the answer gives the multiples the listing's exchange works out from its last close, price to earnings, dividend yield and price to book, each "n/a" where the exchange works none out, as it does no price to earnings for a company whose earnings add up to a loss; a fund has none. Under them it says where each stands in the listing's industry, as the exchanges class it: against the median of the industry's other listings and the share of them it is above, counting only those with that multiple. For a fund the Taiwan Stock Exchange lists, the answer opens with what it is: its kind in the exchange's words, such as a leveraged, inverse, futures or actively managed fund, the index it tracks or what it measures itself against, whether it may hold securities listed abroad, the day it listed, its manager and its units outstanding. The Taipei Exchange publishes no such list, so a fund listed there, as bond ETFs are, opens with none. For a fund listed on either exchange, it then gives the newest net asset value its issuer struck, with the close of that session as a premium or a discount to it, and what the fund paid out of its assets over the newest month its issuer reported: management, custody, a guarantee, commission and tax on its own trades and the rest, each in percent of its net assets, and that month's pace over a year. A futures fund, or one listed abroad and offered here, has neither. The answer names its source, and each part says when that source has none on file, as it has no statements for a fund, or could not be read, which says nothing of the listing. A US listing's figures come from the user's Longbridge sign-in: quarterly statements dated by the release of their results, whose EPS is diluted, worked out rather than filed for a fiscal year's last quarter and restated onto today's shares after a split, and whose operating income follows Longbridge's own lines, which can differ from the company's, balance sheets without current assets and liabilities, borrowings or cash, so no current ratio, cash flows and distributions, but no monthly revenue, exchange multiples, peers, fund data or records of how the company is run. Cite these rather than work them out again.`,
+        description: `A listing's filed figures, computed by the app: its last ${LISTED_QUARTERS} quarterly income statements, each for that quarter alone, with margins, growth on the year and on the quarter, and trailing four-quarter EPS; its monthly revenue with growth; its price-to-earnings multiple now against the range it has traded in; its balance sheets at those quarters' ends, with the current ratio and liabilities against assets; its cash flows for each quarter alone, with free cash flow and the four quarters each closes; and its last ${LISTED_DIVIDENDS} distributions with the days they go ex and are paid, those still to come among them, and the cash gone ex over the last year. Beside the app's own price-to-earnings multiple, the answer gives the multiples the listing's exchange works out from its last close, price to earnings, dividend yield and price to book, each "n/a" where the exchange works none out, as it does no price to earnings for a company whose earnings add up to a loss; a fund has none. Under them it says where each stands in the listing's industry, as the exchanges class it: against the median of the industry's other listings and the share of them it is above, counting only those with that multiple. For a fund the Taiwan Stock Exchange lists, the answer opens with what it is: its kind in the exchange's words, such as a leveraged, inverse, futures or actively managed fund, the index it tracks or what it measures itself against, whether it may hold securities listed abroad, the day it listed, its manager and its units outstanding. The Taipei Exchange publishes no such list, so a fund listed there, as bond ETFs are, opens with none. For a fund listed on either exchange, it then gives the newest net asset value its issuer struck, with the close of that session as a premium or a discount to it, and what the fund paid out of its assets over the newest month its issuer reported: management, custody, a guarantee, commission and tax on its own trades and the rest, each in percent of its net assets, and that month's pace over a year. A futures fund, or one listed abroad and offered here, has neither. A Taiwan listing also gets the shares its exchange lists it with, what they were worth at the last session's close and how many of them traded in it, and what its exchanges and the regulator keep on record of how it is run: its directors' pledges, sanctions, fines and changes of control. The answer names its source, and each part says when that source has none on file, as it has no statements for a fund, or could not be read, which says nothing of the listing. A US listing's figures come from the user's Longbridge sign-in: quarterly statements dated by the release of their results, whose EPS is diluted, worked out rather than filed for a fiscal year's last quarter and restated onto today's shares after a split, and whose operating income follows Longbridge's own lines, which can differ from the company's, balance sheets without current assets and liabilities, borrowings or cash, so no current ratio, cash flows and distributions, but no monthly revenue, exchange multiples, peers, fund data or records of how the company is run. Cite these rather than work them out again.`,
         parameters: z.object({ symbol: symbolRefSchema }),
         async execute({ symbol }) {
-          const listing = `${symbolLabel(symbol)}`;
+          const listing = symbolLabel(symbol);
           const source = fundamentals.source(symbol.market);
 
           if (source === undefined) {
             return {
               text: `No source covers ${symbol.market} fundamentals yet, so ${listing} has none to read. That says nothing of what it files.`,
-              details: { symbol },
             };
           }
 
@@ -991,36 +1046,12 @@ export function createResearch(options: ResearchOptions): Extension {
             filed(fundamentals.monthlyRevenue(symbol)),
             filed(fundamentals.dividends(symbol)),
             filed(fundamentals.splits(symbol)),
-            filed(
-              fundamentals
-                .fund(symbol)
-                .then((fund) => (fund === null ? [] : [fund]))
-            ),
-            filed(
-              fundamentals
-                .netAssetValue(symbol)
-                .then((nav) => (nav === null ? [] : [nav]))
-            ),
-            filed(
-              fundamentals
-                .fundCosts(symbol)
-                .then((paid) => (paid === null ? [] : [paid]))
-            ),
-            filed(
-              fundamentals
-                .multiples(symbol)
-                .then((each) => (each === null ? [] : [each]))
-            ),
-            filed(
-              fundamentals
-                .peers(symbol)
-                .then((each) => (each === null ? [] : [each]))
-            ),
-            filed(
-              fundamentals
-                .company(symbol)
-                .then((each) => (each === null ? [] : [each]))
-            ),
+            filedOne(fundamentals.fund(symbol)),
+            filedOne(fundamentals.netAssetValue(symbol)),
+            filedOne(fundamentals.fundCosts(symbol)),
+            filedOne(fundamentals.multiples(symbol)),
+            filedOne(fundamentals.peers(symbol)),
+            filedOne(fundamentals.company(symbol)),
             filed(fundamentals.governance(symbol)),
           ]);
 
@@ -1217,13 +1248,13 @@ export function createResearch(options: ResearchOptions): Extension {
                 `Cash gone ex in the year through ${today}: ${perShare(trailingCash(dividends.rows, splits.rows, today))} per share${splits.failure === null ? "" : ", as paid, since the splits could not be read"}.`,
               ]),
             ].join("\n"),
-            details: { symbol },
           };
         },
       }),
 
       defineTool({
         name: AgentToolName.GetBaseRates,
+        tier: ToolTier.Read,
         replay: "safe",
         description: `How a listing's close has moved over a horizon in its own daily bars, before any view of it: the spread of every move of that many sessions the bars hold, and, for band edges you give, how often those moves, carried from the newest bar, land in each band. Those shares are the base rates a forecast is scored against once kept, so call it with your edges before you set the probabilities. What went ex, split or was reduced inside a move reads as no move, from the bars' reference prices, as a forecast is judged.`,
         parameters: z.object({
@@ -1253,12 +1284,11 @@ export function createResearch(options: ResearchOptions): Extension {
             edges
           );
 
-          const listing = `${symbolLabel(symbol)}`;
+          const listing = symbolLabel(symbol);
 
           if (moves.length === 0) {
             return {
               text: `${listing} has no move of ${counted(horizon, "session")} in its daily bars since ${since}.`,
-              details: { symbol },
             };
           }
 
@@ -1284,33 +1314,19 @@ export function createResearch(options: ResearchOptions): Extension {
                       "Base rates: none, since the bars hold too few moves of that length to say.",
                     ]),
             ].join("\n"),
-            details: { symbol },
           };
         },
       }),
 
       defineTool({
         name: AgentToolName.ReviseReport,
+        tier: ToolTier.Read,
         // A second run would keep the same revision twice.
         replay: "unsafe",
         description:
           "Keeps a new revision of a listing's report: your view over quarters, which forecasts are then made under. Send only what changed; a part you leave out stays as the last revision had it, and every revision is kept.",
         parameters: reviseParameters,
-        async execute(draft, api) {
-          const unread = await unreadQuotes(api, draft.symbol, [
-            ...[...(draft.drivers ?? []), ...(draft.risks ?? [])].map(
-              ({ text, quote }) => ({ about: text, quote })
-            ),
-            ...(draft.events ?? []).map(({ label, quote }) => ({
-              about: label,
-              quote,
-            })),
-          ]);
-
-          if (unread.length > 0) {
-            throw new Error(`The report was not kept.\n${unread.join("\n")}`);
-          }
-
+        async execute(draft) {
           const revision = await desk.revise(draft);
 
           if (!revision.ok) {
@@ -1323,77 +1339,116 @@ export function createResearch(options: ResearchOptions): Extension {
 
           return {
             text: `Kept revision ${number} of the ${symbolLabel(symbol)} report.`,
-            details: { symbol, revision: number } satisfies ReviseReportDetails,
-          };
-        },
-      }),
-
-      defineTool({
-        name: AgentToolName.SubmitForecast,
-        // The forecast's id is kept with the call, so a call that runs again finds what it made.
-        replay: "safe",
-        description:
-          "Puts a forecast for a listing on record under its report. The app anchors it on the newest daily bar, freezes it, and scores it once its horizon's session closes: the probabilities against the band the close lands in, and the plan against the bars, with every tie counted against the plan. The bars are judged on the anchor's terms, with what goes ex, splits or is reduced inside the horizon made up for from their reference prices, so set no band or level lower for an ex-dividend day or a split. One per listing per session. It is no order and reaches no broker.",
-        parameters: forecastParameters,
-        async execute(draft, api, context): Promise<ToolOutput> {
-          const id = await api.memo(
-            "forecast-id",
-            crypto.randomUUID(),
-            context
-          );
-
-          const unread = await unreadQuotes(
-            api,
-            draft.instrument,
-            draft.claims.map(({ text, quote }) => ({ about: text, quote }))
-          );
-
-          if (unread.length > 0) {
-            throw new Error(
-              `The forecast was not kept. Fix these and submit again.\n${unread.join("\n")}`
-            );
-          }
-
-          const magi = await options.magi?.(api.conversationId);
-
-          const result = await desk.forecast(
-            { ...draft, id },
-            magi &&
-              ((motion) =>
-                magi.scenarios(
-                  forecastMotion(motion),
-                  motion.draft.scenarios.length,
-                  durableScenarioBox(api, context)
-                ))
-          );
-
-          const symbol = {
-            market: draft.instrument.market,
-            symbol: draft.instrument.symbol,
-          };
-
-          if (!result.ok) {
-            throw new Error(
-              `The forecast was not kept. Fix these and submit again.\n${result.violations
-                .map((violation) => forecastViolationText(violation, draft))
-                .join("\n")}`
-            );
-          }
-
-          const { forecast } = result;
-
-          return {
-            text: [
-              ...votedText(forecast, magi !== undefined),
-              `Kept and frozen:\n${forecastText(forecast)}`,
-            ].join("\n"),
-            details: {
-              symbol,
-              forecastId: forecast.id,
-            } satisfies SubmitForecastDetails,
           };
         },
       }),
     ],
+    /** Checks a report's and a forecast's new quotes before either is kept. */
+    extension: defineExtension({
+      name: "solyx-research",
+      hooks: [readQuotes(options)],
+    }),
+  };
+}
+
+export interface ForecastPorts {
+  desk: ResearchDesk;
+  /** Puts each forecast's scenarios to a vote while the user has decisions go to the MAGI. */
+  magi?: MagiPort;
+}
+
+/**
+ * `submit_forecast`, which puts a forecast on record, where it is frozen and later scored. While the
+ * user has decisions go to the MAGI, the call hands its scenarios to the units and keeps their count
+ * beside it, however they voted.
+ */
+export function createSubmitForecast({
+  desk,
+  magi: council,
+}: ForecastPorts): DelegateDefinition {
+  /** What a call that kept a forecast says, or the failure of one the desk refused. */
+  function outcome(
+    draft: ForecastDraft,
+    result: ForecastResult,
+    asked: boolean
+  ) {
+    if (!result.ok) {
+      throw new Error(
+        `The forecast was not kept. Fix these and submit again.\n${result.violations
+          .map((violation) => forecastViolationText(violation, draft))
+          .join("\n")}`
+      );
+    }
+
+    const { forecast } = result;
+
+    return {
+      text: [
+        ...votedText(forecast, asked),
+        `Kept and frozen:\n${forecastText(forecast)}`,
+      ].join("\n"),
+      details: {
+        symbol: pick(draft.instrument, ["market", "symbol"]),
+        forecastId: forecast.id,
+      } satisfies SubmitForecastDetails,
+    };
+  }
+
+  return defineDelegate({
+    name: AgentToolName.SubmitForecast,
+    tier: ToolTier.Read,
+    description:
+      "Puts a forecast for a listing on record under its report. The app anchors it on the newest daily bar, freezes it, and scores it once its horizon's session closes: the probabilities against the band the close lands in, and the plan against the bars, with every tie counted against the plan. The bars are judged on the anchor's terms, with what goes ex, splits or is reduced inside the horizon made up for from their reference prices, so set no band or level lower for an ex-dividend day or a split. One per listing per session. It is no order and reaches no broker.",
+    parameters: forecastParameters,
+    agents: scenarioAgents,
+    async start(draft, call) {
+      const asked = { ...draft, id: idOfCall(call) };
+      const magi = await council?.(call.sessionId);
+      const preparation = await desk.prepareForecast(asked);
+
+      if (!("prepared" in preparation)) {
+        return outcome(draft, preparation, magi !== undefined);
+      }
+
+      const { prepared, report } = preparation;
+
+      // A scenario is voted against its base rate, so a listing without them has no motion to put.
+      if (!magi || !prepared.baseRates) {
+        return outcome(
+          draft,
+          await desk.keepForecast(asked, prepared, null),
+          magi !== undefined
+        );
+      }
+
+      const { tasks, seats } = await holdScenarios(
+        magi,
+        forecastMotion({
+          draft,
+          report,
+          anchor: prepared.anchor,
+          evidence: prepared.evidence,
+          baseRates: prepared.baseRates,
+        })
+      );
+
+      const state: JsonRepresentation<{
+        prepared: PreparedForecast;
+        seats: Seats;
+      }> = { prepared, seats };
+
+      return { tasks, state };
+    },
+    async finish(draft, { answers, state }, call) {
+      return outcome(
+        draft,
+        await desk.keepForecast(
+          { ...draft, id: idOfCall(call) },
+          state.prepared,
+          countScenarios(answers, state.seats, draft.scenarios.length)
+        ),
+        true
+      );
+    },
   });
 }

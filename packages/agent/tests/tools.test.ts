@@ -1,17 +1,8 @@
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import {
-  contentText,
-  createModels,
-  fauxAssistantMessage,
-  fauxProvider,
-  fauxToolCall,
-} from "@earendil-works/pi-ai";
-import type { FauxResponseFactory, ToolCall } from "@earendil-works/pi-ai";
-import { MemoryStorage } from "@earendil-works/pi-durable";
-import type {
-  ToolExecutionApi,
-  ToolRegistration,
-} from "@earendil-works/pi-durable";
+import type { ToolItem } from "@chia1104/motoko-wire";
+import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
+import type { ToolCall } from "@earendil-works/pi-ai";
+import { section } from "@earendil-works/pi-durable";
+import { omit } from "es-toolkit";
 import { expect, test, vi } from "vite-plus/test";
 
 import { BrokerMode, BrokerOrderStatus } from "@solyx/core/broker";
@@ -34,11 +25,7 @@ import type {
 } from "@solyx/core/news";
 import { OrderType, Side } from "@solyx/core/order";
 import { ProposalSource, ProposalStatus } from "@solyx/core/order-desk";
-import type {
-  OrderDesk,
-  ProposalBasis,
-  TradeProposal,
-} from "@solyx/core/order-desk";
+import type { OrderDesk, TradeProposal } from "@solyx/core/order-desk";
 import { ReportStance } from "@solyx/core/report";
 import { RiskViolationCode } from "@solyx/core/risk";
 import {
@@ -51,24 +38,20 @@ import type { SentimentScore } from "@solyx/core/sentiment";
 import { listedTradingDays, weekdays } from "@solyx/core/session";
 import { HOUR_MS } from "@solyx/utils/date";
 
-import { AgentThinking } from "../src/providers.ts";
-import { createAgentRuntime } from "../src/runtime.ts";
 import { SkillSource } from "../src/skill-source.ts";
-import { createTradingExtension, describeProposal } from "../src/tools.ts";
-import type { TradingToolPorts } from "../src/tools.ts";
 import {
-  AgentEventType,
-  AgentItemKind,
-  AgentToolName,
-  ToolCallStatus,
-  foldEvents,
-} from "../src/wire.ts";
-import type { AgentWireEvent } from "../src/wire.ts";
+  createProposeOrder,
+  createTrading,
+  describeProposal,
+} from "../src/tools.ts";
+import type { TradingToolPorts } from "../src/tools.ts";
+import { AgentToolName } from "../src/wire.ts";
 
+import { agentFixture, runCall } from "./fixtures/agent.ts";
+import { runDelegate } from "./fixtures/delegate.ts";
 import { LINKS } from "./fixtures/links.ts";
-
-/** What pi hands a tool after checking it against the JSON Schema. */
-type ToolArguments = Parameters<ToolRegistration["execute"]>[0];
+import { callTool } from "./fixtures/tool.ts";
+import type { ToolArguments } from "./fixtures/tool.ts";
 
 // 2026-09-30 10:00 in Taipei, during the regular session.
 const NOW = new Date("2026-09-30T02:00:00Z");
@@ -112,36 +95,37 @@ function collection(
   };
 }
 
+/** An order the agent proposed, waiting for the user. */
+const proposal = (overrides: Partial<TradeProposal> = {}): TradeProposal => ({
+  id: "p1",
+  broker: "paper",
+  mandate: null,
+  order: {
+    instrument: TSMC,
+    side: Side.Buy,
+    quantity: 1000,
+    type: OrderType.Limit,
+    limitPrice: 1000,
+  },
+  source: ProposalSource.Agent,
+  rationale: "breakout",
+  basis: null,
+  premise: null,
+  createdAt: NOW.getTime(),
+  status: ProposalStatus.AwaitingConfirmation,
+  violations: [],
+  ...overrides,
+});
+
 function setup(candles: Candle[] = dailyBars(80)) {
   const marketData = {
     candles: vi.fn<MarketData["candles"]>(async () => candles),
     listing: vi.fn<MarketData["listing"]>(async () => null),
   };
 
-  const proposal = (overrides: Partial<TradeProposal>): TradeProposal => ({
-    id: "p1",
-    broker: "paper",
-    mandate: null,
-    order: {
-      instrument: TSMC,
-      side: Side.Buy,
-      quantity: 1000,
-      type: OrderType.Limit,
-      limitPrice: 1000,
-    },
-    source: ProposalSource.Agent,
-    rationale: "breakout",
-    basis: null,
-    premise: null,
-    createdAt: NOW.getTime(),
-    status: ProposalStatus.AwaitingConfirmation,
-    violations: [],
-    ...overrides,
-  });
-
   const desk = {
     check: vi.fn<OrderDesk["check"]>(async () => []),
-    propose: vi.fn<OrderDesk["propose"]>(async () => proposal({})),
+    propose: vi.fn<OrderDesk["propose"]>(async () => proposal()),
     list: vi.fn<OrderDesk["list"]>(() => []),
     account: vi.fn<OrderDesk["account"]>(async () => ({
       cash: { TWD: 1_000_000 },
@@ -206,24 +190,14 @@ function setup(candles: Candle[] = dailyBars(80)) {
     now: () => NOW,
   };
 
-  const tools = createTradingExtension(ports).tools ?? [];
+  const { tools } = createTrading(ports);
 
-  const run = async (name: AgentToolName, params: ToolArguments) => {
-    const tool = tools.find((candidate) => candidate.name === name);
-
-    if (!tool) throw new Error(`No tool ${name}`);
-
-    // SAFETY: only propose_order and get_news use their call's api, and both run through a Harness below.
-    const api = {} as ToolExecutionApi;
-    const result = await tool.execute(params, api, BACKGROUND_CONTEXT);
-
-    return { text: contentText(result.output ?? []), details: result.details };
-  };
+  const run = (name: AgentToolName, params: ToolArguments) =>
+    callTool(tools, name, params);
 
   return {
     run,
     desk,
-    proposal,
     ports,
     marketData,
     news,
@@ -292,37 +266,20 @@ function sentiment(relevance: number, positive: number): SentimentScore {
 
 /** The agent on the trading tools, answering as `faux` scripts it. */
 function agentOn(ports: TradingToolPorts) {
-  const faux = fauxProvider();
-  const models = createModels();
-  const events: AgentWireEvent[] = [];
+  const trading = createTrading(ports);
 
-  models.setProvider(faux.provider);
-
-  const runtime = createAgentRuntime({
-    store: Promise.resolve({
-      storage: new MemoryStorage(),
-      deleteConversation: vi.fn(async () => undefined),
-    }),
-    models,
-    model: async () => ({
-      model: faux.getModel(),
-      thinking: AgentThinking.Off,
-    }),
-    tools: async () => ({
-      offered: [createTradingExtension(ports)],
-      deferred: [],
-    }),
-    onEvent: (_sessionId, event) => events.push(event),
+  const fixture = agentFixture({
+    tools: [...trading.tools, createProposeOrder({ desk: ports.desk })],
+    extensions: async () => [{ extension: trading.extension }],
   });
 
-  const ended = (count: number) =>
-    vi.waitFor(() =>
-      expect(
-        events.filter((event) => event.type === AgentEventType.RunEnd)
-      ).toHaveLength(count)
-    );
+  /** The conversation's tool calls, as its events fold. */
+  const calls = (sessionId: string) =>
+    fixture
+      .view(sessionId)
+      .items.filter((item): item is ToolItem => item.kind === "tool");
 
-  return { faux, events, runtime, ended };
+  return { ...fixture, calls };
 }
 
 /** Runs get_news through the agent, since it notes the addresses it shows in the conversation. */
@@ -330,38 +287,13 @@ async function getNews(
   ports: ReturnType<typeof setup>["ports"],
   args: ToolCall["arguments"]
 ) {
-  const { faux, events, runtime, ended } = agentOn(ports);
-  let text = "";
+  const { tools, extension } = createTrading(ports);
 
-  const done: FauxResponseFactory = (context) => {
-    for (const message of context.messages) {
-      if (message.role === "toolResult") text = contentText(message.content);
-    }
-
-    return fauxAssistantMessage("Done.");
-  };
-
-  faux.setResponses([
-    fauxAssistantMessage(fauxToolCall(AgentToolName.GetNews, args), {
-      stopReason: "toolUse",
-    }),
-    done,
-  ]);
-
-  const { id } = await runtime.create();
-
-  await runtime.send(id, { text: "Any news?", context: "" });
-  await ended(1);
-  await runtime.close();
-
-  const call = foldEvents(events).items.find(
-    (item) => item.kind === AgentItemKind.Tool
+  return runCall(
+    { tools, extensions: async () => [{ extension }] },
+    AgentToolName.GetNews,
+    args
   );
-
-  return {
-    text,
-    details: call?.kind === AgentItemKind.Tool ? call.details : undefined,
-  };
 }
 
 const order = {
@@ -391,6 +323,22 @@ test("candles come oldest first on the exchange's clock, capped to the count", a
     "2026-09-28,1076,1081,1074,1078,79000",
     "2026-09-29,1077,1082,1075,1079,80000",
   ]);
+});
+
+test("a day's bar is said to form while its session is open, and a week's to cover the week so far", async () => {
+  const { run } = setup();
+
+  const heading = async (interval: Interval) =>
+    (
+      await run(AgentToolName.GetCandles, { symbol: TSMC, interval })
+    ).text.split("\n")[0];
+
+  expect(await heading(Interval.OneDay)).toContain(
+    "the latest bar is still forming while its session is open"
+  );
+  expect(await heading(Interval.OneWeek)).toContain(
+    "the latest bar covers its week or month so far, and is dated by its first session"
+  );
 });
 
 test("indicators report the latest and previous values", async () => {
@@ -564,7 +512,7 @@ test("a limit order needs its price", async () => {
 
   await expect(
     run(AgentToolName.CheckOrder, {
-      order: { ...order, limitPrice: undefined },
+      order: omit(order, ["limitPrice"]),
     })
   ).rejects.toThrow("limitPrice");
   expect(desk.check).not.toHaveBeenCalled();
@@ -572,7 +520,6 @@ test("a limit order needs its price", async () => {
 
 test("the account tells how its closed round trips went by the stance they were opened under", async () => {
   const { run, desk } = setup();
-  const tsmc = { market: Market.TW, symbol: "2330" };
 
   const fill = (
     orderId: string,
@@ -581,7 +528,7 @@ test("the account tells how its closed round trips went by the stance they were 
     realized: number | null
   ) => ({
     orderId,
-    instrument: tsmc,
+    instrument: TSMC,
     side,
     quantity: 1000,
     price: 1000,
@@ -600,29 +547,14 @@ test("the account tells how its closed round trips went by the stance they were 
   ]);
 
   desk.list.mockReturnValue([
-    {
-      id: "p1",
-      broker: "paper",
-      mandate: null,
-      order: {
-        instrument: tsmc,
-        side: Side.Buy,
-        quantity: 1000,
-        type: OrderType.Limit,
-        limitPrice: 1000,
-      },
-      source: ProposalSource.Agent,
-      rationale: "breakout",
+    proposal({
       basis: {
         report: { revision: 1, revisedAt: 0, stance: ReportStance.Bullish },
         forecast: null,
       },
-      premise: null,
-      createdAt: 0,
       status: ProposalStatus.Submitted,
-      violations: [],
       brokerOrderId: "B-1",
-    },
+    }),
   ]);
 
   const { text } = await run(AgentToolName.GetAccount, {});
@@ -698,6 +630,22 @@ test("an account holding US dollars gives the rate and its cash in all at it, an
   expect(exchangeRate).not.toHaveBeenCalled();
 });
 
+test("the account's cash and average prices read without the digits arithmetic leaves, and cash the broker cannot read as unknown", async () => {
+  const { run, desk } = setup();
+
+  desk.account.mockResolvedValueOnce({
+    cash: { TWD: 0.1 + 0.2, USD: null },
+    positions: [{ instrument: TSMC, quantity: 3000, avgPrice: 7200.5 / 3 }],
+  });
+
+  const { text } = await run(AgentToolName.GetAccount, {});
+
+  expect(text).toContain(
+    "cash: TWD 0.3, USD unknown: the broker cannot read it, so buys in it are refused"
+  );
+  expect(text).toContain("TW 2330: 3000 shares @ 2400.1667");
+});
+
 test("the account names each order of the day that may still fill", async () => {
   const { run, desk } = setup();
 
@@ -740,26 +688,6 @@ test("checking reports each violation", async () => {
 });
 
 test("a proposal names the research it was made under, as the desk kept it", () => {
-  const made = (basis: ProposalBasis | null): TradeProposal => ({
-    id: "p1",
-    broker: "paper",
-    mandate: null,
-    order: {
-      instrument: TSMC,
-      side: Side.Buy,
-      quantity: 1000,
-      type: OrderType.Limit,
-      limitPrice: 1000,
-    },
-    source: ProposalSource.User,
-    rationale: "",
-    basis,
-    premise: null,
-    createdAt: NOW.getTime(),
-    status: ProposalStatus.AwaitingConfirmation,
-    violations: [],
-  });
-
   const report = {
     revision: 3,
     revisedAt: Date.parse("2026-09-28T09:00:00+08:00"),
@@ -768,31 +696,33 @@ test("a proposal names the research it was made under, as the desk kept it", () 
 
   expect(
     describeProposal(
-      made({
-        report,
-        forecast: {
-          id: "f-1",
-          createdAt: Date.parse("2026-09-29T14:00:00+08:00"),
-          direction: ForecastDirection.Long,
-          horizon: 5,
+      proposal({
+        basis: {
+          report,
+          forecast: {
+            id: "f-1",
+            createdAt: Date.parse("2026-09-29T14:00:00+08:00"),
+            direction: ForecastDirection.Long,
+            horizon: 5,
+          },
         },
       })
     )
   ).toMatch(
     / \| made under report revision 3 \(bullish, revised 2026-09-28\) and its forecast f-1 \(long over 5 sessions, made 2026-09-29\)$/
   );
-  expect(describeProposal(made({ report, forecast: null }))).toMatch(
-    /revised 2026-09-28\), with no forecast under it$/
-  );
-  expect(describeProposal(made({ report: null, forecast: null }))).toMatch(
-    / \| made with no report on the listing$/
-  );
-  expect(describeProposal(made(null))).not.toContain("made ");
+  expect(
+    describeProposal(proposal({ basis: { report, forecast: null } }))
+  ).toMatch(/revised 2026-09-28\), with no forecast under it$/);
+  expect(
+    describeProposal(proposal({ basis: { report: null, forecast: null } }))
+  ).toMatch(/ \| made with no report on the listing$/);
+  expect(describeProposal(proposal())).not.toContain("made ");
 });
 
 test("proposing goes through the desk as the agent, once per run", async () => {
   const { desk, ports } = setup();
-  const { faux, events, runtime, ended } = agentOn(ports);
+  const { faux, runtime, ended, calls } = agentOn(ports);
   const { id } = await runtime.create();
 
   const propose = (callId: string) =>
@@ -829,15 +759,12 @@ test("proposing goes through the desk as the agent, once per run", async () => {
     rationale: "breakout above 1000",
   });
 
-  const calls = foldEvents(events).items.filter(
-    (item) => item.kind === AgentItemKind.Tool
-  );
-
-  expect(calls.map((call) => call.status).toSorted()).toEqual([
-    ToolCallStatus.Error,
-    ToolCallStatus.Ok,
-  ]);
-  expect(calls).toContainEqual(
+  expect(
+    calls(id)
+      .map((call) => call.status)
+      .toSorted()
+  ).toEqual(["error", "ok"]);
+  expect(calls(id)).toContainEqual(
     expect.objectContaining({
       error: expect.stringContaining("Only one proposal"),
     })
@@ -853,8 +780,8 @@ test("proposing goes through the desk as the agent, once per run", async () => {
 });
 
 test("an exit goes through the desk as the agent's proposal, and shares the reply's one proposal with an order", async () => {
-  const { desk, ports, proposal } = setup();
-  const { faux, events, runtime, ended } = agentOn(ports);
+  const { desk, ports } = setup();
+  const { faux, runtime, ended, calls } = agentOn(ports);
   const { id } = await runtime.create();
 
   desk.propose.mockResolvedValue(
@@ -914,11 +841,7 @@ test("an exit goes through the desk as the agent's proposal, and shares the repl
     rationale: "the swing low at 955 breaks the thesis",
   });
 
-  const calls = foldEvents(events).items.filter(
-    (item) => item.kind === AgentItemKind.Tool
-  );
-
-  expect(calls).toContainEqual(
+  expect(calls(id)).toContainEqual(
     expect.objectContaining({
       error: expect.stringContaining("Only one proposal"),
     })
@@ -928,8 +851,6 @@ test("an exit goes through the desk as the agent's proposal, and shares the repl
 });
 
 test("an exit reads as its sale and prices, and whether the broker still watches it", () => {
-  const { proposal } = setup();
-
   const exit = proposal({
     order: {
       instrument: TSMC,
@@ -951,8 +872,6 @@ test("an exit reads as its sale and prices, and whether the broker still watches
 });
 
 test("a proposal says what the user's mandate made of it", () => {
-  const { proposal } = setup();
-
   expect(
     describeProposal(
       proposal({
@@ -989,13 +908,37 @@ test("a proposal says what the user's mandate made of it", () => {
 });
 
 test("under the MAGI a rejected proposal is never made, and a carried one keeps its votes", async () => {
-  const { desk, ports } = setup();
+  const { desk } = setup();
   const motions: string[] = [];
 
-  const verdicts = [
-    [MagiVote.Approve, MagiVote.Reject, MagiVote.Reject],
-    [MagiVote.Approve, MagiVote.Approve, MagiVote.Reject],
-  ].map((cast) =>
+  const tool = createProposeOrder({
+    desk,
+    magi: async () => ({
+      model: async () => ({ provider: "faux", modelId: "faux" }),
+    }),
+  });
+
+  /** Puts the order to units that vote as `cast` says, in their order. */
+  const put = (...cast: MagiVote[]) => {
+    const units: string[] = Object.values(MagiUnit);
+
+    return runDelegate(
+      tool,
+      { order, rationale: "breakout above 1000" },
+      ({ key, task }) => {
+        motions.push(task);
+
+        return {
+          data: {
+            vote: cast[units.indexOf(key)],
+            reason: `${key} has its reason.`,
+          },
+        };
+      }
+    );
+  };
+
+  const counted = (...cast: MagiVote[]) =>
     resolveCouncil(
       Object.values(MagiUnit).map((unit, index) => ({
         unit,
@@ -1003,102 +946,168 @@ test("under the MAGI a rejected proposal is never made, and a carried one keeps 
         reason: `${unit} has its reason.`,
         model: "faux",
       }))
-    )
-  );
-
-  const [rejected, carried] = verdicts;
-
-  const { faux, events, runtime, ended } = agentOn({
-    ...ports,
-    magi: async () => ({
-      motion: async (motion) => {
-        motions.push(motion);
-
-        return verdicts[motions.length - 1];
-      },
-      scenarios: vi.fn(),
-    }),
-  });
-
-  const { id } = await runtime.create();
-
-  const propose = () =>
-    fauxAssistantMessage(
-      fauxToolCall(AgentToolName.ProposeOrder, {
-        order,
-        rationale: "breakout above 1000",
-      }),
-      { stopReason: "toolUse" }
     );
 
+  const rejected = [MagiVote.Approve, MagiVote.Reject, MagiVote.Reject];
+  const carried = [MagiVote.Approve, MagiVote.Approve, MagiVote.Reject];
+
+  // A rejection is the vote's answer, not a failed call.
+  expect(await put(...rejected)).toEqual({
+    text: expect.stringContaining("No proposal was made"),
+    details: { council: counted(...rejected) },
+  });
+  expect(desk.propose).not.toHaveBeenCalled();
+  expect(motions[0]).toContain(
+    "put before the user an order to buy 1000 shares of TW:2330 at 1000"
+  );
+
+  expect(await put(...carried)).toEqual({
+    text: expect.stringContaining("The MAGI carried the motion, 2 to 1."),
+    details: { proposalId: "p1", council: counted(...carried) },
+  });
+  expect(desk.propose).toHaveBeenCalledOnce();
+});
+
+test("under the MAGI an order the checks refuse goes to the desk without a vote", async () => {
+  const { desk } = setup();
+  const vote = vi.fn();
+
+  desk.check.mockResolvedValue([
+    { code: RiskViolationCode.MissingReferencePrice },
+  ]);
+
+  await runDelegate(
+    createProposeOrder({
+      desk,
+      magi: async () => ({
+        model: async () => ({ provider: "faux", modelId: "faux" }),
+      }),
+    }),
+    { order, rationale: "breakout above 1000" },
+    vote
+  );
+
+  expect(vote).not.toHaveBeenCalled();
+  // The desk refuses it for this even where its own checks pass by then.
+  expect(desk.propose).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      refused: [{ code: RiskViolationCode.MissingReferencePrice }],
+    })
+  );
+});
+
+test("two proposals of one id in a reply cannot be told apart, so neither is made", async () => {
+  const { desk, ports } = setup();
+  const { faux, runtime, ended } = agentOn(ports);
+  const { id } = await runtime.create();
+
+  const twin = fauxToolCall(
+    AgentToolName.ProposeOrder,
+    { order, rationale: "breakout above 1000" },
+    { id: "call_0" }
+  );
+
   faux.setResponses([
-    propose(),
-    fauxAssistantMessage("The MAGI rejected it."),
-    propose(),
-    fauxAssistantMessage("It waits for you."),
+    fauxAssistantMessage([twin, twin], { stopReason: "toolUse" }),
+    fauxAssistantMessage("Neither was made."),
   ]);
 
   await runtime.send(id, { text: "Buy 2330", context: "" });
   await ended(1);
 
   expect(desk.propose).not.toHaveBeenCalled();
-  expect(motions[0]).toContain(
-    "put before the user an order to buy 1000 shares of TW:2330 at 1000"
-  );
-
-  await runtime.send(id, { text: "Try again", context: "" });
-  await ended(2);
-
-  expect(desk.propose).toHaveBeenCalledOnce();
-
-  const calls = foldEvents(events).items.filter(
-    (item) => item.kind === AgentItemKind.Tool
-  );
-
-  // A rejection is the vote's answer, not a failed call.
-  expect(calls.map((call) => call.status)).toEqual([
-    ToolCallStatus.Ok,
-    ToolCallStatus.Ok,
-  ]);
-  expect(calls.map((call) => call.details)).toEqual([
-    { council: rejected },
-    { proposalId: "p1", council: carried },
-  ]);
 
   await runtime.close();
 });
 
-test("under the MAGI an order the checks refuse goes to the desk without a vote", async () => {
+test("a call that runs again proposes under the same id, and another call under its own", async () => {
+  const { desk } = setup();
+  const tool = createProposeOrder({ desk });
+  const args = { order, rationale: "breakout above 1000" };
+  const run = (callId: string) => runDelegate(tool, args, vi.fn(), callId);
+
+  await run("a");
+  await run("a");
+  await run("b");
+
+  const [first, again, other] = desk.propose.mock.calls.map(([{ id }]) => id);
+
+  expect(again).toBe(first);
+  expect(other).not.toBe(first);
+});
+
+test("a proposal refused for its arguments does not take the reply's one, and an earlier round's does", async () => {
   const { desk, ports } = setup();
-  const convene = vi.fn();
-
-  desk.check.mockResolvedValue([
-    { code: RiskViolationCode.MissingReferencePrice },
-  ]);
-
-  const { faux, runtime, ended } = agentOn({
-    ...ports,
-    magi: async () => ({ motion: convene, scenarios: vi.fn() }),
-  });
-
+  const { faux, runtime, ended, calls } = agentOn(ports);
   const { id } = await runtime.create();
 
-  faux.setResponses([
+  const propose = (rationale: string) =>
     fauxAssistantMessage(
-      fauxToolCall(AgentToolName.ProposeOrder, {
-        order,
-        rationale: "breakout above 1000",
-      }),
+      // A provider may give every round's call the same id.
+      fauxToolCall(
+        AgentToolName.ProposeOrder,
+        { order, rationale },
+        { id: "call_0" }
+      ),
       { stopReason: "toolUse" }
-    ),
-    fauxAssistantMessage("The checks refused it."),
+    );
+
+  faux.setResponses([
+    propose(""),
+    propose("breakout above 1000"),
+    propose("and once more"),
+    fauxAssistantMessage("One waits for you."),
   ]);
 
   await runtime.send(id, { text: "Buy 2330", context: "" });
   await ended(1);
 
-  expect(convene).not.toHaveBeenCalled();
+  expect(calls(id)).toMatchObject([
+    { status: "error" },
+    { status: "ok" },
+    { error: expect.stringContaining("Only one proposal") },
+  ]);
   expect(desk.propose).toHaveBeenCalledOnce();
+  expect(desk.propose.mock.calls[0][0].rationale).toBe("breakout above 1000");
+
+  await runtime.close();
+});
+
+test("a script reaches no tool that proposes", async () => {
+  const { ports } = setup();
+  const trading = createTrading(ports);
+  let callable: string[] = [];
+  let offered: string[] = [];
+
+  const { faux, runtime, ended } = agentFixture({
+    tools: [...trading.tools, createProposeOrder({ desk: ports.desk })],
+    extensions: async () => [
+      { extension: trading.extension },
+      {
+        extension: {
+          name: "seen",
+          sections: [
+            section("seen", ({ agent }) => {
+              callable = agent.callable.map(({ name }) => name);
+              offered = agent.tools.map(({ name }) => name);
+
+              return undefined;
+            }),
+          ],
+        },
+      },
+    ],
+  });
+
+  const { id } = await runtime.create();
+
+  faux.setResponses([fauxAssistantMessage("ok")]);
+
+  await runtime.send(id, { text: "hi", context: "" });
+  await ended(1);
+
+  expect(offered).toContain(AgentToolName.ProposeOrder);
+  expect(callable).toEqual([]);
 
   await runtime.close();
 });
@@ -1377,7 +1386,7 @@ test("the calendar lists the followed listings' events and their markets' releas
     },
   ]);
 
-  const { text, details } = await run(AgentToolName.GetCalendar, { days: 30 });
+  const { text } = await run(AgentToolName.GetCalendar, { days: 30 });
 
   expect(calendar).toHaveBeenCalledWith(
     [{ market: Market.TW, symbol: "6669" }, TSMC],
@@ -1407,12 +1416,6 @@ test("the calendar lists the followed listings' events and their markets' releas
     "2026-10-09 TW closed (國慶日)",
     "Could not read the fundamentals of TW 6669 this time, so dates may be missing.",
   ]);
-  expect(details).toEqual({
-    symbols: [{ market: Market.TW, symbol: "6669" }, TSMC],
-    days: 30,
-    events: 10,
-    releases: 4,
-  });
 });
 
 test("the calendar names a market whose figures cannot be read, and lists its releases without any", async () => {
@@ -1510,7 +1513,7 @@ test("news reads newest first, leaving out stories that only name the listing", 
     ])
   );
 
-  const { text, details } = await getNews(ports, { symbol: TSMC, days: 3 });
+  const { text } = await getNews(ports, { symbol: TSMC, days: 3 });
 
   expect(news.collect).toHaveBeenCalledWith(
     TSMC,
@@ -1531,7 +1534,6 @@ test("news reads newest first, leaving out stories that only name the listing", 
     "  法說前瞻 snippet",
     `  ${newsItem("法說前瞻", 30).url}`,
   ]);
-  expect(details).toEqual({ symbol: TSMC, stories: 3 });
 });
 
 test("a sentiment resting on too little recent news reads as stale, with its newest story", async () => {
@@ -1584,9 +1586,9 @@ test("without a decisions model, news is listed unscored", async () => {
 });
 
 test("search_listings lists what the app's search finds, with each name once", async () => {
-  const { run, ports } = setup();
+  const { run, searchListings } = setup();
 
-  vi.mocked(ports.searchListings).mockResolvedValue({
+  searchListings.mockResolvedValue({
     matches: [
       {
         symbol: { market: Market.US, symbol: "AAPL" },
@@ -1610,9 +1612,9 @@ test("search_listings lists what the app's search finds, with each name once", a
   expect((await run(AgentToolName.SearchListings, { query: "a" })).text).toBe(
     "US AAPL 蘋果 Apple Inc.\nTW 2330 台積電\nUS RKLB Rocket Lab"
   );
-  expect(ports.searchListings).toHaveBeenCalledWith("a", null);
+  expect(searchListings).toHaveBeenCalledWith("a", null);
 
-  vi.mocked(ports.searchListings).mockResolvedValue({
+  searchListings.mockResolvedValue({
     matches: [],
     unread: [],
   });
@@ -1627,7 +1629,7 @@ test("search_listings lists what the app's search finds, with each name once", a
   ).toContain('No listing matches "Apple"');
 
   // A market it could not read is said, so its missing matches are not taken for none.
-  vi.mocked(ports.searchListings).mockResolvedValue({
+  searchListings.mockResolvedValue({
     matches: [],
     unread: [Market.TW],
   });

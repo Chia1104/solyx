@@ -1,26 +1,15 @@
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { contentText } from "@earendil-works/pi-ai";
-import type {
-  ToolExecutionApi,
-  ToolRegistration,
-} from "@earendil-works/pi-durable";
 import { expect, test, vi } from "vite-plus/test";
 
 import { Interval } from "@solyx/core/candles";
 import type { Candle } from "@solyx/core/candles";
 import { Market } from "@solyx/core/market";
-import type { SymbolRef } from "@solyx/core/market";
 import type { MarketData } from "@solyx/core/market-data";
 import {
   Quadrant,
   RotationAgainst,
   RotationInterval,
 } from "@solyx/core/rotation";
-import type {
-  ListingRotation,
-  RotationSet,
-  SectorRotation,
-} from "@solyx/core/rotation";
+import type { SectorRotation } from "@solyx/core/rotation";
 import {
   TW_SECTOR_INDICES,
   TwSector,
@@ -30,7 +19,11 @@ import {
 import type { SectorMovers, SectorQuote } from "@solyx/core/sectors";
 
 import { createSectorTools } from "../src/sectors.ts";
+import type { SectorToolsOptions } from "../src/sectors.ts";
 import { AgentToolName } from "../src/wire.ts";
+
+import { callTool } from "./fixtures/tool.ts";
+import type { ToolArguments } from "./fixtures/tool.ts";
 
 // 2026-10-13 10:42 in Taipei.
 const NOW = new Date("2026-10-13T02:42:00Z");
@@ -91,73 +84,31 @@ function setup(
 
   const sectorsRead = vi.fn(async (_market: Market) => sectors);
 
-  const listingRotations = vi.fn(
-    async (
-      symbols: readonly SymbolRef[],
-      _options: {
-        through?: string;
-        benchmark?: SymbolRef;
-        against?: RotationAgainst;
-      }
-    ): Promise<RotationSet<ListingRotation>> => ({
-      benchmark: null,
-      asOf: "2026-10-13",
-      sessions: ["2026-10-13"],
-      entries: symbols.map((symbol) => ({
-        symbol,
-        benchmark: { market: symbol.market, symbol: "IX0001" },
-        readings: [],
-      })),
-    })
+  const listingRotations = vi.fn<SectorToolsOptions["listingRotations"]>();
+
+  const rotationsRead = vi.fn<SectorToolsOptions["rotations"]>(
+    async () => rotations
   );
 
-  const rotationsRead = vi.fn(
-    async (
-      _through?: string,
-      _benchmark?: SymbolRef
-    ): Promise<RotationSet<SectorRotation> | null> =>
-      rotations && {
-        benchmark: { market: Market.TW, symbol: "IX0001" },
-        asOf: "2026-10-13",
-        sessions: ["2026-10-13"],
-        entries: rotations,
-      }
-  );
+  const tools = createSectorTools({
+    sectors: sectorsRead,
+    movers: async () => movers,
+    rotations: rotationsRead,
+    listingRotations,
+    marketData,
+    now: () => NOW,
+  });
 
-  const [tool, moversTool, rotationTool] =
-    createSectorTools({
-      sectors: sectorsRead,
-      movers: async () => movers,
-      rotations: rotationsRead,
-      listingRotations,
-      marketData,
-      now: () => NOW,
-    }).tools ?? [];
+  const run = (params: ToolArguments) =>
+    callTool(tools, AgentToolName.GetSectors, params);
 
-  const execute = async (
-    registered: ToolRegistration,
-    params: Parameters<ToolRegistration["execute"]>[0]
-  ) => {
-    // SAFETY: neither sector tool uses its call's api.
-    const api = {} as ToolExecutionApi;
-    const result = await registered.execute(params, api, BACKGROUND_CONTEXT);
+  const runMovers = (params: ToolArguments) =>
+    callTool(tools, AgentToolName.GetSectorMovers, params);
 
-    return { text: contentText(result.output ?? []), details: result.details };
-  };
-
-  const run = (params: Parameters<ToolRegistration["execute"]>[0]) =>
-    execute(tool, params);
-
-  const runMovers = (params: Parameters<ToolRegistration["execute"]>[0]) =>
-    execute(moversTool, params);
-
-  const runRotation = (params: Parameters<ToolRegistration["execute"]>[0]) =>
-    execute(rotationTool, params);
+  const runRotation = (params: ToolArguments) =>
+    callTool(tools, AgentToolName.GetRotation, params);
 
   return {
-    tool,
-    moversTool,
-    rotationTool,
     run,
     runMovers,
     runRotation,
@@ -170,9 +121,7 @@ function setup(
 
 test("lists the market's index and each traded sector, largest rise first, as the app computed them", async () => {
   const sectors = sectorsOf(QUOTES);
-  const { tool, run, marketData } = setup(sectors);
-
-  expect(tool.name).toBe(AgentToolName.GetSectors);
+  const { run, marketData } = setup(sectors);
 
   const { text, details } = await run({});
 
@@ -258,7 +207,7 @@ test("reads the US's sectors from its Select Sector funds against SPY, each fund
 });
 
 test("names the companies that moved a sector's market value most over the exchange's last session, and sums the rest", async () => {
-  const { moversTool, runMovers } = setup(null, {
+  const { runMovers } = setup(null, {
     sector: TwSector.Semiconductors,
     date: "2026-10-16",
     marketValue: 100_000_000_000_000,
@@ -269,8 +218,6 @@ test("names the companies that moved a sector's market value most over the excha
     ],
     rest: { companies: 150, valueChange: -162_000_000_000 },
   });
-
-  expect(moversTool.name).toBe(AgentToolName.GetSectorMovers);
 
   const { text } = await runMovers({ sector: TwSector.Semiconductors });
 
@@ -353,9 +300,7 @@ test("places every sector by quadrant from the host's readings, the highest leve
     },
   ];
 
-  const { rotationTool, runRotation } = setup(null, null, rotations);
-
-  expect(rotationTool.name).toBe(AgentToolName.GetRotation);
+  const { runRotation } = setup(null, null, rotations);
 
   const { text } = await runRotation({});
   const lines = text.split("\n");
@@ -389,36 +334,31 @@ test("places listings the model names through the host's reading of them against
     { market: Market.TW, symbol: "2454" },
   ];
 
-  listingRotations.mockResolvedValueOnce({
-    benchmark: null,
-    asOf: "2026-10-13",
-    sessions: ["2026-10-13"],
-    entries: [
-      {
-        symbol: symbols[0],
-        benchmark: { market: Market.TW, symbol: "IX0001" },
-        readings: [reading([0.2, 0.1], [0.9, -0.4])],
-      },
-      {
-        symbol: symbols[1],
-        benchmark: { market: Market.US, symbol: "SPY" },
-        readings: [reading([-1, -1], [-0.2, 0.6])],
-      },
-      {
-        symbol: symbols[2],
-        benchmark: { market: Market.TW, symbol: "IX0001" },
-        readings: [
-          {
-            interval: RotationInterval.Daily,
-            period: 60,
-            trail: [],
-            quadrant: null,
-            transition: null,
-          },
-        ],
-      },
-    ],
-  });
+  listingRotations.mockResolvedValueOnce([
+    {
+      symbol: symbols[0],
+      benchmark: { market: Market.TW, symbol: "IX0001" },
+      readings: [reading([0.2, 0.1], [0.9, -0.4])],
+    },
+    {
+      symbol: symbols[1],
+      benchmark: { market: Market.US, symbol: "SPY" },
+      readings: [reading([-1, -1], [-0.2, 0.6])],
+    },
+    {
+      symbol: symbols[2],
+      benchmark: { market: Market.TW, symbol: "IX0001" },
+      readings: [
+        {
+          interval: RotationInterval.Daily,
+          period: 60,
+          trail: [],
+          quadrant: null,
+          transition: null,
+        },
+      ],
+    },
+  ]);
 
   const { text } = await runRotation({ symbols });
 
@@ -470,19 +410,14 @@ test("reads listings each against its own sector's index, naming the index and t
     { market: Market.TW, symbol: "9999" },
   ];
 
-  listingRotations.mockResolvedValueOnce({
-    benchmark: null,
-    asOf: "2026-10-13",
-    sessions: ["2026-10-13"],
-    entries: [
-      {
-        symbol: symbols[0],
-        benchmark: { market: Market.TW, symbol: "IX0028" },
-        readings: [reading([0.2, 0.1], [0.9, 0.4])],
-      },
-      { symbol: symbols[1], benchmark: null, readings: [] },
-    ],
-  });
+  listingRotations.mockResolvedValueOnce([
+    {
+      symbol: symbols[0],
+      benchmark: { market: Market.TW, symbol: "IX0028" },
+      readings: [reading([0.2, 0.1], [0.9, 0.4])],
+    },
+    { symbol: symbols[1], benchmark: null, readings: [] },
+  ]);
 
   const { text } = await runRotation({
     symbols,

@@ -77,8 +77,7 @@ function SectionLink({ section }: { section: SettingsSection }) {
 }
 
 /**
- * The settings page's sections as links, the open one marked with an ink rule like an open
- * listing: General, then the groups, which the user folds away, then what the app tells of itself.
+ * Settings groups can collapse while their current section stays open.
  */
 export function SettingsNav() {
   const { t } = useTranslation();
@@ -118,12 +117,11 @@ export function SettingsNav() {
             <Disclosure.Heading>
               <Disclosure.Trigger
                 className={cn(
-                  "mt-2 flex w-full items-center gap-3 rounded-sheet px-4 pt-2 pb-1 text-xs font-medium text-muted outline-none hover:text-foreground focus-visible:bg-default",
-                  // A folded group's heading lies on the open section's sheet.
+                  "mt-2 flex w-full items-center gap-2 rounded-lg px-2.5 pt-2 pb-1 text-xs font-medium text-muted outline-none hover:text-foreground focus-visible:bg-default",
                   closed.includes(group) &&
                     section !== undefined &&
                     GROUP_SECTIONS[group].includes(section) &&
-                    "sheet pb-2 text-foreground"
+                    "pb-2 text-foreground pane-selection"
                 )}>
                 <span className="truncate">
                   {t(`settings.groups.${group}`)}

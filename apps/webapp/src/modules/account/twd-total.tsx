@@ -59,13 +59,11 @@ export function TwdTotal({
       : null;
 
   return (
-    <div className="flex flex-col gap-0.5">
-      <div className="flex items-baseline gap-2">
-        <span className="text-xs text-muted">{t("account.twd-total")}</span>
-        <span className="text-xl font-semibold tabular-nums">
-          {worth === null ? "–" : format.wholeAmount.format(worth)}
-        </span>
-      </div>
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <span className="text-xs text-muted">{t("account.twd-total")}</span>
+      <span className="text-xl font-semibold tabular-nums">
+        {worth === null ? "–" : format.wholeAmount.format(worth)}
+      </span>
       <p className="text-xs text-muted tabular-nums">
         {rate.isError
           ? t("account.twd-total-unrated")

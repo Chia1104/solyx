@@ -29,6 +29,7 @@
     "test": "vp test"
   },
   "dependencies": {
+    "@chia1104/motoko-wire": "catalog:motoko",
     "@earendil-works/pi-ai": "catalog:pi",
     "@earendil-works/pi-codemode": "catalog:pi",
     "@earendil-works/pi-durable": "catalog:pi",
@@ -70,6 +71,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@earendil-works/chord": "catalog:pi",
     "@types/node": "catalog:",
     "@types/ws": "catalog:server",
     "pdfjs-dist": "catalog:pdf",

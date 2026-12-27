@@ -18,6 +18,14 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { inProcessLeases } from "@chia1104/motoko-pi";
+import { foldEvents } from "@chia1104/motoko-wire";
+import type {
+  MessageItem,
+  MotokoEvent,
+  ToolItem,
+  Usage,
+} from "@chia1104/motoko-wire";
 import { InMemoryModelsStore, contentText } from "@earendil-works/pi-ai";
 import type { Api, Model } from "@earendil-works/pi-ai";
 import { MemoryStorage } from "@earendil-works/pi-durable";
@@ -58,20 +66,8 @@ import { createAgentRuntime } from "../src/runtime.ts";
 import { createScriptRunner } from "../src/script-runner.ts";
 import type { ScriptRunner } from "../src/script-runner.ts";
 import { loadSkillCatalog } from "../src/skills.ts";
-import { createTradingExtension } from "../src/tools.ts";
-import {
-  AgentEventType,
-  AgentItemKind,
-  AgentToolName,
-  foldEvents,
-  runAnalysisDetailsSchema,
-} from "../src/wire.ts";
-import type {
-  AgentWireEvent,
-  MessageView,
-  ReplyUsage,
-  ToolCallView,
-} from "../src/wire.ts";
+import { createProposeOrder, createTrading } from "../src/tools.ts";
+import { AgentToolName, runAnalysisDetailsSchema } from "../src/wire.ts";
 
 import { BACKTEST_REQUESTS, ENGINE_RUBRIC } from "./backtest-requests.ts";
 import type { BacktestRequest, Criterion } from "./backtest-requests.ts";
@@ -211,8 +207,6 @@ interface EngineCall {
   split: string | number | null;
   costs: unknown;
   bars: number;
-  from: string;
-  to: string;
   result: Pick<BacktestResult, "all" | "inSample" | "outOfSample">;
 }
 
@@ -321,8 +315,6 @@ function recordingScripts(record: EngineRecord): ScriptRunner {
                         interval: scan.interval,
                         strategy: input.strategies?.[index],
                         bars: scan.bars,
-                        from: cell.all.from,
-                        to: cell.all.to,
                         result: cell,
                       })
                     );
@@ -341,8 +333,6 @@ function recordingScripts(record: EngineRecord): ScriptRunner {
                       interval: run.interval,
                       strategy: input.strategy,
                       bars: run.bars,
-                      from: run.all.from,
-                      to: run.all.to,
                       result: pick(run, ["all", "inSample", "outOfSample"]),
                     });
                   }
@@ -394,14 +384,10 @@ function recordingDesk(proposals: TradeProposal[]) {
 }
 
 /** One request's run: the conversation as the app would show it, with what it called. */
-interface Run {
+interface Run extends EngineRecord {
   request: BacktestRequest;
   items: ReturnType<typeof foldEvents>["items"];
   ended: string;
-  calls: EngineCall[];
-  scans: ScanRecord[];
-  walks: WalkRecord[];
-  rollings: RollingRecord[];
   proposals: TradeProposal[];
   seconds: number;
 }
@@ -416,7 +402,7 @@ async function runRequest(request: BacktestRequest): Promise<Run> {
 
   const proposals: TradeProposal[] = [];
   const desk = recordingDesk(proposals);
-  const events: AgentWireEvent[] = [];
+  const events: MotokoEvent[] = [];
   const now = new Date();
 
   const marketData = {
@@ -428,7 +414,7 @@ async function runRequest(request: BacktestRequest): Promise<Run> {
     listing: (symbol: SymbolRef) => fugle.getListing(symbol),
   };
 
-  const trading = createTradingExtension({
+  const trading = createTrading({
     marketData,
     watchlist: () => [],
     news: { collect: unavailable("News") },
@@ -465,17 +451,19 @@ async function runRequest(request: BacktestRequest): Promise<Run> {
   const ended = new Promise<string>((resolve) => (end = resolve));
 
   const runtime = createAgentRuntime({
-    store: Promise.resolve({
-      storage: new MemoryStorage(),
-      deleteConversation: async () => undefined,
-    }),
+    host: {
+      wake: { kind: "process" },
+      lease: inProcessLeases(),
+      storage: async () => new MemoryStorage(),
+    },
     models: catalog.models,
     model: async () => ({ model, thinking }),
-    tools: async () => ({ offered: [trading, analysis], deferred: [] }),
+    extensions: async () => [{ extension: trading.extension }],
+    tools: [...trading.tools, analysis, createProposeOrder({ desk })],
     onEvent(_sessionId, event) {
       events.push(event);
 
-      if (event.type === AgentEventType.RunEnd) {
+      if (event.type === "run:end") {
         end(event.error ? `${event.reason}: ${event.error}` : event.reason);
       }
     },
@@ -524,14 +512,10 @@ async function runRequest(request: BacktestRequest): Promise<Run> {
 }
 
 const tools = (run: Run) =>
-  run.items.filter(
-    (item): item is ToolCallView => item.kind === AgentItemKind.Tool
-  );
+  run.items.filter((item): item is ToolItem => item.kind === "tool");
 
 const replies = (run: Run) =>
-  run.items.filter(
-    (item): item is MessageView => item.kind === AgentItemKind.Assistant
-  );
+  run.items.filter((item): item is MessageItem => item.kind === "assistant");
 
 /** What each check on a run found, `null` where it does not apply to the request. */
 function checks(run: Run) {
@@ -571,7 +555,7 @@ const stretchText = (metrics: BacktestMetrics | null) =>
 
 const callText = (call: EngineCall, index: number) =>
   [
-    `${index + 1}. ${call.symbol} through ${call.via}, ${call.bars} ${call.interval} bars from ${call.from} to ${call.to}, split ${call.split ?? "none"}, costs ${call.costs === null ? "the app's defaults" : JSON.stringify(call.costs)}`,
+    `${index + 1}. ${call.symbol} through ${call.via}, ${call.bars} ${call.interval} bars from ${call.result.all.from} to ${call.result.all.to}, split ${call.split ?? "none"}, costs ${call.costs === null ? "the app's defaults" : JSON.stringify(call.costs)}`,
     `strategy ${JSON.stringify(call.strategy)}`,
     `all: ${stretchText(call.result.all)}`,
     `in-sample: ${stretchText(call.result.inSample)}`,
@@ -686,8 +670,8 @@ function runCost(run: Run, { cost }: Model<Api>) {
     reply.usage ? [reply.usage] : []
   );
 
-  const total = (field: keyof ReplyUsage) =>
-    sumBy(usage, (each) => each[field]);
+  const total = (field: keyof Omit<Usage, "cost">) =>
+    sumBy(usage, (each) => each[field] ?? 0);
 
   return {
     tokens: {

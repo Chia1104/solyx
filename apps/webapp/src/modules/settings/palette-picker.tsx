@@ -33,7 +33,6 @@ const SCHEME_ICON = {
   [ColorScheme.Dark]: Moon02Icon,
 };
 
-/** The palette's ink washed over its paper, as one swatch. */
 function swatchStyle(
   appearance: Appearance,
   palette: string,
@@ -88,7 +87,7 @@ export function PalettePicker({ editable = true }: { editable?: boolean }) {
       {data ? (
         <Disclosure>
           <Disclosure.Heading>
-            <Disclosure.Trigger className="flex w-full items-center gap-4 rounded border border-border bg-surface px-3 py-2 text-sm">
+            <Disclosure.Trigger className="flex w-full items-center gap-4 rounded-lg border border-border bg-surface px-3 py-2 text-sm">
               {Object.values(ColorScheme).map((scheme) => (
                 <span key={scheme} className="flex min-w-0 items-center gap-2">
                   <span
@@ -205,6 +204,7 @@ export function PalettePicker({ editable = true }: { editable?: boolean }) {
           key={editing}
           id={editing}
           palette={data.palettes[editing]}
+          globalRadius={data.cornerRadius}
           onClose={() => setEditing(null)}
         />
       ) : null}

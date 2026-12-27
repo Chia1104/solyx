@@ -25,6 +25,7 @@ import { cssPercent } from "@solyx/utils/format";
 
 import { ChartMark } from "../../components/chart-mark.tsx";
 import { OptionSelect } from "../../components/option-select.tsx";
+import { SEGMENT_CHOICE } from "../../components/segment.ts";
 
 import { numberFormats } from "./number-formats.ts";
 import { RotationTimeline } from "./rotation-timeline.tsx";
@@ -177,7 +178,7 @@ export function RotationPlot({
     <div
       aria-busy={loading}
       className={cn(
-        "relative w-full rounded-sm pencil",
+        "relative w-full rounded-sm border border-separator bg-surface-secondary",
         className ?? "aspect-[4/3] max-h-80"
       )}>
       {loading ? (
@@ -595,6 +596,7 @@ export function RotationGraph({
         {groups.length > 1 ? (
           <ToggleButtonGroup
             aria-label={t("heat-map.rotation.group")}
+            isDetached
             selectionMode="multiple"
             disallowEmptySelection
             size="sm"
@@ -608,12 +610,15 @@ export function RotationGraph({
                 )
               )
             }>
-            {groups.map(({ id, label, color }, index) => (
+            {groups.map(({ id, label, color }) => (
               <ToggleButton
                 key={id}
                 id={id}
-                className="not-data-selected:text-muted not-data-selected:[&_i]:opacity-40">
-                {index > 0 ? <ToggleButtonGroup.Separator /> : null}
+                variant="ghost"
+                className={cn(
+                  SEGMENT_CHOICE,
+                  "not-data-selected:[&_i]:opacity-40"
+                )}>
                 <i
                   aria-hidden
                   className="size-2 rounded-full"

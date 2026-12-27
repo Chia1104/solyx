@@ -110,7 +110,7 @@ export function WorkspaceDemo() {
         <span className="text-muted-foreground ml-auto">
           {t("demo.market-closed")}
         </span>
-        <span className="rounded-sm pencil px-2 py-0.5 font-medium">
+        <span className="pencil rounded-sm px-2 py-0.5 font-medium">
           {app("broker-mode.paper")}
         </span>
       </div>

@@ -1,14 +1,12 @@
-import { defineExtension } from "@earendil-works/pi-durable";
-import type { Extension, ToolRegistration } from "@earendil-works/pi-durable";
+import { defineTool } from "@chia1104/motoko-core";
 import { uniqBy } from "es-toolkit";
-import * as z from "zod";
+import type * as z from "zod";
 
 import { symbolKey, symbolLabel } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
 import type { MarketData } from "@solyx/core/market-data";
 
-import type { ToolGuard } from "./approval.ts";
-import { defineTool } from "./tools.ts";
+import { ToolTier } from "./approval.ts";
 import { AgentToolName, changeWatchlistArgumentsSchema } from "./wire.ts";
 
 /** The host's watchlist as the agent reads and changes it. */
@@ -91,69 +89,50 @@ export function createWatchlistTools({
       : []),
   ];
 
-  const changeWatchlist = defineTool({
-    name: AgentToolName.ChangeWatchlist,
-    // Adding a listing already watched and removing one that is not both change nothing.
-    replay: "safe",
-    description:
-      "Adds listings to the user's watchlist and takes listings off it, once the user allows it. The app collects news for every watched listing, runs the tasks that wait on a change for them, and suggests them after @. A listing already as you ask is left alone and said so.",
-    parameters: changeWatchlistArgumentsSchema,
-    async execute(change) {
-      const plan = planned(change);
-      const added = await named(plan.adding);
-
-      for (const symbol of plan.adding) watchlist.add(symbol);
-
-      for (const symbol of plan.removing) watchlist.remove(symbol);
-
-      return {
-        text: [
-          ...(added.length > 0 ? [`Now watching: ${added.join(", ")}.`] : []),
-          ...(plan.removing.length > 0
-            ? [`No longer watching: ${codes(plan.removing)}.`]
-            : []),
-          ...unchanged(plan),
-          ...(plan.adding.length + plan.removing.length === 0
-            ? ["The watchlist is as it was."]
-            : []),
-        ].join("\n"),
-        details: {
-          added: plan.adding,
-          removed: plan.removing,
-        },
-      };
-    },
-  });
-
-  /**
-   * Checks a call before the user is asked, and lets one that would change nothing answer without
-   * asking, so they are never asked about a call that cannot run or does nothing.
-   */
-  function asking(guarded: ToolRegistration): ToolRegistration {
-    return {
-      ...guarded,
-      async execute(params, api, context) {
-        const parsed = changeWatchlistArgumentsSchema.safeParse(params);
-
-        if (!parsed.success) throw new Error(z.prettifyError(parsed.error));
-
-        const plan = planned(parsed.data);
+  return [
+    defineTool({
+      name: AgentToolName.ChangeWatchlist,
+      tier: ToolTier.Guarded,
+      // Adding a listing already watched and removing one that is not both change nothing.
+      replay: "safe",
+      description:
+        "Adds listings to the user's watchlist and takes listings off it, once the user allows it. The app collects news for every watched listing, runs the tasks that wait on a change for them, and suggests them after @. A listing already as you ask is left alone and said so.",
+      parameters: changeWatchlistArgumentsSchema,
+      // The user is never asked about a call that cannot run, and one that would change nothing is answered.
+      async check(change) {
+        const plan = planned(change);
 
         await named(plan.adding);
 
-        return plan.adding.length + plan.removing.length === 0
-          ? changeWatchlist.execute(params, api, context)
-          : guarded.execute(params, api, context);
+        return plan.adding.length + plan.removing.length > 0
+          ? undefined
+          : {
+              text: [...unchanged(plan), "The watchlist is as it was."].join(
+                "\n"
+              ),
+            };
       },
-    };
-  }
+      async execute(change) {
+        const plan = planned(change);
+        const added = await named(plan.adding);
 
-  return {
-    /** A change waits for the user through `guard`. */
-    extension: (guard: ToolGuard): Extension =>
-      defineExtension({
-        name: "solyx-watchlist",
-        tools: [asking(guard(changeWatchlist))],
-      }),
-  };
+        for (const symbol of plan.adding) watchlist.add(symbol);
+
+        for (const symbol of plan.removing) watchlist.remove(symbol);
+
+        return {
+          text: [
+            ...(added.length > 0 ? [`Now watching: ${added.join(", ")}.`] : []),
+            ...(plan.removing.length > 0
+              ? [`No longer watching: ${codes(plan.removing)}.`]
+              : []),
+            ...unchanged(plan),
+            ...(plan.adding.length + plan.removing.length === 0
+              ? ["The watchlist is as it was."]
+              : []),
+          ].join("\n"),
+        };
+      },
+    }),
+  ];
 }

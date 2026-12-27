@@ -1,16 +1,17 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
+import { useMotokoSession } from "@chia1104/motoko-client/react";
+import { canContinue, isBusy } from "@chia1104/motoko-wire";
+import type { MotokoSessionView, QueuedInput } from "@chia1104/motoko-wire";
 import { ScrollShadow, Spinner } from "@heroui/react";
-import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-
-import type { AgentView } from "@solyx/agent/wire";
 
 import { LoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 
 import { ActivityMark } from "./agent-activity.tsx";
-import { transcriptQuery } from "./agent-query.ts";
+import { UserMessage } from "./agent-message.tsx";
+import { motoko } from "./agent-session.ts";
 import { AgentTurn } from "./agent-turn.tsx";
 import { threadTurns } from "./agent-turns.ts";
 import type { Turn } from "./agent-turns.ts";
@@ -22,9 +23,56 @@ export function EmptyThread() {
   const { t } = useTranslation();
 
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-1 px-6 text-center">
-      <p className="text-sm font-medium">{t("agent.empty-title")}</p>
-      <p className="text-xs text-muted">{t("agent.empty-description")}</p>
+    <div className="mx-auto flex h-full max-w-xs flex-col items-center justify-center gap-2 px-6 text-center">
+      <svg
+        aria-hidden
+        viewBox="0 0 120 104"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="mb-2 w-28 shrink text-muted">
+        <g transform="translate(4 29) skewY(-12)">
+          <rect x="10" y="14" width="76" height="58" rx="7" opacity=".18" />
+          <rect
+            x="5"
+            y="7"
+            width="76"
+            height="58"
+            rx="7"
+            className="fill-surface"
+            strokeOpacity=".38"
+          />
+          <rect
+            width="76"
+            height="58"
+            rx="7"
+            className="fill-surface"
+            strokeOpacity=".75"
+          />
+          <path d="M0 12h76M8 6h1m4 0h1m4 0h1" opacity=".55" />
+          <path d="M9 43l11-8 7 4 13-16 10 8 8-7" />
+          <path d="M9 50h51" opacity=".35" />
+        </g>
+        <g
+          transform="translate(78 49) rotate(-9)"
+          className="text-foreground/80">
+          <circle r="21" className="fill-surface" />
+          <path d="M-16 0a16 16 0 0 1 16-16" opacity=".4" />
+          <path d="M-9 5v6m0-15v3m9-10v5m0 11v3m9-20v3m0 9v4" />
+          <rect x="-11" y="-1" width="4" height="6" rx="1" />
+          <rect x="-2" y="-6" width="4" height="11" rx="1" />
+          <rect x="7" y="-9" width="4" height="9" rx="1" />
+          <path d="M10 18l4 6m1-9 4 6M13 25l7-5 11 16a4.3 4.3 0 0 1-7 5Z" />
+        </g>
+      </svg>
+      <p className="text-sm font-medium text-balance">
+        {t("agent.empty-title")}
+      </p>
+      <p className="text-[0.8125rem] leading-5 text-pretty text-muted">
+        {t("agent.empty-description")}
+      </p>
     </div>
   );
 }
@@ -59,20 +107,57 @@ function RetryNotice({ error }: { error: string }) {
   );
 }
 
+/** Why the newest summary could not be written, so the messages stay as they are. */
+function SummaryFailure({ error }: { error: string }) {
+  const { t } = useTranslation();
+
+  return (
+    <p className="text-xs text-muted">
+      {t("agent.notices.summary-failed", { error })}
+    </p>
+  );
+}
+
+/** Messages that wait for the run under way, each sent once the agent is free. */
+function QueuedMessages({
+  sessionId,
+  queued,
+}: {
+  sessionId: string;
+  queued: readonly QueuedInput[];
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <div className="flex flex-col gap-1 opacity-60">
+      {queued.map((input) => (
+        <UserMessage
+          key={input.submissionId}
+          sessionId={sessionId}
+          message={input}
+        />
+      ))}
+      <p className="self-end text-xs text-muted">{t("agent.queued")}</p>
+    </div>
+  );
+}
+
 /** The conversation's turns, the one the run works on live, and what else the run is doing. */
 function ThreadTurns({
   sessionId,
   view,
 }: {
   sessionId: string;
-  view: AgentView;
+  view: MotokoSessionView;
 }) {
   const turns = useRef<Turn[]>([]);
 
   turns.current = threadTurns(view.items, turns.current);
 
   const last = turns.current.at(-1);
-  const compacting = view.compactions.length > 0;
+  const running = view.status !== "idle";
+  const continuable = canContinue(view);
+  const compacting = view.compaction?.status === "running";
 
   return (
     <>
@@ -81,23 +166,35 @@ function ThreadTurns({
           key={turn.key}
           sessionId={sessionId}
           turn={turn}
-          live={view.running && turn === last}
-          ended={!view.running && turn === last}
+          live={running && turn === last}
+          continuable={continuable && turn === last}
         />
       ))}
+      {view.compaction?.status === "failed" ? (
+        <SummaryFailure error={view.compaction.error} />
+      ) : null}
       {view.retrying === undefined ? null : (
-        <RetryNotice error={view.retrying} />
+        <RetryNotice error={view.retrying.error} />
       )}
-      {compacting || (view.running && !last) ? (
+      {compacting || (running && !last) ? (
         <RunActivity compacting={compacting} />
+      ) : null}
+      {view.queued ? (
+        <QueuedMessages sessionId={sessionId} queued={view.queued} />
       ) : null}
     </>
   );
 }
 
-/** One conversation, kept scrolled to its end while the user reads there. */
-export function AgentThread({ sessionId }: { sessionId: string }) {
-  const { data, error, refetch } = useQuery(transcriptQuery(sessionId));
+/** One conversation, followed from its start, kept scrolled to its end while the user reads there. */
+function FollowedThread({
+  sessionId,
+  onRetry,
+}: {
+  sessionId: string;
+  onRetry: () => void;
+}) {
+  const { view, status, error } = useMotokoSession(motoko, sessionId);
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
 
@@ -105,19 +202,19 @@ export function AgentThread({ sessionId }: { sessionId: string }) {
     const element = scroller.current;
 
     if (element && pinned.current) element.scrollTop = element.scrollHeight;
-  }, [data]);
+  }, [view]);
 
   if (error) {
     return (
       <div className="p-4">
-        <LoadError error={error} onRetry={() => void refetch()} />
+        <LoadError error={error} onRetry={onRetry} />
       </div>
     );
   }
 
-  if (!data) return <LoadingState />;
-
-  if (data.items.length === 0 && !data.running) return <EmptyThread />;
+  if (view.items.length === 0 && !isBusy(view) && !view.queued) {
+    return status === "connecting" ? <LoadingState /> : <EmptyThread />;
+  }
 
   return (
     <ScrollShadow
@@ -133,8 +230,21 @@ export function AgentThread({ sessionId }: { sessionId: string }) {
       }}>
       {/* Messages stand apart; the rows the agent works through (`data-activity`) run together. */}
       <div className="flex flex-col p-4 [&>*+*]:mt-4 [&>[data-activity]+[data-activity]]:mt-1.5">
-        <ThreadTurns sessionId={sessionId} view={data} />
+        <ThreadTurns sessionId={sessionId} view={view} />
       </div>
     </ScrollShadow>
+  );
+}
+
+/** One conversation; a follow the backend ended is followed afresh once the user asks. */
+export function AgentThread({ sessionId }: { sessionId: string }) {
+  const [attempt, setAttempt] = useState(0);
+
+  return (
+    <FollowedThread
+      key={attempt}
+      sessionId={sessionId}
+      onRetry={() => setAttempt((count) => count + 1)}
+    />
   );
 }

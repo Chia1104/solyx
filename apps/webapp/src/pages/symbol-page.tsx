@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 
-import { ToggleButton, ToggleButtonGroup } from "@heroui/react";
 import { CatchBoundary, getRouteApi } from "@tanstack/react-router";
 import { clamp } from "es-toolkit";
 import { useTranslation } from "react-i18next";
@@ -9,7 +8,6 @@ import { useTranslation } from "react-i18next";
 import { Interval, isIntraday } from "@solyx/core/candles";
 import { Market, symbolKey } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
-import { isEnumValue } from "@solyx/utils/is";
 
 import {
   BOOK_WIDTH,
@@ -23,6 +21,7 @@ import {
   SplitterEdge,
   SplitterOrientation,
 } from "../components/pane-splitter.tsx";
+import { ViewOptions } from "../components/view-options.tsx";
 import { ListingOrdersPanel } from "../modules/account/listing-orders.tsx";
 import { ListingPosition } from "../modules/account/listing-position.tsx";
 import { BacktestOverlay } from "../modules/backtests/backtest-overlay.tsx";
@@ -120,42 +119,36 @@ export function SymbolPage() {
   const lowerView =
     picked === LowerView.Flows && !flowsShown ? LowerView.News : picked;
 
-  const lowerViews = (
-    <ToggleButtonGroup
-      aria-label={t("research.views-label")}
-      selectionMode="single"
-      disallowEmptySelection
-      size="sm"
-      className="shrink-0"
-      selectedKeys={[lowerView]}
-      onSelectionChange={(keys) => {
-        const [next] = keys;
+  const views = [
+    { id: LowerView.News, label: t("news.title") },
+    { id: LowerView.Research, label: t("research.title") },
+    ...(flowsShown ? [{ id: LowerView.Flows, label: t("flows.title") }] : []),
+    { id: LowerView.Orders, label: t("account.orders") },
+    { id: LowerView.Backtest, label: t("backtests.title") },
+  ];
 
-        if (isEnumValue(LowerView, next)) {
-          void navigate({
-            search: (search) => ({ ...search, view: next }),
-            replace: true,
-          });
-        }
-      }}>
-      <ToggleButton id={LowerView.News}>{t("news.title")}</ToggleButton>
-      <ToggleButton id={LowerView.Research}>{t("research.title")}</ToggleButton>
-      {flowsShown ? (
-        <ToggleButton id={LowerView.Flows}>{t("flows.title")}</ToggleButton>
-      ) : null}
-      <ToggleButton id={LowerView.Orders}>{t("account.orders")}</ToggleButton>
-      <ToggleButton id={LowerView.Backtest}>
-        {t("backtests.title")}
-      </ToggleButton>
-    </ToggleButtonGroup>
+  const selectView = (view: LowerView) =>
+    void navigate({
+      search: (search) => ({ ...search, view }),
+      replace: true,
+    });
+
+  const lowerViews = (
+    <ViewOptions
+      label={t("research.views-label")}
+      options={views}
+      value={lowerView}
+      onChange={selectView}
+      className="min-w-0 @max-[40rem]/main:compact-options @max-[40rem]/main:max-w-44"
+    />
   );
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <ColumnHeader className="gap-2 px-6">
+      <ColumnHeader className="gap-2 px-5 @max-[30rem]/header:flex-wrap @max-[30rem]/header:gap-y-1 @max-[30rem]/header:px-4 @max-[30rem]/header:py-2">
         <SymbolQuote symbol={symbol} depth={depth} />
         <WatchToggle symbol={symbol} />
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2 @max-[30rem]/header:w-full @max-[30rem]/header:justify-start">
           <IntervalSelect
             value={interval}
             kind={chart}
@@ -180,11 +173,12 @@ export function SymbolPage() {
           />
         </div>
       </ColumnHeader>
-      {/* A margin rather than padding, so the room the splitters share out is the sheets' own. */}
-      <div ref={split} className="m-2 flex min-h-0 flex-1 flex-col">
+      <div ref={split} className="flex min-h-0 flex-1 flex-col">
         {/* The book stands beside the chart alone, so the news below runs the page's full width. */}
-        <div ref={upper} className="flex min-h-40 flex-1">
-          <div className="min-w-0 flex-1 sheet p-4">
+        <div
+          ref={upper}
+          className="flex min-h-40 flex-1 @max-[34rem]/main:flex-col">
+          <div className="min-h-0 min-w-0 flex-1 p-5 @max-[34rem]/main:p-4">
             <SymbolChart
               symbol={symbol}
               interval={interval}
@@ -231,9 +225,10 @@ export function SymbolPage() {
               ref={book}
               id={BOOK_RAIL_ID}
               aria-label={t(`depth.book.${symbol.market}`)}
-              className="relative shrink-0 pl-2"
+              className="relative max-w-[calc(100%-20rem)] shrink-0 @max-[34rem]/main:h-2/5 @max-[34rem]/main:w-full! @max-[34rem]/main:max-w-none"
               style={{ width: bookWidth }}>
               <PaneSplitter
+                className="-left-1 @max-[34rem]/main:hidden"
                 edge={SplitterEdge.End}
                 label={t("depth.resize")}
                 controls={BOOK_RAIL_ID}
@@ -253,7 +248,7 @@ export function SymbolPage() {
                 onCommit={setBookWidth}
                 onReset={() => setBookWidth(BOOK_WIDTH.default)}
               />
-              <div className="flex h-full flex-col gap-4 overflow-y-auto sheet p-4">
+              <div className="flex h-full flex-col gap-4 overflow-y-auto border-l border-separator p-4 @max-[34rem]/main:border-t @max-[34rem]/main:border-l-0">
                 <CatchBoundary
                   getResetKey={() => symbolKey(symbol)}
                   errorComponent={ErrorFallback}>
@@ -273,9 +268,10 @@ export function SymbolPage() {
         <div
           ref={news}
           id={NEWS_PANE_ID}
-          className="relative min-h-12 pt-2"
+          className="relative min-h-12"
           style={{ height: newsHeight }}>
           <PaneSplitter
+            className="-top-1"
             orientation={SplitterOrientation.Horizontal}
             edge={SplitterEdge.End}
             label={t("news.resize")}
@@ -295,7 +291,7 @@ export function SymbolPage() {
             onCommit={setNewsHeight}
             onReset={() => setNewsHeight(NEWS_HEIGHT.default)}
           />
-          <div className="h-full overflow-hidden sheet">
+          <div className="h-full overflow-hidden border-t border-separator">
             <LowerPanel view={lowerView} symbol={symbol} heading={lowerViews} />
           </div>
         </div>

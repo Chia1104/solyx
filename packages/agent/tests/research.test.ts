@@ -1,11 +1,7 @@
-import type { Context } from "@earendil-works/chord/context";
+import type { StartedTask } from "@chia1104/motoko-core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type { JsonValue } from "@earendil-works/chord/json";
-import { contentText } from "@earendil-works/pi-ai";
-import type {
-  ToolExecutionApi,
-  ToolRegistration,
-} from "@earendil-works/pi-durable";
+import type { HookApi, ToolHooks } from "@earendil-works/pi-durable";
+import { omit } from "es-toolkit";
 import { expect, test } from "vite-plus/test";
 
 import { EventTiming } from "@solyx/core/calendar";
@@ -45,10 +41,13 @@ import { twFilingDeadline } from "@solyx/core/rules/tw";
 import { Stance } from "@solyx/core/sentiment";
 import { listedTradingDays } from "@solyx/core/session";
 
-import { createResearch } from "../src/research.ts";
+import { createResearch, createSubmitForecast } from "../src/research.ts";
 import { AgentToolName } from "../src/wire.ts";
 
-type ToolArguments = Parameters<ToolRegistration["execute"]>[0];
+import { runDelegate } from "./fixtures/delegate.ts";
+import type { Answered } from "./fixtures/delegate.ts";
+import { callTool } from "./fixtures/tool.ts";
+import type { ToolArguments } from "./fixtures/tool.ts";
 
 const TSMC = { market: Market.TW, symbol: "2330" };
 
@@ -252,23 +251,6 @@ function fakeStore(): ResearchStore {
   };
 }
 
-/** A call's api as pi-durable hands it to a tool, keeping the call's memo between runs. */
-function callApi(callId: string): ToolExecutionApi {
-  const memos = new Map<string, JsonValue>();
-
-  // SAFETY: the research tools read only the call's memo.
-  return {
-    conversationId: 7,
-    callId,
-    // Read alone when only a name and the context are passed, as the ballot box does.
-    async memo(name: string, ...rest: [Context] | [JsonValue, Context]) {
-      if (rest.length === 2 && !memos.has(name)) memos.set(name, rest[0]);
-
-      return memos.get(name);
-    },
-  } as ToolExecutionApi;
-}
-
 /** What the fake source has on file, which a test may change. */
 interface Filed {
   /** Whether the source covers US listings as well as Taiwan's. */
@@ -303,11 +285,15 @@ interface Filed {
   governance?: GovernanceRecord[];
 }
 
-/** `read` is what the conversation read, which quotes are then held to; without it none is checked, as under a host with no transcript. */
-function setup(councils?: Council[], read?: string[], watched = false) {
+/** `read` is what the conversation read, which quotes are held to: unless given, the sources the fixtures quote. */
+function setup(
+  councils?: Council[],
+  read = ["去年同月增減 53.32%", "3Q26 Earnings Conference: October 16, 2026"],
+  watched = false
+) {
   const clock = { now: AT_ANCHOR };
   const motions: string[] = [];
-  const bars = { daily: [ANCHOR_BAR] };
+  const bars = { daily: [ANCHOR_BAR], failure: "" };
 
   const filed: Filed = {
     quarters: QUARTERS,
@@ -319,7 +305,14 @@ function setup(councils?: Council[], read?: string[], watched = false) {
   };
 
   const store = fakeStore();
-  const marketData = { candles: async () => bars.daily };
+
+  const marketData = {
+    candles: async () => {
+      if (bars.failure) throw new Error(bars.failure);
+
+      return bars.daily;
+    },
+  };
 
   // Friday 2026-11-27, after Thanksgiving, closes at 13:00 in New York.
   const tradingDays = async () =>
@@ -406,42 +399,84 @@ function setup(councils?: Council[], read?: string[], watched = false) {
     now: () => clock.now,
   });
 
-  const conversation = { read: read ?? [] };
+  const conversation = { read };
 
-  const { tools = [] } = createResearch({
+  const { tools, extension } = createResearch({
     desk,
     fundamentals,
     marketData,
     tradingDays,
-    read: read && (async () => conversation.read),
-    magi: async () =>
-      councils && {
-        motion: async () => {
-          throw new Error(
-            "A forecast is put as its scenarios, not as one motion"
-          );
-        },
-        scenarios: async (motion) => {
-          motions.push(motion);
-
-          return councils;
-        },
-      },
+    read: async () => conversation.read,
     now: () => new Date(clock.now),
   });
+
+  const submitForecast = createSubmitForecast({
+    desk,
+    magi: async () =>
+      councils && {
+        model: async () => ({ provider: "faux", modelId: "faux" }),
+      },
+  });
+
+  /** A unit's votes in `councils`, each scenario by its number; one with none there failed to answer. */
+  function cast({ key, task }: StartedTask): Answered {
+    motions.push(task);
+
+    const votes = (councils ?? []).map((council, index) => {
+      const own = council.votes.find(({ unit }) => unit === key);
+
+      return {
+        motion: index + 1,
+        vote: own?.vote ?? null,
+        reason: own?.reason ?? "",
+      };
+    });
+
+    return votes.some(({ vote }) => vote === null)
+      ? { failed: votes[0].reason }
+      : { data: { votes } };
+  }
+
+  /** What the extension's checks refuse the call with, before it runs. */
+  async function refused(name: AgentToolName, params: ToolArguments) {
+    for (const { handlers } of extension.hooks ?? []) {
+      // SAFETY: the extension's one hook is on the tool task and reads only what the call would keep.
+      const { beforeTool } = handlers as Pick<ToolHooks, "beforeTool">;
+
+      const decision = await beforeTool(
+        { type: "toolCall", id: "call-1", name, arguments: params },
+        // SAFETY: the check reads the conversation through `read` alone, which this test stands in for.
+        {} as HookApi,
+        BACKGROUND_CONTEXT
+      );
+
+      if (decision?.block !== undefined) return decision.block;
+    }
+
+    return undefined;
+  }
 
   async function run(
     name: AgentToolName,
     params: ToolArguments,
-    api = callApi("call-1")
+    callId = "call-1"
   ) {
-    const tool = tools.find((candidate) => candidate.name === name);
+    const refusal = await refused(name, params);
 
-    if (!tool) throw new Error(`No tool ${name}`);
+    if (refusal !== undefined) throw new Error(refusal);
 
-    const result = await tool.execute(params, api, BACKGROUND_CONTEXT);
+    if (name === AgentToolName.SubmitForecast) {
+      const { text, details } = await runDelegate(
+        submitForecast,
+        params,
+        cast,
+        callId
+      );
 
-    return { text: contentText(result.output ?? []), details: result.details };
+      return { text, details };
+    }
+
+    return callTool(tools, name, params);
   }
 
   return { run, store, clock, bars, filed, motions, conversation };
@@ -464,7 +499,6 @@ test("a revision is kept and read back with its sources and each part's age", as
 
   expect(await run(AgentToolName.ReviseReport, REPORT)).toEqual({
     text: "Kept revision 1 of the TW 2330 report.",
-    details: { symbol: TSMC, revision: 1 },
   });
 
   const { text } = await run(AgentToolName.GetResearch, { symbol: TSMC });
@@ -607,11 +641,10 @@ test("a refused revision tells the model what is missing", async () => {
 
 test("a forecast is kept under the report, and the call's second run finds it", async () => {
   const { run, store } = setup();
-  const api = callApi("call-2");
 
   await run(AgentToolName.ReviseReport, REPORT);
 
-  const first = await run(AgentToolName.SubmitForecast, FORECAST, api);
+  const first = await run(AgentToolName.SubmitForecast, FORECAST, "call-2");
   const [kept] = store.forecasts();
 
   expect(first.text).toContain(
@@ -623,7 +656,9 @@ test("a forecast is kept under the report, and the call's second run finds it", 
   expect(first.details).toEqual({ symbol: TSMC, forecastId: kept.id });
   expect(kept).toMatchObject({ claims: [], contrary: null });
 
-  expect(await run(AgentToolName.SubmitForecast, FORECAST, api)).toEqual(first);
+  expect(await run(AgentToolName.SubmitForecast, FORECAST, "call-2")).toEqual(
+    first
+  );
   expect(store.forecasts()).toHaveLength(1);
 });
 
@@ -830,9 +865,8 @@ test("a neutral forecast needs no plan", async () => {
 
   await run(AgentToolName.ReviseReport, REPORT);
   await run(AgentToolName.SubmitForecast, {
-    ...FORECAST,
+    ...omit(FORECAST, ["plan"]),
     direction: ForecastDirection.Neutral,
-    plan: undefined,
   });
 
   expect(store.forecasts()[0].plan).toBe(null);
@@ -1286,6 +1320,29 @@ test("a company's shares read with what they were worth and how many traded at t
 
   expect(text).toContain(
     "Shares issued, as its exchange lists them: 25932370067. At the close of 2026-09-29, 1000, they were worth 25932370 million TWD, and that session traded 0.00% of them."
+  );
+});
+
+test("what is set against the price reads on its own while bars cannot be read", async () => {
+  const { run, filed, bars } = setup();
+
+  filed.nav = { date: "2026-09-29", value: 990 };
+  filed.company = {
+    industry: { code: "24", name: "半導體業" },
+    shares: 25_932_370_067,
+  };
+  bars.failure = "Fugle answered 429";
+
+  const { text } = await run(AgentToolName.GetFundamentals, { symbol: TSMC });
+
+  expect(text).toContain(
+    "990 TWD a unit. No close of that session to set it against."
+  );
+  expect(text).toMatch(
+    /^Shares issued, as its exchange lists them: 25932370067\.$/m
+  );
+  expect(text).toContain(
+    "Price to earnings: no bars to price trailing EPS 72 against."
   );
 });
 

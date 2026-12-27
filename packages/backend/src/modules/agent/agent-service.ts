@@ -2,15 +2,15 @@ import { lstat, readdir, rm } from "node:fs/promises";
 import { basename, join, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import type { MotokoEventType } from "@chia1104/motoko-wire";
 import type { Tracer } from "@opentelemetry/api";
-import { omit, sum } from "es-toolkit";
+import { noop, omit, sum } from "es-toolkit";
 
 import { createAnalysis } from "@solyx/agent/analysis";
 import { createFlowTools } from "@solyx/agent/flows";
 import { createHeadlineTools } from "@solyx/agent/headlines";
 import { createHistory } from "@solyx/agent/history";
 import { createMacroTools } from "@solyx/agent/macro";
-import { createMagi } from "@solyx/agent/magi";
 import type { MagiPort } from "@solyx/agent/magi";
 import { mcpScriptExtension } from "@solyx/agent/mcp-script";
 import { createMemory } from "@solyx/agent/memory";
@@ -18,8 +18,9 @@ import { AppPlace, formatContext } from "@solyx/agent/prompt";
 import type { AgentModelPick } from "@solyx/agent/providers";
 import { createQuoteTools } from "@solyx/agent/quotes";
 import { createAttachmentTools } from "@solyx/agent/read-attachment";
-import { createResearch } from "@solyx/agent/research";
+import { createResearch, createSubmitForecast } from "@solyx/agent/research";
 import { createAgentRuntime } from "@solyx/agent/runtime";
+import type { AgentRuntimeOptions } from "@solyx/agent/runtime";
 import type { Sandbox } from "@solyx/agent/sandbox";
 import { createScriptRunner } from "@solyx/agent/script-runner";
 import { createSectorTools } from "@solyx/agent/sectors";
@@ -33,18 +34,15 @@ import type { StrategiesPort } from "@solyx/agent/strategies";
 import { createTaskTools } from "@solyx/agent/tasks";
 import type { TaskPort } from "@solyx/agent/tasks";
 import { createThemeTools } from "@solyx/agent/themes";
-import { createTradingExtension } from "@solyx/agent/tools";
+import { createProposeOrder, createTrading } from "@solyx/agent/tools";
 import { createRunTraces } from "@solyx/agent/traces";
+import { conversationTexts } from "@solyx/agent/transcript";
 import { createWatchlistTools } from "@solyx/agent/watchlist";
 import type { WatchlistPort } from "@solyx/agent/watchlist";
 import { createWebTools } from "@solyx/agent/web";
 import { ApprovalMode } from "@solyx/agent/wire";
-import type {
-  AgentSession,
-  AgentSessionSetup,
-  AgentWireEvent,
-} from "@solyx/agent/wire";
-import { ScreenKind, previewText } from "@solyx/api/agent";
+import type { AgentSession, AgentSessionSetup } from "@solyx/agent/wire";
+import { AgentUpdateType, ScreenKind, previewText } from "@solyx/api/agent";
 import type { AgentScreen, AgentUpdate } from "@solyx/api/agent";
 import { OverviewTab, overviewLink } from "@solyx/api/overview-tab";
 import type { ConversationsUsage } from "@solyx/api/storage";
@@ -69,6 +67,7 @@ import type { ThemeDesk } from "@solyx/core/theme";
 import type { WebReader, WebSearch } from "@solyx/core/web-search";
 import type { AgentStore } from "@solyx/db/agent";
 import { isErrnoError } from "@solyx/utils/error";
+import { isEnumValue } from "@solyx/utils/is";
 
 import type { Calendar } from "../calendar/calendar.ts";
 import type { Macro } from "../macro/macro.ts";
@@ -92,12 +91,13 @@ import {
   keepAttachments,
   keptText,
 } from "./attachments.ts";
+import { startConversion } from "./conversion.ts";
+import type { ConversionOptions } from "./conversion.ts";
 import { createImageThreads } from "./image-threads.ts";
 import type { McpServers } from "./mcp-servers.ts";
 import { messageContext, screenContext } from "./message-context.ts";
 import { createPdfThreads } from "./pdf-threads.ts";
 import { loginShellPath } from "./shell-path.ts";
-import { createWaitingCalls } from "./waiting-calls.ts";
 
 interface AgentServiceOptions extends AgentModelsOptions {
   /** Each run is a trace of its model requests and tool calls. */
@@ -112,9 +112,11 @@ interface AgentServiceOptions extends AgentModelsOptions {
   judgeCommand: ShellOptions["judge"];
   /** The user's strategies, which the agent writes, backtests and asks to run. */
   strategies: StrategiesPort;
-  /** Where conversations persist, opening as the app starts. */
-  conversations: Promise<AgentStore>;
-  diagnostics: Pick<Diagnostics, "report">;
+  /** Where conversations persist. */
+  conversations: AgentStore;
+  /** The conversations the app kept before it ran on Motoko, which become sessions as it opens. */
+  oldConversations: Pick<ConversionOptions, "file" | "progress" | "schedules">;
+  diagnostics: Diagnostics;
   /** The market data, with what the overview reads of a listing or a market. */
   marketData: MarketData &
     Pick<MarketDataModule, "quote" | "sectors" | "candlesSince">;
@@ -153,7 +155,7 @@ interface AgentServiceOptions extends AgentModelsOptions {
   setup: AgentSetupSources;
   /** A run started or ended, or one of its calls began or stopped waiting for the user. */
   onActivity: () => void;
-  /** Every event of every conversation's runs, which every window shows. */
+  /** What happened in a conversation, whichever it is, that changes what a window shows elsewhere. */
   onUpdate: (update: AgentUpdate) => void;
   /** The conversations' store failed, which `storeFailed` tells from then on. */
   onStoreFailed: () => void;
@@ -176,6 +178,14 @@ const PDF_FILES = {
   cmaps: join(import.meta.dirname, "cmaps") + sep,
   worker: pathToFileURL(join(import.meta.dirname, "../worker/pdf.mjs")),
 };
+
+// What starts or ends a run, or a wait for the user.
+const ACTIVITY = new Set<MotokoEventType>([
+  "run:start",
+  "run:end",
+  "approval:request",
+  "approval:resolved",
+]);
 
 const TAB_OF_PLACE: Record<AppPlace, OverviewTab> = {
   [AppPlace.Moves]: OverviewTab.Today,
@@ -224,20 +234,27 @@ export function createAgentService(options: AgentServiceOptions) {
 
   const traces = createRunTraces(options.tracer);
 
-  const waitingCalls = createWaitingCalls();
+  // Reading the conversations opens their store and carries on the runs left in it, so what goes on
+  // in them is read only once `resume` has.
+  let resumed = false;
 
   // Set for good: only the app starting again opens the store anew.
   let storeFailed = false;
 
-  // Every window shows the same conversations, so every window hears every run.
-  const onEvent = (sessionId: string, event: AgentWireEvent) => {
-    const update: AgentUpdate = { sessionId, event };
+  // Every window hears every run, so lists and the tray follow conversations they do not show.
+  const onEvent: NonNullable<AgentRuntimeOptions["onEvent"]> = (
+    sessionId,
+    event
+  ) => {
+    const { type } = event;
 
     traces.event(sessionId, event);
 
-    options.onUpdate(update);
+    if (isEnumValue(AgentUpdateType, type)) {
+      options.onUpdate({ sessionId, type });
+    }
 
-    if (waitingCalls.follow(sessionId, event)) options.onActivity();
+    if (ACTIVITY.has(type)) options.onActivity();
   };
 
   // A command still reaches what the sandbox leaves it, and on Windows, where it runs unsandboxed,
@@ -258,8 +275,7 @@ export function createAgentService(options: AgentServiceOptions) {
 
   const attachmentTools = createAttachmentTools({
     reader: {
-      text: (conversationId, path) =>
-        attachmentText(workspace(String(conversationId)), path),
+      text: (sessionId, path) => attachmentText(workspace(sessionId), path),
     },
   });
 
@@ -281,14 +297,13 @@ export function createAgentService(options: AgentServiceOptions) {
   const decisionMode = () => options.config.read().agent.decisionMode;
 
   // A unit answers on its own model where the user picked one, else on the conversation's.
-  const magi: MagiPort = async (conversationId) => {
+  const magi: MagiPort = async (sessionId) => {
     if (decisionMode() !== DecisionMode.Magi) return undefined;
 
-    return createMagi({
-      models: models.models,
+    return {
       async model(unit) {
         const session = (await runtime.sessions()).find(
-          (each) => each.id === String(conversationId)
+          (each) => each.id === sessionId
         );
 
         const { model } = await models.choice({
@@ -297,12 +312,12 @@ export function createAgentService(options: AgentServiceOptions) {
           thinking: session?.thinking ?? null,
         });
 
-        return model;
+        return { provider: model.provider, modelId: model.id };
       },
-    });
+    };
   };
 
-  const trading = createTradingExtension({
+  const trading = createTrading({
     marketData: options.marketData,
     watchlist: options.watchlist.list,
     news: options.news,
@@ -313,7 +328,6 @@ export function createAgentService(options: AgentServiceOptions) {
     figures: options.macro.series,
     exchangeRate: options.macro.exchangeRate,
     desk: options.desk,
-    magi,
     links: {
       listing: symbolLink,
       overview: (place, market) => overviewLink(TAB_OF_PLACE[place], market),
@@ -355,6 +369,10 @@ export function createAgentService(options: AgentServiceOptions) {
 
   const web = createWebTools({ vendor: options.web });
 
+  const webOn = async () => (await options.web()) !== undefined;
+
+  const memoryOn = () => options.config.read().agent.memory;
+
   const memory = createMemory({
     store: options.memory,
     embedder: options.localEmbedder,
@@ -365,8 +383,7 @@ export function createAgentService(options: AgentServiceOptions) {
     fundamentals: options.fundamentals,
     marketData: options.marketData,
     tradingDays: options.marketDays,
-    magi,
-    read: (conversationId) => runtime.read(String(conversationId)),
+    read: conversationTexts,
   });
 
   const flows = createFlowTools({ flows: options.flows });
@@ -393,7 +410,7 @@ export function createAgentService(options: AgentServiceOptions) {
     tasks: options.tasks,
     conversations: {
       sessions: () => runtime.sessions(),
-      transcript: (id) => runtime.transcript(id),
+      view: (sessionId) => runtime.view(sessionId),
     },
     themes: options.themes,
   });
@@ -416,77 +433,122 @@ export function createAgentService(options: AgentServiceOptions) {
     tradingDays: options.tradingDays,
   });
 
-  const setup = createAgentSetup({
-    ...options.setup,
-    config: options.config,
-    secrets: options.secrets,
-    models,
-    mcp: options.mcp,
-    skills,
-    instructions,
-    memory: options.memory,
-    shellOn,
-    files: {
-      config: options.config.file,
-      skills: options.skillFolders.solyx,
-      instructions: options.instructionsFile,
-    },
-  });
+  const setupTools = createSetupTools(
+    createAgentSetup({
+      ...options.setup,
+      config: options.config,
+      secrets: options.secrets,
+      models,
+      mcp: options.mcp,
+      skills,
+      instructions,
+      memory: options.memory,
+      shellOn,
+      files: {
+        config: options.config.file,
+        skills: options.skillFolders.solyx,
+        instructions: options.instructionsFile,
+      },
+    })
+  );
+
+  const tools = [
+    ...trading.tools,
+    analysis,
+    ...quotes,
+    ...research.tools,
+    ...flows,
+    ...macro,
+    ...sectors,
+    history,
+    ...headlines,
+    ...themes,
+    ...web.tools,
+    ...memory.tools,
+    ...strategyTools.tools,
+    ...tasks,
+    ...watched,
+    ...setupTools,
+    ...attachmentTools,
+    createProposeOrder({ desk: options.desk, magi }),
+    createSubmitForecast({ desk: options.research, magi }),
+  ];
 
   const runtime = createAgentRuntime({
-    store: options.conversations,
+    host: options.conversations.host,
     models: models.models,
     model: (pick) => models.choice(pick),
-    async tools({ guard, unasked }) {
-      const mcp = await options.mcp.extensions({ guard, unasked });
-      const webOn = (await options.web()) !== undefined;
+    // Built again before each run, so it goes on the servers, policies and switches of the moment.
+    async extensions() {
+      const mcp = await options.mcp.extensions();
 
-      const strategiesOn =
-        (await options.strategies.catalog()).strategies.length > 0;
-
-      // MCP tools wait until the agent finds them, so only the servers' names ride every request.
-      return {
-        offered: [
-          trading,
-          analysis,
-          quotes,
-          research,
-          flows,
-          macro,
-          sectors,
-          history,
-          headlines,
-          themes.extension(guard),
-          tasks.extension(guard),
-          watched.extension(guard),
-          createSetupTools({ setup, guard }),
-          strategyTools.extension(guard, strategiesOn),
-          ...(shellOn() ? [shell.extension(guard)] : []),
-          ...(webOn ? [web.extension(guard)] : []),
-          ...(options.config.read().agent.memory
-            ? [memory.extension(guard)]
-            : []),
-          mcp.search,
-          mcpScriptExtension(mcp, scripts),
-          attachmentTools,
+      return [
+        ...[
+          trading.extension,
+          research.extension,
+          strategyTools.extension,
+          ...((await webOn()) ? [web.extension] : []),
+          ...(memoryOn() ? [memory.extension] : []),
           traces.extension,
-        ],
-        deferred: [mcp.tools],
-      };
+        ].map((extension) => ({ extension })),
+        ...(shellOn() ? [shell.extension] : []),
+        // MCP tools wait until the agent finds them, so only the servers' names ride every request.
+        mcp.search,
+        mcp.tools,
+        mcpScriptExtension(mcp, scripts),
+        traces.delegated(tools),
+      ];
+    },
+    tools,
+    // What needs something the user has not set up, or switched off, is no part of the next run.
+    withheld: async () =>
+      [
+        ...((await webOn()) ? [] : web.tools),
+        ...(memoryOn() ? [] : memory.tools),
+        ...((await options.strategies.catalog()).strategies.length > 0
+          ? []
+          : strategyTools.ofWritten),
+      ].map(({ name }) => name),
+    autoChecks: {
+      ...web.autoChecks,
+      ...memory.autoChecks,
+      ...strategyTools.autoChecks,
+      ...shell.autoChecks,
     },
     env: shell.env,
     images: createImageThreads(IMAGE_FILES),
     names: () => options.config.read().agent.titleModel,
-    onEvent,
-    onStoreFailure(cause) {
-      storeFailed = true;
-      options.diagnostics.report(cause, "agent.store");
-
-      options.onStoreFailed();
+    onNamed(sessionId) {
+      options.onUpdate({ sessionId, type: AgentUpdateType.Named });
+      // What lists the conversations that wait for the user shows their names.
+      options.onActivity();
     },
-    onReport(report) {
-      // The Harness fails only as its store does, which `onStoreFailure` reports.
-      if (report.kind === "storage_failed") return;
+    onEvent,
+    onReport(instanceReport) {
+      if (instanceReport.source === "runtime") {
+        const { kind } = instanceReport;
+        const error = "error" in instanceReport ? instanceReport.error : kind;
+
+        // The user is asked instead, and a decisions provider that is down is not the app's fault.
+        const outcome = kind === "auto_approve_failed" ? "recovered" : "report";
+
+        options.diagnostics[outcome](error, "agent.runtime", { report: kind });
+
+        return;
+      }
+
+      const { report } = instanceReport;
+
+      // A storage error closes the instance for good: only the app starting again opens it anew.
+      if (report.kind === "storage_failed") {
+        if (storeFailed) return;
+
+        storeFailed = true;
+        options.diagnostics.report(report.error, "agent.store");
+        options.onStoreFailed();
+
+        return;
+      }
 
       const about = Object.entries({
         report: report.kind,
@@ -503,11 +565,30 @@ export function createAgentService(options: AgentServiceOptions) {
     },
   });
 
+  // Before anything makes a session, since an import takes only an instance that holds none.
+  const converted = startConversion({
+    ...options.oldConversations,
+    workspaces: options.workspaces,
+    importConversations: (conversations) =>
+      runtime.importConversations(conversations),
+    onConverted: options.onActivity,
+    report: (error) => options.diagnostics.report(error, "agent.convert"),
+  });
+
+  /** The conversations something may go on in: none before the app carried them on or once their store failed. */
+  const underWay = async () =>
+    resumed && !storeFailed ? runtime.sessions() : [];
+
+  const onChanged = (sessionId: string) =>
+    options.onUpdate({ sessionId, type: AgentUpdateType.Changed });
+
   /** Erases the conversation, then the folder its shell commands worked in. */
   async function deleteSession(id: string) {
     await runtime.delete(id);
+    onChanged(id);
+    // Deleting it may stop a run whose end the runtime never tells.
+    traces.event(id, { type: "run:end", reason: "aborted" });
     await rm(workspace(id), { recursive: true, force: true });
-    waitingCalls.forget(id);
     options.onActivity();
   }
 
@@ -595,43 +676,59 @@ export function createAgentService(options: AgentServiceOptions) {
     skills,
     instructions,
 
+    /** Settles once the conversations from before the app ran on Motoko are sessions, or failed to be. */
+    conversion: converted,
+
     /**
      * Carries on the runs the app's exit cut off, once the models a server the user runs listed
      * last are back, and has that server list them again meanwhile.
      */
     async resume() {
+      // Where it failed nothing was carried over, so there is nothing to carry on.
+      await converted.catch(noop);
       await models.restoreServerModels();
       void models.listServerModels();
       await runtime.resume();
+      resumed = true;
+      options.onActivity();
     },
 
     sessions: () => runtime.sessions(),
 
-    createSession: (setup: AgentSessionSetup) => runtime.create(setup),
+    async createSession(setup: AgentSessionSetup) {
+      await converted;
+
+      return runtime.create(setup);
+    },
 
     deleteSession,
 
     /** How many conversations there are, and what they and their folders take up on disk. */
     async sessionsUsage(): Promise<ConversationsUsage> {
-      const [store, sessions, folders] = await Promise.all([
-        options.conversations,
+      const [sessions, folders] = await Promise.all([
         runtime.sessions(),
         diskBytes(options.workspaces),
       ]);
 
-      return { conversations: sessions.length, bytes: store.bytes() + folders };
+      return {
+        conversations: sessions.length,
+        bytes: options.conversations.bytes() + folders,
+      };
     },
 
-    /** Erases every conversation and its folder, then gives the space back to the disk. */
+    /** Erases every conversation and its folder. */
     async deleteAllSessions() {
       for (const session of await runtime.sessions()) {
         await deleteSession(session.id);
       }
-
-      await (await options.conversations).compact();
     },
 
-    transcript: (id: string) => runtime.transcript(id),
+    /** The conversation's events after `from`, or from its start, then as they happen. */
+    follow: (id: string, from: string | null, signal?: AbortSignal) =>
+      runtime.events(id, from ?? undefined, signal),
+
+    /** How many tokens the conversation's next request holds. */
+    contextTokens: (id: string) => runtime.contextTokens(id),
 
     abort: (id: string) => runtime.abort(id),
 
@@ -644,10 +741,15 @@ export function createAgentService(options: AgentServiceOptions) {
     approve: (id: string, toolCallId: string, approved: boolean) =>
       runtime.approve(id, toolCallId, approved),
 
-    setApprovalMode: (id: string, mode: ApprovalMode) =>
-      runtime.setApprovalMode(id, mode),
+    async setApprovalMode(id: string, mode: ApprovalMode) {
+      await runtime.setApprovalMode(id, mode);
+      onChanged(id);
+    },
 
-    setModel: (id: string, pick: AgentModelPick) => runtime.setModel(id, pick),
+    async setModel(id: string, pick: AgentModelPick) {
+      await runtime.setModel(id, pick);
+      onChanged(id);
+    },
 
     /** Whether the store failed, so no conversation is read or written until the app restarts. */
     storeFailed: () => storeFailed,
@@ -661,33 +763,12 @@ export function createAgentService(options: AgentServiceOptions) {
 
     send,
 
-    /** The image a message carried as its `index`th file, as scaled for the model, for its thumbnail. */
-    async attachmentImage(id: string, messageId: string, index: number) {
-      const kept = await runtime.carriedFile(id, messageId, index);
-
-      if (!kept || !("image" in kept)) {
-        throw new Error(`Message ${messageId} carried no image there`);
-      }
-
-      return new File([Buffer.from(kept.image.data, "base64")], kept.name, {
-        type: kept.image.mimeType,
-      });
-    },
-
     /**
-     * The text a message carried as its `index`th file, as the message holds it or, where too long
-     * for that, as its conversation's folder keeps it, for the thread to preview; `null` once the
-     * folder no longer keeps it.
+     * The text a message carried as a file, a text file's own or a PDF's, as its conversation's
+     * folder keeps it at `path`, for the thread to preview; `null` once the folder no longer keeps it.
      */
-    async attachmentText(id: string, messageId: string, index: number) {
-      const kept = await runtime.carriedFile(id, messageId, index);
-
-      if (!kept || "image" in kept) {
-        throw new Error(`Message ${messageId} carried no text there`);
-      }
-
-      const text =
-        "text" in kept ? kept.text : await keptText(workspace(id), kept.path);
+    async attachmentText(id: string, path: string) {
+      const text = await keptText(workspace(id), path);
 
       return text === undefined ? null : previewText(text);
     },
@@ -696,10 +777,14 @@ export function createAgentService(options: AgentServiceOptions) {
     fileText: async (file: File) => previewText(await fileText(file, pdfs)),
 
     /** Whether a run is going in the conversation; one since deleted has none. */
-    busy: (id: string) => runtime.busy(id),
+    busy: async (id: string) =>
+      (await underWay()).some(
+        (session) => session.id === id && session.status !== "idle"
+      ),
 
     /** The conversations with a call waiting for the user to allow it. */
-    waiting: () => waitingCalls.sessions(),
+    waiting: async () =>
+      (await underWay()).filter(({ status }) => status === "awaiting_approval"),
 
     /**
      * Starts a conversation of its own for a scheduled task and sends it the task's prompt, on the
@@ -711,6 +796,8 @@ export function createAgentService(options: AgentServiceOptions) {
       task: ScheduledTask,
       changes: readonly Change[]
     ): Promise<AgentSession> {
+      await converted;
+
       const session = await runtime.create(
         {
           model: null,

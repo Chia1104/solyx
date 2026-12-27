@@ -171,8 +171,8 @@
   },
   "heat-map": {
     "title": "Today's moves",
-    "description": "Holdings are sized by market value and watched listings share their part equally. The deeper the colour, the bigger the move; it is full at ±5%.",
-    "empty": "Add listings to your watchlist or hold some, and their moves today show here.",
+    "description": "Holdings are sized by value. Watchlist tiles are equal in size. Colour peaks at ±5%.",
+    "empty": "Search for a stock and add it to your watchlist to see its daily change.",
     "zoom-in": "Zoom into {{group}}",
     "zoom-out": "Show every group",
     "sectors": {
@@ -722,6 +722,7 @@
     "working": "Working…",
     "compacting": "Summarizing earlier messages…",
     "retrying": "The request failed, trying again: {{error}}",
+    "queued": "Sends once the agent is done.",
     "continue": "Continue",
     "continue-failed": "Couldn't continue",
     "context-meter": {
@@ -753,7 +754,7 @@
       "aborted": "Stopped.",
       "error": "The agent stopped with an error",
       "interrupted": "Solyx closed before the agent finished.",
-      "store-failed": "Solyx could not save this conversation, so the agent stopped here. It carries on once Solyx restarts.",
+      "nothing-to-answer": "The agent had already answered, so there was nothing to carry on.",
       "summary-failed": "Couldn't summarize earlier messages: {{error}}",
       "turn-limit": "The agent reached this task's limit of steps and stopped here."
     },
@@ -980,7 +981,6 @@
   "inbox": {
     "title": "To handle",
     "description": "Proposals to confirm, calls to allow, and research the news or the calendar has overtaken. Each leaves once it's handled.",
-    "empty": "Nothing waits for you.",
     "proposal": "Waiting for you to confirm: {{summary}}",
     "approval": "A call waits for you to allow it",
     "falsifier": "News may say this happened: {{falsifier}}",
@@ -1502,6 +1502,8 @@
     "carried": "Carried",
     "rejected": "Rejected",
     "undecided": "Undecided",
+    "deliberating": "Deliberating",
+    "held": "The MAGI are deliberating",
     "tally": "{{approved, number}} to {{rejected, number}}",
     "question": "Is each scenario more likely than its history says?",
     "personas": {
@@ -1699,6 +1701,13 @@
     "time-zone-description": "For the app's own times, such as messages and memories. Charts and market hours keep each exchange's.",
     "theme": "Theme",
     "theme-description": "System follows your computer's light or dark appearance.",
+    "corner-radius": "Corner radius",
+    "corner-radius-description": "Applies to buttons, fields and panels unless a custom palette sets its own radius.",
+    "palette-radius": "Palette corner radius",
+    "palette-radius-description": "Applies to both light and dark versions of this palette.",
+    "radius-value": "{{radius}} px",
+    "radius-reset": "Reset",
+    "radius-inherit": "Use global",
     "themes": {
       "system": "System",
       "light": "Light",
@@ -1709,7 +1718,7 @@
     "palette-swatch": "{{palette}}, {{scheme}}",
     "palette-count": "{{count}} palettes",
     "palettes": {
-      "blueprint": "Blueprint",
+      "blueprint": "Solyx",
       "graphite": "Graphite",
       "sepia": "Sepia",
       "iris": "Iris",
@@ -1732,8 +1741,8 @@
       "based-on": "Starts from {{name}}; colors you haven't changed follow it.",
       "scheme": "Colors for",
       "groups": {
-        "paper": "Paper",
-        "ink": "Text",
+        "surfaces": "Surfaces",
+        "text": "Text",
         "lines": "Lines",
         "accent": "Accent"
       },
@@ -2700,8 +2709,8 @@
     "answer-on-computer": "Answer it on the computer running Solyx."
   },
   "pairing": {
-    "title": "Pair this browser",
-    "description": "Enter the code Solyx shows under Settings, Devices, on your computer.",
+    "title": "Pair with Solyx",
+    "description": "On your computer, open Devices in Solyx settings. Enter the code shown there.",
     "code": "Code",
     "name": "Name this browser",
     "default-name": "My browser",

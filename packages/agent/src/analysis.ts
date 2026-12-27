@@ -1,8 +1,6 @@
-import type { JsonValue } from "@earendil-works/chord/json";
+import { defineState, defineTool } from "@chia1104/motoko-core";
 import { renderDeclarations } from "@earendil-works/pi-codemode";
 import type { CodemodeTool } from "@earendil-works/pi-codemode";
-import { defineDoc, defineExtension } from "@earendil-works/pi-durable";
-import type { Extension, ToolRegistration } from "@earendil-works/pi-durable";
 import { isEqual, omit } from "es-toolkit";
 import * as z from "zod";
 
@@ -54,6 +52,7 @@ import { marketSchema, symbolRefSchema, symbolLabel } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
 import type { MarketData } from "@solyx/core/market-data";
 import type { ProposingDesk } from "@solyx/core/order-desk";
+import { US_SEC_FEE_RATE } from "@solyx/core/rules/us";
 import { strategyInput } from "@solyx/core/strategy";
 
 import {
@@ -64,6 +63,8 @@ import {
   sourceFunctions,
 } from "./analysis-sources.ts";
 import type { AnalysisSources } from "./analysis-sources.ts";
+import { ToolTier } from "./approval.ts";
+import { percent } from "./figures.ts";
 import { scriptFunction } from "./script-runner.ts";
 import type { ScriptRunner } from "./script-runner.ts";
 import type { StrategiesPort } from "./strategies.ts";
@@ -110,17 +111,11 @@ const historyBudget = () =>
   );
 
 /** What a conversation's scripts stored for its later scripts to load. */
-const AnalysisStoreDoc = defineDoc<{ values: Record<string, JsonValue> }>({
-  kind: "solyx.analysis-store",
-  version: 1,
-  scope: "conversation",
-  history: "latest",
-  fork: "initial",
-  initial: () => ({ values: {} }),
-  checkpointWhen: (_value, _ops, { deltasSinceBase }) => deltasSinceBase >= 64,
+const AnalysisStore = defineState({
+  name: "analysis_store",
+  schema: z.object({ values: z.record(z.string(), z.json()) }),
+  initial: { values: {} },
 });
-
-const storedSchema = z.record(z.string(), z.json());
 
 const barSchema = z.object({
   time: z.string().describe("Bar open on the exchange's clock"),
@@ -152,7 +147,6 @@ const indicators: CodemodeTool[] = [
     spread: true,
     signature: `(values: number[], period: number): Promise<${LINE}>`,
     input: z.tuple([valuesSchema, z.number().int().positive()]),
-    output: lineSchema,
     run: ([values, period]) => sma(values, period),
   }),
   scriptFunction({
@@ -161,7 +155,6 @@ const indicators: CodemodeTool[] = [
     spread: true,
     signature: `(values: number[], period: number): Promise<${LINE}>`,
     input: z.tuple([valuesSchema, z.number().int().positive()]),
-    output: lineSchema,
     run: ([values, period]) => ema(values, period),
   }),
   scriptFunction({
@@ -171,7 +164,6 @@ const indicators: CodemodeTool[] = [
     spread: true,
     signature: `(volumes: number[]): Promise<${LINE}>`,
     input: z.tuple([valuesSchema]),
-    output: lineSchema,
     run: ([volumes]) => volumeRatio(volumes),
   }),
   scriptFunction({
@@ -181,7 +173,6 @@ const indicators: CodemodeTool[] = [
     spread: true,
     signature: `(values: number[], benchmark: (number | null)[], period: number): Promise<${LINE}>`,
     input: z.tuple([valuesSchema, lineSchema, z.number().int().positive()]),
-    output: lineSchema,
     run: ([values, benchmark, period]) =>
       relativeReturn(values, benchmark, period),
   }),
@@ -191,7 +182,6 @@ const indicators: CodemodeTool[] = [
     spread: true,
     signature: `(values: number[]): Promise<${LINE}>`,
     input: z.tuple([valuesSchema]),
-    output: lineSchema,
     run: ([values]) => rsi(values),
   }),
   scriptFunction({
@@ -201,11 +191,6 @@ const indicators: CodemodeTool[] = [
     spread: true,
     signature: `(values: number[]): Promise<{ macd: ${LINE}; signal: ${LINE}; histogram: ${LINE} }>`,
     input: z.tuple([valuesSchema]),
-    output: z.object({
-      macd: lineSchema,
-      signal: lineSchema,
-      histogram: lineSchema,
-    }),
     run: ([values]) => macd(values),
   }),
   scriptFunction({
@@ -214,11 +199,6 @@ const indicators: CodemodeTool[] = [
     spread: true,
     signature: `(values: number[]): Promise<{ upper: ${LINE}; middle: ${LINE}; lower: ${LINE} }>`,
     input: z.tuple([valuesSchema]),
-    output: z.object({
-      upper: lineSchema,
-      middle: lineSchema,
-      lower: lineSchema,
-    }),
     run: ([values]) => bollinger(values),
   }),
   scriptFunction({
@@ -228,7 +208,6 @@ const indicators: CodemodeTool[] = [
     spread: true,
     signature: `(market: "TW" | "US", bars: Bar[]): Promise<${LINE}>`,
     input: z.tuple([marketSchema, z.array(barSchema)]),
-    output: lineSchema,
     run: ([market, bars]) =>
       vwap(
         market,
@@ -241,7 +220,6 @@ const indicators: CodemodeTool[] = [
     spread: true,
     signature: `(bars: Bar[]): Promise<{ k: ${LINE}; d: ${LINE} }>`,
     input: z.tuple([z.array(barSchema)]),
-    output: z.object({ k: lineSchema, d: lineSchema }),
     run: ([bars]) =>
       kd(bars.map((bar) => ({ ...omit(bar, ["epoch"]), time: bar.epoch }))),
   }),
@@ -252,7 +230,6 @@ const indicators: CodemodeTool[] = [
     spread: true,
     signature: "(bars: Bar[]): Promise<number[]>",
     input: z.tuple([z.array(barSchema)]),
-    output: valuesSchema,
     run: ([bars]) =>
       adjustmentFactors(
         bars.map((bar) => ({ ...omit(bar, ["epoch"]), time: bar.epoch }))
@@ -260,117 +237,38 @@ const indicators: CodemodeTool[] = [
   }),
 ];
 
-const metricsSchema = z.object({
-  from: z.string(),
-  to: z.string(),
-  totalReturn: z.number(),
-  annualReturn: z.number().nullable(),
-  maxDrawdown: z.number(),
-  sharpe: z.number().nullable(),
-  pValue: z.number().nullable(),
-  trades: z.number(),
-  winRate: z.number().nullable(),
-  payoffRatio: z.number().nullable(),
-  exposure: z.number(),
-  buyAndHold: z.number(),
-  buyAndHoldDrawdown: z.number(),
-});
+const paramsSchema = z.record(z.string(), z.number());
 
-const stretchesSchema = z.object({
-  all: metricsSchema,
-  inSample: metricsSchema.nullable(),
-  outOfSample: metricsSchema.nullable(),
-});
+const strategiesSchema = z
+  .array(ruleStrategySchema)
+  .min(1)
+  .max(MAX_SCAN_STRATEGIES);
 
-const scanSchema = z.object({
-  interval: intervalSchema,
-  bars: z.number(),
-  cells: z.array(stretchesSchema),
-  plateau: z
-    .object({ cell: z.number(), sharpe: z.number(), edge: z.boolean() })
-    .nullable(),
-});
+const columnsSchema = z.number().int().positive().optional();
 
-const periodSchema = z.object({ from: z.string(), to: z.string() });
+const sessionsSchema = z.number().int().positive().optional();
 
-const walkForwardSchema = z.object({
-  interval: intervalSchema,
-  bars: z.number(),
-  capital: z.number(),
-  windows: z.array(
-    z.object({
-      train: periodSchema,
-      test: periodSchema,
-      cell: z.number().nullable(),
-      trainSharpe: z.number().nullable(),
-    })
-  ),
-  outOfSample: metricsSchema,
-  efficiency: z.number().nullable(),
-  equity: z.array(z.object({ date: z.string(), value: z.number() })),
-});
+// Parsed into the split as core reads it: a day, or a share of the sessions.
+const splitSchema = z
+  .union([
+    z.iso.date().transform((day) => ({ day })),
+    z
+      .number()
+      .gt(0)
+      .lt(1)
+      .transform((share) => ({ share })),
+  ])
+  .optional();
 
-const spreadSchema = z.object({
-  p10: z.number(),
-  median: z.number(),
-  p90: z.number(),
-});
-
-const rollingSchema = z.object({
-  interval: intervalSchema,
-  bars: z.number(),
-  capital: z.number(),
-  months: z.number(),
-  step: z.number(),
-  windows: z.array(metricsSchema),
-  summary: z.object({
-    windows: z.number(),
-    apart: z.number(),
-    beatHolding: z.number(),
-    gained: z.number(),
-    returns: spreadSchema,
-    holding: spreadSchema,
-    excess: spreadSchema,
-    worstDrawdown: z.number(),
-    thin: z.number(),
-  }),
-});
-
-const backtestSchema = z.object({
-  interval: intervalSchema,
-  bars: z.number(),
-  capital: z.number(),
-  costs: tradeCostsSchema,
-  trades: z.array(
-    z.object({
-      entryTime: z.string(),
-      entryPrice: z.number(),
-      exitTime: z.string().nullable(),
-      exitPrice: z.number(),
-      shares: z.number(),
-      profit: z.number(),
-      return: z.number(),
-      bars: z.number(),
-    })
-  ),
-  equity: z.array(z.object({ date: z.string(), value: z.number() })),
-  all: metricsSchema,
-  inSample: metricsSchema.nullable(),
-  outOfSample: metricsSchema.nullable(),
-});
+const reading =
+  "reads the listing's bars as backtest.rules does: interval's bars, daily unless named, over the app's own history or from since on";
 
 // Drawn by the backtest panel; to a script it is a second series as long as equity, and buyAndHold
 // says what came of it.
 const UNDECLARED = ["holding"] as const;
 
-const paramsSchema = z.record(z.string(), z.number());
-
-const lookAheadSchema = z
-  .object({ line: z.string(), time: z.string() })
-  .nullable();
-
 /** The rule language a backtest reads, declared for the model by hand, since a condition nests in itself. */
-export const BACKTEST_TYPES = [
+const BACKTEST_TYPES = [
   `type Interval = ${Object.values(Interval)
     .map((interval) => JSON.stringify(interval))
     .join(" | ")};`,
@@ -459,39 +357,10 @@ const backtests = (
     dividends: (symbol) => ports.fundamentals.dividends(symbol),
   };
 
-  const strategiesSchema = z
-    .array(ruleStrategySchema)
-    .min(1)
-    .max(MAX_SCAN_STRATEGIES);
-
-  const columnsSchema = z
-    .number()
-    .int()
-    .positive()
-    .optional()
-    .describe("How many strategies a row of their grid holds, row by row");
-
-  const sessionsSchema = z.number().int().positive().optional();
-
-  // Parsed into the split as core reads it: a day, or a share of the sessions.
-  const splitSchema = z
-    .union([
-      z.iso.date().transform((day) => ({ day })),
-      z
-        .number()
-        .gt(0)
-        .lt(1)
-        .transform((share) => ({ share })),
-    ])
-    .optional();
-
-  const reading =
-    "reads the listing's bars as backtest.rules does: interval's bars, daily unless named, over the app's own history or from since on";
-
   return [
     scriptFunction({
       name: "backtest.rules",
-      description: `Runs a long-only strategy over a listing's bars, which it reads itself: interval's bars, daily unless named, over the app's own history as tools.candles returns them, or from since on. since reaches back up to ${HISTORY_YEARS} years on daily and longer bars and ${INTRADAY_HISTORY_YEARS} on shorter ones, an earlier one reading from there, as far as the source keeps them, for the few listings a script tools.candles' since allows; a run takes ${BACKTEST_BARS} bars at most. Its rules are read at each bar's close from that bar and the ones before it, and acted on at the next bar's open, so no decision sees a price it could not have, and a session's first bar fills after the gap from the close before: series warm up as null, and a rule on a null holds nowhere. highest and lowest read the bars before the one ruled on. A buy spends the account on whole shares and a sale sells them all; stopLoss and takeProfit are fractions from the price paid, read on closes. Rules read prices with splits and what went ex made up for from the sessions' references, which bars shorter than a day take from the daily bars; orders fill at prices as traded, and what goes ex while held is bought back in, less dividendTaxRate of its cash, so a trade's shares are those bought; stops, buyAndHold and buyAndHoldDrawdown read prices carried over as the holding is, so holding pays that tax too. Costs default to a Taiwan broker's full commission (0.1425%, at least 20 TWD), the securities transaction tax on sales (0.3%, 0.1% for funds) and a tick of slippage each way, on every trade however often it trades; a US trade pays no commission, as at a broker that charges none, the SEC's fee on sales (0.00206%) and the slippage, and 30% of a US listing's dividends is withheld, as from a Taiwan resident's. A Taiwan bar locked at its limit fills nothing: a daily bar that traded at one price away from its reference, a shorter one that traded at one price, its session's limit. split, a YYYY-MM-DD or a share of the sessions such as 2/3, measures the sessions before it as in-sample and those from it as out-of-sample. Capital defaults to 1,000,000 in the market's currency. A trade's times are its bars' times, and equity is the account at each session's close. sharpe is of the account's session returns, a year's worth at their pace. pValue is how often the stretch's bars put in a random order did as well as the rules' timing did on them, of ${BACKTEST_PERMUTATIONS} orders held as the run held and charged its costs: below 0.05 the timing beat chance, and it says nothing of whether holding the listing at all paid.`,
+      description: `Runs a long-only strategy over a listing's bars, which it reads itself: interval's bars, daily unless named, over the app's own history as tools.candles returns them, or from since on. since reaches back up to ${HISTORY_YEARS} years on daily and longer bars and ${INTRADAY_HISTORY_YEARS} on shorter ones, an earlier one reading from there, as far as the source keeps them, for the few listings a script tools.candles' since allows; a run takes ${BACKTEST_BARS} bars at most. Its rules are read at each bar's close from that bar and the ones before it, and acted on at the next bar's open, so no decision sees a price it could not have, and a session's first bar fills after the gap from the close before: series warm up as null, and a rule on a null holds nowhere. highest and lowest read the bars before the one ruled on. A buy spends the account on whole shares and a sale sells them all; stopLoss and takeProfit are fractions from the price paid, read on closes. Rules read prices with splits and what went ex made up for from the sessions' references, which bars shorter than a day take from the daily bars; orders fill at prices as traded, and what goes ex while held is bought back in, less dividendTaxRate of its cash, so a trade's shares are those bought; stops, buyAndHold and buyAndHoldDrawdown read prices carried over as the holding is, so holding pays that tax too. Costs default to a Taiwan broker's full commission (0.1425%, at least 20 TWD), the securities transaction tax on sales (0.3%, 0.1% for funds) and a tick of slippage each way, on every trade however often it trades; a US trade pays no commission, as at a broker that charges none, the SEC's fee on sales (${percent(US_SEC_FEE_RATE, 5)}) and the slippage, and 30% of a US listing's dividends is withheld, as from a Taiwan resident's. A Taiwan bar locked at its limit fills nothing: a daily bar that traded at one price away from its reference, a shorter one that traded at one price, its session's limit. split, a YYYY-MM-DD or a share of the sessions such as 2/3, measures the sessions before it as in-sample and those from it as out-of-sample. Capital defaults to 1,000,000 in the market's currency. A trade's times are its bars' times, and equity is the account at each session's close. sharpe is of the account's session returns, a year's worth at their pace. pValue is how often the stretch's bars put in a random order did as well as the rules' timing did on them, of ${BACKTEST_PERMUTATIONS} orders held as the run held and charged its costs: below 0.05 the timing beat chance, and it says nothing of whether holding the listing at all paid.`,
       spread: true,
       signature:
         "(input: { symbol: SymbolRef; interval?: Interval; since?: string; strategy: Strategy; capital?: number; costs?: Partial<Costs>; split?: string | number }): Promise<Backtest>",
@@ -506,7 +375,6 @@ const backtests = (
           split: splitSchema,
         }),
       ]),
-      output: backtestSchema,
       async run([
         { symbol, interval = Interval.OneDay, since, strategy, ...options },
       ]) {
@@ -543,7 +411,6 @@ const backtests = (
           split: splitSchema,
         }),
       ]),
-      output: scanSchema,
       async run([
         { symbol, interval = Interval.OneDay, since, strategies, ...options },
       ]) {
@@ -565,15 +432,12 @@ const backtests = (
           since: z.iso.date().optional(),
           strategies: strategiesSchema,
           columns: columnsSchema,
-          train: sessionsSchema.describe("Sessions each window trains on"),
-          test: sessionsSchema.describe(
-            "Sessions each window then tests on, and moves on by"
-          ),
+          train: sessionsSchema,
+          test: sessionsSchema,
           capital: z.number().positive().optional(),
           costs: tradeCostsSchema.partial().optional(),
         }),
       ]),
-      output: walkForwardSchema,
       async run([
         { symbol, interval = Interval.OneDay, since, strategies, ...options },
       ]) {
@@ -601,20 +465,12 @@ const backtests = (
             .number()
             .int()
             .min(1)
-            .max(HISTORY_YEARS * 12)
-            .describe("Calendar months each window runs"),
-          step: z
-            .number()
-            .int()
-            .min(1)
-            .max(12)
-            .optional()
-            .describe("Months from one window's start to the next's"),
+            .max(HISTORY_YEARS * 12),
+          step: z.number().int().min(1).max(12).optional(),
           capital: z.number().positive().optional(),
           costs: tradeCostsSchema.partial().optional(),
         }),
       ]),
-      output: rollingSchema,
       async run([
         { symbol, interval = Interval.OneDay, since, strategy, ...options },
       ]) {
@@ -624,26 +480,10 @@ const backtests = (
       },
     }),
     ...(ports.strategies
-      ? strategyBacktests(ports.strategies, kernel, source, {
-          columnsSchema,
-          sessionsSchema,
-          splitSchema,
-          reading,
-        })
+      ? strategyBacktests(ports.strategies, kernel, source)
       : []),
   ];
 };
-
-/** What `backtests` shares with the strategies' functions. */
-interface Shared {
-  columnsSchema: z.ZodType<number | undefined>;
-  sessionsSchema: z.ZodOptional<z.ZodNumber>;
-  splitSchema: z.ZodType<
-    { day: string } | { share: number } | undefined,
-    string | number | undefined
-  >;
-  reading: string;
-}
 
 /**
  * The backtests of the user's strategies: each reads the listing's bars as `backtest.rules` does,
@@ -653,11 +493,10 @@ interface Shared {
 function strategyBacktests(
   strategies: Pick<StrategiesPort, "lines">,
   kernel: BacktestKernel,
-  source: BacktestBarsSource,
-  { columnsSchema, sessionsSchema, splitSchema, reading }: Shared
+  source: BacktestBarsSource
 ): CodemodeTool[] {
   const listed = {
-    strategy: z.string().describe("A strategy's name, as the prompt lists it"),
+    strategy: z.string(),
     symbol: symbolRefSchema,
     interval: intervalSchema.optional(),
     since: z.iso.date().optional(),
@@ -711,19 +550,6 @@ function strategyBacktests(
       input: z.tuple([
         z.strictObject({ ...listed, params: paramsSchema.optional() }),
       ]),
-      output: z.object({
-        bars: z.object({
-          time: z.array(z.string()),
-          open: z.array(z.number()),
-          high: z.array(z.number()),
-          low: z.array(z.number()),
-          close: z.array(z.number()),
-          volume: z.array(z.number()),
-        }),
-        lines: z.record(z.string(), z.array(z.number().nullable()).readonly()),
-        params: paramsSchema,
-        lookAhead: lookAheadSchema,
-      }),
       async run([{ strategy, symbol, interval, since, params }], signal) {
         const run = await worked(
           { strategy, symbol, interval, since },
@@ -760,10 +586,6 @@ function strategyBacktests(
           split: splitSchema,
         }),
       ]),
-      output: backtestSchema.extend({
-        params: paramsSchema,
-        lookAhead: lookAheadSchema,
-      }),
       async run(
         [{ strategy, symbol, interval, since, params, ...options }],
         signal
@@ -803,10 +625,6 @@ function strategyBacktests(
           split: splitSchema,
         }),
       ]),
-      output: scanSchema.extend({
-        params: z.array(paramsSchema),
-        lookAhead: lookAheadSchema,
-      }),
       async run(
         [{ strategy, symbol, interval, since, params, ...options }],
         signal
@@ -840,18 +658,12 @@ function strategyBacktests(
           ...listed,
           params: paramsListSchema,
           columns: columnsSchema,
-          train: sessionsSchema.describe("Sessions each window trains on"),
-          test: sessionsSchema.describe(
-            "Sessions each window then tests on, and moves on by"
-          ),
+          train: sessionsSchema,
+          test: sessionsSchema,
           capital: z.number().positive().optional(),
           costs: tradeCostsSchema.partial().optional(),
         }),
       ]),
-      output: walkForwardSchema.extend({
-        params: z.array(paramsSchema),
-        lookAhead: lookAheadSchema,
-      }),
       async run(
         [{ strategy, symbol, interval, since, params, ...options }],
         signal
@@ -898,10 +710,6 @@ function strategyBacktests(
           costs: tradeCostsSchema.partial().optional(),
         }),
       ]),
-      output: rollingSchema.extend({
-        params: paramsSchema,
-        lookAhead: lookAheadSchema,
-      }),
       async run(
         [{ strategy, symbol, interval, since, params, ...options }],
         signal
@@ -936,14 +744,6 @@ function strategyBacktests(
       input: z.tuple([
         z.strictObject({ ...listed, params: paramsSchema.optional() }),
       ]),
-      output: z.object({
-        time: z.string(),
-        entry: z.boolean(),
-        exit: z.boolean(),
-        holding: z.object({ since: z.string(), price: z.number() }).nullable(),
-        params: paramsSchema,
-        lookAhead: lookAheadSchema,
-      }),
       async run([{ strategy, symbol, interval, since, params }], signal) {
         const run = await worked(
           { strategy, symbol, interval, since },
@@ -977,10 +777,7 @@ function strategyBacktests(
   ];
 }
 
-/**
- * The functions a script calls as `tools.<name>`. `admitHistory` is asked before a listing's bars
- * are read from further back than the app's own history.
- */
+/** The functions a script calls as `tools.<name>`. */
 function dataFunctions(
   ports: AnalysisPorts,
   history: HistoryReader
@@ -999,7 +796,7 @@ function dataFunctions(
   return [
     scriptFunction({
       name: "candles",
-      description: `Every OHLCV bar the app has for a listing, oldest first: about two years of daily bars, three of weekly and five of monthly. since reaches further back on those three intervals, up to ${HISTORY_YEARS} years, an earlier one reading from there, for at most ${HISTORY_LISTINGS} listings a script, since each year costs the source a request the first time. Prices are as traded, so a split or what goes ex reads as a fall; close / reference - 1 is a session's move without it, indicators.adjustment carries bars over it, and backtest.rules makes up for it from the references itself. The latest bar is still forming while its session is open.`,
+      description: `Every OHLCV bar the app has for a listing, oldest first: about two years of daily bars, three of weekly and five of monthly. since reaches further back on those three intervals, up to ${HISTORY_YEARS} years, an earlier one reading from there, for at most ${HISTORY_LISTINGS} listings a script, since each year costs the source a request the first time. Prices are as traded, so a split or what goes ex reads as a fall; close / reference - 1 is a session's move without it, indicators.adjustment carries bars over it, and backtest.rules makes up for it from the references itself. The latest bar is still forming while its session is open, and a weekly or monthly one covers its week or month so far, dated by its first session.`,
       input: z.object({
         symbol: symbolRefSchema,
         interval: intervalSchema,
@@ -1075,14 +872,15 @@ function dataFunctions(
  * has no network, files or timers, and nothing it can call changes anything, so its calls need no
  * approval.
  */
-export function createAnalysis(options: AnalysisOptions): Extension {
+export function createAnalysis(options: AnalysisOptions) {
   const now = options.now ?? (() => new Date());
 
   // Declared with budgets nothing is counted against.
   const declared = historyReader(options, () => undefined, now);
 
-  const tool: ToolRegistration = {
+  return defineTool({
     name: AgentToolName.RunAnalysis,
+    tier: ToolTier.Read,
     description: [
       "Runs JavaScript you write, to compute over market data: backtests, statistics, comparisons and screens across listings. `code` is the body of an async function, so `await` and `return` work.",
       "It can call only the functions declared below; there is no network, file, timer or module. Print with text(value) or console.log, or return a JSON value. store(key, value) and load(key) keep JSON values for this conversation's later scripts.",
@@ -1100,28 +898,11 @@ export function createAnalysis(options: AnalysisOptions): Extension {
         ],
       }),
     ].join("\n\n"),
-    parameters: omit(z.toJSONSchema(scriptArgumentsSchema, { io: "input" }), [
-      "$schema",
-    ]),
+    parameters: scriptArgumentsSchema,
     // A script changes nothing but what it stores, and only a script that finished stores.
     replay: "safe",
-    async execute(params, api, context) {
-      const parsed = scriptArgumentsSchema.safeParse(params);
-
-      if (!parsed.success) throw new Error(z.prettifyError(parsed.error));
-
-      const saved = await api.commit(
-        async (tx) =>
-          storedSchema.parse(
-            // Copied out of the commit's draft, which a worker cannot be sent.
-            JSON.parse(
-              JSON.stringify(
-                (await tx.doc(AnalysisStoreDoc, api.conversationId)).values
-              )
-            )
-          ),
-        context
-      );
+    async execute({ code }, { state, signal }) {
+      const { values } = await state.get(AnalysisStore);
 
       // The bars a script reads itself and those its backtests read count against one budget.
       const history = historyReader(options, historyBudget(), now);
@@ -1138,7 +919,7 @@ export function createAnalysis(options: AnalysisOptions): Extension {
         }
       };
 
-      const result = await options.scripts.run(parsed.data.code, {
+      const result = await options.scripts.run(code, {
         tools: dataFunctions(options, history),
         globals: [
           ...indicators,
@@ -1146,21 +927,17 @@ export function createAnalysis(options: AnalysisOptions): Extension {
           ...sourceFunctions(options, sourceBudget()),
         ],
         timeoutMs: TIMEOUT_MS,
-        signal: context.abortSignal,
-        store: saved,
+        signal,
+        store: values,
       });
 
       if (result.ok) {
         const { set, delete: removed } = result.storeWrites;
 
         if (Object.keys(set).length > 0 || removed.length > 0) {
-          const written = storedSchema.parse(set);
-
-          await api.commit(async (tx) => {
-            const store = await tx.doc(AnalysisStoreDoc, api.conversationId);
-
-            store.values = { ...omit(store.values, removed), ...written };
-          }, context);
+          state.update(AnalysisStore, (store) => ({
+            values: { ...omit(store.values, removed), ...set },
+          }));
         }
       }
 
@@ -1168,13 +945,7 @@ export function createAnalysis(options: AnalysisOptions): Extension {
 
       if (ran.length > 0) details.backtests = ran;
 
-      return {
-        output: [{ type: "text", text: result.output }],
-        details,
-        isError: !result.ok,
-      };
+      return { text: result.output, details, isError: !result.ok };
     },
-  };
-
-  return defineExtension({ name: "solyx-analysis", tools: [tool] });
+  });
 }

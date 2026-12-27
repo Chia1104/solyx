@@ -24,9 +24,9 @@ export const agentRouter = agent.router({
   deleteSession: agent.deleteSession.handler(({ context, input }) =>
     context.agent.deleteSession(input)
   ),
-  transcript: agent.transcript.handler(({ context, input }) =>
-    context.agent.transcript(input)
-  ),
+  follow: agent.follow.handler(async function* ({ context, input, signal }) {
+    yield* context.agent.follow(input.id, input.from, signal);
+  }),
   // A device's message cannot have its run answer for the user, whatever the conversation's mode.
   send: agent.send.handler(({ context, input: { id, text, ...message } }) =>
     context.agent.send(id, text, {
@@ -34,11 +34,8 @@ export const agentRouter = agent.router({
       asksEveryCall: context.client.kind === ClientKind.Device,
     })
   ),
-  attachmentImage: agent.attachmentImage.handler(({ context, input }) =>
-    context.agent.attachmentImage(input.id, input.messageId, input.index)
-  ),
   attachmentText: agent.attachmentText.handler(({ context, input }) =>
-    context.agent.attachmentText(input.id, input.messageId, input.index)
+    context.agent.attachmentText(input.id, input.path)
   ),
   fileText: agent.fileText.handler(({ context, input }) =>
     context.agent.fileText(input)
@@ -52,6 +49,9 @@ export const agentRouter = agent.router({
   compact: agent.compact.handler(({ context, input }) =>
     context.agent.compact(input.id, input.instructions)
   ),
+  contextTokens: agent.contextTokens.handler(({ context, input }) =>
+    context.agent.contextTokens(input)
+  ),
   approve: agent.approve.handler(({ context, input }) =>
     context.agent.approve(input.id, input.toolCallId, input.approved)
   ),
@@ -64,13 +64,8 @@ export const agentRouter = agent.router({
   storeFailed: agent.storeFailed.handler(({ context }) =>
     context.agent.storeFailed()
   ),
-  // Deltas come many times a second, and one dropped would leave a reply short of its words, so
-  // this stream keeps every event it has not sent yet.
   events: agent.events.handler(({ context, signal }) =>
-    context.windowEvents.subscribe("agent:update", {
-      signal,
-      maxBufferedEvents: Number.POSITIVE_INFINITY,
-    })
+    context.windowEvents.subscribe("agent:update", { signal })
   ),
   storeFailures: agent.storeFailures.handler(({ context, signal }) =>
     context.windowEvents.subscribe("agent:store-failed", { signal })

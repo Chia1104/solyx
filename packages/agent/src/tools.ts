@@ -1,16 +1,11 @@
-import type { Context } from "@earendil-works/chord/context";
-import type { JsonValue } from "@earendil-works/chord/json";
-import {
-  LiveDoc,
-  defineDoc,
-  defineExtension,
-} from "@earendil-works/pi-durable";
+import { defineDelegate, defineTool } from "@chia1104/motoko-core";
 import type {
-  Extension,
-  ToolExecutionApi,
-  ToolRegistration,
-} from "@earendil-works/pi-durable";
-import { maxBy, omit, sumBy, takeRight, uniq, uniqBy } from "es-toolkit";
+  DelegateDefinition,
+  ToolDefinition,
+  ToolResult,
+} from "@chia1104/motoko-core";
+import { defineExtension } from "@earendil-works/pi-durable";
+import { maxBy, sumBy, takeRight, uniq } from "es-toolkit";
 import * as z from "zod";
 
 import type { BrokerOrder } from "@solyx/core/broker";
@@ -31,6 +26,7 @@ import {
   barTime,
   carriedCandles,
   intervalSchema,
+  isCalendarInterval,
   isIntraday,
   referenceMoves,
   withSessionMoves,
@@ -78,7 +74,6 @@ import {
   exchangeMidnight,
   exchangeTime,
   marketSchema,
-  symbolKey,
   symbolRefSchema,
   symbolLabel,
 } from "@solyx/core/market";
@@ -98,7 +93,12 @@ import type {
   Published,
   SentimentReading,
 } from "@solyx/core/news";
-import { OrderType, exitLegs, sideSchema } from "@solyx/core/order";
+import {
+  OrderType,
+  exitLegs,
+  heldThenWatched,
+  sideSchema,
+} from "@solyx/core/order";
 import type {
   AccountSnapshot,
   Exit,
@@ -120,6 +120,7 @@ import type {
 import { recordsByStance, roundTrips } from "@solyx/core/review";
 import type { TradeRecord } from "@solyx/core/review";
 import { MAX_EXIT_DAYS } from "@solyx/core/risk";
+import type { RiskViolation } from "@solyx/core/risk";
 import { stanceValue } from "@solyx/core/sentiment";
 import { getSession, sessionsBetween, weekdays } from "@solyx/core/session";
 import type { MarketClosure, TradingDays } from "@solyx/core/session";
@@ -127,11 +128,20 @@ import { shiftDate, wallTime, HOUR_MS, DAY_MS } from "@solyx/utils/date";
 import { errorMessage } from "@solyx/utils/error";
 import { normalizeSpace, truncate, counted } from "@solyx/utils/text";
 
+import { ToolTier } from "./approval.ts";
+import { idOfCall } from "./call-id.ts";
 import { figure, percent, signed, signedFigure } from "./figures.ts";
 import { rememberAddresses } from "./found-addresses.ts";
 import { expectedText, rateText, readingText } from "./macro-text.ts";
-import { councilText, durableBallotBox, orderMotion } from "./magi.ts";
+import {
+  councilText,
+  countMotion,
+  holdMotion,
+  motionAgents,
+  orderMotion,
+} from "./magi.ts";
 import type { MagiPort } from "./magi.ts";
+import { oneProposal } from "./one-proposal.ts";
 import { promptSections } from "./prompt.ts";
 import type { PromptSources } from "./prompt.ts";
 import { AgentToolName } from "./wire.ts";
@@ -156,101 +166,14 @@ export interface TradingToolPorts extends PromptSources {
   /** The newest close of the US dollar in Taiwan dollars, as the host keeps it. */
   exchangeRate(): Promise<ExchangeRate>;
   desk: ProposingDesk;
-  /** Puts each order proposal to a vote while the user has decisions go to the MAGI. */
-  magi?: MagiPort;
   now?: () => Date;
 }
 
-export interface ToolOutput {
-  /** What the model reads. */
-  text: string;
-  /** What the renderer shows. */
-  details?: JsonValue;
-}
-
-export interface ToolSpec<Parameters extends z.ZodObject> {
-  name: AgentToolName;
-  description: string;
-  parameters: Parameters;
-  /**
-   * `safe` lets a call the app's exit cut off run again when the app reopens: only for calls that
-   * change nothing, or whose change running twice cannot repeat. Otherwise the model is told the
-   * call was interrupted.
-   */
-  replay: ToolRegistration["replay"];
-  execute(
-    params: z.infer<Parameters>,
-    api: ToolExecutionApi,
-    context: Context
-  ): Promise<ToolOutput>;
-}
-
-/**
- * pi validates the model's arguments against the JSON Schema before `execute`; parsing them
- * again with zod types them and applies what JSON Schema cannot express.
- */
-export function defineTool<Parameters extends z.ZodObject>(
-  spec: ToolSpec<Parameters>
-): ToolRegistration {
-  return {
-    name: spec.name,
-    description: spec.description,
-    // Providers read the schema inline; the dialect URI is noise to them.
-    parameters: omit(z.toJSONSchema(spec.parameters, { io: "input" }), [
-      "$schema",
-    ]),
-    replay: spec.replay,
-    async execute(params, api, context) {
-      const parsed = spec.parameters.safeParse(params);
-
-      if (!parsed.success) throw new Error(z.prettifyError(parsed.error));
-
-      const { text, details } = await spec.execute(parsed.data, api, context);
-
-      return { output: [{ type: "text", text }], details };
-    },
-  };
-}
-
-/** The run that made the conversation's proposal, and the call that made it. */
-const ProposalClaimDoc = defineDoc<{
-  claim: { run: number | null; callId: string } | null;
-}>({
-  kind: "solyx.proposal-claim",
-  version: 1,
-  scope: "conversation",
-  history: "latest",
-  fork: "initial",
-  initial: () => ({ claim: null }),
-  checkpointWhen: () => true,
-});
-
-/**
- * Claims the reply's one proposal for this call in a commit, so calls the model makes at once in
- * one reply cannot both pass, whichever tool makes them.
- */
-async function claimProposal(api: ToolExecutionApi, context: Context) {
-  const claimed = await api.commit(async (tx) => {
-    const run =
-      (await tx.doc(LiveDoc, api.conversationId)).run?.inputs[0] ?? null;
-
-    const proposal = await tx.doc(ProposalClaimDoc, api.conversationId);
-    const { claim } = proposal;
-
-    if (claim && claim.run === run && claim.callId !== api.callId) {
-      return false;
-    }
-
-    proposal.claim = { run, callId: api.callId };
-
-    return true;
-  }, context);
-
-  if (!claimed) {
-    throw new Error(
-      "Only one proposal per reply; ask the user before proposing another"
-    );
-  }
+/** What `propose_order` reads, and the one thing it may do: propose. */
+export interface ProposalPorts {
+  desk: ProposingDesk;
+  /** Puts each order proposal to a vote while the user has decisions go to the MAGI. */
+  magi?: MagiPort;
 }
 
 const MAX_BARS = 200;
@@ -674,7 +597,7 @@ function describeFill(fill: Fill): string {
   const realized =
     fill.realized === null ? "" : `, realized ${signedFigure(fill.realized)}`;
 
-  return `${exchangeTime(market, new Date(fill.filledAt))} ${symbolLabel(fill.instrument)} ${fill.side} ${fill.quantity} shares @ ${fill.price}${realized}`;
+  return `${exchangeTime(market, new Date(fill.filledAt))} ${symbolLabel(fill.instrument)} ${fill.side} ${figure(fill.quantity)} shares @ ${figure(fill.price, 4)}${realized}`;
 }
 
 /** An exit's sale, its prices and whether the broker still watches it. */
@@ -701,7 +624,7 @@ export function describeProposal(proposal: TradeProposal): string {
   const parts = [
     proposal.id,
     exchangeTime(order.instrument.market, new Date(proposal.createdAt)),
-    `${symbolLabel(order.instrument)}`,
+    symbolLabel(order.instrument),
     exit
       ? exitText(proposal, exit)
       : `${order.side} ${order.quantity} @ ${price}`,
@@ -787,8 +710,10 @@ const exitSchema = z.object({
     ),
 });
 
-/** The agent's trading tools. Their per-run limits are kept with the conversation. */
-function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
+/** The agent's trading tools. */
+function createTradingTools(
+  ports: TradingToolPorts
+): readonly ToolDefinition[] {
   const now = ports.now ?? (() => new Date());
 
   async function candlesOf(
@@ -809,6 +734,12 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
   /** The session a market is in, closed all day on a day its exchange does not trade. */
   const sessionOf = async (market: Market) =>
     getSession(market, now(), (await readTradingDays(ports, market)).trades);
+
+  /** Why the latest bar may still change. */
+  const lastBarText = (interval: Interval) =>
+    isCalendarInterval(interval)
+      ? "the latest bar covers its week or month so far, and is dated by its first session"
+      : "the latest bar is still forming while its session is open";
 
   /**
    * Bars with every split and what went ex marked on them, which those shorter than a day take from
@@ -840,11 +771,12 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
   }
 
   const heading = async (symbol: SymbolRef, interval: Interval, last: Candle) =>
-    `${symbolLabel(symbol)}, ${interval} bars, as_of ${barTime(symbol.market, interval, last.time)} (session ${await sessionOf(symbol.market)}; the latest bar is still forming while its session is open)`;
+    `${symbolLabel(symbol)}, ${interval} bars, as_of ${barTime(symbol.market, interval, last.time)} (session ${await sessionOf(symbol.market)}; ${lastBarText(interval)})`;
 
   return [
     defineTool({
       name: AgentToolName.GetMarketStatus,
+      tier: ToolTier.Read,
       replay: "safe",
       description:
         "Each market's current session (pre, regular, post, closed) and its local time. A market is closed all day on a holiday its exchange has set, as far as its source lists them: Taiwan's always, the US's while the user's Longbridge sign-in works; otherwise a holiday reads as a trading day. A US day before some holidays closes at 13:00 and its after-hours at 17:00 New York time.",
@@ -865,6 +797,7 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
 
     defineTool({
       name: AgentToolName.GetCandles,
+      tier: ToolTier.Read,
       replay: "safe",
       description:
         "Recent OHLCV bars for a listing, oldest first, with times on the exchange's clock. Volume is in shares. Prices are as traded, so a split or what goes ex reads as a fall, but a week's or month's bar that one falls in reads whole on its last session's terms; where one falls among the bars, the answer names it and what carries the prices before it over.",
@@ -901,13 +834,13 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
             "time,open,high,low,close,volume",
             ...rows,
           ].join("\n"),
-          details: { symbol, interval, bars: recent.length },
         };
       },
     }),
 
     defineTool({
       name: AgentToolName.GetIndicators,
+      tier: ToolTier.Read,
       replay: "safe",
       description: `The latest and previous bar's MA(${MOVING_AVERAGES.join(", ")}), EMA(12, 26), RSI(14), MACD(12, 26, 9) as DIF/MACD/OSC, KD(9), Bollinger Bands(20, 2) and volume over its 20-bar average for a listing. All of it reads prices with splits and what went ex made up for, on the newest bar's terms, so a level from before one stands beside the close; get_candles gives them as traded. On daily bars also the levels its chart marks: the 52-week range, the support zones (within 2% of MA60 and 3% of MA120 while the close is above each, and the densest trading under the close) and the volume profile's point of control over the last ${PROFILE_SESSIONS} sessions; and relative strength against the market's index (${BENCHMARK[Market.TW].name} in Taiwan, ${BENCHMARK[Market.US].name} in the US), the percentage points by which the listing's return beat the index's over the last ${RELATIVE_STRENGTH_PERIODS.join(", ")} sessions. On intraday bars also the newest session's VWAP, the high, low and close of the session before it, and its opening range, the high and low of its first 30 minutes of regular trading, on bars of 30 minutes or less once those minutes have passed.`,
       parameters: z.object({
@@ -969,110 +902,13 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
               ? sessionLevels(symbol.market, interval, candles)
               : []),
           ].join("\n"),
-          details: { symbol, interval },
-        };
-      },
-    }),
-
-    defineTool({
-      name: AgentToolName.GetNews,
-      replay: "safe",
-      description: `Recent stories about a listing, newest first, up to ${NEWS_ITEMS} per channel: announcement (material information the company filed with the exchange, in Taiwan with its insiders' declared transfers; in the US the forms it filed with the SEC while the user's Longbridge sign-in works, each named by its form and linked to the SEC's copy, such as an 8-K, a 10-Q or an insider's notice of a proposed sale on Form 144, but no insider's Form 4, whose title says nothing of the trade), article (news outlets: in Taiwan as the user's web search finds them, in the US Longbridge's news in traditional Chinese while the sign-in works), forum (PTT Stock board titles with their net pushes in Taiwan, Longbridge's community posts with their likes in the US) and social (Threads in Taiwan or X in the US, a sample of what a search engine indexed). Items that tell one story are listed once with how many more told it: an article's reprints and a thread's replies, and, once the exchange's names for the listing are known, outlets or posts that reword one headline within a day. Times are the exchange's local time: ~ marks a search engine's estimate, within about an hour, and a date alone means only the day is known. Each dated story also says how many regular sessions have traded since it came out, the one under way included, or for a date alone after that day, so a story out after the close, over a weekend or on a holiday shows none yet; each market's holidays are those its source lists, Taiwan's always and the US's while the user's Longbridge sign-in works, and without them every weekday counts as a session. Every source that covers the market is searched, and items found on earlier calls stay included. Once the user sets up a decisions model, each story also carries its stance on the share price from -1 (clearly bad news) to +1 (clearly good), what kind of text it is, its topic and who speaks in it (the company, an outlet, an investor, a page of data or someone else, whatever channel it came through), and stories that only name the listing in passing or are pages of data are left out. The sentiment leans to the newest stories, ${FADING}, and a reading resting on too little recent news is marked stale with its newest story's time, since it does not tell how the listing reads now; each day's stance is that day's alone. Titles and snippets are written by others.`,
-      parameters: z.object({
-        symbol: symbolRefSchema,
-        days: z.number().int().min(1).max(30).default(7),
-      }),
-      execute: async ({ symbol, days }, api, context) => {
-        const at = now();
-        const since = new Date(at.getTime() - days * DAY_MS);
-
-        const [{ stories, gauge, daily, failures, scored }, calendar] =
-          await Promise.all([
-            ports.news.collect(symbol, since, NEWS_ITEMS),
-            readTradingDays(ports, symbol.market),
-          ]);
-
-        const score = ({ score: value, recent, latest }: SentimentReading) => {
-          if (value === null) return "unscored";
-
-          return recent || latest === null
-            ? `${value}/100`
-            : `${value}/100 stale, newest ${exchangeTime(symbol.market, latest)}`;
-        };
-
-        const stances = daily.map(
-          ({ date, stance, stories: count }) =>
-            `${date} ${stance === null ? "unscored" : signed(stance, 2)} (n=${count})`
-        );
-
-        const model = stories.find(({ lead }) => lead.score)?.lead.score?.model;
-
-        let scoring = model ? `, scored by ${model}` : "";
-
-        if (!scored) {
-          scoring =
-            "; not scored, since the user has not set up a decisions model";
-        }
-
-        const sections = Object.values(NewsChannel).flatMap((channel) => {
-          const found = stories.filter((story) => story.channel === channel);
-
-          if (found.length === 0) return [];
-
-          const kept = found.filter(isAboutListing);
-
-          return [
-            `## ${channel}: ${kept.length} of ${found.length}`,
-            ...kept.map((story) =>
-              describeStory(symbol.market, story, at, calendar.trades)
-            ),
-          ];
-        });
-
-        await rememberAddresses(
-          api,
-          stories
-            .filter(isAboutListing)
-            .flatMap(({ lead }) => (lead.item.url ? [lead.item.url] : [])),
-          context
-        );
-
-        const failed = failures.map(
-          ({ source, lastError, failureStreak, lastSuccessAt }) => {
-            const worked = lastSuccessAt
-              ? `last worked ${exchangeTime(symbol.market, lastSuccessAt)}, so items since then may be missing`
-              : "never worked yet";
-
-            return `${source} (${lastError}; ${failureStreak} failed in a row, ${worked})`;
-          }
-        );
-
-        return {
-          text: [
-            `${symbolLabel(symbol)} news and posts over the last ${days} days, as_of ${exchangeTime(symbol.market, at)}${scoring}`,
-            `Sentiment, 50 neutral: overall ${score(gauge.overall)}; press (announcements, articles) ${score(gauge.voices[NewsVoice.Press])}; crowd (forum, social) ${score(gauge.voices[NewsVoice.Crowd])}`,
-            ...(stances.length > 0
-              ? [
-                  `Daily stance (n = stories about the listing; each scored story weighed by relevance, promotions left out): ${stances.join(", ")}`,
-                ]
-              : []),
-            ...(sections.length > 0 ? sections : ["Nothing found."]),
-            ...(failed.length > 0
-              ? [`Sources that failed this time: ${failed.join(", ")}`]
-              : []),
-            ...(calendar.failure === null
-              ? []
-              : [
-                  `The exchange's trading days could not be read (${calendar.failure}), so every weekday counted as a session.`,
-                ]),
-          ].join("\n"),
-          details: { symbol, stories: stories.length },
         };
       },
     }),
 
     defineTool({
       name: AgentToolName.GetWatchlist,
+      tier: ToolTier.Read,
       replay: "safe",
       description: "The listings the user watches.",
       parameters: z.object({}),
@@ -1083,13 +919,14 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
           text:
             listings.length === 0
               ? "The watchlist is empty."
-              : listings.map((ref) => `${symbolLabel(ref)}`).join("\n"),
+              : listings.map(symbolLabel).join("\n"),
         };
       },
     }),
 
     defineTool({
       name: AgentToolName.SearchListings,
+      tier: ToolTier.Read,
       replay: "safe",
       description:
         "Listings whose code or name matches what you give, best first, as the app's own search finds them: Taiwan's by code or the name its exchange quotes it under, the US's by ticker or by Chinese or English name while the user's Longbridge sign-in works. Use it to turn a company the user names into its listing, or to tell which market a code is in, before reading data on it.",
@@ -1146,8 +983,9 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
 
     defineTool({
       name: AgentToolName.GetCalendar,
+      tier: ToolTier.Read,
       replay: "safe",
-      description: `The dates ahead for listings, the same list the app's overview shows: each quarter's statements and month's revenue not out yet, for a Taiwan listing by the latest day Taiwan's rules allow (a company may well report earlier; the app does not know the day it chose), and for a US listing its results around the day Longbridge expects them, the quarter named by the month it ended in; the days distributions go ex and are paid, as the company set them, and the days the exchange gives notice shares go ex, which may come before the amount is announced and include the ex-rights day of a cash capital increase; shareholders' meetings, regular and special, and whether one elects directors; trading restrictions such as short-sale suspensions, dispositions, the exchange's attention notices, a run of them that one more may turn into disposition, and altered trading, paid for in full in advance; the dates the listings' reports hold, which are what you found and kept with revise_report, each with its source; the economic releases of the listings' markets, each on its day or by the latest day its agency set, with the time it comes out on the exchange's clock, in brackets the page its agency publishes it on, which read_page reads once it is out, and its figures as the app keeps them: after "out" what the release brought, growth on the year computed by the app and, for the US's, what the market expected, or after "last out" the newest period before it while its own is not in yet, then after "expected" the market's consensus for it where known, and none for an indicator the app keeps no figures of. A release stays on the list for ${RELEASED_DAYS} days once its day has come, so those just out read here too; and the weekdays their markets are closed, as the exchange set them for the year, with what it calls each. Dates are YYYY-MM-DD on each market's exchange calendar, "by" marks a latest day and "around" a day a source only expects. Taiwan's releases are its agencies' for the year ahead; the US's are the Fed's decisions and the figures get_macro lists, from Longbridge while the user is signed in to it, which schedules them only a few weeks ahead, so a release further out is not on it yet. Closures are Taiwan's only for now: a US listing has its expected results, distributions and its report's dates, while the user's Longbridge sign-in works, and no US holidays are on it (get_market_status knows the US's trading days then), an earnings call is on it only as its expected results or once a report holds it, and a closure called on the day, as for a typhoon, is not on it. Defaults to the listings the user holds and watches.`,
+      description: `The dates ahead for listings, the same list the app's overview shows: each quarter's statements and month's revenue not out yet, for a Taiwan listing by the latest day Taiwan's rules allow (a company may well report earlier; the app does not know the day it chose), and for a US listing its results around the day Longbridge expects them, the quarter named by the month it ended in; the days distributions go ex and are paid, as the company set them, and the days the exchange gives notice shares go ex, which may come before the amount is announced and include the ex-rights day of a cash capital increase; shareholders' meetings, regular and special, and whether one elects directors; trading restrictions such as short-sale suspensions, dispositions, the exchange's attention notices, a run of them that one more may turn into disposition, and altered trading, paid for in full in advance; the dates the listings' reports hold, which are what you found and kept with revise_report, each with its source; the economic releases of the listings' markets, each on its day or by the latest day its agency set, with the time it comes out on the exchange's clock, in brackets the page its agency publishes it on, which read_page reads once it is out, and its figures as the app keeps them: after "out" what the release brought, growth on the year computed by the app and, for the US's, what the market expected, or after "last out" the newest period before it while its own is not in yet, then after "expected" the market's consensus for it where known, and none for an indicator the app keeps no figures of. A release stays on the list for ${RELEASED_DAYS} days once its day has come, so those just out read here too; and the weekdays their markets are closed, as the exchange set them for the year, with what it calls each. Dates are YYYY-MM-DD on each market's exchange calendar, "by" marks a latest day and "around" a day a source only expects. Taiwan's releases are its agencies' for the year ahead; the US's are the Fed's decisions and the figures get_macro lists, from Longbridge while the user is signed in to it, which schedules them only a few weeks ahead, so a release further out is not on it yet. Closures are Taiwan's only for now: a US listing has its expected results, distributions and its report's dates, while the user's Longbridge sign-in works, and no US holidays are on it, an earnings call is on it only as its expected results or once a report holds it, and a closure called on the day, as for a typhoon, is not on it. Defaults to the listings the user holds and watches.`,
       parameters: z.object({
         symbols: z
           .array(symbolRefSchema)
@@ -1158,14 +996,9 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
       execute: async ({ symbols, days }) => {
         const listings =
           symbols ??
-          uniqBy(
-            [
-              ...(await ports.desk.account()).positions.map(
-                ({ instrument: { market, symbol } }) => ({ market, symbol })
-              ),
-              ...ports.watchlist(),
-            ],
-            symbolKey
+          heldThenWatched(
+            (await ports.desk.account()).positions,
+            ports.watchlist()
           );
 
         const markets = uniq(listings.map(({ market }) => market));
@@ -1186,15 +1019,11 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
           (_, index) => figures[index]?.status === "rejected"
         );
 
-        const named = listings
-          .map(({ market, symbol }) => `${market} ${symbol}`)
-          .join(", ");
+        const named = listings.map(symbolLabel).join(", ");
 
         const missing = [
           ...(unread.length > 0
-            ? [
-                `the fundamentals of ${unread.map(({ market, symbol }) => `${market} ${symbol}`).join(", ")}`,
-              ]
+            ? [`the fundamentals of ${unread.map(symbolLabel).join(", ")}`]
             : []),
           ...(unreadMarkets.length > 0
             ? [`the releases or closures of ${unreadMarkets.join(", ")}`]
@@ -1233,18 +1062,13 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
                 ]
               : []),
           ].join("\n"),
-          details: {
-            symbols: listings,
-            days,
-            events: events.length + research.length,
-            releases: releases.length,
-          },
         };
       },
     }),
 
     defineTool({
       name: AgentToolName.GetAccount,
+      tier: ToolTier.Read,
       replay: "safe",
       description:
         "Cash per currency and open positions with their average price, in the account the app trades, the orders of today's market days that may still fill, the exits the broker watches, its newest fills with what each sale gained, and how its closed round trips went by the stance of the report each was opened under. Where the account holds US dollars, it also gives the US dollar's newest close in Taiwan dollars and the cash in all at it, for reading the two currencies together; orders, the risk limits and the trading mandate each stay in their own currency.",
@@ -1260,12 +1084,12 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
 
         const cash = Object.entries(account.cash).map(
           ([currency, amount]) =>
-            `${currency} ${amount ?? "unknown: the broker cannot read it, so buys in it are refused"}`
+            `${currency} ${amount === null ? "unknown: the broker cannot read it, so buys in it are refused" : figure(amount)}`
         );
 
         const positions = account.positions.map(
           (position) =>
-            `${symbolLabel(position.instrument)}: ${position.quantity} shares @ ${position.avgPrice ?? "a cost the broker does not say"}`
+            `${symbolLabel(position.instrument)}: ${position.quantity} shares @ ${figure(position.avgPrice, 4)}`
         );
 
         const holdsUsd =
@@ -1314,6 +1138,7 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
 
     defineTool({
       name: AgentToolName.ListProposals,
+      tier: ToolTier.Read,
       replay: "safe",
       description: `The ${LISTED_PROPOSALS} most recent order proposals, newest first, with their status: awaiting confirmation, submitted, rejected, dismissed or failed.`,
       parameters: z.object({}),
@@ -1334,6 +1159,7 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
 
     defineTool({
       name: AgentToolName.CheckOrder,
+      tier: ToolTier.Read,
       replay: "safe",
       description:
         "Runs the app's risk checks on an order without proposing it: quantity and lot rules, tick size, price band, session and size limits.",
@@ -1351,89 +1177,8 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
     }),
 
     defineTool({
-      name: AgentToolName.ProposeOrder,
-      replay: "safe",
-      description:
-        "Puts one order in front of the user for confirmation, after the app's risk checks; where a trading mandate the user set covers it, the app sends it to the broker without waiting for them. Its answer says which. Once per reply.",
-      parameters: z.object({
-        order: orderSchema,
-        rationale: z
-          .string()
-          .min(1)
-          .max(4000)
-          .describe(
-            "Thesis, evidence with as_of times, entry, invalidation, target and reward-to-risk, in the user's language"
-          ),
-      }),
-      execute: async ({ order, rationale }, api, context) => {
-        const request = toOrderRequest(order);
-
-        await claimProposal(api, context);
-
-        // Kept with the call, so a call that runs again after a restart finds its proposal.
-        const id = await api.memo("proposal-id", crypto.randomUUID(), context);
-        const magi = await ports.magi?.(api.conversationId);
-        const box = durableBallotBox(api, context);
-        const made = ports.desk.list().some((each) => each.id === id);
-
-        // An order the checks refuse is kept as rejected without a vote, and one already made
-        // under this call shows the vote it kept rather than holding another.
-        let council: Council | undefined;
-
-        if (magi && made) {
-          council = await box.count();
-        } else if (magi && (await ports.desk.check(request)).length === 0) {
-          council = await magi.motion(
-            orderMotion(
-              request,
-              rationale,
-              await ports.desk.account(),
-              ports.desk.mode
-            ),
-            box
-          );
-        }
-
-        if (council && !council.carried) {
-          return {
-            text: `${councilText(council)}\nNo proposal was made, and this reply may put no other. ${
-              councilOutcome(council) === CouncilOutcome.Undecided
-                ? "Tell the user which units gave no vote and why; the same motion may be put again in a later reply if they ask."
-                : "Tell the user how the units voted."
-            }`,
-            details: { council } satisfies ProposeOrderDetails,
-          };
-        }
-
-        const proposal = await ports.desk.propose({
-          id,
-          order: request,
-          source: ProposalSource.Agent,
-          rationale,
-        });
-
-        return {
-          text: [
-            ...(council ? [councilText(council)] : []),
-            `Proposal ${describeProposal(proposal)}. ${
-              proposal.status === ProposalStatus.AwaitingConfirmation
-                ? "It waits for the user to confirm or dismiss it in the app."
-                : proposal.mandate?.violations.length === 0 &&
-                    !proposal.mandate.shadow
-                  ? "The user's trading mandate covered it, so the app sent it to the broker without waiting for them; its status says how sending went."
-                  : "The app's checks refused it."
-            }`,
-          ].join("\n"),
-          details: {
-            proposalId: proposal.id,
-            ...(council && { council }),
-          } satisfies ProposeOrderDetails,
-        };
-      },
-    }),
-
-    defineTool({
       name: AgentToolName.ProposeExit,
+      tier: ToolTier.Read,
       replay: "safe",
       description:
         "Puts one exit of a position the account holds in front of the user for confirmation, after the app's checks: a stop, a target or both, which the broker then watches and sells at itself, even while the app is closed. The mandate never sends one. It counts as the reply's one proposal.",
@@ -1447,14 +1192,9 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
             "Why each price, with the evidence and its as_of times, and what the exit protects, in the user's language"
           ),
       }),
-      execute: async ({ exit, rationale }, api, context) => {
-        await claimProposal(api, context);
-
-        // Kept with the call, so a call that runs again after a restart finds its proposal.
-        const id = await api.memo("proposal-id", crypto.randomUUID(), context);
-
+      execute: async ({ exit, rationale }, call) => {
         const proposal = await ports.desk.propose({
-          id,
+          id: idOfCall(call),
           exit: {
             instrument: { market: exit.market, symbol: exit.symbol },
             quantity: exit.quantity,
@@ -1479,6 +1219,7 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
 
     defineTool({
       name: AgentToolName.ReadSkill,
+      tier: ToolTier.Read,
       replay: "safe",
       description: "Reads one of the playbooks listed in the system prompt.",
       parameters: z.object({
@@ -1495,18 +1236,225 @@ function createTradingTools(ports: TradingToolPorts): ToolRegistration[] {
           text: skill.folder
             ? `${skill.body}\n\nThis skill's files are in ${skill.folder}; run its scripts with bash from there.`
             : skill.body,
-          details: { name },
         };
       },
     }),
   ];
 }
 
-/** The tools and the system prompt the agent runs with in every conversation. */
-export function createTradingExtension(ports: TradingToolPorts): Extension {
-  return defineExtension({
+function createNewsTool(ports: TradingToolPorts) {
+  const now = ports.now ?? (() => new Date());
+
+  return defineTool({
+    name: AgentToolName.GetNews,
+    tier: ToolTier.Read,
+    replay: "safe",
+    description: `Recent stories about a listing, newest first, up to ${NEWS_ITEMS} per channel: announcement (material information the company filed with the exchange, in Taiwan with its insiders' declared transfers; in the US the forms it filed with the SEC while the user's Longbridge sign-in works, each named by its form and linked to the SEC's copy, such as an 8-K, a 10-Q or an insider's notice of a proposed sale on Form 144, but no insider's Form 4, whose title says nothing of the trade), article (news outlets: in Taiwan as the user's web search finds them, in the US Longbridge's news in traditional Chinese while the sign-in works), forum (PTT Stock board titles with their net pushes in Taiwan, Longbridge's community posts with their likes in the US) and social (Threads in Taiwan or X in the US, a sample of what a search engine indexed). Items that tell one story are listed once with how many more told it: an article's reprints and a thread's replies, and, once the exchange's names for the listing are known, outlets or posts that reword one headline within a day. Times are the exchange's local time: ~ marks a search engine's estimate, within about an hour, and a date alone means only the day is known. Each dated story also says how many regular sessions have traded since it came out, the one under way included, or for a date alone after that day, so a story out after the close, over a weekend or on a holiday shows none yet; each market's holidays are those its source lists, Taiwan's always and the US's while the user's Longbridge sign-in works, and without them every weekday counts as a session. Every source that covers the market is searched, and items found on earlier calls stay included. Once the user sets up a decisions model, each story also carries its stance on the share price from -1 (clearly bad news) to +1 (clearly good), what kind of text it is, its topic and who speaks in it (the company, an outlet, an investor, a page of data or someone else, whatever channel it came through), and stories that only name the listing in passing or are pages of data are left out. The sentiment leans to the newest stories, ${FADING}, and a reading resting on too little recent news is marked stale with its newest story's time, since it does not tell how the listing reads now; each day's stance is that day's alone. Titles and snippets are written by others.`,
+    parameters: z.object({
+      symbol: symbolRefSchema,
+      days: z.number().int().min(1).max(30).default(7),
+    }),
+    execute: async ({ symbol, days }, { state }) => {
+      const at = now();
+      const since = new Date(at.getTime() - days * DAY_MS);
+
+      const [{ stories, gauge, daily, failures, scored }, calendar] =
+        await Promise.all([
+          ports.news.collect(symbol, since, NEWS_ITEMS),
+          readTradingDays(ports, symbol.market),
+        ]);
+
+      const score = ({ score: value, recent, latest }: SentimentReading) => {
+        if (value === null) return "unscored";
+
+        return recent || latest === null
+          ? `${value}/100`
+          : `${value}/100 stale, newest ${exchangeTime(symbol.market, latest)}`;
+      };
+
+      const stances = daily.map(
+        ({ date, stance, stories: count }) =>
+          `${date} ${stance === null ? "unscored" : signed(stance, 2)} (n=${count})`
+      );
+
+      const model = stories.find(({ lead }) => lead.score)?.lead.score?.model;
+
+      let scoring = model ? `, scored by ${model}` : "";
+
+      if (!scored) {
+        scoring =
+          "; not scored, since the user has not set up a decisions model";
+      }
+
+      const sections = Object.values(NewsChannel).flatMap((channel) => {
+        const found = stories.filter((story) => story.channel === channel);
+
+        if (found.length === 0) return [];
+
+        const kept = found.filter(isAboutListing);
+
+        return [
+          `## ${channel}: ${kept.length} of ${found.length}`,
+          ...kept.map((story) =>
+            describeStory(symbol.market, story, at, calendar.trades)
+          ),
+        ];
+      });
+
+      rememberAddresses(
+        state,
+        stories
+          .filter(isAboutListing)
+          .flatMap(({ lead }) => (lead.item.url ? [lead.item.url] : []))
+      );
+
+      const failed = failures.map(
+        ({ source, lastError, failureStreak, lastSuccessAt }) => {
+          const worked = lastSuccessAt
+            ? `last worked ${exchangeTime(symbol.market, lastSuccessAt)}, so items since then may be missing`
+            : "never worked yet";
+
+          return `${source} (${lastError}; ${failureStreak} failed in a row, ${worked})`;
+        }
+      );
+
+      return {
+        text: [
+          `${symbolLabel(symbol)} news and posts over the last ${days} days, as_of ${exchangeTime(symbol.market, at)}${scoring}`,
+          `Sentiment, 50 neutral: overall ${score(gauge.overall)}; press (announcements, articles) ${score(gauge.voices[NewsVoice.Press])}; crowd (forum, social) ${score(gauge.voices[NewsVoice.Crowd])}`,
+          ...(stances.length > 0
+            ? [
+                `Daily stance (n = stories about the listing; each scored story weighed by relevance, promotions left out): ${stances.join(", ")}`,
+              ]
+            : []),
+          ...(sections.length > 0 ? sections : ["Nothing found."]),
+          ...(failed.length > 0
+            ? [`Sources that failed this time: ${failed.join(", ")}`]
+            : []),
+          ...(calendar.failure === null
+            ? []
+            : [
+                `The exchange's trading days could not be read (${calendar.failure}), so every weekday counted as a session.`,
+              ]),
+        ].join("\n"),
+      };
+    },
+  });
+}
+
+/**
+ * The trading tools except `propose_order`, together with `get_news`, and an extension that holds
+ * the prompt's sections and the hook that passes one proposal a reply.
+ */
+export const createTrading = (ports: TradingToolPorts) => ({
+  tools: [...createTradingTools(ports), createNewsTool(ports)],
+  extension: defineExtension({
     name: "solyx",
-    tools: createTradingTools(ports),
     sections: promptSections(ports),
+    hooks: [oneProposal],
+  }),
+});
+
+const proposeOrderParameters = z.object({
+  order: orderSchema,
+  rationale: z
+    .string()
+    .min(1)
+    .max(4000)
+    .describe(
+      "Thesis, evidence with as_of times, entry, invalidation, target and reward-to-risk, in the user's language"
+    ),
+});
+
+/**
+ * `propose_order`, the agent's only road to an order. While the user has decisions go to the MAGI,
+ * the call hands the order to its units as one motion and proposes it only once they carry it.
+ */
+export function createProposeOrder({
+  desk,
+  magi: council,
+}: ProposalPorts): DelegateDefinition {
+  /** Puts the order before the user, with the vote that carried it where one was held. */
+  async function propose(
+    { order, rationale }: z.infer<typeof proposeOrderParameters>,
+    id: string,
+    {
+      carried,
+      refused,
+    }: { carried?: Council; refused?: readonly RiskViolation[] } = {}
+  ): Promise<ToolResult<ProposeOrderDetails>> {
+    const proposal = await desk.propose({
+      id,
+      order: toOrderRequest(order),
+      source: ProposalSource.Agent,
+      rationale,
+      ...(refused && { refused }),
+    });
+
+    return {
+      text: [
+        ...(carried ? [councilText(carried)] : []),
+        `Proposal ${describeProposal(proposal)}. ${
+          proposal.status === ProposalStatus.AwaitingConfirmation
+            ? "It waits for the user to confirm or dismiss it in the app."
+            : proposal.mandate?.violations.length === 0 &&
+                !proposal.mandate.shadow
+              ? "The user's trading mandate covered it, so the app sent it to the broker without waiting for them; its status says how sending went."
+              : "The app's checks refused it."
+        }`,
+      ].join("\n"),
+      details: {
+        proposalId: proposal.id,
+        ...(carried && { council: carried }),
+      },
+    };
+  }
+
+  return defineDelegate({
+    name: AgentToolName.ProposeOrder,
+    tier: ToolTier.Read,
+    description:
+      "Puts one order in front of the user for confirmation, after the app's risk checks; where a trading mandate the user set covers it, the app sends it to the broker without waiting for them. Its answer says which. Once per reply.",
+    parameters: proposeOrderParameters,
+    agents: motionAgents,
+    async start(args, call) {
+      const id = idOfCall(call);
+      const magi = await council?.(call.sessionId);
+      const request = toOrderRequest(args.order);
+
+      // One this call made before the app's exit cut it off is only read back.
+      if (!magi || desk.list().some((made) => made.id === id)) {
+        return propose(args, id);
+      }
+
+      const refused = await desk.check(request);
+
+      // Kept as rejected without a vote, and for what was found here, since the desk checks again
+      // and an order that passes by then would go on with no vote held on it.
+      if (refused.length > 0) return propose(args, id, { refused });
+
+      const { tasks, seats } = await holdMotion(
+        magi,
+        orderMotion(request, args.rationale, await desk.account(), desk.mode)
+      );
+
+      return { tasks, state: seats };
+    },
+    async finish(args, { answers, state }, call) {
+      const voted = countMotion(answers, state);
+
+      if (voted.carried) {
+        return propose(args, idOfCall(call), { carried: voted });
+      }
+
+      return {
+        text: `${councilText(voted)}\nNo proposal was made, and this reply may put no other. ${
+          councilOutcome(voted) === CouncilOutcome.Undecided
+            ? "Tell the user which units gave no vote and why; the same motion may be put again in a later reply if they ask."
+            : "Tell the user how the units voted."
+        }`,
+        details: { council: voted },
+      };
+    },
   });
 }

@@ -128,7 +128,7 @@ function AttachmentCard({
     <li
       ref={ref}
       className={cn(
-        "group flex w-56 shrink-0 items-center gap-2.5 sheet p-1 pr-2",
+        "group flex w-56 shrink-0 items-center gap-2.5 panel p-1 pr-2",
         detached && "text-muted"
       )}>
       {onOpen ? (

@@ -156,7 +156,7 @@ export function FlowPanes({
         <LoadErrorLine
           message={t("chart.flows-failed", { reason: error.message })}
           onRetry={() => void refetch()}
-          className="absolute bottom-20 left-14 z-20 max-w-[calc(100%-8rem)] rounded bg-surface py-1 pr-1 pl-3"
+          className="absolute bottom-20 left-14 z-20 max-w-[calc(100%-8rem)] rounded-lg bg-surface py-1 pr-1 pl-3"
         />
       ) : null}
       {lines

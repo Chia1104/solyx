@@ -1,7 +1,5 @@
-import { randomBytes } from "node:crypto";
-
+import { defineTool } from "@chia1104/motoko-core";
 import { defineExtension, section } from "@earendil-works/pi-durable";
-import type { Extension } from "@earendil-works/pi-durable";
 import { escape, maxBy, partition, uniqBy } from "es-toolkit";
 import * as z from "zod";
 
@@ -14,9 +12,9 @@ import type { Memory, MemoryStore } from "@solyx/core/memory";
 import { fuseRankings } from "@solyx/utils/search";
 import { normalizeSpace } from "@solyx/utils/text";
 
-import { checkedFirst } from "./approval.ts";
-import type { AutoCheck, ToolGuard } from "./approval.ts";
-import { defineTool } from "./tools.ts";
+import { ToolTier } from "./approval.ts";
+import type { AutoCheck, AutoChecks } from "./approval.ts";
+import { shortIdOfCall } from "./call-id.ts";
 import {
   AgentToolName,
   forgetArgumentsSchema,
@@ -104,10 +102,8 @@ function memoryBlock(memory: Memory) {
 }
 
 /**
- * What the agent keeps across conversations: the list of memories in the prompt, `recall` to read
- * and search them, `remember`, whose calls wait for the user unless every call runs unasked or the
- * call saves a new note in a conversation set to auto, and `forget`, whose calls wait unless every
- * call runs unasked.
+ * What the agent keeps across conversations: the list of memories in the prompt, and the tools that
+ * read, write and forget them.
  */
 export function createMemory(options: MemoryOptions) {
   const { store } = options;
@@ -115,15 +111,13 @@ export function createMemory(options: MemoryOptions) {
 
   const missing = (id: string) => store.read([id]).length === 0;
 
-  /** A short id no memory has. */
-  function unusedId() {
-    let id: string;
-
-    do {
-      id = randomBytes(5).toString("hex");
-    } while (!missing(id));
-
-    return id;
+  /** Refuses to rewrite a memory that is gone, which the user may forget while the call waits for them. */
+  function checkKept(id: string | undefined) {
+    if (id !== undefined && missing(id)) {
+      throw new Error(
+        `No memory has the id ${id}; leave the id out to save a new one`
+      );
+    }
   }
 
   /** The memories whose text reads clearly nearest `query`; none without an embedder or while it cannot be reached. */
@@ -213,6 +207,7 @@ export function createMemory(options: MemoryOptions) {
 
   const recall = defineTool({
     name: AgentToolName.Recall,
+    tier: ToolTier.Read,
     replay: "safe",
     description:
       "Reads memories whole: those whose ids you give, and the best matches for words searched across every memory, such as a listing's code, a company or a topic.",
@@ -257,49 +252,68 @@ export function createMemory(options: MemoryOptions) {
           : []),
       ].join("\n\n");
 
-      return { text, details: { ids: shown.map((memory) => memory.id) } };
+      return { text };
     },
   });
 
   const remember = defineTool({
     name: AgentToolName.Remember,
-    // A new memory's id is kept with the call, so a call that runs again rewrites what it saved.
+    tier: ToolTier.Guarded,
+    // A new memory's id is the call's own, so a call that runs again rewrites what it saved.
     replay: "safe",
     description:
       "Saves a memory for later conversations, or rewrites one whole under its id. A new note waits for the user where they set the conversation to ask first; a rewrite and a profile or feedback memory wait unless they let every call run. They read exactly what you pass, there and in the app, so write it for them too.",
     parameters: rememberArgumentsSchema,
-    async execute({ id, kind, listing, description, body }, api, context) {
+    async check({ id, distinct, ...draft }) {
+      checkKept(id);
+
+      const kept =
+        id !== undefined || distinct ? undefined : await saidAgain(draft);
+
+      if (kept) {
+        throw new Error(
+          `Memory ${kept.id} reads as holding this already: "${kept.description}". Rewrite it under its id if this updates it, or call remember again with distinct true if this holds something it does not.`
+        );
+      }
+
+      return undefined;
+    },
+    async execute({ id, kind, listing, description, body }, call) {
+      checkKept(id);
+
       const saved = store.save(
         {
-          id: id ?? (await api.memo("memory-id", unusedId(), context)),
+          id: id ?? shortIdOfCall(call),
           kind,
           listing: listing ?? null,
           description,
           body,
-          source: String(api.conversationId),
+          source: call.sessionId,
         },
         now().getTime()
       );
 
-      return {
-        text: `${id ? "Rewrote" : "Saved"} memory ${saved.id}.`,
-        details: { id: saved.id },
-      };
+      return { text: `${id ? "Rewrote" : "Saved"} memory ${saved.id}.` };
     },
   });
 
   const forget = defineTool({
     name: AgentToolName.Forget,
+    tier: ToolTier.Guarded,
     replay: "safe",
     description: "Forgets a memory once the user allows it.",
     parameters: forgetArgumentsSchema,
+    async check({ id }) {
+      if (missing(id)) throw new Error(`No memory has the id ${id}`);
+
+      return undefined;
+    },
     async execute({ id }) {
       // The user may have forgotten it in the settings while the call waited for them.
       return {
         text: store.forget(id)
           ? `Forgot memory ${id}.`
           : `Memory ${id} was already forgotten.`,
-        details: { id },
       };
     },
   });
@@ -308,47 +322,23 @@ export function createMemory(options: MemoryOptions) {
    * In a conversation set to auto, only a new note is saved unasked: a rewrite cannot be undone,
    * and a profile or feedback memory reads as the user's own rule in every later prompt.
    */
-  const newNote: AutoCheck = async (args) => {
+  const newNote: AutoCheck = async ({ args }) => {
     const parsed = rememberArgumentsSchema.safeParse(args).data;
 
     return parsed?.id === undefined && parsed?.kind === MemoryKind.Note;
   };
 
   return {
-    /** The list rides every request; writing and forgetting go through `guard`. */
-    extension: (guard: ToolGuard): Extension =>
-      defineExtension({
-        name: "solyx-memory",
-        tools: [
-          recall,
-          checkedFirst(
-            guard(remember, newNote),
-            rememberArgumentsSchema,
-            async ({ id, distinct, ...draft }) => {
-              if (id !== undefined && missing(id)) {
-                throw new Error(
-                  `No memory has the id ${id}; leave the id out to save a new one`
-                );
-              }
+    tools: [recall, remember, forget],
 
-              if (id !== undefined || distinct) return;
+    autoChecks: { [AgentToolName.Remember]: newNote } satisfies AutoChecks,
 
-              const kept = await saidAgain(draft);
-
-              if (kept) {
-                throw new Error(
-                  `Memory ${kept.id} reads as holding this already: "${kept.description}". Rewrite it under its id if this updates it, or call remember again with distinct true if this holds something it does not.`
-                );
-              }
-            }
-          ),
-          checkedFirst(guard(forget), forgetArgumentsSchema, ({ id }) => {
-            if (missing(id)) throw new Error(`No memory has the id ${id}`);
-          }),
-        ],
-        sections: [
-          section("memory", () => indexText(store.list()), { tag: false }),
-        ],
-      }),
+    /** The list of memories every request carries. */
+    extension: defineExtension({
+      name: "solyx-memory",
+      sections: [
+        section("memory", () => indexText(store.list()), { tag: false }),
+      ],
+    }),
   };
 }

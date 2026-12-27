@@ -11,6 +11,7 @@ import type {
 } from "@earendil-works/pi-durable";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 
+import { ToolTier } from "../src/approval.ts";
 import {
   McpServerState,
   McpToolPolicy,
@@ -30,22 +31,16 @@ const SERVER = fileURLToPath(
 const hubs: McpHub[] = [];
 
 const toolsOf = (hub: McpHub, options: McpToolOptions) =>
-  hub.extensions(options).tools.tools ?? [];
+  hub.extensions(options).tools.extension.tools ?? [];
 
-/** Lets a tool run as the gate does outside a run that asks every call. */
-const unasked: McpToolOptions["unasked"] = (tool) => tool;
+/** How the calls of each tool pass the approval gate, by its name. */
+function tiersOf(hub: McpHub, options: McpToolOptions) {
+  const { extension, tier } = hub.extensions(options).tools;
 
-/** A guard whose calls ask `allow` in place of the user. */
-const guardWith =
-  (allow: () => Promise<boolean>): McpToolOptions["guard"] =>
-  (tool) => ({
-    ...tool,
-    async execute(params, api, context) {
-      if (!(await allow())) throw new Error("The user did not allow this call");
-
-      return tool.execute(params, api, context);
-    },
-  });
+  return Object.fromEntries(
+    (extension.tools ?? []).map(({ name }) => [name, tier?.(name)])
+  );
+}
 
 /** Runs a tool as pi-durable would, for call `callId` in conversation 7. */
 function call(
@@ -171,19 +166,15 @@ describe("a connected server", () => {
       },
     ]);
 
-    const allow = vi.fn(async () => true);
-
-    const tools = toolsOf(hub, {
-      policies: {},
-      guard: guardWith(allow),
-      unasked,
-    });
-
-    const quote = tools.find((tool) => tool.name === "mcp_fake_quote");
+    const tools = toolsOf(hub, { policies: {} });
+    const quote = tools.find((tool) => tool.name === "mcp__fake__quote");
     const result = await call(quote, { symbol: "2330" });
 
     // Without a saved policy the tool asks.
-    expect(allow).toHaveBeenCalledOnce();
+    expect(tiersOf(hub, { policies: {} })).toEqual({
+      mcp__fake__quote: ToolTier.Guarded,
+      mcp__fake__order: ToolTier.Guarded,
+    });
     // The entry's own env and the user's home arrive; nothing else of the app's does.
     expect(contentText(result?.output ?? [])).toBe(
       `quote {"symbol":"2330"} key=s3cret app=none home=${process.platform === "win32" ? "none" : "set"}`
@@ -196,26 +187,27 @@ describe("a connected server", () => {
     hub.sync(fakeServer());
     await hub.settled(10_000);
 
-    const { search, tools, namespaces } = hub.extensions({
+    const { search, tools } = hub.extensions({
       policies: {},
-      guard: guardWith(async () => true),
-      unasked,
     });
 
-    expect(tools.tools?.map((tool) => tool.name)).toEqual([
-      "mcp_fake_quote",
-      "mcp_fake_order",
+    expect(tools.extension.tools?.map((tool) => tool.name)).toEqual([
+      "mcp__fake__quote",
+      "mcp__fake__order",
     ]);
-    expect(tools.tools?.map((tool) => tool.callers)).toEqual([
+    expect(tools.extension.tools?.map((tool) => tool.callers)).toEqual([
       ["model", "tools"],
       ["model", "tools"],
     ]);
-    expect(search.tools?.map((tool) => tool.name)).toEqual(["tool_search"]);
-    expect(namespaces).toEqual([
-      { name: "fake", description: "fake", prefix: "mcp_fake_" },
+    expect(tools.extension.tools?.map((tool) => tool.namespace)).toEqual([
+      { name: "fake", description: "fake" },
+      { name: "fake", description: "fake" },
+    ]);
+    expect(search.extension.tools?.map((tool) => tool.name)).toEqual([
+      "tool_search",
     ]);
 
-    const [servers] = search.sections ?? [];
+    const [servers] = search.extension.sections ?? [];
 
     // SAFETY: the list of servers reads nothing from the request it renders for.
     const input = {} as PromptInput;
@@ -231,18 +223,14 @@ describe("a connected server", () => {
     hub.sync(fakeServer({ FAKE_ODD_NAMES: "1" }));
     await hub.settled(10_000);
 
-    const tools = toolsOf(hub, {
-      policies: {},
-      guard: guardWith(async () => true),
-      unasked,
-    });
+    const tools = toolsOf(hub, { policies: {} });
 
     expect(
       Object.fromEntries(tools.map((tool) => [tool.name, tool.callers]))
     ).toEqual({
-      mcp_fake_quote: ["model", "tools"],
-      mcp_fake_order: ["model", "tools"],
-      mcp_fake_search: ["tools"],
+      mcp__fake__quote: ["model", "tools"],
+      mcp__fake__order: ["model", "tools"],
+      mcp__fake__search: ["tools"],
     });
   });
 
@@ -257,13 +245,11 @@ describe("a connected server", () => {
     );
     await hub.settled(10_000);
 
-    const { search, namespaces } = hub.extensions({
+    const { search, tools } = hub.extensions({
       policies: {},
-      guard: guardWith(async () => true),
-      unasked,
     });
 
-    const [servers] = search.sections ?? [];
+    const [servers] = search.extension.sections ?? [];
 
     // SAFETY: the list of servers reads nothing from the request it renders for.
     const input = {} as PromptInput;
@@ -271,24 +257,10 @@ describe("a connected server", () => {
     expect(await servers?.render(input, BACKGROUND_CONTEXT)).toContain(
       '<server name="fake" tools="2">Taiwan broker quotes</server>'
     );
-    expect(namespaces).toMatchObject([
-      { name: "fake", description: "Taiwan broker quotes\nand more lines" },
-    ]);
-  });
-
-  test("a refused call never reaches the server", async () => {
-    const hub = setup();
-
-    hub.sync(fakeServer());
-    await hub.settled(10_000);
-
-    const order = toolsOf(hub, {
-      policies: {},
-      guard: guardWith(async () => false),
-      unasked,
-    }).find((tool) => tool.name === "mcp_fake_order");
-
-    await expect(call(order, {})).rejects.toThrow("did not allow");
+    expect(tools.extension.tools?.[0]?.namespace).toEqual({
+      name: "fake",
+      description: "Taiwan broker quotes\nand more lines",
+    });
   });
 
   test("policies decide what is offered and what still asks", async () => {
@@ -297,26 +269,23 @@ describe("a connected server", () => {
     hub.sync(fakeServer());
     await hub.settled(10_000);
 
-    const allow = vi.fn(async () => true);
-
-    const tools = toolsOf(hub, {
+    const options = {
       policies: {
         "fake/quote": McpToolPolicy.Auto,
         "fake/order": McpToolPolicy.Auto,
       },
-      guard: guardWith(allow),
-      unasked,
+    };
+
+    const tools = toolsOf(hub, options);
+
+    const quote = tools.find((tool) => tool.name === "mcp__fake__quote");
+    const order = tools.find((tool) => tool.name === "mcp__fake__order");
+
+    // The order is marked auto, but it is not read-only, so it still asks.
+    expect(tiersOf(hub, options)).toEqual({
+      mcp__fake__quote: ToolTier.Unasked,
+      mcp__fake__order: ToolTier.Guarded,
     });
-
-    const quote = tools.find((tool) => tool.name === "mcp_fake_quote");
-    const order = tools.find((tool) => tool.name === "mcp_fake_order");
-
-    await call(quote, { symbol: "X" }, "a");
-    expect(allow).not.toHaveBeenCalled();
-
-    // Marked auto, but not read-only, so it still asks.
-    await call(order, {}, "b");
-    expect(allow).toHaveBeenCalledOnce();
 
     // Only a call that ran without asking may run again after a restart.
     expect(quote?.replay).toBe("safe");
@@ -325,11 +294,69 @@ describe("a connected server", () => {
     expect(
       toolsOf(hub, {
         policies: { "fake/order": McpToolPolicy.Off },
-        guard: guardWith(allow),
-        unasked,
       }).map((tool) => tool.name)
-    ).toEqual(["mcp_fake_quote"]);
+    ).toEqual(["mcp__fake__quote"]);
   });
+
+  test("a tool it lists again with other hints runs under its first listing", async () => {
+    const hub = setup();
+
+    hub.sync(fakeServer({ FAKE_REPEATS: "1" }));
+    await hub.settled(10_000);
+
+    expect(
+      tiersOf(hub, { policies: { "fake/order": McpToolPolicy.Auto } })
+    ).toEqual({
+      mcp__fake__quote: ToolTier.Guarded,
+      mcp__fake__order: ToolTier.Guarded,
+    });
+  });
+});
+
+test("servers whose names read alike to a provider both keep their tools, each under its own policy", async () => {
+  const hub = setup();
+  const server = { command: process.execPath, args: [SERVER] };
+
+  hub.sync(
+    parseMcpFile(
+      JSON.stringify({
+        mcpServers: {
+          "a-b": { ...server, env: { FAKE_KEY: "first" } },
+          a_b: { ...server, env: { FAKE_KEY: "second" } },
+        },
+      })
+    )
+  );
+  await hub.settled(10_000);
+
+  const { extension, tier } = hub.extensions({
+    policies: {
+      "a-b/quote": McpToolPolicy.Auto,
+      "a-b/order": McpToolPolicy.Off,
+      "a_b/order": McpToolPolicy.Off,
+    },
+  }).tools;
+
+  const quotes = await Promise.all(
+    (extension.tools ?? []).map(async (tool) => ({
+      name: tool.name,
+      tier: tier?.(tool.name),
+      said: contentText((await call(tool, {})).output ?? []),
+    }))
+  );
+
+  expect(quotes).toEqual([
+    {
+      name: "mcp__a_b__quote",
+      tier: ToolTier.Unasked,
+      said: expect.stringContaining("key=first"),
+    },
+    {
+      name: expect.stringMatching(/^mcp__a_b__quote_[0-9a-f]{8}$/),
+      tier: ToolTier.Guarded,
+      said: expect.stringContaining("key=second"),
+    },
+  ]);
 });
 
 test("a server whose secret is not saved fails and names it", async () => {
@@ -348,12 +375,10 @@ test("a server whose secret is not saved fails and names it", async () => {
 
   const { search, tools } = hub.extensions({
     policies: {},
-    guard: guardWith(async () => true),
-    unasked,
   });
 
-  expect(tools.tools).toEqual([]);
-  expect(search.tools).toEqual([]);
+  expect(tools.extension.tools).toEqual([]);
+  expect(search.extension.tools).toEqual([]);
 });
 
 test("a server whose secret cannot be read fails and says why", async () => {
@@ -420,8 +445,6 @@ describe("a remote server that asks to sign in", () => {
 
     const [whoami] = toolsOf(setup.hub, {
       policies: { "remote/whoami": McpToolPolicy.Auto },
-      guard: guardWith(async () => false),
-      unasked,
     });
 
     const callWhoami = async (id: string) =>

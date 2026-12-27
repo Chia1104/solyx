@@ -1,291 +1,63 @@
-import type { Context } from "@earendil-works/chord/context";
-import { defineDoc } from "@earendil-works/pi-durable";
-import type {
-  ToolExecutionApi,
-  ToolRegistration,
-} from "@earendil-works/pi-durable";
+import type { ApprovalCall, AutoApprove } from "@chia1104/motoko-core";
 import * as z from "zod";
 
-import { AgentEventType, ApprovalMode, approvalModeSchema } from "./wire.ts";
-import type { AgentWireEvent } from "./wire.ts";
-
-const answersSchema = z.record(z.string(), z.boolean().nullable());
-
-/** What became of a conversation's calls that must ask, by tool call id. */
-export interface ApprovalRecord {
-  /** What the user answered: `null` while the question is open or was withdrawn with its run. */
-  answers: Readonly<Record<string, boolean | null>>;
-  /** Calls their tool's own check let run unasked, in a conversation set to auto. */
-  auto: readonly string[];
-}
-
-/** A conversation's approval mode, and what became of its calls that must ask. */
-export const ApprovalDoc = defineDoc<{
-  mode: ApprovalMode;
-  answers: Record<string, boolean | null>;
-  auto: string[];
-}>({
-  kind: "solyx.approvals",
-  version: 3,
-  scope: "conversation",
-  history: "latest",
-  fork: "initial",
-  initial: () => ({ mode: ApprovalMode.Ask, answers: {}, auto: [] }),
-  checkpointWhen: (_value, _ops, { deltasSinceBase }) => deltasSinceBase >= 64,
-  // Version 1 held only the answers, and version 2 added the mode.
-  migrate: (value) => ({
-    mode: approvalModeSchema.catch(ApprovalMode.Ask).parse(value.mode),
-    answers: answersSchema.parse(value.answers),
-    auto: [],
-  }),
-});
+import { ApprovalMode } from "./wire.ts";
 
 /**
- * Whether the run of the conversation's latest message asks before every call that can ask,
- * whatever the conversation's mode, as the host has a message from outside its own windows do.
+ * How a tool's calls pass the approval gate. `read` never asks; `guarded` asks as its
+ * conversation's mode says; `unasked` is a tool the user lets run unasked, which asks only in a run
+ * that asks every call.
  */
-export const AskEveryCallDoc = defineDoc<{ asks: boolean }>({
-  kind: "solyx.ask-every-call",
-  version: 1,
-  scope: "conversation",
-  history: "latest",
-  fork: "initial",
-  initial: () => ({ asks: false }),
-  checkpointWhen: () => true,
-});
+export const ToolTier = {
+  Read: "read",
+  Guarded: "guarded",
+  Unasked: "unasked",
+} as const;
 
-/** What a guarded call tells its conversation: that it asks, then what the user answered. */
-export type ApprovalEvent = Extract<
-  AgentWireEvent,
-  {
-    type:
-      | typeof AgentEventType.ApprovalRequest
-      | typeof AgentEventType.ApprovalResolved;
-  }
->;
+export type ToolTier = (typeof ToolTier)[keyof typeof ToolTier];
 
-/** A tool call's arguments, as pi-durable hands them to the tool. */
-type ToolArguments = Parameters<ToolRegistration["execute"]>[0];
+/** The tiers the agent's policy asks about, unless the conversation bypasses it. */
+export const GUARDED_TIERS: readonly string[] = [ToolTier.Guarded];
+
+/** The tiers a run that asks every call adds to its own rule: every one that asks. */
+export const ASKING_TIERS: readonly string[] = [
+  ToolTier.Guarded,
+  ToolTier.Unasked,
+];
+
+/** Whether a guarded call may run unasked in a conversation set to auto. */
+export type AutoCheck = (call: ApprovalCall) => Promise<boolean>;
 
 /**
- * Whether a call may run unasked in a conversation set to auto. A tool guarded without one always
- * asks there.
+ * Whether every risk a decisions model scored, each from 0 to 1, lies under `threshold`; `false`
+ * where it scored none, since that judges nothing.
  */
-export type AutoCheck = (
-  args: ToolArguments,
-  api: ToolExecutionApi,
-  context: Context
-) => Promise<boolean>;
-
-/** Makes every call of a tool wait for the user to allow it, unless its conversation's mode lets it run. */
-export type ToolGuard = (
-  tool: ToolRegistration,
-  auto?: AutoCheck
-) => ToolRegistration;
-
-/** Lets every call of a tool the user lets run unasked do so, except in a run that asks every call. */
-export type UnaskedGuard = (tool: ToolRegistration) => ToolRegistration;
-
-/** How the host's tools pass the approval gate. */
-export interface ToolGuards {
-  guard: ToolGuard;
-  unasked: UnaskedGuard;
-}
-
-/**
- * Parses and checks a call's arguments before `guarded` asks, so the user is never asked about a
- * call that cannot run.
- */
-export function checkedFirst<Schema extends z.ZodType>(
-  guarded: ToolRegistration,
-  schema: Schema,
-  check: (args: z.infer<Schema>, api: ToolExecutionApi) => void | Promise<void>
-): ToolRegistration {
-  return {
-    ...guarded,
-    async execute(params, api, context) {
-      const parsed = schema.safeParse(params);
-
-      if (!parsed.success) throw new Error(z.prettifyError(parsed.error));
-
-      await check(parsed.data, api);
-
-      return guarded.execute(params, api, context);
-    },
-  };
-}
-
-/** What a transcript shows after a call's start: its question and answer, or that the model let it run. */
-export function approvalEvents(
-  record: ApprovalRecord,
-  toolCallId: string
-): ApprovalEvent[] {
-  if (record.auto.includes(toolCallId)) {
-    return [
-      {
-        type: AgentEventType.ApprovalResolved,
-        toolCallId,
-        approved: true,
-        auto: true,
-      },
-    ];
-  }
-
-  const answer = record.answers[toolCallId];
-
-  if (answer === undefined) return [];
-
-  const events: ApprovalEvent[] = [
-    { type: AgentEventType.ApprovalRequest, toolCallId },
-  ];
-
-  if (answer !== null) {
-    events.push({
-      type: AgentEventType.ApprovalResolved,
-      toolCallId,
-      approved: answer,
-    });
-  }
-
-  return events;
-}
-
-/**
- * Holds the calls of guarded tools until the user answers, unless their conversation's mode lets
- * them run unasked. Each question, its answer and each call the model let run are stored in the
- * conversation before `tell` sends them, so a transcript read from storage shows them too.
- */
-export function createApprovalGate(
-  tell: (sessionId: string, event: ApprovalEvent) => void
+export function unlikely(
+  risks: Readonly<Record<string, number>> | undefined,
+  threshold: number
 ) {
-  /** Calls waiting for the user's answer, by tool call id. */
-  const waiting = new Map<
-    string,
-    { sessionId: string; settle: (approved: boolean | undefined) => void }
-  >();
+  const scored = Object.values(risks ?? {});
 
-  async function ask(
-    args: ToolArguments,
-    auto: AutoCheck | undefined,
-    api: ToolExecutionApi,
-    context: Context
-  ) {
-    const sessionId = String(api.conversationId);
-    const toolCallId = api.callId;
-    const signal = context.abortSignal;
-
-    const mode = await api.commit(
-      async (tx) =>
-        (await tx.doc(AskEveryCallDoc, api.conversationId)).asks
-          ? ApprovalMode.Ask
-          : (await tx.doc(ApprovalDoc, api.conversationId)).mode,
-      context
-    );
-
-    if (mode === ApprovalMode.Bypass) return true;
-
-    if (mode === ApprovalMode.Auto && auto) {
-      let harmless = false;
-
-      try {
-        harmless = await auto(args, api, context);
-      } catch {
-        // A judgement that fails is no judgement, so the user is asked.
-      }
-
-      if (harmless) {
-        await api.commit(async (tx) => {
-          const approvals = await tx.doc(ApprovalDoc, api.conversationId);
-
-          approvals.auto = [...approvals.auto, toolCallId];
-        }, context);
-        tell(sessionId, {
-          type: AgentEventType.ApprovalResolved,
-          toolCallId,
-          approved: true,
-          auto: true,
-        });
-
-        return true;
-      }
-    }
-
-    const store = (answer: boolean | null) =>
-      api.commit(async (tx) => {
-        const approvals = await tx.doc(ApprovalDoc, api.conversationId);
-
-        approvals.answers = { ...approvals.answers, [toolCallId]: answer };
-      }, context);
-
-    await store(null);
-    tell(sessionId, { type: AgentEventType.ApprovalRequest, toolCallId });
-
-    const approved = await new Promise<boolean | undefined>((resolve) => {
-      const settle = (answer: boolean | undefined) => {
-        if (waiting.delete(toolCallId)) resolve(answer);
-      };
-
-      waiting.set(toolCallId, { sessionId, settle });
-
-      if (signal?.aborted) settle(undefined);
-      else {
-        signal?.addEventListener("abort", () => settle(undefined), {
-          once: true,
-        });
-      }
-    });
-
-    // A question withdrawn with its run stays unanswered, and its call does not run.
-    if (approved === undefined) return false;
-
-    await store(approved);
-    tell(sessionId, {
-      type: AgentEventType.ApprovalResolved,
-      toolCallId,
-      approved,
-    });
-
-    return approved;
-  }
-
-  return {
-    guard: (tool: ToolRegistration, auto?: AutoCheck): ToolRegistration => ({
-      ...tool,
-      async execute(params, api, context) {
-        if (!(await ask(params, auto, api, context))) {
-          throw new Error("The user did not allow this call");
-        }
-
-        return tool.execute(params, api, context);
-      },
-    }),
-
-    unasked: (tool: ToolRegistration): ToolRegistration => ({
-      ...tool,
-      async execute(params, api, context) {
-        const asks = await api.commit(
-          async (tx) =>
-            (await tx.doc(AskEveryCallDoc, api.conversationId)).asks,
-          context
-        );
-
-        if (asks && !(await ask(params, undefined, api, context))) {
-          throw new Error("The user did not allow this call");
-        }
-
-        return tool.execute(params, api, context);
-      },
-    }),
-
-    /** Answers a call waiting for the user to allow it. */
-    approve(sessionId: string, toolCallId: string, approved: boolean) {
-      const call = waiting.get(toolCallId);
-
-      if (!call || call.sessionId !== sessionId) {
-        throw new Error("That call is no longer waiting for an answer");
-      }
-
-      call.settle(approved);
-    },
-  };
+  return scored.length > 0 && scored.every((risk) => risk < threshold);
 }
+
+/** The auto check of each guarded tool that has one, by the tool's name. */
+export type AutoChecks = Readonly<Record<string, AutoCheck>>;
+
+/** What the runtime keeps in a session's metadata. */
+const metadataSchema = z.object({ approvalMode: z.enum(ApprovalMode) });
+
+/**
+ * Lets a guarded call run unasked in a conversation set to auto once its tool's check says so. A
+ * tool without a check always asks there. A check that throws leaves the call to the user, which
+ * Motoko's gate does and reports.
+ */
+export const autoApproveBy =
+  (checks: AutoChecks): AutoApprove =>
+  async (call) => {
+    const { toolName, metadata } = call;
+    const check = Object.hasOwn(checks, toolName) && checks[toolName];
+    const mode = metadataSchema.safeParse(metadata).data?.approvalMode;
+
+    return check && mode === ApprovalMode.Auto ? check(call) : false;
+  };

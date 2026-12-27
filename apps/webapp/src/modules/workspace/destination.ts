@@ -3,7 +3,8 @@ import type { NavigateFn } from "@tanstack/react-router";
 import { DestinationKind } from "@solyx/api/workspace";
 import type { Destination } from "@solyx/api/workspace";
 
-import { Pane, useLayoutStore } from "../../app/layout-store.ts";
+import { Pane } from "../../app/layout-store.ts";
+import { showPane } from "../../app/pane-peek.ts";
 import { client, forEachEvent } from "../../app/rpc.ts";
 import { showConversation } from "../agent/agent-draft.ts";
 import { AgentTab, useAgentStore } from "../agent/agent-store.ts";
@@ -18,7 +19,7 @@ export function showDestination(
 ) {
   switch (destination.kind) {
     case DestinationKind.Proposals:
-      useLayoutStore.getState().show(Pane.Agent);
+      showPane(Pane.Agent);
       useAgentStore.getState().showTab(AgentTab.Proposals);
       break;
     case DestinationKind.Conversation:

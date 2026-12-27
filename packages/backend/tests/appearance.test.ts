@@ -121,6 +121,27 @@ test("built-in and missing palettes cannot be edited, and only known palettes ca
   );
 });
 
+test("a custom radius survives copying and resets independently of the global setting", () => {
+  const { appearance, onChange } = setup();
+  const id = appearance.copyPalette(Palette.Blueprint, "Square");
+
+  appearance.setCornerRadius(10);
+  appearance.setCornerRadius(0, id);
+  const copy = appearance.copyPalette(id, "Also square");
+
+  expect(appearance.read().palettes[copy].cornerRadius).toBe(0);
+  appearance.setCornerRadius(null, id);
+  expect(appearance.read().palettes[id].cornerRadius).toBeUndefined();
+  expect(appearance.read().cornerRadius).toBe(10);
+  appearance.setCornerRadius(null);
+  expect(onChange).toHaveBeenLastCalledWith(
+    expect.objectContaining({ cornerRadius: 6 })
+  );
+  expect(() => appearance.setCornerRadius(4, Palette.Iris)).toThrow(
+    'No custom palette "iris"'
+  );
+});
+
 test("each change is told once, and other settings are not", () => {
   const { config, appearance, onChange } = setup();
 

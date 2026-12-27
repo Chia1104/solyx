@@ -1,9 +1,3 @@
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { contentText } from "@earendil-works/pi-ai";
-import type {
-  ToolExecutionApi,
-  ToolRegistration,
-} from "@earendil-works/pi-durable";
 import { expect, test, vi } from "vite-plus/test";
 
 import { Market, symbolKey } from "@solyx/core/market";
@@ -15,6 +9,9 @@ import type { SessionQuote } from "@solyx/core/quote";
 import { createQuoteTools } from "../src/quotes.ts";
 import type { QuoteToolsOptions } from "../src/quotes.ts";
 import { AgentToolName } from "../src/wire.ts";
+
+import { callTool } from "./fixtures/tool.ts";
+import type { ToolArguments } from "./fixtures/tool.ts";
 
 // 2026-10-13 10:42 in Taipei.
 const NOW = new Date("2026-10-13T02:42:00Z");
@@ -62,38 +59,30 @@ function setup(overrides: Partial<QuoteToolsOptions> = {}) {
     async (symbol) => QUOTES.get(symbolKey(symbol)) ?? null
   );
 
-  const [tool] =
-    createQuoteTools({
-      quote,
-      marketData: {
-        listing: vi.fn<MarketData["listing"]>(async (symbol) => {
-          const name = NAMES.get(symbolKey(symbol));
+  const tools = createQuoteTools({
+    quote,
+    marketData: {
+      listing: vi.fn<MarketData["listing"]>(async (symbol) => {
+        const name = NAMES.get(symbolKey(symbol));
 
-          return name ? { name, englishName: null } : null;
-        }),
-      },
-      watchlist: (): SymbolRef[] => [HON_HAI, MEDIATEK],
-      desk: { account: async () => ACCOUNT },
-      exchangeRate: async () => ({ date: "2026-10-12", twdPerUsd: 32.5 }),
-      now: () => NOW,
-      ...overrides,
-    }).tools ?? [];
+        return name ? { name, englishName: null } : null;
+      }),
+    },
+    watchlist: (): SymbolRef[] => [HON_HAI, MEDIATEK],
+    desk: { account: async () => ACCOUNT },
+    exchangeRate: async () => ({ date: "2026-10-12", twdPerUsd: 32.5 }),
+    now: () => NOW,
+    ...overrides,
+  });
 
-  const run = async (params: Parameters<ToolRegistration["execute"]>[0]) => {
-    // SAFETY: get_quotes never uses its call's api.
-    const api = {} as ToolExecutionApi;
-    const result = await tool.execute(params, api, BACKGROUND_CONTEXT);
+  const run = async (params: ToolArguments) =>
+    (await callTool(tools, AgentToolName.GetQuotes, params)).text;
 
-    return contentText(result.output ?? []);
-  };
-
-  return { tool, run, quote };
+  return { run, quote };
 }
 
 test("quotes what the user holds and watches, each once, with positions marked at the last price", async () => {
-  const { tool, run, quote } = setup();
-
-  expect(tool.name).toBe(AgentToolName.GetQuotes);
+  const { run, quote } = setup();
 
   const text = await run({});
 

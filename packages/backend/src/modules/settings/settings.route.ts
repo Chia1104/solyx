@@ -102,6 +102,9 @@ export const settingsRouter = settings.router({
   setTheme: settings.setTheme.handler(({ context, input }) =>
     context.appearance.setTheme(input)
   ),
+  setCornerRadius: settings.setCornerRadius.handler(({ context, input }) =>
+    context.appearance.setCornerRadius(input.radius, input.palette)
+  ),
   setPalette: settings.setPalette.handler(({ context, input }) =>
     context.appearance.setPalette(input.scheme, input.palette)
   ),

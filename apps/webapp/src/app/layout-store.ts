@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+
 import { clamp, mapValues } from "es-toolkit";
 import * as z from "zod";
 import { create } from "zustand";
@@ -45,7 +47,7 @@ export const AgendaView = {
 
 export type AgendaView = (typeof AgendaView)[keyof typeof AgendaView];
 
-/** What the symbols pane draws a watchlist category's dot as, which the user picks for it. */
+/** Optional icon for a watchlist category. */
 export const CategoryIcon = {
   Dot: "dot",
   Star: "star",
@@ -64,7 +66,7 @@ export type CategoryIcon = (typeof CategoryIcon)[keyof typeof CategoryIcon];
 /** Dragging stops before the main view gets narrower than this. */
 export const MAIN_MIN_WIDTH = 480;
 
-/** The symbol page's news under its chart and the gap above it; at its least only the news's header row shows. */
+/** The lower pane needs at least enough room for its header. */
 export const NEWS_HEIGHT = { min: 48, default: 256 };
 
 /** The symbol page's book beside its chart; its most is also capped by the room the chart leaves. */
@@ -86,6 +88,32 @@ interface LayoutState {
   symbolsMarket: Market | null;
   /** The icon picked for each watchlist category, by its key; one not here is a dot. */
   categoryIcons: Record<string, CategoryIcon>;
+}
+
+/** The symbols column stays beside the page longer than the wider agent column. */
+export function canDock(
+  pane: Pane,
+  panes: LayoutState["panes"],
+  width: number
+) {
+  const symbols = panes.symbols.width;
+  const agent = pane === Pane.Agent ? panes.agent.width : 0;
+
+  return width >= MAIN_MIN_WIDTH + symbols + agent;
+}
+
+function subscribeWidth(notify: () => void) {
+  window.addEventListener("resize", notify);
+
+  return () => window.removeEventListener("resize", notify);
+}
+
+export function useCanDock(pane: Pane) {
+  const panes = useLayoutStore((state) => state.panes);
+
+  return useSyncExternalStore(subscribeWidth, () =>
+    canDock(pane, panes, window.innerWidth)
+  );
 }
 
 interface LayoutActions {

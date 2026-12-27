@@ -22,7 +22,7 @@ import { faded } from "../market/chart-palette.ts";
 
 import { researchCoverageQuery } from "./research-query.ts";
 
-// The least likely path still reads; the likeliest is drawn in full ink.
+// The least likely path still reads; the likeliest is fully opaque.
 const FAINTEST = 0.3;
 
 const DIRECTION_MARKS: Record<ForecastDirection, SeriesMarker<Time>["shape"]> =
@@ -44,7 +44,7 @@ function ForecastPaths({
   const { t } = useTranslation();
   const colors = usePaletteColors();
 
-  // Dashed and in ink, never red or green: a path is a claim, not a price that traded.
+  // Dashed and neutral: a path is a claim, not a price that traded.
   const options = useMemo(
     () =>
       forecast.scenarios.map((scenario): LineSeriesPartialOptions => ({

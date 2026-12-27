@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { Chip, cn } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -90,11 +92,10 @@ export function ForecastBody({ forecast }: { forecast: Forecast }) {
   const { anchor, plan, outcome, evidence } = forecast;
 
   return (
-    // Pencil until it settles: a forecast is a claim about sessions that have not traded yet.
     <article
       className={cn(
         "flex flex-col gap-2.5 rounded-sm border border-separator p-3 text-sm",
-        !outcome && "border-dashed"
+        !outcome && "bg-surface-secondary"
       )}>
       <header className="flex items-center gap-2">
         <Chip size="sm">{t(`research.direction.${forecast.direction}`)}</Chip>
@@ -185,12 +186,15 @@ export function ForecastBody({ forecast }: { forecast: Forecast }) {
 export function ForecastCard({
   symbol,
   id,
+  fallback,
 }: {
   symbol: SymbolRef;
   id: string;
+  /** Stands in until the listing's research is read with the forecast in it. */
+  fallback: ReactNode;
 }) {
   const { data } = useQuery(researchCoverageQuery(symbol));
   const forecast = data?.forecasts.find((candidate) => candidate.id === id);
 
-  return forecast ? <ForecastBody forecast={forecast} /> : null;
+  return forecast ? <ForecastBody forecast={forecast} /> : fallback;
 }

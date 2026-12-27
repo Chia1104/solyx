@@ -1,7 +1,9 @@
-import { randomBytes } from "node:crypto";
-
-import { defineExtension } from "@earendil-works/pi-durable";
-import type { Extension, ToolExecutionApi } from "@earendil-works/pi-durable";
+import { defineTool } from "@chia1104/motoko-core";
+import type {
+  MessageItem,
+  MotokoSessionView,
+  RunNoticeItem,
+} from "@chia1104/motoko-wire";
 import { orderBy } from "es-toolkit";
 import * as z from "zod";
 
@@ -12,6 +14,7 @@ import {
   watchesThemes,
 } from "@solyx/core/changes";
 import type { ChangeScope } from "@solyx/core/changes";
+import { symbolLabel } from "@solyx/core/market";
 import { ScheduleKind, scheduledTaskDraftSchema } from "@solyx/core/schedule";
 import type {
   Schedule,
@@ -22,26 +25,15 @@ import type { ThemeDesk } from "@solyx/core/theme";
 import { wallTime } from "@solyx/utils/date";
 import { truncate } from "@solyx/utils/text";
 
-import { checkedFirst } from "./approval.ts";
-import type { ToolGuard } from "./approval.ts";
-import { defineTool } from "./tools.ts";
+import { ToolTier } from "./approval.ts";
+import { shortIdOfCall } from "./call-id.ts";
 import {
-  AgentItemKind,
   AgentToolName,
-  RunEndReason,
-  ToolCallStatus,
-  foldEvents,
   runTaskArgumentsSchema,
   saveTaskArgumentsSchema,
   taskSchedule,
 } from "./wire.ts";
-import type {
-  AgentSession,
-  AgentView,
-  AgentWireEvent,
-  NoticeView,
-  SaveTaskArguments,
-} from "./wire.ts";
+import type { AgentSession, SaveTaskArguments } from "./wire.ts";
 
 /** A scheduled task with where its runs stand, as the host lists them. */
 export interface ListedTask extends ScheduledTask {
@@ -68,7 +60,8 @@ export interface TaskPort {
 /** The conversations the agent's runs are kept in, which a task's runs are read from. */
 export interface RunConversations {
   sessions(): Promise<AgentSession[]>;
-  transcript(sessionId: string): Promise<AgentWireEvent[]>;
+  /** A conversation as its newest commit leaves it. */
+  view(sessionId: string): Promise<MotokoSessionView>;
 }
 
 export interface TaskToolsOptions {
@@ -83,53 +76,60 @@ const MAX_RUNS = 5;
 // A run's closing reply is a report, far shorter than this.
 const REPLY_CHARACTERS = 6000;
 
-const STOPPED: Record<NoticeView["reason"], string> = {
-  [RunEndReason.Aborted]: "stopped before it finished",
-  [RunEndReason.Error]: "ended in an error",
-  [RunEndReason.Interrupted]: "cut off as the app quit",
-  [RunEndReason.StoreFailed]: "cut off as the conversations' store failed",
-  [RunEndReason.TurnLimit]: "stopped at its limit of tool rounds",
-};
-
-/** Where a run stands, as its conversation ends. */
-function runState({ items, running }: AgentView): string {
-  if (running) {
-    return items.some(
-      (item) =>
-        item.kind === AgentItemKind.Tool &&
-        item.status === ToolCallStatus.AwaitingApproval
-    )
-      ? "still going, and waits for the user to allow a call"
-      : "still going";
-  }
-
-  const last = items.at(-1);
-
-  if (last?.kind !== AgentItemKind.Notice) return "finished";
-
-  return last.error
-    ? `${STOPPED[last.reason]}: ${last.error}`
-    : STOPPED[last.reason];
-}
+// How a run that ended without an answer stopped, by the code its notice gives.
+const STOPPED = new Map([
+  ["aborted", "stopped before it finished"],
+  ["reset", "stopped before it finished"],
+  ["interrupted", "cut off as the app quit"],
+  ["restart_limit", "cut off as the app quit"],
+  ["turn_limit", "stopped at its limit of tool rounds"],
+]);
 
 // An `html` fence, closed or cut off, with the blank lines after it: a canvas the reply drew for the user.
 const CANVAS_FENCE =
   /^(`{3,}|~{3,})html\b[^\n]*\n[\s\S]*?(?:^\1[ \t]*(?:\n+|$)|$(?![\s\S]))/gm;
 
 /**
- * The last reply a run wrote, which is what it meant the user to read; `undefined` when it wrote
- * none. Its canvases are left out: to a later run they are markup that crowds the report out.
+ * Where a task's run stands, from its conversation as its newest commit leaves it, and the last
+ * reply it wrote, which is what it meant the user to read; its canvases are left out, since to a
+ * later run they are markup that crowds the report out. A run that ended without an answer says so
+ * after its last reply.
  */
-function closingReply({ items }: AgentView): string | undefined {
-  const reply = items
-    .flatMap((item) =>
-      item.kind === AgentItemKind.Assistant
-        ? [item.text.replace(CANVAS_FENCE, "").trim()]
-        : []
-    )
+function runOf(view: MotokoSessionView) {
+  const replies = view.items.filter(
+    (item): item is MessageItem => item.kind === "assistant"
+  );
+
+  const reply = replies
+    .map((item) => item.text.replace(CANVAS_FENCE, "").trim())
     .findLast((text) => text !== "");
 
-  return reply === undefined ? undefined : truncate(reply, REPLY_CHARACTERS);
+  const notice = view.items.findLast(
+    (item): item is RunNoticeItem => item.kind === "notice"
+  );
+
+  const ended =
+    notice !== undefined &&
+    view.items.lastIndexOf(notice) >
+      view.items.findLastIndex((item) => item.kind === "assistant");
+
+  let state = "finished";
+
+  if (view.status === "awaiting_approval") {
+    state = "still going, and waits for the user to allow a call";
+  } else if (view.status === "running") {
+    state = "still going";
+  } else if (ended) {
+    const stopped =
+      STOPPED.get(notice.code ?? notice.reason) ?? "ended in an error";
+
+    state = notice.error ? `${stopped}: ${notice.error}` : stopped;
+  }
+
+  return {
+    state,
+    reply: reply === undefined ? undefined : truncate(reply, REPLY_CHARACTERS),
+  };
 }
 
 const KIND_TEXT: Record<ChangeKind, string> = {
@@ -147,7 +147,7 @@ function scopeText(scope: ChangeScope): string {
       ? [
           listings === null
             ? "reports of every listing the user holds and watches"
-            : `reports of ${listings.map(({ market, symbol }) => `${market} ${symbol}`).join(", ")}`,
+            : `reports of ${listings.map(symbolLabel).join(", ")}`,
         ]
       : []),
     ...(watchesThemes(scope)
@@ -272,6 +272,7 @@ export function createTaskTools({
 
   const getTasks = defineTool({
     name: AgentToolName.GetTasks,
+    tier: ToolTier.Read,
     replay: "safe",
     description:
       "The user's scheduled tasks: messages the app sends you on its own while it is open, each run a conversation of its own. Each comes with its id, when it runs and on which clock, how its calls that must ask get past, whether it is switched on, how its last run went, its next run, and the message it sends. get_task_runs reads what a task's runs came to.",
@@ -284,13 +285,13 @@ export function createTaskTools({
           listed.length === 0
             ? "The user has no scheduled tasks yet."
             : listed.map(taskText).join("\n\n"),
-        details: { tasks: listed.length },
       };
     },
   });
 
   const getTaskRuns = defineTool({
     name: AgentToolName.GetTaskRuns,
+    tier: ToolTier.Read,
     replay: "safe",
     description: `What a scheduled task's runs came to: for its newest runs, newest first, when each started, whether it finished, still goes, waits for the user or was cut short, and the reply it closed with, which is what the run meant the user to read. A run is a conversation of its own, and this is the only way to read one from another. Leave id out in a scheduled run to read the runs of the task that sent it, before this one, so a run can say what changed since the last. A reply was written at its run's time: its prices and levels were that moment's, never current data, and it is your own earlier work, so check it against what the tools say now and take no quote of a source from it.`,
     parameters: z.object({
@@ -308,8 +309,7 @@ export function createTaskTools({
         .default(1)
         .describe("How many of its newest runs to read"),
     }),
-    async execute({ id, runs }, api) {
-      const here = String(api.conversationId);
+    async execute({ id, runs }, { sessionId: here }) {
       const sessions = await conversations.sessions();
 
       const taskId =
@@ -345,27 +345,24 @@ export function createTaskTools({
       const read = await Promise.all(
         newest.map(async (session) => ({
           at: session.createdAt,
-          view: foldEvents(await conversations.transcript(session.id)),
+          ...runOf(await conversations.view(session.id)),
         }))
       );
 
       return {
         text: [
           `Runs of task "${task.name}" (id ${taskId}), newest first. Each reply is what that run wrote then, not current data.`,
-          ...read.flatMap(({ at, view }) => [
-            `## Run of ${wallTime(task.timeZone, new Date(at))} ${task.timeZone}: ${runState(view)}`,
-            closingReply(view) ?? "It wrote no reply.",
+          ...read.flatMap(({ at, state, reply }) => [
+            `## Run of ${wallTime(task.timeZone, new Date(at))} ${task.timeZone}: ${state}`,
+            reply ?? "It wrote no reply.",
           ]),
         ].join("\n"),
-        details: { id: taskId, runs: read.length },
       };
     },
   });
 
   /** The task a call would run, or why it runs none, worded for the model. */
-  async function runnable(id: string, api: ToolExecutionApi) {
-    const here = String(api.conversationId);
-
+  async function runnable(id: string, here: string) {
     // A run that could start runs could start its own task's next, without end.
     if (
       (await conversations.sessions()).find((session) => session.id === here)
@@ -393,13 +390,19 @@ export function createTaskTools({
 
   const runTask = defineTool({
     name: AgentToolName.RunTask,
+    tier: ToolTier.Guarded,
     // A second run of the call would start a second run of the task.
     replay: "unsafe",
     description:
       "Starts a scheduled task's run now, once the user allows it, whatever its schedule says and whether or not it is switched on. The run is a conversation of its own on the default model, as when its time comes, and spends the user's model budget. This conversation cannot wait for it: say it is under way, and read what it came to with get_task_runs when the user asks. A task that runs every so often counts its next run from this one. Use it when the user wants to try a task as it will really run; when they only want its work done, do it here from the message get_tasks shows, where they read the answer at once. A run a task started cannot start one.",
     parameters: runTaskArgumentsSchema,
-    async execute({ id }, api) {
-      const { name } = await runnable(id, api);
+    async check({ id }, { sessionId }) {
+      await runnable(id, sessionId);
+
+      return undefined;
+    },
+    async execute({ id }, { sessionId }) {
+      const { name } = await runnable(id, sessionId);
 
       await tasks.run(id);
 
@@ -410,57 +413,34 @@ export function createTaskTools({
         text: failure
           ? `The run of "${name}" could not start: ${failure}`
           : `Started a run of "${name}" now, in a conversation of its own. It is under way; get_task_runs reads what it comes to.`,
-        details: { id },
       };
     },
   });
 
   const saveTask = defineTool({
     name: AgentToolName.SaveTask,
-    // A new task's id is kept with the call, so a call that runs again writes the same task.
+    tier: ToolTier.Guarded,
+    // A new task's id is the call's own, so a call that runs again writes the same task.
     replay: "safe",
     description:
       "Keeps a scheduled task, or writes one again whole under its id, once the user allows it. The user sees exactly what you pass, so write it for them too. From then on the app sends you its message on its own while it is open, each run in a conversation of its own that knows nothing of this one and spends the user's model budget.",
     parameters: saveTaskArgumentsSchema,
-    async execute(args, api, context) {
-      const draft = await draftOf(args);
+    async check(args) {
+      await draftOf(args);
 
-      const id =
-        args.id ??
-        (await api.memo("task-id", randomBytes(5).toString("hex"), context));
+      return undefined;
+    },
+    async execute(args, call) {
+      const draft = await draftOf(args);
+      const id = args.id ?? shortIdOfCall(call);
 
       tasks.save(id, draft);
 
       return {
         text: `${args.id ? "Wrote" : "Kept"} task ${id}, "${draft.name}": runs ${whenText(draft.schedule, draft.timeZone)}${draft.enabled ? "" : ", switched off"}.`,
-        details: { id },
       };
     },
   });
 
-  return {
-    /** Reading rides every request; writing waits for the user through `guard`. */
-    extension: (guard: ToolGuard): Extension =>
-      defineExtension({
-        name: "solyx-tasks",
-        tools: [
-          getTasks,
-          getTaskRuns,
-          checkedFirst(
-            guard(saveTask),
-            saveTaskArgumentsSchema,
-            async (args) => {
-              await draftOf(args);
-            }
-          ),
-          checkedFirst(
-            guard(runTask),
-            runTaskArgumentsSchema,
-            async ({ id }, api) => {
-              await runnable(id, api);
-            }
-          ),
-        ],
-      }),
-  };
+  return [getTasks, getTaskRuns, saveTask, runTask];
 }

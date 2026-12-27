@@ -63,6 +63,7 @@ function setup() {
       return {
         id,
         title: "",
+        status: "running",
         createdAt: clock.now,
         updatedAt: clock.now,
         approvalMode: ApprovalMode.Auto,

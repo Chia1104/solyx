@@ -19,10 +19,13 @@ import { useTranslation } from "react-i18next";
 import * as z from "zod";
 
 import { DEVICE_NAME_LENGTH, PAIRING_CODE_LENGTH } from "@solyx/api/devices";
+import { DEFAULT_CORNER_RADIUS, Palette } from "@solyx/api/palette";
 import { errorMessage } from "@solyx/utils/error";
 
 import { pairDevice } from "../app/device.ts";
+import { applyPalettes } from "../app/palette.ts";
 import { ErrorAlert } from "../components/error-alert.tsx";
+import { SolyxMark } from "../components/solyx-mark.tsx";
 
 // A passkey binds to a domain, and browsers bind none to an IP address, so only a page at
 // localhost can add one.
@@ -58,16 +61,20 @@ function PasskeyStep() {
   }
 
   return (
-    <div className="flex w-full max-w-sm flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-lg font-semibold">{t("pairing.passkey.title")}</h1>
-        <p className="text-sm text-muted">{t("pairing.passkey.description")}</p>
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight text-balance">
+          {t("pairing.passkey.title")}
+        </h1>
+        <p className="text-sm leading-relaxed text-pretty text-muted">
+          {t("pairing.passkey.description")}
+        </p>
       </div>
       {failure ? (
         <ErrorAlert title={t("pairing.passkey.failed")} description={failure} />
       ) : null}
-      <div className="flex gap-2">
-        <Button isPending={adding} onPress={() => void add()}>
+      <div className="flex flex-col gap-2">
+        <Button className="h-11" isPending={adding} onPress={() => void add()}>
           {t("pairing.passkey.add")}
         </Button>
         <Button
@@ -123,64 +130,83 @@ function PairingPage() {
     }
   });
 
-  if (paired) {
-    return (
-      <main className="flex min-h-dvh items-center justify-center bg-background p-6">
-        <PasskeyStep />
-      </main>
-    );
-  }
-
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-background p-6">
-      <Form
-        validationBehavior="aria"
-        className="flex w-full max-w-sm flex-col gap-4"
-        onSubmit={(event) => void submit(event)}>
-        <div className="flex flex-col gap-1">
-          <h1 className="text-lg font-semibold">{t("pairing.title")}</h1>
-          <p className="text-sm text-muted">{t("pairing.description")}</p>
+    <main className="grid min-h-dvh place-items-center p-2">
+      <div className="w-full max-w-md rounded-tray border border-separator bg-surface px-6 py-8 shadow-xs sm:p-10">
+        <div className="mb-6 flex items-center gap-2 text-sm font-semibold">
+          <SolyxMark className="size-5" />
+          Solyx
         </div>
-        <Controller
-          control={form.control}
-          name="code"
-          render={({ field, fieldState }) => (
-            <TextField isRequired autoFocus isInvalid={fieldState.invalid}>
-              <Label>{t("pairing.code")}</Label>
-              <Input
-                {...field}
-                autoComplete="off"
-                spellCheck={false}
-                className="font-mono tracking-widest uppercase"
-              />
-              <FieldError>{fieldState.error?.message}</FieldError>
-            </TextField>
-          )}
-        />
-        <Controller
-          control={form.control}
-          name="name"
-          render={({ field, fieldState }) => (
-            <TextField isRequired isInvalid={fieldState.invalid}>
-              <Label>{t("pairing.name")}</Label>
-              <Input {...field} autoComplete="off" />
-              <FieldError>{fieldState.error?.message}</FieldError>
-            </TextField>
-          )}
-        />
-        {failure ? (
-          <ErrorAlert title={t("pairing.failed")} description={failure} />
-        ) : null}
-        <Button type="submit" isPending={form.formState.isSubmitting}>
-          {t("pairing.submit")}
-        </Button>
-      </Form>
+        {paired ? (
+          <PasskeyStep />
+        ) : (
+          <Form
+            validationBehavior="aria"
+            className="flex w-full flex-col gap-5"
+            onSubmit={(event) => void submit(event)}>
+            <div className="flex flex-col gap-2">
+              <h1 className="text-2xl font-semibold tracking-tight text-balance">
+                {t("pairing.title")}
+              </h1>
+              <p className="text-sm leading-relaxed text-pretty text-muted">
+                {t("pairing.description")}
+              </p>
+            </div>
+            <Controller
+              control={form.control}
+              name="code"
+              render={({ field, fieldState }) => (
+                <TextField isRequired autoFocus isInvalid={fieldState.invalid}>
+                  <Label>{t("pairing.code")}</Label>
+                  <Input
+                    {...field}
+                    autoComplete="one-time-code"
+                    spellCheck={false}
+                    className="h-11 font-mono text-base tracking-wider uppercase"
+                  />
+                  <FieldError>{fieldState.error?.message}</FieldError>
+                </TextField>
+              )}
+            />
+            <Controller
+              control={form.control}
+              name="name"
+              render={({ field, fieldState }) => (
+                <TextField isRequired isInvalid={fieldState.invalid}>
+                  <Label>{t("pairing.name")}</Label>
+                  <Input
+                    {...field}
+                    autoComplete="off"
+                    className="h-11 text-base"
+                  />
+                  <FieldError>{fieldState.error?.message}</FieldError>
+                </TextField>
+              )}
+            />
+            {failure ? (
+              <ErrorAlert title={t("pairing.failed")} description={failure} />
+            ) : null}
+            <Button
+              className="mt-1 h-11 w-full"
+              type="submit"
+              isPending={form.formState.isSubmitting}>
+              {t("pairing.submit")}
+            </Button>
+          </Form>
+        )}
+      </div>
     </main>
   );
 }
 
 /** Renders the pairing page in place of the workspace. */
 export function showPairing() {
+  applyPalettes({
+    palette: { light: Palette.Blueprint, dark: Palette.Blueprint },
+    palettes: {},
+    cornerRadius: DEFAULT_CORNER_RADIUS,
+  });
+
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <PairingPage />

@@ -97,6 +97,11 @@ export interface BackupsOptions {
   diagnostics: Pick<Diagnostics, "recovered">;
   /** Called whenever what `status` answers changes. */
   onChange: () => void;
+  /**
+   * Resolves once the conversations from before the app ran on Motoko are in Motoko's file, the one a
+   * backup holds, and rejects where they could not be moved, so no backup goes without them.
+   */
+  conversion: Promise<void>;
   now?: () => number;
 }
 
@@ -121,6 +126,7 @@ export function createBackups({
   timeZone,
   diagnostics,
   onChange,
+  conversion,
   now = Date.now,
 }: BackupsOptions) {
   const state = createBackupState(join(folders.dataDir, "backup.json"));
@@ -214,6 +220,8 @@ export function createBackups({
     begin(BackupActivity.BackingUp);
 
     try {
+      await conversion;
+
       return await job({
         to: await destination(),
         folders,

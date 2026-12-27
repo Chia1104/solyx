@@ -1,7 +1,7 @@
 import { useId } from "react";
 import type { ReactNode } from "react";
 
-/** A titled sheet of a page, with what it is for under the title where it says. */
+/** A page section with an optional description. */
 export function Section({
   title,
   description,
@@ -16,13 +16,15 @@ export function Section({
   return (
     <section
       aria-labelledby={titleId}
-      className="flex flex-col gap-4 sheet p-4">
+      className="flex flex-col gap-3 border-b border-separator p-5 last:border-b-0 @max-[30rem]/main:p-4">
       <header className="flex max-w-prose flex-col gap-1">
-        <h2 id={titleId} className="text-base font-semibold">
+        <h2 id={titleId} className="text-sm font-semibold">
           {title}
         </h2>
         {description ? (
-          <div className="text-sm text-muted">{description}</div>
+          <div className="text-[0.8125rem] leading-5 text-pretty text-muted">
+            {description}
+          </div>
         ) : null}
       </header>
       {children}

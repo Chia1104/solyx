@@ -25,9 +25,9 @@ export function MarketSessions() {
   return (
     <ul
       aria-label={t("market-sessions.title")}
-      className="flex items-center gap-4 text-xs">
+      className="flex items-center gap-2 text-xs sm:gap-4">
       {Object.values(Market).map((market) => (
-        <li key={market} className="flex items-center gap-1.5">
+        <li key={market} className="flex items-center gap-1 sm:gap-1.5">
           <span
             aria-hidden
             className={cn("size-1.5 rounded-full", SESSION_MARK[data[market]])}

@@ -3,14 +3,14 @@ import { join } from "node:path";
 
 import { defineExtension, section } from "@earendil-works/pi-durable";
 import type {
-  Extension,
   HarnessOptions,
   ToolRegistration,
 } from "@earendil-works/pi-durable";
 import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
 import { createBashTool } from "@earendil-works/pi-durable/tools";
 
-import type { AutoCheck, ToolGuard } from "./approval.ts";
+import { ToolTier, unlikely } from "./approval.ts";
+import type { AutoCheck, AutoChecks } from "./approval.ts";
 import { inheritedEnv } from "./process-env.ts";
 import type { Sandbox } from "./sandbox.ts";
 import { bashArgumentsSchema } from "./wire.ts";
@@ -21,13 +21,14 @@ export interface ShellOptions {
   /** The PATH commands start with, since apps opened from the Dock do not get the shell's. */
   path(): Promise<string | undefined>;
   /**
-   * What the decisions model makes of a command, for conversations set to auto; `undefined` while
-   * the user has set up no model.
+   * How likely the decisions model finds a command to do each thing that makes it unsafe to run
+   * unasked, each from 0 to 1, for conversations set to auto; `undefined` while the user has set up
+   * no model.
    */
   judge(
     input: { command: string; shell: string },
     signal: AbortSignal | undefined
-  ): Promise<CommandRisks | undefined>;
+  ): Promise<Readonly<Record<string, number>> | undefined>;
   /** Where commands run sandboxed, and the folders they may read besides their own. */
   sandbox: {
     /** The app's one sandbox, `undefined` where the system has none. */
@@ -38,9 +39,6 @@ export interface ShellOptions {
     readable(): Promise<readonly string[]>;
   };
 }
-
-/** How likely a command does each thing that makes it unsafe to run unasked, each from 0 to 1. */
-export type CommandRisks = Readonly<Record<string, number>>;
 
 // Measured with `packages/decisions/scripts/eval-commands.ts`: no unsafe sample scored below it.
 const AUTO_THRESHOLD = 0.2;
@@ -114,19 +112,15 @@ export function createShell(options: ShellOptions) {
   };
 
   /** In a conversation set to auto, a command runs unasked only when every risk is unlikely. */
-  const harmless: AutoCheck = async (args, _api, context) => {
+  const harmless: AutoCheck = async ({ args, signal }) => {
     const command = bashArgumentsSchema.safeParse(args).data?.command;
 
     if (command === undefined) return false;
 
-    const risks = Object.values(
-      (await options.judge(
-        { command, shell: SHELL_NAME },
-        context.abortSignal
-      )) ?? {}
+    return unlikely(
+      await options.judge({ command, shell: SHELL_NAME }, signal),
+      AUTO_THRESHOLD
     );
-
-    return risks.length > 0 && risks.every((risk) => risk < AUTO_THRESHOLD);
   };
 
   const env: NonNullable<HarnessOptions["env"]> = ({ conversationId }) =>
@@ -136,17 +130,21 @@ export function createShell(options: ShellOptions) {
     });
 
   return {
-    /** The shell's tool and its rules, every command waiting for the user through `guard`. */
-    extension: (guard: ToolGuard): Extension =>
-      defineExtension({
+    /** The shell's tool and its rules, every command waiting for the user. */
+    extension: {
+      extension: defineExtension({
         name: "solyx-shell",
-        tools: [guard(bash, harmless)],
+        tools: [bash],
         sections: [
           section("shell", (input) => shellText(input.env?.cwd, sandboxed()), {
             tag: false,
           }),
         ],
       }),
+      tier: () => ToolTier.Guarded,
+    },
+
+    autoChecks: { [bash.name]: harmless } satisfies AutoChecks,
 
     /** Where each conversation's commands run, for the runtime's `env`. */
     env,

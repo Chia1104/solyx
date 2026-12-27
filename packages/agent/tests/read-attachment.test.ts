@@ -1,13 +1,11 @@
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { contentText } from "@earendil-works/pi-ai";
-import type {
-  ToolExecutionApi,
-  ToolRegistration,
-} from "@earendil-works/pi-durable";
 import { expect, test, vi } from "vite-plus/test";
 
 import { pdfText } from "../src/attachment.ts";
 import { createAttachmentTools } from "../src/read-attachment.ts";
+import { AgentToolName } from "../src/wire.ts";
+
+import { callTool } from "./fixtures/tool.ts";
+import type { ToolArguments } from "./fixtures/tool.ts";
 
 const PATH = "attachments/1700000000000/annual-report.pdf";
 
@@ -23,16 +21,10 @@ const report = pdfText(
 
 function setup(text = report) {
   const reader = { text: vi.fn(async () => text) };
-  const [tool] = createAttachmentTools({ reader }).tools ?? [];
+  const tools = createAttachmentTools({ reader });
 
-  // SAFETY: the tool reads only which conversation it runs in.
-  const api = { conversationId: 7, callId: "call-1" } as ToolExecutionApi;
-
-  const call = async (params: Parameters<ToolRegistration["execute"]>[0]) => {
-    const result = await tool?.execute(params, api, BACKGROUND_CONTEXT);
-
-    return contentText(result?.output ?? []);
-  };
+  const call = async (params: ToolArguments) =>
+    (await callTool(tools, AgentToolName.ReadAttachment, params)).text;
 
   return { reader, call };
 }
@@ -42,7 +34,7 @@ test("a long file is read a part at a time, each saying where it stands and wher
 
   const first = await call({ path: PATH });
 
-  expect(reader.text).toHaveBeenCalledWith(7, PATH);
+  expect(reader.text).toHaveBeenCalledWith("7", PATH);
   expect(first).toMatch(
     /^annual-report\.pdf: characters 1 to 20000 of \d+, pages 1 to 22 of 40\. Read on with start 20000\.\n\n\[page 1\]\n第 1 頁/
   );

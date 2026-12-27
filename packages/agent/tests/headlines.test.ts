@@ -1,12 +1,4 @@
-import {
-  contentText,
-  createModels,
-  fauxAssistantMessage,
-  fauxProvider,
-  fauxToolCall,
-} from "@earendil-works/pi-ai";
-import type { FauxResponseFactory, ToolCall } from "@earendil-works/pi-ai";
-import { MemoryStorage } from "@earendil-works/pi-durable";
+import type { ToolCall } from "@earendil-works/pi-ai";
 import { expect, test, vi } from "vite-plus/test";
 
 import { Market } from "@solyx/core/market";
@@ -16,10 +8,9 @@ import { weekdays } from "@solyx/core/session";
 
 import { createHeadlineTools } from "../src/headlines.ts";
 import type { HeadlineToolsOptions } from "../src/headlines.ts";
-import { AgentThinking } from "../src/providers.ts";
-import { createAgentRuntime } from "../src/runtime.ts";
-import { AgentEventType, AgentToolName } from "../src/wire.ts";
-import type { AgentWireEvent } from "../src/wire.ts";
+import { AgentToolName } from "../src/wire.ts";
+
+import { runCall } from "./fixtures/agent.ts";
 
 // 2026-10-13 10:42 in Taipei, a Tuesday.
 const NOW = new Date("2026-10-13T02:42:00Z");
@@ -98,61 +89,17 @@ function setup(overrides: Partial<HeadlineToolsOptions> = {}) {
 }
 
 /** Runs get_headlines through the agent, since it notes the addresses it shows. */
-async function read(
+const read = async (
   options: HeadlineToolsOptions,
   args: ToolCall["arguments"]
-) {
-  const faux = fauxProvider();
-  const models = createModels();
-  const events: AgentWireEvent[] = [];
-  let text = "";
-
-  models.setProvider(faux.provider);
-
-  const done: FauxResponseFactory = (context) => {
-    for (const message of context.messages) {
-      if (message.role === "toolResult") text = contentText(message.content);
-    }
-
-    return fauxAssistantMessage("Done.");
-  };
-
-  faux.setResponses([
-    fauxAssistantMessage(fauxToolCall(AgentToolName.GetHeadlines, args), {
-      stopReason: "toolUse",
-    }),
-    done,
-  ]);
-
-  const runtime = createAgentRuntime({
-    store: Promise.resolve({
-      storage: new MemoryStorage(),
-      deleteConversation: vi.fn(async () => undefined),
-    }),
-    models,
-    model: async () => ({
-      model: faux.getModel(),
-      thinking: AgentThinking.Off,
-    }),
-    tools: async () => ({
-      offered: [createHeadlineTools(options)],
-      deferred: [],
-    }),
-    onEvent: (_sessionId, event) => events.push(event),
-  });
-
-  const { id } = await runtime.create();
-
-  await runtime.send(id, { text: "What is new?", context: "" });
-  await vi.waitFor(() =>
-    expect(
-      events.filter((event) => event.type === AgentEventType.RunEnd)
-    ).toHaveLength(1)
-  );
-  await runtime.close();
-
-  return text;
-}
+) =>
+  (
+    await runCall(
+      { tools: createHeadlineTools(options) },
+      AgentToolName.GetHeadlines,
+      args
+    )
+  ).text;
 
 test("reads the headlines of what the user holds and watches, each with the listings it is about", async () => {
   const { options, headlines } = setup();

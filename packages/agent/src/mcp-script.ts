@@ -1,7 +1,8 @@
+import type { AppExtension } from "@chia1104/motoko-pi";
 import { defineExtension } from "@earendil-works/pi-durable";
-import type { Extension } from "@earendil-works/pi-durable";
 import { createCodemodeExtension } from "@earendil-works/pi-durable/codemode";
 
+import { ToolTier } from "./approval.ts";
 import type { McpExtensions } from "./mcp.ts";
 import type { ScriptRunner } from "./script-runner.ts";
 
@@ -14,24 +15,28 @@ const NAME = "mcp-script";
  * no server's tools to call, the agent goes without it.
  */
 export function mcpScriptExtension(
-  { namespaces }: Pick<McpExtensions, "namespaces">,
+  { tools }: Pick<McpExtensions, "tools">,
   scripts: Pick<ScriptRunner, "sandbox">
-): Extension {
-  if (namespaces.length === 0) return defineExtension({ name: NAME });
+): AppExtension {
+  if (!tools.extension.tools?.length) {
+    return { extension: defineExtension({ name: NAME }) };
+  }
 
   const codemode = createCodemodeExtension({
     sandbox: scripts.sandbox(),
-    namespaces,
     models: false,
   });
 
   return {
-    ...codemode,
-    name: NAME,
-    tools: codemode.tools?.map((tool) => ({
-      ...tool,
-      execute: (args, api, context) =>
-        tool.execute(args, { ...api, env: undefined }, context),
-    })),
+    tier: () => ToolTier.Read,
+    extension: {
+      ...codemode,
+      name: NAME,
+      tools: codemode.tools?.map((tool) => ({
+        ...tool,
+        execute: (args, api, context) =>
+          tool.execute(args, { ...api, env: undefined }, context),
+      })),
+    },
   };
 }

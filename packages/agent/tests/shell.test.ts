@@ -1,31 +1,25 @@
+import { existsSync } from "node:fs";
 import {
-  access,
   mkdir,
   mkdtemp,
+  realpath,
   rm,
   rmdir,
   symlink,
   writeFile,
 } from "node:fs/promises";
-import { realpath } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { SandboxManager } from "@anthropic-ai/sandbox-runtime";
-import {
-  createModels,
-  fauxAssistantMessage,
-  fauxProvider,
-  fauxToolCall,
-} from "@earendil-works/pi-ai";
+import { contentText, fauxAssistantMessage } from "@earendil-works/pi-ai";
 import type { FauxResponseFactory } from "@earendil-works/pi-ai";
 import {
   getCurrentSystemPrompt,
   getCurrentTools,
 } from "@earendil-works/pi-ai/utils/transcript";
-import { MemoryStorage } from "@earendil-works/pi-durable";
 import {
   afterEach,
   beforeEach,
@@ -35,8 +29,6 @@ import {
   vi,
 } from "vite-plus/test";
 
-import { AgentThinking } from "../src/providers.ts";
-import { createAgentRuntime } from "../src/runtime.ts";
 import {
   SANDBOX_SUPPORTED,
   createSandbox,
@@ -44,15 +36,9 @@ import {
 } from "../src/sandbox.ts";
 import { createShell } from "../src/shell.ts";
 import type { ShellOptions } from "../src/shell.ts";
-import {
-  AgentEventType,
-  AgentItemKind,
-  AgentToolName,
-  ApprovalMode,
-  ToolCallStatus,
-  foldEvents,
-} from "../src/wire.ts";
-import type { AgentWireEvent } from "../src/wire.ts";
+import { AgentToolName, ApprovalMode } from "../src/wire.ts";
+
+import { agentFixture } from "./fixtures/agent.ts";
 
 // The commands below are bash; Windows runs PowerShell.
 const posix = test.skipIf(process.platform === "win32");
@@ -117,13 +103,10 @@ function setup({
   judge?: ShellOptions["judge"];
   path?: ShellOptions["path"];
 } = {}) {
-  const faux = fauxProvider();
-  const models = createModels();
-  const events: AgentWireEvent[] = [];
   const offered: string[][] = [];
   const prompts: string[] = [];
-
-  models.setProvider(faux.provider);
+  /** What the command printed, as the model read it in the request after it. */
+  let output = "";
 
   const box = SANDBOX_SUPPORTED
     ? createSandbox({ home: places.home, appFolders: [places.app] })
@@ -142,116 +125,68 @@ function setup({
 
   if (box) closers.push(box.close);
 
-  const runtime = createAgentRuntime({
-    store: Promise.resolve({
-      storage: new MemoryStorage(),
-      deleteConversation: vi.fn(async () => undefined),
-    }),
-    models,
-    model: async () => ({
-      model: faux.getModel(),
-      thinking: AgentThinking.Off,
-    }),
-    tools: async ({ guard }) => ({
-      offered: on() ? [shell.extension(guard)] : [],
-      deferred: [],
-    }),
-    env: shell.env,
-    onEvent: (_sessionId, event) => events.push(event),
-  });
-
-  // Answers "Done.", noting which tools the request offered.
+  // Answers "Done.", noting which tools the request offered and what the command printed.
   const done: FauxResponseFactory = (context) => {
     offered.push(getCurrentTools(context.messages).map((tool) => tool.name));
     prompts.push(getCurrentSystemPrompt(context.messages));
 
+    for (const message of context.messages) {
+      if (message.role === "toolResult") output = contentText(message.content);
+    }
+
     return fauxAssistantMessage("Done.");
   };
 
-  const call = () =>
-    foldEvents(events).items.find((item) => item.kind === AgentItemKind.Tool);
+  const fixture = agentFixture({
+    autoChecks: shell.autoChecks,
+    extensions: async () => (on() ? [shell.extension] : []),
+    env: shell.env,
+    last: done,
+  });
 
-  const ended = (count = 1) =>
-    vi.waitFor(() =>
-      expect(
-        events.filter((event) => event.type === AgentEventType.RunEnd)
-      ).toHaveLength(count)
-    );
+  const call = () => fixture.calls().at(0);
 
   /** Starts a run whose reply runs `command`, in a conversation set to `mode`. */
-  async function start(command: string, mode: ApprovalMode = ApprovalMode.Ask) {
-    const { id } = await runtime.create();
-
-    await runtime.setApprovalMode(id, mode);
-    faux.setResponses([
-      fauxAssistantMessage(fauxToolCall(AgentToolName.Bash, { command }), {
-        stopReason: "toolUse",
-      }),
-      done,
-    ]);
-
-    await runtime.send(id, { text: "Run it", context: "" });
-
-    return id;
-  }
+  const start = (command: string, mode: ApprovalMode = ApprovalMode.Ask) =>
+    fixture.start(mode, [AgentToolName.Bash, { command }]);
 
   /** Starts such a run, resolving once its command waits for the user. */
   async function ask(command: string, mode?: ApprovalMode) {
     const id = await start(command, mode);
 
-    await vi.waitFor(() =>
-      expect(call()).toMatchObject({ status: ToolCallStatus.AwaitingApproval })
-    );
-
-    const waiting = call();
-
-    if (waiting?.kind !== AgentItemKind.Tool) throw new Error("No call");
-
-    return { id, toolCallId: waiting.toolCallId };
+    return { id, toolCallId: await fixture.asked(id) };
   }
 
   return {
-    faux,
-    runtime,
-    events,
+    ...fixture,
     offered,
     prompts,
     done,
     call,
-    ended,
+    output: () => output,
     start,
     ask,
   };
 }
 
-const exists = (path: string) =>
-  access(path).then(
-    () => true,
-    () => false
-  );
-
 posix(
   "a command waits for the user, then runs in its conversation's folder without the app's environment",
   async () => {
-    const { runtime, call, ended, ask } = setup();
+    const { runtime, call, output, ended, ask } = setup();
 
     const { id, toolCallId } = await ask(
       `printf '%s|%s|' "$PWD" "$SOLYX_TEST_KEY"; touch made`
     );
 
     // Nothing of the command has happened while it waits.
-    expect(await exists(join(directory, id))).toBe(false);
+    expect(existsSync(join(directory, id))).toBe(false);
 
-    runtime.approve(id, toolCallId, true);
+    await runtime.approve(id, toolCallId, true);
     await ended();
 
-    const ran = call();
-
-    expect(ran).toMatchObject({ status: ToolCallStatus.Ok });
-    expect(ran?.kind === AgentItemKind.Tool && ran.output).toMatch(
-      new RegExp(`/${id}\\|\\|$`)
-    );
-    expect(await exists(join(directory, id, "made"))).toBe(true);
+    expect(call()).toMatchObject({ status: "ok" });
+    expect(output()).toMatch(new RegExp(`/${id}\\|\\|$`));
+    expect(existsSync(join(directory, id, "made"))).toBe(true);
 
     await runtime.close();
   }
@@ -261,22 +196,22 @@ posix("a command the user refuses never runs", async () => {
   const { runtime, call, ended, ask } = setup();
   const { id, toolCallId } = await ask("touch made");
 
-  runtime.approve(id, toolCallId, false);
+  await runtime.approve(id, toolCallId, false);
   await ended();
 
-  expect(call()).toMatchObject({ status: ToolCallStatus.Error });
-  expect(await exists(join(directory, id, "made"))).toBe(false);
+  expect(call()).toMatchObject({ status: "error" });
+  expect(existsSync(join(directory, id, "made"))).toBe(false);
 
   await runtime.close();
 });
 
 posix(
-  "in a conversation set to auto, a command the model judges harmless runs unasked, and the transcript says who allowed it",
+  "in a conversation set to auto, a command the model judges harmless runs unasked, and the call says who allowed it",
   async () => {
     const judge = vi.fn(async () => ({ changes: 0.04, network: 0.02 }));
-    const { runtime, events, call, ended, start } = setup({ judge });
-    const id = await start("printf ok", ApprovalMode.Auto);
+    const { runtime, events, call, output, ended, start } = setup({ judge });
 
+    await start("printf ok", ApprovalMode.Auto);
     await ended();
 
     expect(judge).toHaveBeenCalledWith(
@@ -284,20 +219,13 @@ posix(
       expect.anything()
     );
     expect(call()).toMatchObject({
-      status: ToolCallStatus.Ok,
-      output: "ok",
-      autoApproved: true,
+      status: "ok",
+      approval: { approved: true, auto: true },
     });
-    expect(
-      events.some((event) => event.type === AgentEventType.ApprovalRequest)
-    ).toBe(false);
-
-    // Read back, as a window opened later would, the call still shows as the model's.
-    expect(
-      foldEvents(await runtime.transcript(id)).items.find(
-        (item) => item.kind === AgentItemKind.Tool
-      )
-    ).toMatchObject({ autoApproved: true });
+    expect(output()).toBe("ok");
+    expect(events.some((event) => event.type === "approval:request")).toBe(
+      false
+    );
 
     await runtime.close();
   }
@@ -318,11 +246,14 @@ posix.each([
     const { runtime, call, ended, ask } = setup({ judge });
     const { id, toolCallId } = await ask("printf ok", ApprovalMode.Auto);
 
-    runtime.approve(id, toolCallId, true);
+    await runtime.approve(id, toolCallId, true);
     await ended();
 
-    expect(call()).toMatchObject({ status: ToolCallStatus.Ok });
-    expect(call()).not.toMatchObject({ autoApproved: true });
+    expect(call()).toMatchObject({
+      status: "ok",
+      approval: { approved: true },
+    });
+    expect(call()).not.toMatchObject({ approval: { auto: true } });
 
     await runtime.close();
   }
@@ -338,7 +269,9 @@ test("the shell is offered only while it is switched on", async () => {
   await runtime.send(id, { text: "Hello", context: "" });
   await ended(1);
 
+  // The host builds the tools again as the user switches the shell off.
   on = false;
+  await runtime.refreshTools();
 
   await runtime.send(id, { text: "Again", context: "" });
   await ended(2);
@@ -351,7 +284,7 @@ test("the shell is offered only while it is switched on", async () => {
 sandboxed(
   "a sandboxed command reads the skills offered but nothing else of the home or the app's folders, and writes only in its own",
   async () => {
-    const { runtime, call, ended, start } = setup({ sandbox: () => true });
+    const { runtime, output, ended, start } = setup({ sandbox: () => true });
 
     const id = await start(
       [
@@ -367,14 +300,11 @@ sandboxed(
 
     await ended();
 
-    const ran = call();
-    const output = ran?.kind === AgentItemKind.Tool ? (ran.output ?? "") : "";
-
-    expect(output).toMatch(/^skill-body/);
-    expect(output).not.toMatch(/secret/);
-    expect(output.match(/Operation not permitted/g)).toHaveLength(4);
-    expect(await exists(join(places.home, "made"))).toBe(false);
-    expect(await exists(join(directory, id, "made"))).toBe(true);
+    expect(output()).toMatch(/^skill-body/);
+    expect(output()).not.toMatch(/secret/);
+    expect(output().match(/Operation not permitted/g)).toHaveLength(4);
+    expect(existsSync(join(places.home, "made"))).toBe(false);
+    expect(existsSync(join(directory, id, "made"))).toBe(true);
 
     await runtime.close();
   }
@@ -418,7 +348,7 @@ sandboxed(
 
     // SAFETY: a server listening on a TCP port has an address with a port.
     const { port } = server.address() as AddressInfo;
-    const { runtime, call, ended, start } = setup({ sandbox: () => true });
+    const { runtime, output, ended, start } = setup({ sandbox: () => true });
 
     await start(
       [
@@ -429,11 +359,7 @@ sandboxed(
     );
     await ended();
 
-    const ran = call();
-
-    expect(ran?.kind === AgentItemKind.Tool && ran.output).not.toMatch(
-      /served/
-    );
+    expect(output()).not.toMatch(/served/);
 
     await runtime.close();
   }
@@ -442,7 +368,9 @@ sandboxed(
 sandboxed(
   "a sandboxed command keeps its settings and temporary files in its own folder",
   async () => {
-    const { runtime, call, ended, start } = setup({ sandbox: () => true });
+    const { runtime, call, output, ended, start } = setup({
+      sandbox: () => true,
+    });
 
     const id = await start(
       `printf '%s|%s|' "$HOME" "$TMPDIR"; mktemp "$TMPDIR/test.XXXXXX"`,
@@ -451,11 +379,10 @@ sandboxed(
 
     await ended();
 
-    const ran = call();
     const folder = join(directory, id);
 
-    expect(ran).toMatchObject({ status: ToolCallStatus.Ok });
-    expect(ran?.kind === AgentItemKind.Tool && ran.output).toMatch(
+    expect(call()).toMatchObject({ status: "ok" });
+    expect(output()).toMatch(
       new RegExp(`^${folder}\\|${folder}/\\.tmp\\|${folder}/\\.tmp/test\\.`)
     );
 
@@ -481,7 +408,7 @@ sandboxed(
     await symlink(join(tool, "bin", "greet"), join(bin, "greet"));
     await symlink(join(places.app, "config.json"), join(bin, "config"));
 
-    const { runtime, call, ended, start } = setup({
+    const { runtime, output, ended, start } = setup({
       sandbox: () => true,
       path: async () => `${bin}:${process.env.PATH}`,
     });
@@ -489,12 +416,9 @@ sandboxed(
     await start(`greet; cat ${bin}/config`, ApprovalMode.Bypass);
     await ended();
 
-    const ran = call();
-    const output = ran?.kind === AgentItemKind.Tool ? (ran.output ?? "") : "";
-
-    expect(output).toMatch(/^hello/);
-    expect(output).not.toMatch(/secret/);
-    expect(output).toMatch(/Operation not permitted/);
+    expect(output()).toMatch(/^hello/);
+    expect(output()).not.toMatch(/secret/);
+    expect(output()).toMatch(/Operation not permitted/);
 
     await runtime.close();
   }
@@ -513,8 +437,8 @@ sandboxed(
     await start(`mkdir -p /tmp/claude && touch ${file}`, ApprovalMode.Bypass);
     await ended();
 
-    expect(call()).toMatchObject({ status: ToolCallStatus.Error });
-    expect(await exists(file)).toBe(false);
+    expect(call()).toMatchObject({ status: "error" });
+    expect(existsSync(file)).toBe(false);
 
     await runtime.close();
   }
@@ -523,7 +447,7 @@ sandboxed(
 sandboxed(
   "a sandboxed command reads nothing another embedder left in sandbox-runtime's shared temporary folder",
   async () => {
-    const made = !(await exists("/tmp/claude"));
+    const made = !existsSync("/tmp/claude");
     const left = join("/tmp/claude", `solyx-shell-${process.pid}.txt`);
 
     onTestFinished(async () => {
@@ -536,17 +460,15 @@ sandboxed(
     await mkdir("/tmp/claude", { recursive: true });
     await writeFile(left, "embedder-secret");
 
-    const { runtime, call, ended, start } = setup({ sandbox: () => true });
+    const { runtime, call, output, ended, start } = setup({
+      sandbox: () => true,
+    });
 
     await start(`cat ${left}`, ApprovalMode.Bypass);
     await ended();
 
-    const ran = call();
-
-    expect(ran?.kind === AgentItemKind.Tool && ran.output).not.toMatch(
-      /embedder-secret/
-    );
-    expect(ran).toMatchObject({ status: ToolCallStatus.Error });
+    expect(output()).not.toMatch(/embedder-secret/);
+    expect(call()).toMatchObject({ status: "error" });
 
     await runtime.close();
   }
@@ -566,18 +488,16 @@ sandboxed(
     await writeFile(other, "other-app-secret");
     await writeFile(otherVar, "other-app-secret");
 
-    const { runtime, call, ended, start } = setup({ sandbox: () => true });
+    const { runtime, call, output, ended, start } = setup({
+      sandbox: () => true,
+    });
 
     // A shared skill links to `/var/tmp`, which must not open it again.
     await start(`cat ${other}; cat ${otherVar}`, ApprovalMode.Bypass);
     await ended();
 
-    const ran = call();
-
-    expect(ran?.kind === AgentItemKind.Tool && ran.output).not.toMatch(
-      /other-app-secret/
-    );
-    expect(ran).toMatchObject({ status: ToolCallStatus.Error });
+    expect(output()).not.toMatch(/other-app-secret/);
+    expect(call()).toMatchObject({ status: "error" });
 
     await runtime.close();
   }
@@ -586,15 +506,13 @@ sandboxed(
 supported(
   "with the sandbox switched off, a command runs with the user's access",
   async () => {
-    const { runtime, call, ended, start } = setup();
+    const { runtime, call, output, ended, start } = setup();
 
     await start(`cat ${places.home}/diary.txt`, ApprovalMode.Bypass);
     await ended();
 
-    expect(call()).toMatchObject({
-      status: ToolCallStatus.Ok,
-      output: "diary-secret",
-    });
+    expect(call()).toMatchObject({ status: "ok" });
+    expect(output()).toBe("diary-secret");
 
     await runtime.close();
   }

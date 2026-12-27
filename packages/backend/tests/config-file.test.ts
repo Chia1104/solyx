@@ -310,6 +310,7 @@ test("the appearance falls back entry by entry until values the app knows are sa
     theme: Theme.System,
     palette: { light: Palette.Blueprint, dark: Palette.Blueprint },
     palettes: {},
+    cornerRadius: 6,
     priceColors: PriceColors.Market,
     language: LanguagePreference.System,
     timeZone: TimeZonePreference.System,
@@ -322,6 +323,7 @@ test("the appearance falls back entry by entry until values the app knows are sa
     JSON.stringify({
       appearance: {
         theme: "sepia",
+        cornerRadius: -1,
         palette: { light: "iris", dark: "neon" },
         priceColors: "blue-up",
         language: "tlh",
@@ -337,6 +339,7 @@ test("the appearance falls back entry by entry until values the app knows are sa
   });
 
   config.set(["appearance", "theme"], "dark");
+  config.set(["appearance", "cornerRadius"], 0);
   config.set(["appearance", "palette", "dark"], "lagoon");
   config.set(["appearance", "priceColors"], "red-up");
   config.set(["appearance", "language"], "zh-TW");
@@ -346,6 +349,7 @@ test("the appearance falls back entry by entry until values the app knows are sa
     theme: Theme.Dark,
     palette: { light: Palette.Iris, dark: Palette.Lagoon },
     palettes: {},
+    cornerRadius: 0,
     priceColors: PriceColors.RedUp,
     language: LanguagePreference.ZhTW,
     timeZone: "Asia/Taipei",
@@ -365,6 +369,7 @@ test("custom palettes keep what parses, and a palette is shown only while it exi
         palettes: {
           dusk: {
             name: "Dusk",
+            cornerRadius: 17,
             extends: "iris",
             light: { accent: "#AA3366", muted: "teal", glow: "#ffffff" },
             dark: "none",
@@ -389,6 +394,7 @@ test("custom palettes keep what parses, and a palette is shown only while it exi
       plain: { extends: Palette.Blueprint, light: {}, dark: {} },
     },
   });
+  expect(config.read().appearance.palettes.dusk.cornerRadius).toBeUndefined();
   expect(Object.keys(config.read().appearance.palettes)).toEqual([
     "dusk",
     "plain",

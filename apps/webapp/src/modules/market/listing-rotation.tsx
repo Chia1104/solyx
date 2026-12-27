@@ -1,6 +1,5 @@
 import { useState } from "react";
 
-import { ToggleButton, ToggleButtonGroup } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -169,25 +168,15 @@ export function ListingRotation({ symbol }: { symbol: SymbolRef }) {
               setPeriod(DEFAULT_PERIOD[next]);
             }}
           />
-          <ToggleButtonGroup
+          <EnumToggle
             aria-label={t("heat-map.rotation.period")}
-            selectionMode="single"
-            disallowEmptySelection
-            size="sm"
-            selectedKeys={[String(period)]}
-            onSelectionChange={(keys) => {
-              const next = ROTATION_PERIODS[interval].find((each) =>
-                keys.has(String(each))
-              );
-
-              if (next !== undefined) setPeriod(next);
-            }}>
-            {ROTATION_PERIODS[interval].map((each) => (
-              <ToggleButton key={each} id={String(each)}>
-                {t(`heat-map.rotation.periods.${interval}`, { count: each })}
-              </ToggleButton>
-            ))}
-          </ToggleButtonGroup>
+            options={ROTATION_PERIODS[interval].map(String)}
+            value={String(period)}
+            labelOf={(id) =>
+              t(`heat-map.rotation.periods.${interval}`, { count: Number(id) })
+            }
+            onChange={(id) => setPeriod(Number(id))}
+          />
         </span>
       </h3>
       {body}

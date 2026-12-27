@@ -49,9 +49,8 @@ export function AboutSettings() {
       description={
         <span className="flex items-center gap-2">
           {t("settings.about.version", { version: data.version })}
-          {/* A development build is a draft, drawn in pencil like paper trading. */}
           {data.packaged ? null : (
-            <span className="rounded-sm pencil px-1.5 text-xs text-foreground">
+            <span className="well px-1.5 text-xs text-foreground">
               {t("settings.about.development")}
             </span>
           )}

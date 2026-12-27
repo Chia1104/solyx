@@ -102,7 +102,7 @@ export function WebSearchSettings() {
                         ? "settings.web-search.provider-states.ready"
                         : "settings.web-search.provider-states.needs-key"
                     )}
-                    tone={ready ? TileTone.Ink : TileTone.Pencil}
+                    tone={ready ? TileTone.Ready : TileTone.Incomplete}
                     badge={
                       each === provider
                         ? t("settings.web-search.provider-in-use")

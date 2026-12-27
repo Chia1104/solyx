@@ -13,7 +13,7 @@ interface SparklinePoint {
 const INSET = 8;
 
 /**
- * Values across a span of time, scaled to fill its box, over a dashed baseline and a wash of
+ * Values across a span of time, scaled to fill its box, over a reference line and a wash of
  * the line's colour that fades toward the bottom. A span that is still running leaves the rest
  * of the box empty, so the line's length shows how far in it is.
  */
@@ -90,9 +90,8 @@ export function Sparkline({
           y2={y(baseline)}
           stroke="currentColor"
           strokeWidth={1}
-          strokeDasharray="2 2"
           vectorEffect="non-scaling-stroke"
-          className="text-muted/60"
+          className="text-muted/25"
         />
       )}
       <path

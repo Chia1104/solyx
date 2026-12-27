@@ -1,11 +1,13 @@
-import type { Context } from "@earendil-works/chord/context";
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type { JsonValue } from "@earendil-works/chord/json";
-import { contentText } from "@earendil-works/pi-ai";
-import type {
-  ToolExecutionApi,
-  ToolRegistration,
-} from "@earendil-works/pi-durable";
+import { emptySessionView } from "@chia1104/motoko-wire";
+import {
+  contentText,
+  fauxAssistantMessage,
+  fauxToolCall,
+} from "@earendil-works/pi-ai";
+import type { AssistantMessage } from "@earendil-works/pi-ai";
+import { defineExtension } from "@earendil-works/pi-durable";
+import type { ToolRegistration } from "@earendil-works/pi-durable";
+import { omit } from "es-toolkit";
 import { expect, test, vi } from "vite-plus/test";
 
 import { ChangeKind } from "@solyx/core/changes";
@@ -14,17 +16,15 @@ import { ScheduleApproval, ScheduleKind } from "@solyx/core/schedule";
 import type { ScheduledTaskDraft } from "@solyx/core/schedule";
 import type { ThemeWatch } from "@solyx/core/theme";
 
+import { ToolTier } from "../src/approval.ts";
 import { createTaskTools } from "../src/tasks.ts";
 import type { ListedTask } from "../src/tasks.ts";
-import {
-  AgentEventType,
-  AgentToolName,
-  ApprovalMode,
-  RunEndReason,
-} from "../src/wire.ts";
-import type { AgentSession, AgentWireEvent } from "../src/wire.ts";
+import { AgentToolName, ApprovalMode } from "../src/wire.ts";
+import type { AgentSession } from "../src/wire.ts";
 
-type ToolArguments = Parameters<ToolRegistration["execute"]>[0];
+import { agentFixture } from "./fixtures/agent.ts";
+import { callTool } from "./fixtures/tool.ts";
+import type { ToolArguments } from "./fixtures/tool.ts";
 
 const taipei = (time: string) => Date.parse(`${time}+08:00`);
 
@@ -58,27 +58,12 @@ const BRIEF = {
   tradingDaysOf: Market.TW,
 };
 
-/** A call's api as pi-durable hands it to a tool, keeping the call's memo between runs. */
-function callApi(): ToolExecutionApi {
-  const memos = new Map<string, JsonValue>();
-
-  // SAFETY: the task tools read only the call's memo.
-  return {
-    conversationId: 7,
-    callId: "call-1",
-    async memo(name: string, candidate: JsonValue, _context: Context) {
-      if (!memos.has(name)) memos.set(name, candidate);
-
-      return memos.get(name);
-    },
-  } as ToolExecutionApi;
-}
-
 /** A conversation a task's run was started in, or one the user started when `task` is left out. */
 function conversation(id: string, at: string, task?: string): AgentSession {
   return {
     id,
     title: "",
+    status: "idle",
     createdAt: taipei(at),
     updatedAt: taipei(at),
     approvalMode: ApprovalMode.Auto,
@@ -88,17 +73,7 @@ function conversation(id: string, at: string, task?: string): AgentSession {
   };
 }
 
-const said = (messageId: string, text: string): AgentWireEvent => ({
-  type: AgentEventType.AssistantEnd,
-  messageId,
-  text,
-  at: AT,
-});
-
-function setup(
-  sessions: AgentSession[] = [],
-  transcripts: Record<string, AgentWireEvent[]> = {}
-) {
+function setup(sessions: AgentSession[] = []) {
   const kept = new Map<string, ListedTask>();
 
   const save = vi.fn((id: string, draft: ScheduledTaskDraft) => {
@@ -115,7 +90,6 @@ function setup(
   });
 
   const asked = vi.fn();
-  const api = callApi();
 
   // The host's own run, which keeps a run it could not start as the task's last.
   const start = vi.fn(async (id: string) => {
@@ -130,7 +104,7 @@ function setup(
     }
   });
 
-  const { tools = [] } = createTaskTools({
+  const tools = createTaskTools({
     tasks: {
       list: async () => [...kept.values()],
       save,
@@ -139,27 +113,13 @@ function setup(
     },
     conversations: {
       sessions: async () => sessions,
-      transcript: async (id) => transcripts[id] ?? [],
+      view: async () => emptySessionView(),
     },
     themes: { list: () => [OUTBREAK] },
-  }).extension((tool) => ({
-    ...tool,
-    async execute(params, toolApi, context) {
-      asked(params);
+  });
 
-      return tool.execute(params, toolApi, context);
-    },
-  }));
-
-  async function run(name: AgentToolName, params: ToolArguments) {
-    const tool = tools.find((candidate) => candidate.name === name);
-
-    if (!tool) throw new Error(`No tool ${name}`);
-
-    const result = await tool.execute(params, api, BACKGROUND_CONTEXT);
-
-    return { text: contentText(result.output ?? []), details: result.details };
-  }
+  const run = (name: AgentToolName, params: ToolArguments) =>
+    callTool(tools, name, params, { asked });
 
   return { run, kept, save, asked, start };
 }
@@ -173,7 +133,7 @@ test("a task is kept on the user's clock and runs its calls as auto unless told 
   expect(first.text).toMatch(
     /^Kept task \w+, "Morning brief": runs at 08:30 Asia\/Taipei, on days TW trades\.$/
   );
-  expect(again.details).toEqual(first.details);
+  expect(again.text).toBe(first.text);
   expect([...kept.values()]).toMatchObject([
     {
       name: "Morning brief",
@@ -202,10 +162,10 @@ test("a task takes the tool rounds its call sets, 50 unless it says, and none pa
 
   await expect(
     run(AgentToolName.SaveTask, { ...BRIEF, maxTurns: 501 })
-  ).rejects.toThrow();
+  ).rejects.toThrow("maxTurns");
   await expect(
     run(AgentToolName.SaveTask, { ...BRIEF, maxTurns: 0 })
-  ).rejects.toThrow();
+  ).rejects.toThrow("maxTurns");
   expect(asked).toHaveBeenCalledOnce();
 });
 
@@ -299,7 +259,7 @@ test("a task that cannot be kept is refused before the user is asked", async () 
     run(AgentToolName.SaveTask, { ...BRIEF, id: "gone" })
   ).rejects.toThrow("No task has the id gone");
   await expect(
-    run(AgentToolName.SaveTask, { ...BRIEF, time: undefined })
+    run(AgentToolName.SaveTask, omit(BRIEF, ["time"]))
   ).rejects.toThrow("A fixed-time task needs time");
   await expect(
     run(AgentToolName.SaveTask, { ...BRIEF, when: ScheduleKind.Interval })
@@ -327,7 +287,7 @@ test("a task that cannot be kept is refused before the user is asked", async () 
       everyMinutes: 60,
       changeKinds: [],
     })
-  ).rejects.toThrow();
+  ).rejects.toThrow("changeKinds");
   await expect(
     run(AgentToolName.SaveTask, {
       ...BRIEF,
@@ -366,7 +326,7 @@ test("tasks read with when they run, how their last run went and what they send"
     missedAt: null,
   });
 
-  const { text, details } = await run(AgentToolName.GetTasks, {});
+  const { text } = await run(AgentToolName.GetTasks, {});
 
   expect(text.split("\n")).toEqual([
     `## Morning brief (id ${id})`,
@@ -376,7 +336,6 @@ test("tasks read with when they run, how their last run went and what they send"
     "Sends:",
     "/watchlist-upkeep",
   ]);
-  expect(details).toEqual({ tasks: 1 });
 
   kept.set(id, {
     ...task,
@@ -386,199 +345,6 @@ test("tasks read with when they run, how their last run went and what they send"
 
   expect((await run(AgentToolName.GetTasks, {})).text).toContain(
     "Never ran.\nMissed its run of 2026-10-07 08:30 Asia/Taipei, and any before it"
-  );
-});
-
-test("a task's runs read newest first, each with where it stands and the reply it closed with", async () => {
-  const { run, kept } = setup(
-    [
-      conversation("3", "2026-10-06T08:30:00", "other"),
-      conversation("4", "2026-10-07T08:30:00"),
-      conversation("5", "2026-10-07T08:30:00", "brief"),
-      conversation("6", "2026-10-08T08:30:00", "brief"),
-      conversation("8", "2026-10-09T08:30:00", "brief"),
-    ],
-    {
-      "5": [
-        { type: AgentEventType.RunStart },
-        said("1", "Reading the watchlist."),
-        said("2", "  台積電站上月線，其餘無變化。\n"),
-        { type: AgentEventType.RunEnd, reason: RunEndReason.Done },
-      ],
-      "6": [
-        { type: AgentEventType.RunStart },
-        said("1", "外資連三買。"),
-        {
-          type: AgentEventType.RunEnd,
-          reason: RunEndReason.Error,
-          error: "The provider answered 529",
-        },
-      ],
-      "8": [
-        { type: AgentEventType.RunStart },
-        {
-          type: AgentEventType.ToolStart,
-          toolCallId: "call-9",
-          toolName: AgentToolName.SaveTheme,
-          args: {},
-        },
-        { type: AgentEventType.ApprovalRequest, toolCallId: "call-9" },
-      ],
-    }
-  );
-
-  kept.set("brief", {
-    name: "Morning brief",
-    prompt: "/watchlist-upkeep",
-    schedule: {
-      kind: ScheduleKind.FixedTime,
-      time: "08:30",
-      tradingDaysOf: Market.TW,
-    },
-    timeZone: "Asia/Taipei",
-    locale: "zh-TW",
-    approval: ScheduleApproval.Auto,
-    maxTurns: 50,
-    enabled: true,
-    id: "brief",
-    createdAt: AT,
-    updatedAt: AT,
-    lastRun: null,
-    nextRunAt: null,
-    missedAt: null,
-    running: true,
-  });
-
-  const { text, details } = await run(AgentToolName.GetTaskRuns, {
-    id: "brief",
-    runs: 5,
-  });
-
-  expect(text.split("\n")).toEqual([
-    'Runs of task "Morning brief" (id brief), newest first. Each reply is what that run wrote then, not current data.',
-    "## Run of 2026-10-09 08:30 Asia/Taipei: still going, and waits for the user to allow a call",
-    "It wrote no reply.",
-    "## Run of 2026-10-08 08:30 Asia/Taipei: ended in an error: The provider answered 529",
-    "外資連三買。",
-    "## Run of 2026-10-07 08:30 Asia/Taipei: finished",
-    "台積電站上月線，其餘無變化。",
-  ]);
-  expect(details).toEqual({ id: "brief", runs: 3 });
-
-  expect(
-    (await run(AgentToolName.GetTaskRuns, { id: "brief" })).text.split("\n")
-  ).toHaveLength(3);
-});
-
-test("a run's reply reads without the canvases it drew", async () => {
-  const { run, kept } = setup(
-    [conversation("5", "2026-10-07T08:30:00", "brief")],
-    {
-      "5": [
-        { type: AgentEventType.RunStart },
-        said(
-          "1",
-          [
-            "台積電站上月線。",
-            "",
-            "```html",
-            '<ol class="bars" style="--max: 3.1"><li style="--v: 3.1"><span>2330</span><b>+3.1%</b></li></ol>',
-            "```",
-            "",
-            "其餘無變化。",
-            "",
-            "```html",
-            '<ol class="shares"><li style="--v: 41">',
-          ].join("\n")
-        ),
-        { type: AgentEventType.RunEnd, reason: RunEndReason.Done },
-      ],
-    }
-  );
-
-  kept.set("brief", {
-    name: "Morning brief",
-    prompt: "/watchlist-upkeep",
-    schedule: {
-      kind: ScheduleKind.FixedTime,
-      time: "08:30",
-      tradingDaysOf: Market.TW,
-    },
-    timeZone: "Asia/Taipei",
-    locale: "zh-TW",
-    approval: ScheduleApproval.Auto,
-    maxTurns: 50,
-    enabled: true,
-    id: "brief",
-    createdAt: AT,
-    updatedAt: AT,
-    lastRun: null,
-    nextRunAt: null,
-    missedAt: null,
-    running: false,
-  });
-
-  const { text } = await run(AgentToolName.GetTaskRuns, { id: "brief" });
-
-  expect(text.split("\n").slice(1)).toEqual([
-    "## Run of 2026-10-07 08:30 Asia/Taipei: finished",
-    "台積電站上月線。",
-    "",
-    "其餘無變化。",
-  ]);
-});
-
-test("a scheduled run reads the runs before it without naming its task", async () => {
-  const { run, save } = setup(
-    [
-      conversation("6", "2026-10-07T08:30:00", "brief"),
-      // The call's own conversation, as `callApi` numbers it.
-      conversation("7", "2026-10-08T08:30:00", "brief"),
-    ],
-    { "6": [said("1", "昨日結論。")] }
-  );
-
-  save("brief", {
-    name: "Morning brief",
-    prompt: "/watchlist-upkeep",
-    schedule: { kind: ScheduleKind.Interval, everyMinutes: 60 },
-    timeZone: "Asia/Taipei",
-    locale: "zh-TW",
-    approval: ScheduleApproval.Auto,
-    maxTurns: 50,
-    enabled: true,
-  });
-
-  expect((await run(AgentToolName.GetTaskRuns, {})).text.split("\n")).toEqual([
-    'Runs of task "Morning brief" (id brief), newest first. Each reply is what that run wrote then, not current data.',
-    "## Run of 2026-10-07 08:30 Asia/Taipei: finished",
-    "昨日結論。",
-  ]);
-});
-
-test("runs that cannot be read say why", async () => {
-  const { run, save } = setup([conversation("7", "2026-10-08T08:30:00")]);
-
-  await expect(run(AgentToolName.GetTaskRuns, {})).rejects.toThrow(
-    "No task sent this conversation"
-  );
-  await expect(run(AgentToolName.GetTaskRuns, { id: "gone" })).rejects.toThrow(
-    "No task has the id gone"
-  );
-
-  save("brief", {
-    name: "Morning brief",
-    prompt: "/watchlist-upkeep",
-    schedule: { kind: ScheduleKind.Interval, everyMinutes: 60 },
-    timeZone: "Asia/Taipei",
-    locale: "zh-TW",
-    approval: ScheduleApproval.Auto,
-    maxTurns: 50,
-    enabled: true,
-  });
-
-  expect((await run(AgentToolName.GetTaskRuns, { id: "brief" })).text).toBe(
-    'Task "Morning brief" (id brief) has no run to read: none has started, or the user deleted their conversations.'
   );
 });
 
@@ -593,6 +359,190 @@ const DRAFT: ScheduledTaskDraft = {
   enabled: true,
 };
 
+/** The task tools on the agent, whose scheduled runs leave conversations to read. */
+async function withRuns() {
+  const remove: ToolRegistration = {
+    name: "remove",
+    description: "remove",
+    parameters: { type: "object", properties: {} },
+    execute: async () => ({ output: [{ type: "text", text: "removed" }] }),
+  };
+
+  const task: ListedTask = {
+    ...DRAFT,
+    id: "brief",
+    createdAt: AT,
+    updatedAt: AT,
+    lastRun: null,
+    nextRunAt: null,
+    missedAt: null,
+    running: false,
+  };
+
+  const fixture = agentFixture({
+    tools: createTaskTools({
+      tasks: {
+        list: async () => [task],
+        save: vi.fn(),
+        run: vi.fn(),
+        clock: () => ({ timeZone: "Asia/Taipei", locale: "zh-TW" }),
+      },
+      conversations: {
+        sessions: () => fixture.runtime.sessions(),
+        view: (sessionId) => fixture.runtime.view(sessionId),
+      },
+      themes: { list: () => [] },
+    }),
+    extensions: async () => [
+      {
+        extension: defineExtension({ name: "test", tools: [remove] }),
+        tier: () => ToolTier.Guarded,
+      },
+    ],
+  });
+
+  /** A run of the task, which answers as `replies` say. */
+  async function ran(replies: AssistantMessage[], ends = true) {
+    const { id } = await fixture.runtime.create(
+      { model: null, thinking: null, approvalMode: ApprovalMode.Ask },
+      { id: "brief", name: "Morning brief" }
+    );
+
+    const count = fixture.events.filter(
+      (each) => each.type === "run:end"
+    ).length;
+
+    fixture.faux.setResponses(replies);
+    await fixture.runtime.send(id, { text: "/watchlist-upkeep", context: "" });
+
+    if (ends) await fixture.ended(count + 1);
+    else await fixture.asked(id);
+
+    return id;
+  }
+
+  /** What get_task_runs answers in a conversation of `schedule`'s, or one the user started. */
+  async function read(
+    args: Record<string, string | number>,
+    schedule: { id: string; name: string } | null = null
+  ) {
+    let seen = "";
+
+    const { id } = await fixture.runtime.create(undefined, schedule);
+
+    const count = fixture.events.filter(
+      (each) => each.type === "run:end"
+    ).length;
+
+    fixture.faux.setResponses([
+      fauxAssistantMessage(fauxToolCall(AgentToolName.GetTaskRuns, args), {
+        stopReason: "toolUse",
+      }),
+      (context) => {
+        const result = context.messages.findLast(
+          (message) => message.role === "toolResult"
+        );
+
+        seen = result?.role === "toolResult" ? contentText(result.content) : "";
+
+        return fauxAssistantMessage("Read.");
+      },
+    ]);
+    await fixture.runtime.send(id, { text: "How did it go?", context: "" });
+    await fixture.ended(count + 1);
+
+    return seen.split("\n");
+  }
+
+  return { ...fixture, ran, read };
+}
+
+const RUN_OF = /^## Run of \d{4}-\d{2}-\d{2} \d{2}:\d{2} Asia\/Taipei: /;
+
+test("a task's runs read newest first, each with where it stands and the reply it closed with, without its canvases", async () => {
+  const { runtime, ran, read } = await withRuns();
+
+  await ran([fauxAssistantMessage("Reading the watchlist.")]);
+  await ran([
+    fauxAssistantMessage(
+      [
+        "台積電站上月線。",
+        "",
+        "```html",
+        '<ol class="bars"><li style="--v: 3.1"><span>2330</span></li></ol>',
+        "```",
+        "",
+        "其餘無變化。",
+      ].join("\n")
+    ),
+  ]);
+  await ran([
+    fauxAssistantMessage([], {
+      stopReason: "error",
+      errorMessage: "The provider answered 529",
+    }),
+  ]);
+  await ran(
+    [
+      fauxAssistantMessage(fauxToolCall("remove", {}), {
+        stopReason: "toolUse",
+      }),
+      fauxAssistantMessage("Removed."),
+    ],
+    false
+  );
+
+  const lines = await read({ id: "brief", runs: 3 });
+
+  expect(lines[0]).toBe(
+    'Runs of task "Morning brief" (id brief), newest first. Each reply is what that run wrote then, not current data.'
+  );
+  expect(lines.slice(1).map((line) => line.replace(RUN_OF, "## "))).toEqual([
+    "## still going, and waits for the user to allow a call",
+    "It wrote no reply.",
+    "## ended in an error: The provider answered 529",
+    "It wrote no reply.",
+    "## finished",
+    "台積電站上月線。",
+    "",
+    "其餘無變化。",
+  ]);
+
+  await runtime.close();
+});
+
+test("a scheduled run reads the runs before it without naming its task", async () => {
+  const { runtime, ran, read } = await withRuns();
+
+  await ran([fauxAssistantMessage("昨日結論。")]);
+
+  const lines = await read({}, { id: "brief", name: "Morning brief" });
+
+  expect(lines.slice(1).map((line) => line.replace(RUN_OF, "## "))).toEqual([
+    "## finished",
+    "昨日結論。",
+  ]);
+
+  await runtime.close();
+});
+
+test("runs that cannot be read say why", async () => {
+  const { run, save } = setup([conversation("7", "2026-10-08T08:30:00")]);
+
+  await expect(run(AgentToolName.GetTaskRuns, {})).rejects.toThrow(
+    "No task sent this conversation"
+  );
+  await expect(run(AgentToolName.GetTaskRuns, { id: "gone" })).rejects.toThrow(
+    "No task has the id gone"
+  );
+
+  save("brief", DRAFT);
+
+  expect((await run(AgentToolName.GetTaskRuns, { id: "brief" })).text).toBe(
+    'Task "Morning brief" (id brief) has no run to read: none has started, or the user deleted their conversations.'
+  );
+});
+
 test("a task's run starts once the user allows it, and one that could not start says why", async () => {
   // The call's own conversation is one the user started.
   const { run, save, asked, start, kept } = setup([
@@ -603,7 +553,6 @@ test("a task's run starts once the user allows it, and one that could not start 
 
   expect(await run(AgentToolName.RunTask, { id: "brief" })).toEqual({
     text: 'Started a run of "Morning brief" now, in a conversation of its own. It is under way; get_task_runs reads what it comes to.',
-    details: { id: "brief" },
   });
   expect(asked).toHaveBeenCalledWith({ id: "brief" });
   expect(start).toHaveBeenCalledWith("brief");

@@ -3,10 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { modelCallId } from "@chia1104/motoko-core";
+import { emptySessionView, foldEvents } from "@chia1104/motoko-wire";
+import type { ToolItem } from "@chia1104/motoko-wire";
 import {
-  createModels,
+  contentText,
   fauxAssistantMessage,
-  fauxProvider,
   fauxToolCall,
   getCurrentTools,
 } from "@earendil-works/pi-ai";
@@ -17,30 +19,18 @@ import type {
 import { MemoryStorage, defineExtension } from "@earendil-works/pi-durable";
 import type { Storage } from "@earendil-works/pi-durable";
 import { CODEMODE_TOOL_NAME } from "@earendil-works/pi-durable/codemode";
-import type {
-  CodemodeNestedCall,
-  CodemodeToolDetails,
-} from "@earendil-works/pi-durable/codemode";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { TOOL_SEARCH_TOOL_NAME } from "@earendil-works/pi-durable/tool-search";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 
+import { ToolTier } from "../src/approval.ts";
 import { McpToolPolicy, parseMcpFile } from "../src/mcp-config.ts";
 import { mcpScriptExtension } from "../src/mcp-script.ts";
 import { createMcpHub } from "../src/mcp.ts";
-import { AgentThinking } from "../src/providers.ts";
-import { createAgentRuntime } from "../src/runtime.ts";
 import { createScriptRunner } from "../src/script-runner.ts";
-import {
-  AgentEventType,
-  AgentItemKind,
-  AgentToolName,
-  ScriptCallStatus,
-  ToolCallStatus,
-  codemodeDetailsSchema,
-  foldEvents,
-} from "../src/wire.ts";
-import type { AgentWireEvent, ToolCallView } from "../src/wire.ts";
+import { AgentToolName } from "../src/wire.ts";
+
+import { agentFixture, memoryHost } from "./fixtures/agent.ts";
 
 const SERVER = fileURLToPath(
   new URL("fixtures/mcp-server.mjs", import.meta.url)
@@ -85,30 +75,20 @@ async function setup(
   );
   await hub.settled(10_000);
 
-  const faux = fauxProvider();
-  const models = createModels();
-  const events: AgentWireEvent[] = [];
   const offered: string[][] = [];
+  /** What each tool call returned, as the model read it, by its id. */
+  const results = new Map<string, string>();
   const scripts = createScriptRunner();
 
-  models.setProvider(faux.provider);
+  const { runtime, faux, events } = agentFixture({
+    host: memoryHost(storage),
+    async extensions() {
+      const mcp = hub.extensions({ policies });
 
-  const runtime = createAgentRuntime({
-    store: Promise.resolve({
-      storage,
-      deleteConversation: vi.fn(async () => undefined),
-    }),
-    models,
-    model: async () => ({
-      model: faux.getModel(),
-      thinking: AgentThinking.Off,
-    }),
-    async tools(guards) {
-      const mcp = hub.extensions({ policies, ...guards });
-
-      return {
-        offered: [
-          defineExtension({
+      return [
+        {
+          tier: () => ToolTier.Read,
+          extension: defineExtension({
             name: "own",
             tools: [
               {
@@ -122,13 +102,12 @@ async function setup(
               },
             ],
           }),
-          mcp.search,
-          mcpScriptExtension(mcp, scripts),
-        ],
-        deferred: [mcp.tools],
-      };
+        },
+        mcp.search,
+        mcp.tools,
+        mcpScriptExtension(mcp, scripts),
+      ];
     },
-    onEvent: (_sessionId, event) => events.push(event),
   });
 
   let closed = false;
@@ -149,6 +128,12 @@ async function setup(
     replies.map((reply): FauxResponseFactory => (context) => {
       offered.push(getCurrentTools(context.messages).map((tool) => tool.name));
 
+      for (const message of context.messages) {
+        if (message.role === "toolResult") {
+          results.set(message.toolCallId, contentText(message.content));
+        }
+      }
+
       return reply;
     })
   );
@@ -161,39 +146,48 @@ async function setup(
     return id;
   }
 
-  const tools = () =>
-    foldEvents(events).items.filter(
-      (item): item is ToolCallView => item.kind === AgentItemKind.Tool
-    );
+  /** The agent's one conversation as it stands, what went on before a restart included. */
+  async function conversation() {
+    const [session] = await runtime.sessions();
+
+    return session ? runtime.view(session.id) : emptySessionView();
+  }
 
   /** The id of the script's call of `toolName` once it waits for the user. */
   async function waiting(toolName: string) {
-    await vi.waitFor(() =>
-      expect(tools()).toContainEqual(
-        expect.objectContaining({
-          toolName,
-          status: ToolCallStatus.AwaitingApproval,
-        })
-      )
-    );
+    const asking = async () => {
+      const view = await conversation();
 
-    const call = tools().find((tool) => tool.toolName === toolName);
+      return view.items
+        .flatMap((item) => (item.kind === "tool" && item.nestedApprovals) || [])
+        .find(
+          (nested) =>
+            nested.toolName === toolName &&
+            nested.approval === undefined &&
+            view.pendingApprovals.includes(nested.toolCallId)
+        );
+    };
 
-    if (!call) throw new Error(`No call of ${toolName}`);
+    await vi.waitFor(async () => expect(await asking()).toBeDefined());
 
-    return call.toolCallId;
+    return (await asking())?.toolCallId ?? "";
   }
 
-  const ended = async (id: string) => {
+  /** Resolves once the run has ended, with what its script returned to the model. */
+  const ended = async () => {
     await vi.waitFor(() =>
-      expect(events.at(-1)).toMatchObject({ type: AgentEventType.RunEnd })
+      expect(events.at(-1)).toMatchObject({ type: "run:end" })
     );
 
+    const tools = (await conversation()).items.filter(
+      (item): item is ToolItem => item.kind === "tool"
+    );
+
+    const [script] = tools;
+
     return {
-      output: tools()[0]?.output,
-      tools: tools(),
-      replayed: foldEvents(await runtime.transcript(id)).items,
-      live: foldEvents(events).items,
+      output: script && results.get(modelCallId(script.toolCallId)),
+      tools,
     };
   };
 
@@ -215,45 +209,23 @@ async function runScript(
 
   const id = await agent.start();
 
-  return { ...agent, id, ended: () => agent.ended(id) };
+  return { ...agent, id };
 }
 
 const ORDER_OR_WHY_NOT = `
   try {
-    return await tools.mcp_fake_order({});
+    return await tools.mcp__fake__order({});
   } catch (error) {
     return "not placed: " + error.message;
   }
 `;
 
-test("the wire names the tools and reads a script's details as pi-durable writes them", () => {
+test("the wire names pi-durable's own tools as pi-durable does", () => {
   expect(AgentToolName.Codemode).toBe(CODEMODE_TOOL_NAME);
   expect(AgentToolName.ToolSearch).toBe(TOOL_SEARCH_TOOL_NAME);
-
-  // Fails to compile once pi-durable tells of an ending the wire does not know.
-  const statuses: Record<CodemodeNestedCall["status"], ScriptCallStatus> = {
-    running: ScriptCallStatus.Running,
-    ok: ScriptCallStatus.Ok,
-    error: ScriptCallStatus.Error,
-    cancelled: ScriptCallStatus.Cancelled,
-  };
-
-  const details: CodemodeToolDetails = {
-    calls: [
-      { id: 1, name: "quote", args: '{"symbol":"2330"}', status: "ok" },
-      // Arguments too long to keep whole are cut, and no longer parse.
-      { id: 2, name: "quote", args: '{"symbol":"23...', status: "cancelled" },
-    ],
-  };
-
-  expect(Object.keys(statuses)).toEqual(Object.values(ScriptCallStatus));
-  expect(codemodeDetailsSchema.parse(details).calls).toEqual([
-    { id: 1, name: "quote", args: { symbol: "2330" }, status: "ok" },
-    { id: 2, name: "quote", args: '{"symbol":"23...', status: "cancelled" },
-  ]);
 });
 
-test("a script finds tools and calls those that run unasked at once, each shown under it", async () => {
+test("a script finds tools and calls those that run unasked at once, inside its own call", async () => {
   const { events, ended } = await runScript(
     `
     const [found] = await searchTools("latest price", { namespace: "fake" });
@@ -267,7 +239,7 @@ test("a script finds tools and calls those that run unasked at once, each shown 
     { "fake/quote": McpToolPolicy.Auto }
   );
 
-  const { output, tools, replayed, live } = await ended();
+  const { output, tools } = await ended();
 
   expect(output).toContain("Script completed");
   expect(output).toContain("declared");
@@ -275,59 +247,46 @@ test("a script finds tools and calls those that run unasked at once, each shown 
     '["{\\"symbol\\":\\"2330\\"}","{\\"symbol\\":\\"2317\\"}"]'
   );
 
-  const [script] = tools;
-
+  // The script's calls are its own, never calls of the conversation.
   expect(tools).toMatchObject([
-    { toolName: AgentToolName.Codemode, status: ToolCallStatus.Ok },
-    {
-      toolName: "mcp_fake_quote",
-      args: { symbol: "2330" },
-      parentToolCallId: script?.toolCallId,
-      status: ToolCallStatus.Ok,
-    },
-    {
-      toolName: "mcp_fake_quote",
-      args: { symbol: "2317" },
-      parentToolCallId: script?.toolCallId,
-      status: ToolCallStatus.Ok,
-    },
+    { toolName: AgentToolName.Codemode, status: "ok" },
   ]);
-  expect(
-    events.some((event) => event.type === AgentEventType.ApprovalRequest)
-  ).toBe(false);
-  expect(replayed).toEqual(live);
+  expect(events.some((event) => event.type === "approval:request")).toBe(false);
 });
 
 test("each call the user's settings ask about waits for them under the script, and a refused one throws there", async () => {
-  const { id, runtime, waiting, ended } = await runScript(
+  const { id, runtime, events, waiting, ended } = await runScript(
     `
     try {
-      await tools.mcp_fake_order({});
+      await tools.mcp__fake__order({});
     } catch (error) {
       text("refused: " + error.message);
     }
-    return await tools.mcp_fake_quote({ symbol: "2330" });
+    return await tools.mcp__fake__quote({ symbol: "2330" });
     `,
     {}
   );
 
-  runtime.approve(id, await waiting("mcp_fake_order"), false);
-  runtime.approve(id, await waiting("mcp_fake_quote"), true);
+  await runtime.approve(id, await waiting("mcp__fake__order"), false);
+  await runtime.approve(id, await waiting("mcp__fake__quote"), true);
 
-  const { output, tools, replayed, live } = await ended();
+  const { output, tools } = await ended();
 
-  expect(output).toContain("refused: The user did not allow this call");
+  expect(output).toContain("refused: This call was declined.");
   expect(output).toContain('quote {"symbol":"2330"}');
-  expect(tools.slice(1)).toMatchObject([
-    {
-      toolName: "mcp_fake_order",
-      status: ToolCallStatus.Error,
-      error: "The user did not allow this call",
-    },
-    { toolName: "mcp_fake_quote", status: ToolCallStatus.Ok },
+
+  // Each question was asked under the script's call, and the user's answer told.
+  const [script] = tools;
+
+  expect(
+    events.filter((event) => event.type === "approval:request")
+  ).toMatchObject([
+    { toolName: "mcp__fake__order", parentToolCallId: script?.toolCallId },
+    { toolName: "mcp__fake__quote", parentToolCallId: script?.toolCallId },
   ]);
-  // A transcript read from storage shows each call and what the user answered.
-  expect(replayed).toEqual(live);
+  expect(
+    events.filter((event) => event.type === "approval:resolved")
+  ).toMatchObject([{ approved: false }, { approved: true }]);
 });
 
 test("a script reaches the servers' tools and none of the app's own", async () => {
@@ -339,7 +298,7 @@ test("a script reaches the servers' tools and none of the app's own", async () =
   const { output } = await ended();
 
   expect(output).toContain(
-    '{"all":["mcp_fake_quote","mcp_fake_order"],"own":false}'
+    '{"all":["mcp__fake__quote","mcp__fake__order"],"own":false}'
   );
 });
 
@@ -348,43 +307,49 @@ test("a search loads the tools it finds for the next request, which may then cal
     { "fake/quote": McpToolPolicy.Auto },
     [
       calling(AgentToolName.ToolSearch, { query: "latest price" }),
-      calling("mcp_fake_quote", { symbol: "2330" }),
+      calling("mcp__fake__quote", { symbol: "2330" }),
       fauxAssistantMessage("Done."),
     ]
   );
 
-  const { tools } = await ended(await start());
+  await start();
+
+  const { tools } = await ended();
   const always = ["get_watchlist", "tool_search", "codemode"];
 
   expect(offered).toEqual([
     always,
-    [...always, "mcp_fake_quote"],
-    [...always, "mcp_fake_quote"],
+    [...always, "mcp__fake__quote"],
+    [...always, "mcp__fake__quote"],
   ]);
   expect(tools).toMatchObject([
-    { toolName: AgentToolName.ToolSearch, status: ToolCallStatus.Ok },
-    { toolName: "mcp_fake_quote", status: ToolCallStatus.Ok },
+    { toolName: AgentToolName.ToolSearch, status: "ok" },
+    { toolName: "mcp__fake__quote", status: "ok" },
   ]);
 });
 
 test("stopping the run withdraws the question of a script's call, which is never sent", async () => {
-  const { id, runtime, waiting, ended } = await runScript(ORDER_OR_WHY_NOT, {});
-  const toolCallId = await waiting("mcp_fake_order");
+  const { id, runtime, events, waiting, ended } = await runScript(
+    ORDER_OR_WHY_NOT,
+    {}
+  );
+
+  const toolCallId = await waiting("mcp__fake__order");
 
   await runtime.abort(id);
 
   const { tools } = await ended();
 
   expect(tools).toMatchObject([
-    { toolName: AgentToolName.Codemode, status: ToolCallStatus.Aborted },
-    { toolName: "mcp_fake_order", status: ToolCallStatus.Aborted },
+    { toolName: AgentToolName.Codemode, status: "aborted" },
   ]);
-  expect(() => runtime.approve(id, toolCallId, true)).toThrow(
-    "no longer waiting"
+  expect(foldEvents(events).pendingApprovals).toEqual([]);
+  await expect(runtime.approve(id, toolCallId, true)).rejects.toThrow(
+    "is not waiting for an approval"
   );
 });
 
-test("a script's call left waiting when the app quit is not sent once the script carries on", async () => {
+test("a script's call left waiting when the app quit still waits for the user once the script carries on, and is not sent once they refuse it", async () => {
   const path = join(directory, "agent.sqlite");
 
   const quitting = await setup(
@@ -395,7 +360,7 @@ test("a script's call left waiting when the app quit is not sent once the script
 
   const id = await quitting.start();
 
-  await quitting.waiting("mcp_fake_order");
+  await quitting.waiting("mcp__fake__order");
   await quitting.close();
 
   const restarted = await setup(
@@ -405,20 +370,15 @@ test("a script's call left waiting when the app quit is not sent once the script
   );
 
   await restarted.runtime.resume();
-
-  const { replayed } = await restarted.ended(id);
-
-  const [script] = replayed.filter(
-    (item): item is ToolCallView => item.kind === AgentItemKind.Tool
+  await restarted.runtime.approve(
+    id,
+    await restarted.waiting("mcp__fake__order"),
+    false
   );
 
-  // The script went on, told that its call did not run, and waits for nobody.
-  expect(script?.output).toContain("not placed: ");
-  expect(script?.output).not.toContain("order {}");
-  expect(replayed).toContainEqual(
-    expect.objectContaining({
-      toolName: "mcp_fake_order",
-      status: ToolCallStatus.Error,
-    })
-  );
+  const { output } = await restarted.ended();
+
+  // The script went on, told that its call did not run.
+  expect(output).toContain("not placed: ");
+  expect(output).not.toContain("order {}");
 });

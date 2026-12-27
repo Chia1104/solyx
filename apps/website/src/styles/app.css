@@ -184,7 +184,7 @@
 
 /* A pencilled box: hatching inside a dashed outline. */
 @utility pencil {
-  @apply border-graphite/60 border border-dashed hatch;
+  @apply border-graphite/60 hatch border border-dashed;
 }
 
 /* Pencil stippling: one graphite dot every 7px. */

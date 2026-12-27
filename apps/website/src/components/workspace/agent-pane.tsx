@@ -261,7 +261,7 @@ function ForecastCard({ forecast }: { forecast: Forecast }) {
         : t("demo.forecast.range");
 
   return (
-    <article className="rounded-md pencil p-3 [--hatch-color:color-mix(in_oklab,var(--graphite)_18%,transparent)]">
+    <article className="pencil rounded-md p-3 [--hatch-color:color-mix(in_oklab,var(--graphite)_18%,transparent)]">
       <header className="text-muted-foreground flex justify-between gap-2 text-xs">
         <span>
           {t("demo.forecast.header", {
@@ -336,7 +336,7 @@ function ProposalCard({
       className="group border-graphite/70 relative rounded-md border border-dashed p-3 transition-opacity duration-200 ease-out data-[status=dismissed]:opacity-60">
       <div
         aria-hidden="true"
-        className="absolute inset-0 rounded-md hatch [--hatch-color:color-mix(in_oklab,var(--graphite)_20%,transparent)] motion-safe:transition-[clip-path] motion-safe:duration-600 motion-safe:ease-in-out motion-safe:[clip-path:inset(0_0_0_0)] motion-safe:group-data-[status=submitted]:[clip-path:inset(0_0_0_100%)] motion-reduce:transition-opacity motion-reduce:duration-200 motion-reduce:ease-out motion-reduce:group-data-[status=submitted]:opacity-0"
+        className="hatch absolute inset-0 rounded-md [--hatch-color:color-mix(in_oklab,var(--graphite)_20%,transparent)] motion-safe:transition-[clip-path] motion-safe:duration-600 motion-safe:ease-in-out motion-safe:[clip-path:inset(0_0_0_0)] motion-safe:group-data-[status=submitted]:[clip-path:inset(0_0_0_100%)] motion-reduce:transition-opacity motion-reduce:duration-200 motion-reduce:ease-out motion-reduce:group-data-[status=submitted]:opacity-0"
       />
       {/* Signing lays ink over the pencil, its solid outline covering the dashed one; the hatching gives way at the same edge. */}
       <div

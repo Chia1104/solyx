@@ -1,5 +1,11 @@
+import { useState } from "react";
 import type { ReactNode } from "react";
 
+import type {
+  NestedApproval,
+  ToolItem,
+  ToolStatus,
+} from "@chia1104/motoko-wire";
 import { Button, Disclosure, Spinner, cn } from "@heroui/react";
 import {
   Cancel01Icon,
@@ -14,7 +20,6 @@ import * as z from "zod";
 
 import {
   AgentToolName,
-  ToolCallStatus,
   allowStrategyArgumentsSchema,
   bashArgumentsSchema,
   changeSettingArgumentsSchema,
@@ -30,7 +35,6 @@ import {
   scriptArgumentsSchema,
   taskSchedule,
 } from "@solyx/agent/wire";
-import type { ToolCallView } from "@solyx/agent/wire";
 import { intervalSchema } from "@solyx/core/candles";
 import {
   marketSchema,
@@ -39,7 +43,6 @@ import {
   symbolLabel,
 } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
-import type { Memory } from "@solyx/core/memory";
 import { ScheduleKind, scheduleSchema } from "@solyx/core/schedule";
 import type { ScheduledTaskDraft } from "@solyx/core/schedule";
 import type { ThemeDraft } from "@solyx/core/theme";
@@ -70,9 +73,24 @@ import {
 import { ActivityMark } from "./agent-activity.tsx";
 import { callCards } from "./agent-turns.ts";
 import { MagiPanel } from "./magi-panel.tsx";
+import { MagiVoting } from "./magi-voting.tsx";
 
 /** Shorter than the overview's, since the pane is narrower and the reply follows. */
 const SECTOR_MAP_HEIGHT = 240;
+
+/** A call as a card asking the user shows it: the agent's own, or one its script made. */
+type CallRequest = Pick<ToolItem, "toolCallId" | "toolName" | "args">;
+
+/** Each status by its name in the catalog; a call parked on a reply is still running. */
+const STATUS_NAMES = {
+  drafting: "drafting",
+  running: "running",
+  awaiting_approval: "awaiting-approval",
+  awaiting_reply: "running",
+  ok: "ok",
+  error: "error",
+  aborted: "aborted",
+} as const satisfies Record<ToolStatus, string>;
 
 // Only the fields a row names; the model's arguments are not trusted to hold them.
 const argumentsSchema = z.object({
@@ -88,11 +106,8 @@ const argumentsSchema = z.object({
   path: z.string().optional(),
 });
 
-/**
- * What a call was about: a listing and its interval, an order's or a forecast's listing, a
- * playbook, a search, a page, a memory, a setting or a file a message carried.
- */
-export function Subject({ tool }: { tool: ToolCallView }) {
+/** What a call was about, by the first argument that names it. */
+export function Subject({ tool }: { tool: Pick<ToolItem, "args"> }) {
   const { t } = useTranslation();
   const args = argumentsSchema.safeParse(tool.args).data;
   const listing = args?.symbol ?? args?.order ?? args?.instrument;
@@ -128,10 +143,17 @@ export function Subject({ tool }: { tool: ToolCallView }) {
  * What a call does, in words for while it is written or runs, else in words that hold whether it
  * waits, failed or is done, which its mark says. A tool of an MCP server goes by its own name.
  */
-export function toolLabel(t: TFunction, tool: ToolCallView) {
+export function toolLabel(
+  t: TFunction,
+  tool: Pick<ToolItem, "toolName" | "status" | "children">
+) {
   const live =
-    tool.status === ToolCallStatus.Drafting ||
-    tool.status === ToolCallStatus.Running;
+    tool.status === "drafting" ||
+    tool.status === "running" ||
+    tool.status === "awaiting_reply";
+
+  // Only what goes to the MAGI is handed to sub-agents.
+  if (live && tool.children?.length) return t("magi.held");
 
   if (!isEnumValue(AgentToolName, tool.toolName)) {
     return live
@@ -144,16 +166,17 @@ export function toolLabel(t: TFunction, tool: ToolCallView) {
     : t(`agent.tools.${tool.toolName}`);
 }
 
-function StatusIcon({ status }: { status: ToolCallStatus }) {
+function StatusIcon({ status }: { status: ToolStatus }) {
   switch (status) {
-    case ToolCallStatus.Drafting:
-    case ToolCallStatus.Running:
+    case "drafting":
+    case "running":
+    case "awaiting_reply":
       return <Spinner size="sm" color="current" className="size-3" />;
-    case ToolCallStatus.AwaitingApproval:
+    case "awaiting_approval":
       return <Icon icon={Clock01Icon} className="size-3" />;
-    case ToolCallStatus.Ok:
+    case "ok":
       return <Icon icon={Tick02Icon} className="size-3" />;
-    case ToolCallStatus.Error:
+    case "error":
       return <Icon icon={Cancel01Icon} className="size-3" />;
     default:
       return <Icon icon={MinusSignIcon} className="size-3" />;
@@ -166,25 +189,6 @@ function ProposalCard({ id }: { id: string }) {
   const proposal = data?.find((candidate) => candidate.id === id);
 
   return proposal ? <ProposalItem proposal={proposal} /> : null;
-}
-
-/** A memory the agent asks to save or forget, as the user would read it. */
-function memoryChange(tool: ToolCallView, memories: readonly Memory[]) {
-  if (tool.toolName === AgentToolName.Remember) {
-    const memory = rememberArgumentsSchema.safeParse(tool.args).data;
-
-    return (
-      memory && [memory.description, memory.body].filter(Boolean).join("\n\n")
-    );
-  }
-
-  if (tool.toolName === AgentToolName.Forget) {
-    const id = forgetArgumentsSchema.safeParse(tool.args).data?.id;
-
-    return memories.find((memory) => memory.id === id)?.description ?? id;
-  }
-
-  return undefined;
 }
 
 /** A theme the agent asks to save, as the user reads it on the themes page. */
@@ -283,58 +287,10 @@ interface ApprovalRequest {
 }
 
 /**
- * What a call to allow or save a strategy would let run, with the files it would let run beside the
- * version allowed before; `undefined` where its arguments do not parse.
- */
-function strategyRequest(
-  t: TFunction,
-  tool: ToolCallView
-): ApprovalRequest | undefined {
-  const allowing =
-    tool.toolName === AgentToolName.AllowStrategy
-      ? allowStrategyArgumentsSchema.safeParse(tool.args).data
-      : undefined;
-
-  if (allowing) {
-    return {
-      description: t("agent.approval.allow-strategy-description", {
-        name: allowing.name,
-      }),
-      body: `${allowing.name} · ${shortVersion(allowing.version)}`,
-      review: (
-        <StrategyChanges name={allowing.name} version={allowing.version} />
-      ),
-    };
-  }
-
-  const saving =
-    tool.toolName === AgentToolName.SaveStrategy
-      ? saveStrategyArgumentsSchema.safeParse(tool.args).data
-      : undefined;
-
-  if (!saving) return undefined;
-
-  return {
-    description: t(
-      saving.version
-        ? "agent.approval.save-strategy-change-description"
-        : "agent.approval.save-strategy-description",
-      { name: saving.name }
-    ),
-    body: saving.version
-      ? `${saving.name} · ${shortVersion(saving.version)}`
-      : saving.name,
-    review: <StrategyDraftChanges saving={saving} />,
-  };
-}
-
-/**
  * What a call that waits for the user is about to do: a sentence saying so, and what it sends as
- * the user would read it. A shell command is shown whole, as the user would type it, a page by its
- * address, a setting with the value it would take and a memory as the agent wrote it; a call whose
- * arguments do not parse shows them as sent.
+ * the user would read it. Arguments that do not parse are shown as sent.
  */
-function useApprovalRequest(tool: ToolCallView): ApprovalRequest {
+function useApprovalRequest(tool: CallRequest): ApprovalRequest {
   const { t } = useTranslation();
   const { timeZone } = useClock();
   const scopeText = useScopeText();
@@ -430,40 +386,51 @@ function useApprovalRequest(tool: ToolCallView): ApprovalRequest {
       }));
 
     case AgentToolName.AllowStrategy:
+      return asked(allowStrategyArgumentsSchema, ({ name, version }) => ({
+        description: t("agent.approval.allow-strategy-description", { name }),
+        body: `${name} · ${shortVersion(version)}`,
+        review: <StrategyChanges name={name} version={version} />,
+      }));
+
     case AgentToolName.SaveStrategy:
-      return strategyRequest(t, tool) ?? asSent;
+      return asked(saveStrategyArgumentsSchema, (saving) => ({
+        description: t(
+          saving.version
+            ? "agent.approval.save-strategy-change-description"
+            : "agent.approval.save-strategy-description",
+          { name: saving.name }
+        ),
+        body: saving.version
+          ? `${saving.name} · ${shortVersion(saving.version)}`
+          : saving.name,
+        review: <StrategyDraftChanges saving={saving} />,
+      }));
 
     case AgentToolName.Remember:
-    case AgentToolName.Forget: {
-      const memory = memoryChange(tool, memories.data ?? []);
+      return asked(rememberArgumentsSchema, ({ description, body }) => ({
+        description: t("agent.approval.remember-description"),
+        body: [description, body].filter(Boolean).join("\n\n"),
+      }));
 
-      if (memory === undefined) return asSent;
-
-      return {
-        description: t(
-          tool.toolName === AgentToolName.Forget
-            ? "agent.approval.forget-description"
-            : "agent.approval.remember-description"
-        ),
-        body: memory,
-      };
-    }
+    case AgentToolName.Forget:
+      return asked(forgetArgumentsSchema, ({ id }) => ({
+        description: t("agent.approval.forget-description"),
+        body:
+          memories.data?.find((memory) => memory.id === id)?.description ?? id,
+      }));
 
     default:
       return asSent;
   }
 }
 
-/**
- * A call that waits for the user, with what it is about to send. Neither answer is ink: only
- * confirming a proposal makes anything real.
- */
+/** Shows the arguments a pending call would send. */
 function ApprovalCard({
   sessionId,
   tool,
 }: {
   sessionId: string;
-  tool: ToolCallView;
+  tool: CallRequest;
 }) {
   const { t } = useTranslation();
   const { description, body, review } = useApprovalRequest(tool);
@@ -478,7 +445,7 @@ function ApprovalCard({
   });
 
   return (
-    <div className="flex flex-col gap-2 rounded-sm border border-dashed border-separator p-3">
+    <div className="flex flex-col gap-2 rounded-sm border border-separator p-3">
       <p className="text-sm font-medium">{t("agent.approval.title")}</p>
       <p className="text-xs text-muted">{description}</p>
       <pre className="max-h-40 overflow-auto rounded-sm bg-surface-secondary p-2 font-mono text-xs whitespace-pre-wrap">
@@ -555,8 +522,11 @@ function CodeCard({
   );
 }
 
-/** A script the agent wrote with what it printed, and the single backtests an analysis ran. */
-function ScriptCard({ tool }: { tool: ToolCallView }) {
+/**
+ * A script the agent wrote with what it printed, and the single backtests an analysis ran. A
+ * code mode script's output shows only while it runs.
+ */
+function ScriptCard({ tool }: { tool: ToolItem }) {
   const { t } = useTranslation();
   const code = scriptArgumentsSchema.safeParse(tool.args).data?.code;
 
@@ -572,7 +542,7 @@ function ScriptCard({ tool }: { tool: ToolCallView }) {
       <CodeCard
         label={t("agent.analysis.code")}
         code={code}
-        output={details ? details.output : tool.output}
+        output={details ? details.output : tool.progress}
       />
       {details?.backtests ? (
         <RanBacktests backtests={details.backtests} />
@@ -581,8 +551,8 @@ function ScriptCard({ tool }: { tool: ToolCallView }) {
   );
 }
 
-/** The script or command behind a call, for the tools that run one. */
-function RanCode({ tool }: { tool: ToolCallView }) {
+/** The script or command behind a call, for the tools that run one, with what a command prints while it runs. */
+function RanCode({ tool }: { tool: ToolItem }) {
   const { t } = useTranslation();
 
   if (
@@ -595,7 +565,7 @@ function RanCode({ tool }: { tool: ToolCallView }) {
   // While it waits for the user, the approval card shows the command instead.
   if (
     tool.toolName === AgentToolName.Bash &&
-    tool.status !== ToolCallStatus.AwaitingApproval
+    tool.status !== "awaiting_approval"
   ) {
     const command = bashArgumentsSchema.safeParse(tool.args).data?.command;
 
@@ -603,7 +573,7 @@ function RanCode({ tool }: { tool: ToolCallView }) {
       <CodeCard
         label={t("agent.analysis.command")}
         code={command}
-        output={tool.output}
+        output={tool.progress}
       />
     ) : null;
   }
@@ -622,49 +592,97 @@ function autoAllowedLabel(toolName: string) {
     : "agent.approval.auto-allowed";
 }
 
+/** A call's row: how it stands, what it does and what about, and whether it ran unasked. */
+function CallRow({
+  tool,
+  auto,
+}: {
+  tool: Pick<ToolItem, "toolName" | "status" | "args" | "children">;
+  auto: boolean;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <div className="flex min-h-5 items-center gap-2 text-xs text-muted">
+      <ActivityMark className={cn(tool.status === "error" && "text-danger")}>
+        <StatusIcon status={tool.status} />
+      </ActivityMark>
+      <span className="shrink-0 text-foreground">{toolLabel(t, tool)}</span>
+      <Subject tool={tool} />
+      {auto ? (
+        <span className="shrink-0">· {t(autoAllowedLabel(tool.toolName))}</span>
+      ) : null}
+      <span className="sr-only">
+        {t(`agent.tool-status.${STATUS_NAMES[tool.status]}`)}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * A call a script made that asked the user, under the script, in line with its name: waiting
+ * with its card, running once allowed or failed once refused, until the script ends.
+ */
+function ScriptQuestion({
+  sessionId,
+  question,
+}: {
+  sessionId: string;
+  question: NestedApproval;
+}) {
+  const { approval } = question;
+
+  let status: ToolStatus = "awaiting_approval";
+
+  if (approval) status = approval.approved ? "running" : "error";
+
+  return (
+    <div data-activity className="flex flex-col gap-1.5 pl-5.5">
+      <CallRow tool={{ ...question, status }} auto={approval?.auto === true} />
+      {approval ? null : <ApprovalCard sessionId={sessionId} tool={question} />}
+    </div>
+  );
+}
+
 export function AgentToolCall({
   sessionId,
   tool,
 }: {
   sessionId: string;
-  tool: ToolCallView;
+  tool: ToolItem;
 }) {
-  const { t } = useTranslation();
-  const { proposal, forecast, sectors } = callCards(tool);
+  const { vote, proposal, forecast, sectors } = callCards(tool);
+  const [watched, setWatched] = useState(vote);
 
-  // A script's calls sit under it, in line with its name.
+  // The vote as it was last watched, which stays the board's until the forecast that keeps it is read.
+  if (vote && !watched) setWatched(vote);
+
   return (
-    <div
-      data-activity
-      className={cn(
-        "flex flex-col gap-1.5",
-        tool.parentToolCallId !== undefined && "pl-5.5"
-      )}>
-      <div className="flex min-h-5 items-center gap-2 text-xs text-muted">
-        <ActivityMark
-          className={cn(tool.status === ToolCallStatus.Error && "text-danger")}>
-          <StatusIcon status={tool.status} />
-        </ActivityMark>
-        <span className="shrink-0 text-foreground">{toolLabel(t, tool)}</span>
-        <Subject tool={tool} />
-        {tool.autoApproved ? (
-          <span className="shrink-0">
-            · {t(autoAllowedLabel(tool.toolName))}
-          </span>
-        ) : null}
-        <span className="sr-only">{t(`agent.tool-status.${tool.status}`)}</span>
-      </div>
+    <div data-activity className="flex flex-col gap-1.5">
+      <CallRow tool={tool} auto={tool.approval?.auto === true} />
       {tool.error ? (
         <p className="pl-5.5 text-xs text-danger">{tool.error}</p>
       ) : null}
-      {tool.status === ToolCallStatus.AwaitingApproval ? (
+      {tool.status === "awaiting_approval" ? (
         <ApprovalCard sessionId={sessionId} tool={tool} />
       ) : null}
       <RanCode tool={tool} />
+      {tool.nestedApprovals?.map((question) => (
+        <ScriptQuestion
+          key={question.toolCallId}
+          sessionId={sessionId}
+          question={question}
+        />
+      ))}
+      {vote ? <MagiVoting vote={vote} /> : null}
       {proposal?.proposalId ? <ProposalCard id={proposal.proposalId} /> : null}
       {proposal?.council ? <MagiPanel council={proposal.council} /> : null}
       {forecast?.forecastId ? (
-        <ForecastCard symbol={forecast.symbol} id={forecast.forecastId} />
+        <ForecastCard
+          symbol={forecast.symbol}
+          id={forecast.forecastId}
+          fallback={watched ? <MagiVoting vote={watched} /> : null}
+        />
       ) : null}
       {sectors ? (
         <SectorMap

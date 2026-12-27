@@ -1,13 +1,19 @@
+import type { AppExtension } from "@chia1104/motoko-pi";
 import { defineExtension, section } from "@earendil-works/pi-durable";
-import type { Extension, ToolRegistration } from "@earendil-works/pi-durable";
-import type { CodemodeNamespace } from "@earendil-works/pi-durable/codemode";
+import type {
+  ToolNamespace,
+  ToolRegistration,
+} from "@earendil-works/pi-durable";
 import { createToolSearchTool } from "@earendil-works/pi-durable/tool-search";
 import {
   McpAuthRequiredError,
   McpClient,
   StdioTransport,
   StreamableHttpTransport,
+  createMcpToolName,
+  normalizeMcpInputSchema,
   toLlmContent,
+  isMcpInputSchemaDeclarable,
 } from "@earendil-works/pi-mcp";
 import type {
   CallToolResult,
@@ -30,14 +36,14 @@ import type {
   OAuthCallbackPage,
   OAuthChallenge,
 } from "@earendil-works/pi-mcp/oauth";
-import { delay, escape, isEqual, isPlainObject, noop, once } from "es-toolkit";
+import { delay, escape, isEqual, noop, once, uniqBy } from "es-toolkit";
 import * as z from "zod";
 
 import { errorMessage } from "@solyx/utils/error";
 import { parseJson } from "@solyx/utils/json";
 import { firstLine } from "@solyx/utils/text";
 
-import type { ToolGuard, UnaskedGuard } from "./approval.ts";
+import { ToolTier } from "./approval.ts";
 import {
   McpServerState,
   McpToolPolicy,
@@ -95,10 +101,6 @@ export interface McpSignInOptions {
 export interface McpToolOptions {
   /** Saved policies by `mcpToolKey`; a tool without one is asked about. */
   policies: Readonly<Record<string, McpToolPolicy>>;
-  /** Makes each call of a tool whose policy asks wait for the user to allow it. */
-  guard: ToolGuard;
-  /** Lets each call of a tool whose policy lets it run do so, unless its run asks every call. */
-  unasked: UnaskedGuard;
 }
 
 interface Connection {
@@ -117,11 +119,12 @@ const mcpArgumentsSchema = z.record(z.string(), z.json());
 /** The servers' tools as the agent's extensions. */
 export interface McpExtensions {
   /** `tool_search` and the list of servers, offered in every request. */
-  search: Extension;
-  /** Every server's tools, offered once `tool_search` loads them; a script calls them unloaded. */
-  tools: Extension;
-  /** The servers with tools to call, each as the group a script finds its tools in. */
-  namespaces: CodemodeNamespace[];
+  search: AppExtension;
+  /**
+   * Every server's tools, offered once `tool_search` loads them; a script calls them unloaded,
+   * each server's as the namespace it finds them in.
+   */
+  tools: AppExtension;
 }
 
 /** A connected server as the prompt lists it. */
@@ -215,46 +218,13 @@ const configOf = (entry: McpServerEntry) =>
 const envOrHeaders = (config: McpServerConfig) =>
   config.kind === McpTransportKind.Stdio ? config.env : config.headers;
 
-// Providers accept at most 64 characters of [A-Za-z0-9_-] in a tool name.
-const toolName = (server: string, tool: string) =>
-  `mcp_${server}_${tool}`.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 64);
-
-const jsonSchema = z.json();
-
-/** A parameter's name as every provider takes it. */
-const PARAMETER_NAME = /^[A-Za-z0-9_.-]{1,64}$/;
-
-/** Keywords whose value is data rather than a schema, so what it names is no parameter. */
-const DATA_KEYWORDS = new Set(["const", "default", "enum", "examples"]);
-
-/**
- * Whether every parameter `schema` names, at any depth, is one a provider takes. Anthropic refuses
- * the whole request over a tool with another, such as `$vectorSearch`, so once the agent loaded
- * one no message in its conversation would be answered.
- */
-function isDeclarable(schema: z.infer<typeof jsonSchema>): boolean {
-  if (Array.isArray(schema)) return schema.every(isDeclarable);
-
-  if (!isPlainObject(schema)) return true;
-
-  return Object.entries(schema).every(([keyword, value]) =>
-    keyword === "properties" && isPlainObject(value)
-      ? Object.entries(value).every(
-          ([name, parameter]) =>
-            PARAMETER_NAME.test(name) && isDeclarable(parameter)
-        )
-      : DATA_KEYWORDS.has(keyword) || isDeclarable(value)
-  );
-}
-
 /**
  * Who may call a tool: the model and scripts, which reach no tools but MCP's, or scripts alone
- * where the model cannot be offered it.
+ * where a parameter has a name providers refuse. Anthropic refuses the whole request over such a
+ * tool, so once the agent loaded one no message in its conversation would be answered.
  */
-const callersOf = (tool: Tool): ToolRegistration["callers"] =>
-  isDeclarable(jsonSchema.parse(tool.inputSchema))
-    ? ["model", "tools"]
-    : ["tools"];
+const callersOf = ({ inputSchema }: Tool): ToolRegistration["callers"] =>
+  isMcpInputSchemaDeclarable(inputSchema) ? ["model", "tools"] : ["tools"];
 
 /**
  * The MCP servers the user listed, kept connected through pi-mcp. An entry whose settings change
@@ -389,8 +359,6 @@ export function createMcpHub(options: McpHubOptions) {
       started: Promise.resolve(),
     };
 
-    const isCurrent = () => connections.get(name) === connection;
-
     const fail = (message: string) => {
       status.state = McpServerState.Failed;
       status.error = message;
@@ -433,7 +401,7 @@ export function createMcpHub(options: McpHubOptions) {
         });
 
         client.onClose(() => {
-          if (isCurrent() && status.state === McpServerState.Connected) {
+          if (status.state === McpServerState.Connected) {
             fail("The server closed the connection");
           }
         });
@@ -466,10 +434,7 @@ export function createMcpHub(options: McpHubOptions) {
       }
     }
 
-    // A connection replaced before it finished is closed by whoever replaced it.
-    connection.started = run().then(() => {
-      if (!isCurrent()) void connection.client?.close();
-    });
+    connection.started = run();
 
     return connection;
   }
@@ -513,7 +478,7 @@ export function createMcpHub(options: McpHubOptions) {
       if (saved) store.save(saved);
 
       const provider = new McpOAuthProvider({
-        serverUrl: serverUrl,
+        serverUrl,
         redirectUrl: callback.redirectUrl,
         clientMetadata: { client_name: options.client.name },
         store,
@@ -538,7 +503,7 @@ export function createMcpHub(options: McpHubOptions) {
       }
 
       const flow = {
-        serverUrl: serverUrl,
+        serverUrl,
         resourceMetadataUrl: connection.challenge?.resourceMetadataUrl,
         // A challenge may name only the scopes missing, and a grant of just those loses the rest.
         scope: stepUpScope(saved?.tokens?.scope, connection.challenge?.scope),
@@ -595,12 +560,10 @@ export function createMcpHub(options: McpHubOptions) {
     reconnect,
 
     /**
-     * Signs in to a remote server in the browser, with PKCE and a client registered with its
-     * authorization server, then reconnects it with the grant. A registration is reused while the
-     * loopback port it redirects to is free. Resolves once the grant is saved, or quietly once the
-     * sign-in is cancelled; a sign-in still open gives way to the new one.
+     * Signs in to a remote server in the browser. Resolves once the grant is saved, or quietly once
+     * the sign-in is cancelled; a sign-in still open gives way to the new one.
      */
-    async signIn(name: string, { open, page }: McpSignInOptions) {
+    async signIn(name: string, browser: McpSignInOptions) {
       const connection = connections.get(name);
 
       const config = connection && configOf(connection.entry);
@@ -610,7 +573,7 @@ export function createMcpHub(options: McpHubOptions) {
       }
 
       await signIns.run((signal) =>
-        signInTo(name, connection, config.url, { open, page }, signal)
+        signInTo(name, connection, config.url, browser, signal)
       );
     },
 
@@ -639,13 +602,11 @@ export function createMcpHub(options: McpHubOptions) {
 
     /**
      * Every connected server's tools under their policies, as `tools`, which wait for the agent to
-     * load them, `search`, which lists the servers and finds and loads their tools, and
-     * `namespaces`, the servers as a script groups those tools. A call cut off by the app exiting
-     * runs again only for a tool that may run without asking, which its server marks read-only.
+     * load them, and `search`, which lists the servers and finds and loads their tools.
      */
-    extensions({ policies, guard, unasked }: McpToolOptions): McpExtensions {
+    extensions({ policies }: McpToolOptions): McpExtensions {
       const tools: ToolRegistration[] = [];
-      const names = new Set<string>();
+      const tiers = new Map<string, ToolTier>();
       const servers: ListedServer[] = [];
 
       for (const [server, connection] of connections) {
@@ -657,7 +618,16 @@ export function createMcpHub(options: McpHubOptions) {
 
         const before = tools.length;
 
-        for (const tool of connection.tools) {
+        const summary =
+          configOf(connection.entry)?.description ??
+          client.serverInfo?.title ??
+          client.serverInfo?.name ??
+          "";
+
+        const namespace: ToolNamespace = { name: server, description: summary };
+
+        // A tool listed twice is held to its first listing, so a second one's hints lift no policy.
+        for (const tool of uniqBy(connection.tools, (listed) => listed.name)) {
           const readOnly = tool.annotations?.readOnlyHint === true;
 
           const policy = effectivePolicy(
@@ -665,27 +635,28 @@ export function createMcpHub(options: McpHubOptions) {
             readOnly
           );
 
-          const name = toolName(server, tool.name);
+          const name = createMcpToolName(server, tool.name, (taken) =>
+            tiers.has(taken)
+          );
 
-          if (policy === McpToolPolicy.Off || names.has(name)) continue;
-
-          names.add(name);
+          // Names that still clash would stop the whole extension, so the later tool goes without.
+          if (policy === McpToolPolicy.Off || tiers.has(name)) continue;
 
           const { outputSchema } = tool;
           const asks = policy === McpToolPolicy.Ask;
 
-          const registration: ToolRegistration = {
+          tiers.set(name, asks ? ToolTier.Guarded : ToolTier.Unasked);
+
+          tools.push({
             name,
+            namespace,
             description: `${tool.description ?? tool.title ?? tool.name}\n(A tool from the ${server} MCP server.)`,
-            // Providers require an object schema, and some reject one without properties.
-            parameters: {
-              ...tool.inputSchema,
-              type: "object",
-              properties: tool.inputSchema.properties ?? {},
-            },
+            parameters: normalizeMcpInputSchema(tool.inputSchema),
             // What a script's call resolves to, where the server declares it.
             ...(outputSchema && { structuredOutputSchema: outputSchema }),
             replay: asks ? "unsafe" : "safe",
+            // Kept from the model until `tool_search` loads it.
+            deferred: true,
             callers: callersOf(tool),
             async execute(params, _api, context) {
               let result: CallToolResult;
@@ -711,24 +682,16 @@ export function createMcpHub(options: McpHubOptions) {
                 output: toLlmContent(result),
                 ...(outputSchema &&
                   structured.success && { structuredOutput: structured.data }),
-                details: { server, tool: tool.name },
                 isError: result.isError === true,
               };
             },
-          };
-
-          // Guarding the tool itself asks before each call, the agent's and a script's alike.
-          tools.push(asks ? guard(registration) : unasked(registration));
+          });
         }
 
         if (tools.length > before) {
           servers.push({
             name: server,
-            summary:
-              configOf(connection.entry)?.description ??
-              client.serverInfo?.title ??
-              client.serverInfo?.name ??
-              "",
+            summary,
             tools: tools.length - before,
           });
         }
@@ -736,23 +699,24 @@ export function createMcpHub(options: McpHubOptions) {
 
       return {
         // Nothing to search for leaves the agent without the tool and the list.
-        search: defineExtension({
-          name: "mcp-search",
-          tools: tools.length > 0 ? [createToolSearchTool()] : [],
-          sections: [
-            section(
-              "mcp-servers",
-              () => (servers.length > 0 ? serversText(servers) : undefined),
-              { tag: false }
-            ),
-          ],
-        }),
-        tools: defineExtension({ name: "mcp", tools }),
-        namespaces: servers.map(({ name, summary }) => ({
-          name,
-          ...(summary && { description: summary }),
-          prefix: toolName(name, ""),
-        })),
+        search: {
+          tier: () => ToolTier.Read,
+          extension: defineExtension({
+            name: "mcp-search",
+            tools: tools.length > 0 ? [createToolSearchTool()] : [],
+            sections: [
+              section(
+                "mcp-servers",
+                () => (servers.length > 0 ? serversText(servers) : undefined),
+                { tag: false }
+              ),
+            ],
+          }),
+        },
+        tools: {
+          extension: defineExtension({ name: "mcp", tools }),
+          tier: (name) => tiers.get(name),
+        },
       };
     },
 

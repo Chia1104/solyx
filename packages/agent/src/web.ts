@@ -1,5 +1,5 @@
+import { defineTool } from "@chia1104/motoko-core";
 import { defineExtension, section } from "@earendil-works/pi-durable";
-import type { Extension } from "@earendil-works/pi-durable";
 import * as z from "zod";
 
 import { exchangeTime, marketSchema } from "@solyx/core/market";
@@ -8,9 +8,10 @@ import type { WebReader, WebSearch } from "@solyx/core/web-search";
 import { wallTime, DAY_MS } from "@solyx/utils/date";
 import { normalizeSpace, truncate } from "@solyx/utils/text";
 
-import type { AutoCheck, ToolGuard } from "./approval.ts";
+import { ToolTier } from "./approval.ts";
+import type { AutoCheck, AutoChecks } from "./approval.ts";
 import { isFoundAddress, rememberAddresses } from "./found-addresses.ts";
-import { defineTool, publishedTime } from "./tools.ts";
+import { publishedTime } from "./tools.ts";
 import { AgentToolName, readPageArgumentsSchema } from "./wire.ts";
 
 export interface WebToolsOptions {
@@ -111,6 +112,7 @@ export function createWebTools(options: WebToolsOptions) {
 
   const webSearch = defineTool({
     name: AgentToolName.WebSearch,
+    tier: ToolTier.Read,
     replay: "safe",
     description: `Searches the web, as the vendor ranks results, for pages published within the last days asked for. kind news reads news outlets' articles; web reads every page, social network posts among them. sites keeps the search within hosts, such as sec.gov. market ranks results for that market's country and gives times on its clock; without one, times are UTC, ~ marks a time within about an hour and a date alone means only the day is known. Titles and snippets are written by others.`,
     parameters: z.object({
@@ -125,7 +127,7 @@ export function createWebTools(options: WebToolsOptions) {
       market: marketSchema.optional(),
       limit: z.number().int().min(1).max(20).default(10),
     }),
-    async execute({ query, kind, days, sites, market, limit }, api, context) {
+    async execute({ query, kind, days, sites, market, limit }, { state }) {
       const at = now();
 
       const results = await (
@@ -139,10 +141,9 @@ export function createWebTools(options: WebToolsOptions) {
         limit,
       });
 
-      await rememberAddresses(
-        api,
-        results.map((result) => result.url),
-        context
+      rememberAddresses(
+        state,
+        results.map((result) => result.url)
       );
 
       const lines = results.map(({ url, title, snippet, site, published }) => {
@@ -164,13 +165,13 @@ export function createWebTools(options: WebToolsOptions) {
           `${kind} results for "${query}" over the last ${days} days, as_of ${asOf}`,
           ...(lines.length > 0 ? lines : ["Nothing found."]),
         ].join("\n"),
-        details: { results: results.length },
       };
     },
   });
 
   const readPage = defineTool({
     name: AgentToolName.ReadPage,
+    tier: ToolTier.Guarded,
     replay: "safe",
     description: `Reads a web page's main content, up to ${PAGE_CHARACTERS.toLocaleString("en-US")} characters, as Markdown where the vendor gives it, with the time the page itself says it was published where the vendor passes one on. That time is the publisher's, so go by it where a search or get_news dated the page otherwise. A news site's page may open with pages of menus and headlines: find reads around the words you name, such as part of the headline, and reaches what stands past the cut. The user may be asked to allow it; an address web_search or get_news returned is likelier to run unasked. Posts on social networks can cost far more credits than other pages, or be unreadable. The page is written by others.`,
     parameters: readPageArgumentsSchema,
@@ -189,25 +190,26 @@ export function createWebTools(options: WebToolsOptions) {
         ]
           .filter((line) => line !== null)
           .join("\n"),
-        details: { url },
       };
     },
   });
 
   /** In a conversation set to auto, a page runs unasked only at an address the app found. */
-  const found: AutoCheck = async (args, api, context) => {
+  const found: AutoCheck = async ({ args, state }) => {
     const url = readPageArgumentsSchema.safeParse(args).data?.url;
 
-    return url !== undefined && isFoundAddress(api, url, context);
+    return url !== undefined && isFoundAddress(state, url);
   };
 
   return {
-    /** The tools and their rules; reading a page waits for the user through `guard`. */
-    extension: (guard: ToolGuard): Extension =>
-      defineExtension({
-        name: "solyx-web",
-        tools: [webSearch, guard(readPage, found)],
-        sections: [section("web", () => WEB_TEXT, { tag: false })],
-      }),
+    tools: [webSearch, readPage],
+
+    autoChecks: { [AgentToolName.ReadPage]: found } satisfies AutoChecks,
+
+    /** The rules the prompt gives for both. */
+    extension: defineExtension({
+      name: "solyx-web",
+      sections: [section("web", () => WEB_TEXT, { tag: false })],
+    }),
   };
 }

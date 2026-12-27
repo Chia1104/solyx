@@ -34,7 +34,7 @@ function ServerRow({ server }: { server: McpServerSetting }) {
         to="/settings"
         search={{ section: SettingsSection.Mcp, server: server.name }}
         replace
-        className="-mx-3 flex items-center gap-4 rounded px-3 py-3 outline-none hover:bg-default/60 focus-visible:bg-default">
+        className="-mx-3 flex items-center gap-4 rounded-lg px-3 py-3 outline-none hover:bg-default/60 focus-visible:bg-default">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-center gap-2">
             <span className="truncate text-sm font-medium">{server.name}</span>

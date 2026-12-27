@@ -1,20 +1,6 @@
-import type { Context } from "@earendil-works/chord/context";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type { JsonValue } from "@earendil-works/chord/json";
-import {
-  contentText,
-  createModels,
-  fauxAssistantMessage,
-  fauxProvider,
-  fauxToolCall,
-} from "@earendil-works/pi-ai";
-import type { ToolCall } from "@earendil-works/pi-ai";
-import { MemoryStorage } from "@earendil-works/pi-durable";
-import type {
-  PromptInput,
-  ToolExecutionApi,
-  ToolRegistration,
-} from "@earendil-works/pi-durable";
+import { fauxAssistantMessage } from "@earendil-works/pi-ai";
+import type { PromptInput } from "@earendil-works/pi-durable";
 import { expect, test, vi } from "vite-plus/test";
 
 import type { Embedder } from "@solyx/core/embedding";
@@ -23,19 +9,11 @@ import { MemoryKind } from "@solyx/core/memory";
 import type { Memory, MemoryDraft, MemoryStore } from "@solyx/core/memory";
 
 import { createMemory } from "../src/memory.ts";
-import { AgentThinking } from "../src/providers.ts";
-import { createAgentRuntime } from "../src/runtime.ts";
-import {
-  AgentEventType,
-  AgentItemKind,
-  AgentToolName,
-  ApprovalMode,
-  ToolCallStatus,
-  foldEvents,
-} from "../src/wire.ts";
-import type { AgentWireEvent, ToolCallView } from "../src/wire.ts";
+import { AgentToolName, ApprovalMode } from "../src/wire.ts";
 
-type ToolArguments = Parameters<ToolRegistration["execute"]>[0];
+import { agentFixture } from "./fixtures/agent.ts";
+import { callContext, callTool } from "./fixtures/tool.ts";
+import type { ToolArguments } from "./fixtures/tool.ts";
 
 // 2026-09-30 10:00 in Taipei.
 const NOW = new Date("2026-09-30T02:00:00Z");
@@ -105,115 +83,42 @@ function note(id: string, patch: Partial<MemoryDraft> = {}): MemoryDraft {
   };
 }
 
-/** The agent with memory alone, answering as `faux` scripts it. */
+/** The agent with memory alone. */
 function setup() {
   const store = fakeStore();
   const memory = createMemory({ store, now: () => NOW });
-  const faux = fauxProvider();
-  const models = createModels();
-  const events: AgentWireEvent[] = [];
   /** What each request carried, as JSON. */
   const requests: string[] = [];
 
-  models.setProvider(faux.provider);
+  const { runtime, events, calls, ended, start } = agentFixture({
+    tools: memory.tools,
+    autoChecks: memory.autoChecks,
+    extensions: async () => [{ extension: memory.extension }],
+    last(context) {
+      requests.push(JSON.stringify(context.messages));
 
-  const runtime = createAgentRuntime({
-    store: Promise.resolve({
-      storage: new MemoryStorage(),
-      deleteConversation: vi.fn(async () => undefined),
-    }),
-    models,
-    model: async () => ({
-      model: faux.getModel(),
-      thinking: AgentThinking.Off,
-    }),
-    tools: async ({ guard }) => ({
-      offered: [memory.extension(guard)],
-      deferred: [],
-    }),
-    onEvent: (_sessionId, event) => events.push(event),
+      return fauxAssistantMessage("Done.");
+    },
   });
 
-  const calls = () =>
-    foldEvents(events).items.filter(
-      (item): item is ToolCallView => item.kind === AgentItemKind.Tool
-    );
-
-  const ended = (runs = 1) =>
-    vi.waitFor(() =>
-      expect(
-        events.filter((event) => event.type === AgentEventType.RunEnd)
-      ).toHaveLength(runs)
-    );
-
-  /** Starts a run whose replies call each tool in turn, in a conversation set to `mode`. */
-  async function start(
-    mode: ApprovalMode,
-    ...toolCalls: [AgentToolName, ToolCall["arguments"]][]
-  ) {
-    const { id } = await runtime.create();
-
-    await runtime.setApprovalMode(id, mode);
-    faux.setResponses([
-      ...toolCalls.map(([name, args]) =>
-        fauxAssistantMessage(fauxToolCall(name, args), {
-          stopReason: "toolUse",
-        })
-      ),
-      (context) => {
-        requests.push(JSON.stringify(context.messages));
-
-        return fauxAssistantMessage("Done.");
-      },
-    ]);
-
-    await runtime.send(id, { text: "Remember this", context: "" });
-
-    return id;
-  }
-
-  return { store, memory, runtime, events, requests, calls, ended, start };
+  return { store, runtime, events, requests, calls, ended, start };
 }
 
-/** A call's api as pi-durable hands it to a tool, keeping the call's memo between runs. */
-function callApi(callId: string): ToolExecutionApi {
-  const memos = new Map<string, JsonValue>();
-
-  // SAFETY: the memory tools read only the call's ids and its memo.
-  return {
-    conversationId: 7,
-    callId,
-    async memo(name: string, candidate: JsonValue, _context: Context) {
-      if (!memos.has(name)) memos.set(name, candidate);
-
-      return memos.get(name);
-    },
-  } as ToolExecutionApi;
-}
-
-/** The extension's tools with nothing to ask, called as pi-durable would call them. */
+/** The memory tools with nobody to ask, called as a runtime would call them. */
 function direct(store: MemoryStore, embedder?: Embedder) {
-  const extension = createMemory({
+  const { tools, extension } = createMemory({
     store,
     embedder: () => embedder,
     now: () => NOW,
-  }).extension((tool) => tool);
+  });
 
-  async function run(
+  const run = async (
     name: AgentToolName,
     params: ToolArguments,
-    api = callApi("call-1")
-  ) {
-    const tool = extension.tools?.find(
-      (candidate: ToolRegistration) => candidate.name === name
-    );
-
-    if (!tool) throw new Error(`No tool ${name}`);
-
-    const result = await tool.execute(params, api, BACKGROUND_CONTEXT);
-
-    return contentText(result.output ?? []);
-  }
+    requestId = "call-1"
+  ) =>
+    (await callTool(tools, name, params, { call: callContext(requestId) }))
+      .text;
 
   async function index() {
     const [section] = extension.sections ?? [];
@@ -239,13 +144,11 @@ test("remember waits for the user, and what they allow joins the list the next r
   ]);
 
   await vi.waitFor(() =>
-    expect(calls()[0]).toMatchObject({
-      status: ToolCallStatus.AwaitingApproval,
-    })
+    expect(calls()[0]).toMatchObject({ status: "awaiting_approval" })
   );
   expect(store.list()).toEqual([]);
 
-  runtime.approve(id, calls()[0].toolCallId, true);
+  await runtime.approve(id, calls()[0].toolCallId, true);
   await ended();
 
   expect(store.list()).toMatchObject([
@@ -275,14 +178,12 @@ test("a memory the user does not allow is not saved, and bypass saves without as
   ]);
 
   await vi.waitFor(() =>
-    expect(denied.calls()[0]).toMatchObject({
-      status: ToolCallStatus.AwaitingApproval,
-    })
+    expect(denied.calls()[0]).toMatchObject({ status: "awaiting_approval" })
   );
-  denied.runtime.approve(id, denied.calls()[0].toolCallId, false);
+  await denied.runtime.approve(id, denied.calls()[0].toolCallId, false);
   await denied.ended();
 
-  expect(denied.calls()[0]).toMatchObject({ status: ToolCallStatus.Error });
+  expect(denied.calls()[0]).toMatchObject({ status: "error" });
   expect(denied.store.list()).toEqual([]);
   await denied.runtime.close();
 
@@ -330,29 +231,22 @@ test("a conversation set to auto saves a new note unasked, and asks before it sa
 
   for (const index of [1, 2, 3, 4]) {
     await vi.waitFor(() =>
-      expect(calls()[index]).toMatchObject({
-        status: ToolCallStatus.AwaitingApproval,
-      })
+      expect(calls()[index]).toMatchObject({ status: "awaiting_approval" })
     );
-    runtime.approve(id, calls()[index].toolCallId, false);
+    await runtime.approve(id, calls()[index].toolCallId, false);
   }
 
   await ended();
 
   expect(calls()[0]).toMatchObject({
-    status: ToolCallStatus.Ok,
-    autoApproved: true,
+    status: "ok",
+    approval: { approved: true, auto: true },
   });
   expect(
     calls()
       .slice(1)
       .map((call) => call.status)
-  ).toEqual([
-    ToolCallStatus.Error,
-    ToolCallStatus.Error,
-    ToolCallStatus.Error,
-    ToolCallStatus.Error,
-  ]);
+  ).toEqual(["error", "error", "error", "error"]);
   expect(
     store
       .list()
@@ -384,14 +278,33 @@ test("a call that cannot run fails before the user is asked", async () => {
   await ended();
 
   expect(calls().map((call) => call.status)).toEqual([
-    ToolCallStatus.Error,
-    ToolCallStatus.Error,
-    ToolCallStatus.Error,
+    "error",
+    "error",
+    "error",
   ]);
   expect(calls()[0].error).toContain("No memory has the id nope");
-  expect(
-    events.some((event) => event.type === AgentEventType.ApprovalRequest)
-  ).toBe(false);
+  expect(events.some((event) => event.type === "approval:request")).toBe(false);
+  expect(store.list()).toEqual([]);
+
+  await runtime.close();
+});
+
+test("a memory forgotten while its rewrite waits for the user is not saved again", async () => {
+  const { store, calls, ended, start, runtime } = setup();
+
+  store.save(note("lot-size"), NOW.getTime());
+
+  const id = await start(ApprovalMode.Ask, [
+    AgentToolName.Remember,
+    { id: "lot-size", kind: MemoryKind.Note, description: "Rewrite" },
+  ]);
+
+  await vi.waitFor(() => expect(calls()[0]?.status).toBe("awaiting_approval"));
+  store.forget("lot-size");
+  await runtime.approve(id, calls()[0].toolCallId, true);
+  await ended();
+
+  expect(calls()[0].error).toContain("No memory has the id lot-size");
   expect(store.list()).toEqual([]);
 
   await runtime.close();
@@ -426,15 +339,13 @@ test("a remember call that runs again rewrites the memory it saved", async () =>
 
   const args = { kind: MemoryKind.Profile, description: "Risk 0.5% a trade" };
 
-  // The same call, as pi-durable runs it again after a restart, keeps its memo.
-  const call = callApi("call-1");
-
-  await run(AgentToolName.Remember, args, call);
-  await run(AgentToolName.Remember, args, call);
+  // The same call, as Motoko runs it again after a restart.
+  await run(AgentToolName.Remember, args);
+  await run(AgentToolName.Remember, args);
 
   expect(store.list()).toHaveLength(1);
 
-  await run(AgentToolName.Remember, args, callApi("call-2"));
+  await run(AgentToolName.Remember, args, "call-2");
 
   expect(store.list()).toHaveLength(2);
 });
@@ -500,16 +411,8 @@ test("a new memory read as one of its kind already kept fails before the user is
 
   // A note is not a profile, distinct says it holds more, and a rewrite names its memory.
   await run(AgentToolName.Remember, { ...again, kind: MemoryKind.Note });
-  await run(
-    AgentToolName.Remember,
-    { ...again, distinct: true },
-    callApi("call-2")
-  );
-  await run(
-    AgentToolName.Remember,
-    { ...again, id: "kept" },
-    callApi("call-3")
-  );
+  await run(AgentToolName.Remember, { ...again, distinct: true }, "call-2");
+  await run(AgentToolName.Remember, { ...again, id: "kept" }, "call-3");
 
   expect(store.list()).toHaveLength(4);
   expect(store.read(["kept"])[0].description).toBe(again.description);

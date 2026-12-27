@@ -1,4 +1,4 @@
-import { Alert, Button, Chip, cn } from "@heroui/react";
+import { Alert, Button, Chip } from "@heroui/react";
 import type { ChipProps } from "@heroui/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -41,21 +41,10 @@ const STATUS_COLOR: Record<ProposalStatus, ChipProps["color"]> = {
   [ProposalStatus.AwaitingConfirmation]: "accent",
   [ProposalStatus.Confirming]: "accent",
   [ProposalStatus.Submitting]: "accent",
-  [ProposalStatus.Submitted]: "success",
-  [ProposalStatus.Rejected]: "danger",
+  [ProposalStatus.Submitted]: "default",
+  [ProposalStatus.Rejected]: "warning",
   [ProposalStatus.Dismissed]: "default",
-  [ProposalStatus.Failed]: "danger",
-};
-
-// A proposal is pencil until the user signs it: hatched while it waits, inked once submitted.
-const STATUS_RULE: Record<ProposalStatus, string> = {
-  [ProposalStatus.AwaitingConfirmation]: "hatch [--hatch-color:var(--accent)]",
-  [ProposalStatus.Confirming]: "hatch [--hatch-color:var(--accent)]",
-  [ProposalStatus.Submitting]: "hatch [--hatch-color:var(--accent)]",
-  [ProposalStatus.Submitted]: "bg-accent",
-  [ProposalStatus.Rejected]: "bg-danger",
-  [ProposalStatus.Dismissed]: "bg-separator",
-  [ProposalStatus.Failed]: "bg-danger",
+  [ProposalStatus.Failed]: "warning",
 };
 
 /**
@@ -429,7 +418,6 @@ function ProposalActions({ proposal }: { proposal: TradeProposal }) {
       ) : null}
       {awaiting && (
         <div className="flex gap-2 pt-1">
-          {/* The app's only button that fills with ink, and only as it is held: signing is the one act that makes a trade real. */}
           <HoldButton
             isPending={confirm.isPending}
             // Locked orders would only be refused, which would end the proposal; a paired browser
@@ -468,14 +456,7 @@ export function ProposalItem({ proposal }: { proposal: TradeProposal }) {
   );
 
   return (
-    <article className="relative flex flex-col gap-2 sheet py-3 pr-4 pl-6">
-      <span
-        aria-hidden
-        className={cn(
-          "absolute inset-y-3 left-2.5 w-1.5",
-          STATUS_RULE[proposal.status]
-        )}
-      />
+    <article className="flex flex-col gap-2 panel p-4">
       <ProposalHeader proposal={proposal} />
       {summary}
       {proposal.status === ProposalStatus.AwaitingConfirmation ? (

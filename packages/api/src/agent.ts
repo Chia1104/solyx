@@ -1,6 +1,6 @@
+import type { MotokoEventType } from "@chia1104/motoko-wire";
 import * as z from "zod";
 
-import type { AgentWireEvent } from "@solyx/agent/wire";
 import { intervalSchema } from "@solyx/core/candles";
 import { marketSchema, symbolRefSchema } from "@solyx/core/market";
 import { strategyNameSchema } from "@solyx/core/strategy";
@@ -53,10 +53,27 @@ export const agentScreenSchema = z.discriminatedUnion("kind", [
 
 export type AgentScreen = z.infer<typeof agentScreenSchema>;
 
-/** One event of one conversation's run, as every window hears it. */
+/** What happens in a conversation that changes what a window shows elsewhere, by Motoko's names for its events. */
+export const AgentUpdateType = {
+  RunStart: "run:start",
+  RunEnd: "run:end",
+  Message: "user",
+  Reply: "assistant:end",
+  CallEnd: "tool:end",
+  Compacted: "session:compacted",
+  /** A model named it, which is no event of Motoko's. */
+  Named: "named",
+  /** The user changed its model or approval mode, or deleted it, which are none either. */
+  Changed: "changed",
+} as const satisfies Record<string, MotokoEventType | "named" | "changed">;
+
+export type AgentUpdateType =
+  (typeof AgentUpdateType)[keyof typeof AgentUpdateType];
+
+/** That this happened in a conversation, as every window hears it; what it holds, only a thread that follows the conversation reads. */
 export interface AgentUpdate {
   sessionId: string;
-  event: AgentWireEvent;
+  type: AgentUpdateType;
 }
 
 /** The most of a file's text a preview shows, since a file may hold far more than a page draws at once. */

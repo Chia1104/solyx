@@ -129,11 +129,7 @@ export function InboxSection() {
     data &&
     data.proposals.length + data.approvals.length + data.reports.length === 0
   ) {
-    body = (
-      <p className="rounded-sm pencil px-3 py-3 text-xs text-muted">
-        {t("inbox.empty")}
-      </p>
-    );
+    return null;
   } else if (data) {
     body = (
       <ul className="flex flex-col">

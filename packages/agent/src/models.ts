@@ -128,7 +128,7 @@ export function subscriptionOf(
  */
 export const DEFAULT_MODEL: Partial<Record<AgentProvider, string>> = {
   anthropic: "claude-fable-5-1",
-  "ant-ling": "Ring-2.6-1T",
+  "ant-ling": "Ling-3.2-flash",
   baseten: "zai-org/GLM-5.2",
   cerebras: "gpt-oss-120b",
   deepseek: "deepseek-v4-pro",
@@ -146,7 +146,7 @@ export const DEFAULT_MODEL: Partial<Record<AgentProvider, string>> = {
   "moonshotai-cn": "kimi-k2.6",
   nvidia: "nvidia/nemotron-3-ultra-550b-a55b",
   openai: "gpt-6.1-sol",
-  opencode: "kimi-k2.6",
+  opencode: "kimi-k3.1-pro",
   "opencode-go": "kimi-k3",
   openrouter: "anthropic/claude-fable-5.1",
   "qwen-token-plan": "qwen3.7-max",
@@ -256,16 +256,21 @@ function withEndpoint(
 ): Provider {
   const { getAllModels } = provider;
 
-  const served = <T extends { baseUrl: string }>(model: T): T => {
+  // `endpoint` may read a file, so a listing asks once for all its models.
+  const served = <T extends { baseUrl: string }>(
+    listed: readonly T[]
+  ): readonly T[] => {
     const baseUrl = endpoint();
 
-    return baseUrl === undefined ? model : { ...model, baseUrl };
+    return baseUrl === undefined
+      ? listed
+      : listed.map((model) => ({ ...model, baseUrl }));
   };
 
   return {
     ...provider,
-    getModels: () => provider.getModels().map(served),
-    getAllModels: getAllModels && (() => getAllModels().map(served)),
+    getModels: () => served(provider.getModels()),
+    getAllModels: getAllModels && (() => served(getAllModels())),
   };
 }
 
@@ -283,30 +288,7 @@ export interface SignInOptions {
   onCode: (code: SignInCode) => void;
 }
 
-/** A provider the user can switch on, by pi-ai's id and name for it. */
-export interface AgentProviderInfo {
-  id: AgentProvider;
-  name: string;
-}
-
-/** A model the user can pick. */
-export interface AgentModelOption {
-  provider: AgentProvider;
-  id: string;
-  name: string;
-  reasoning: boolean;
-  /** Tokens a request may hold, prompt and answer together. */
-  contextWindow: number;
-  /** Whether it reads the images a message carries. */
-  images: boolean;
-}
-
-/**
- * The providers' model catalogs and their sign-ins. A request on an API key carries it explicitly;
- * one on a subscription resolves and refreshes its sign-in through `credentials`. OpenAI signs in
- * through the app's own Sign in with ChatGPT flow in place of pi-ai's, and OpenRouter through the
- * app's own run of its flow, which ends in a key.
- */
+/** The providers' model catalogs and their sign-ins, which it refreshes through `credentials`. */
 export function createModelCatalog({
   credentials,
   appName,
@@ -316,9 +298,9 @@ export function createModelCatalog({
   modelsStore,
   fetch,
 }: ModelCatalogOptions) {
-  // pi-ai loads a sign-in flow by its file, which a bundle such as the app's main process does not
-  // hold, so its flows are registered up front, all of them, as pi-ai offers no fewer. Only those
-  // of the providers kept below can run.
+  // pi-ai loads a sign-in flow by its file, which a bundle such as the app's backend does not hold,
+  // so its flows are registered up front, all of them, as pi-ai offers no fewer. Only those of the
+  // providers kept below can run.
   registerBunOAuthFlows();
 
   const slot = createSignInSlot();
@@ -328,9 +310,8 @@ export function createModelCatalog({
 
   const ollamaEndpoint = () => endpoint(OLLAMA) ?? OLLAMA_ENDPOINT;
 
-  // A provider runs on its key, and one with a subscription also signs in, or only signs in,
-  // through the app's own flow where it has one and pi-ai's otherwise. Every other sign-in of
-  // pi-ai's is stripped. Ollama is the app's own, a server the user runs.
+  // Only the subscriptions in `SIGN_INS` sign in here; pi-ai's other sign-ins are stripped. Ollama
+  // is the app's own, a server the user runs.
   const offered = builtinProviders()
     .filter(isOffered)
     .map((provider): Provider => {
@@ -432,8 +413,7 @@ export function createModelCatalog({
     models,
 
     /** The providers the user can switch on, by name. */
-    providers: (): AgentProviderInfo[] =>
-      offered.map(({ id, name }) => ({ id, name })),
+    providers: () => offered.map(({ id, name }) => ({ id, name })),
 
     offers: (provider: AgentProvider) => ids.has(provider),
 
@@ -489,7 +469,7 @@ export function createModelCatalog({
     },
 
     /** The provider's chat models the user may run, in its catalog's order. */
-    async options(provider: AgentProvider): Promise<AgentModelOption[]> {
+    async options(provider: AgentProvider) {
       const listed = await available(provider);
 
       return listed.map(({ id, name, reasoning, contextWindow, input }) => ({
@@ -586,5 +566,3 @@ export function createModelCatalog({
     signOut: (provider: AgentProvider) => models.logout(provider),
   };
 }
-
-export type ModelCatalog = ReturnType<typeof createModelCatalog>;

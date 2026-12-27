@@ -17,7 +17,7 @@ approved_by: auto-approve
 On 2026-10-27 the user approved the design for file upload in the agent composer:
 
 - **Order:** three PRs, built in this order.
-  - PR1, agent + api + backend: `send` takes `attachments`, checked by their header bytes, saved to `agent-workspaces/<conversation>/attachments/`. Images are resized by pi-durable's Photon processor; text is put straight into the message. Each attachment gets a marker in the user message, and `MessageView.attachments` lists them.
+  - PR1, agent + api + backend: `send` takes `attachments`, checked by their header bytes, saved to `agent-workspaces/<conversation>/attachments/`. Images are resized by pi-durable's Photon processor; text is put straight into the message. Each attachment gets a tag in the user message, and the message's `details.attachments` lists them.
   - PR2, webapp: + button, drop and paste. Cards reuse #349's `AttachmentCard`. The thread shows each message's attachments, `agent.attachment` serves thumbnails, and the CSP gains `img-src blob:`.
   - PR3: PDF text extraction plus a `read_attachment` tool; update the docs and privacy pages.
 - **Text-only model:** block images in the composer and link to switching models. Do not send them with a placeholder.
@@ -42,7 +42,6 @@ Built on 2026-10-27:
   - The privacy, files and agent docs pages were updated.
   - The kit's scripted turns index by the tool_result count of the whole conversation, so a later message's turns list must be padded.
   - The user's call (2026-10-27): keep only what the agent reads, once, as pi's coding agent keeps no copy of a file.
-    - Images keep only the scaled base64 in the transcript; thumbnails come back through `agent.attachmentImage({ id, messageId, index })`.
     - PDFs keep only `<name>.pdf.txt`; text files are kept as attached.
     - Tags are `name=… [path=…] type size [pages] [characters]`, and attributes are parsed in any order.
     - The `beforeRequest` hook (externalizing images) was rejected for prompt-cache and context-estimate reasons.

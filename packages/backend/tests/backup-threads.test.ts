@@ -2,16 +2,10 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
 
 import { Market } from "@solyx/core/market";
-import { openAgentStore } from "@solyx/db/agent";
-import { openMemory } from "@solyx/db/memory";
-import { openNews } from "@solyx/db/news";
-import { openResearch } from "@solyx/db/research";
-import { openUserData } from "@solyx/db/user";
 
 import { startFakeS3 } from "../../backup/tests/fixtures/fake-s3.ts";
 import type { FakeS3 } from "../../backup/tests/fixtures/fake-s3.ts";
@@ -21,9 +15,7 @@ import {
   takeRestore,
 } from "../src/modules/backup/staged-restore.ts";
 
-const MIGRATIONS = fileURLToPath(
-  new URL("../../db/migrations", import.meta.url)
-);
+import { MIGRATIONS, computerIn } from "./computer.ts";
 
 // The thread's own entry, which the app builds into a file beside the backend's bundle.
 const threads = createBackupThreads(
@@ -59,41 +51,15 @@ afterEach(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
-/** A computer's folders with the app's databases in them, the user's left open as the app has it. */
+/** A computer's folders with the app's databases and an empty config file in them. */
 async function computer(name: string) {
-  const folders = {
-    dataDir: join(directory, name, "data"),
-    configDir: join(directory, name, "config"),
-    workspaces: join(directory, name, "data", "agent-workspaces"),
-  };
+  const made = await computerIn(join(directory, name));
+  const { configDir } = made.folders;
 
-  await mkdir(folders.dataDir, { recursive: true });
-  await mkdir(folders.configDir, { recursive: true });
-  await writeFile(join(folders.configDir, "config.json"), "{}\n");
+  await mkdir(configDir, { recursive: true });
+  await writeFile(join(configDir, "config.json"), "{}\n");
 
-  const user = () =>
-    openUserData(
-      join(folders.dataDir, "user.sqlite"),
-      join(MIGRATIONS, "user")
-    );
-
-  const opened = user();
-
-  openMemory(
-    join(folders.dataDir, "memory.sqlite"),
-    join(MIGRATIONS, "memory")
-  ).close();
-  openNews(
-    join(folders.dataDir, "news.sqlite"),
-    join(MIGRATIONS, "news")
-  ).close();
-  openResearch(
-    join(folders.dataDir, "research.sqlite"),
-    join(MIGRATIONS, "research")
-  ).close();
-  await openAgentStore(join(folders.dataDir, "agent.sqlite"));
-
-  return { folders, opened, user };
+  return made;
 }
 
 const destination = () => ({

@@ -61,6 +61,7 @@
     "test": "vp test"
   },
   "dependencies": {
+    "@chia1104/motoko-wire": "catalog:motoko",
     "@orpc/contract": "catalog:orpc",
     "@simplewebauthn/browser": "catalog:webauthn",
     "@solyx/agent": "workspace:*",

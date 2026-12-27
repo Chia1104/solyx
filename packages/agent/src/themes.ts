@@ -1,7 +1,4 @@
-import { randomBytes } from "node:crypto";
-
-import { defineExtension } from "@earendil-works/pi-durable";
-import type { Extension } from "@earendil-works/pi-durable";
+import { defineTool } from "@chia1104/motoko-core";
 import { compact } from "es-toolkit";
 import * as z from "zod";
 
@@ -9,10 +6,9 @@ import { Market, exchangeDate, symbolLabel } from "@solyx/core/market";
 import type { ThemeDesk, ThemeItem, ThemeWatch } from "@solyx/core/theme";
 import { MINUTE_MS, HOUR_MS } from "@solyx/utils/date";
 
-import { checkedFirst } from "./approval.ts";
-import type { ToolGuard } from "./approval.ts";
+import { ToolTier } from "./approval.ts";
+import { shortIdOfCall } from "./call-id.ts";
 import { rememberAddresses } from "./found-addresses.ts";
-import { defineTool } from "./tools.ts";
 import { AgentToolName, saveThemeArgumentsSchema } from "./wire.ts";
 
 export interface ThemeToolsOptions {
@@ -74,7 +70,7 @@ function watchText({
       : []),
     ...(latest.length > 0
       ? [
-          "Found last:",
+          `Found last, ${Math.min(latest.length, LISTED_ITEMS)} of ${latest.length}:`,
           ...latest.slice(0, LISTED_ITEMS).map((item) => `- ${itemText(item)}`),
         ]
       : []),
@@ -110,34 +106,35 @@ export function createThemeTools({
 
   const getThemes = defineTool({
     name: AgentToolName.GetThemes,
+    tier: ToolTier.Read,
     replay: "safe",
     description:
-      "The themes the user has the app watch: standing topics in the world that move no price now but could reach what they hold over quarters. Each comes with why it matters, the listings it could reach, its signposts, and what the app's daily news search found: items a decisions model read as stating a signpost, which are leads to read rather than facts, and the items found last. Dates are on Taipei's calendar.",
+      "The themes the user has the app watch: standing topics in the world that move no price now but could reach what they hold over quarters. Each comes with why it matters, the listings it could reach, its signposts, and what the app's news search found: items a decisions model read as stating a signpost, which are leads to read rather than facts, and the items found last. Dates are on Taipei's calendar.",
     parameters: z.object({}),
-    async execute(_params, api, context) {
+    async execute(_params, { state }) {
       const themes = desk.list();
 
-      await rememberAddresses(api, themes.flatMap(shownAddresses), context);
+      rememberAddresses(state, themes.flatMap(shownAddresses));
 
       return {
         text:
           themes.length === 0
             ? "The user watches no themes yet."
             : themes.map(watchText).join("\n\n"),
-        details: { themes: themes.length },
       };
     },
   });
 
   const searchTheme = defineTool({
     name: AgentToolName.SearchTheme,
+    tier: ToolTier.Read,
     replay: "safe",
     description:
       "Searches one theme's queries for news now, where the app would wait for its own search, and reads what it finds against the theme's signposts; it answers with the theme as get_themes gives it. Use it after keeping a theme, so its first search does not wait, or when the user asks what is new on one. It costs the user's web search a search for each of the theme's queries, and their decisions model a read of each new item, so a theme is searched at most once an hour: asked sooner, it answers with what the last search found.",
     parameters: z.object({
       id: z.string().describe("A theme's id from get_themes"),
     }),
-    async execute({ id }, api, context) {
+    async execute({ id }, { state }) {
       const { collectedAt } = watched(id);
       const sinceLast = collectedAt === null ? null : now() - collectedAt;
       let said: string;
@@ -156,52 +153,44 @@ export function createThemeTools({
 
       const watch = watched(id);
 
-      await rememberAddresses(api, shownAddresses(watch), context);
+      rememberAddresses(state, shownAddresses(watch));
 
-      return { text: [said, watchText(watch)].join("\n"), details: { id } };
+      return { text: [said, watchText(watch)].join("\n") };
     },
   });
 
+  /** Refuses to rewrite a theme that is gone, which the user may remove while the call waits for them. */
+  function checkKept(id: string | undefined) {
+    if (id !== undefined && !desk.list().some(({ theme }) => theme.id === id)) {
+      throw new Error(
+        `No theme has the id ${id}; leave the id out to keep a new one`
+      );
+    }
+  }
+
   const saveTheme = defineTool({
     name: AgentToolName.SaveTheme,
-    // A new theme's id is kept with the call, so a call that runs again writes the same theme.
+    tier: ToolTier.Guarded,
+    // A new theme's id is the call's own, so a call that runs again writes the same theme.
     replay: "safe",
     description:
-      "Keeps a theme for the app to watch, or writes one again whole under its id, once the user allows it. The user sees exactly what you pass, so write it for them too. From then on the app searches its queries for news once a day and reads what it finds against its signposts.",
+      "Keeps a theme for the app to watch, or writes one again whole under its id, once the user allows it. The user sees exactly what you pass, so write it for them too. From then on the app searches its queries for news on its schedule and reads what it finds against its signposts.",
     parameters: saveThemeArgumentsSchema,
-    async execute({ id, ...draft }, api, context) {
-      const theme = desk.save(
-        draft,
-        id ??
-          (await api.memo("theme-id", randomBytes(5).toString("hex"), context))
-      );
+    async check({ id }) {
+      checkKept(id);
+
+      return undefined;
+    },
+    async execute({ id, ...draft }, call) {
+      checkKept(id);
+
+      const theme = desk.save(draft, id ?? shortIdOfCall(call));
 
       return {
         text: `${id ? "Wrote" : "Kept"} theme ${theme.id}, "${theme.title}".`,
-        details: { id: theme.id },
       };
     },
   });
 
-  return {
-    /** Reading rides every request; writing waits for the user through `guard`. */
-    extension: (guard: ToolGuard): Extension =>
-      defineExtension({
-        name: "solyx-themes",
-        tools: [
-          getThemes,
-          searchTheme,
-          checkedFirst(guard(saveTheme), saveThemeArgumentsSchema, ({ id }) => {
-            if (
-              id !== undefined &&
-              !desk.list().some(({ theme }) => theme.id === id)
-            ) {
-              throw new Error(
-                `No theme has the id ${id}; leave the id out to keep a new one`
-              );
-            }
-          }),
-        ],
-      }),
-  };
+  return [getThemes, searchTheme, saveTheme];
 }

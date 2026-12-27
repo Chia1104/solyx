@@ -1,12 +1,4 @@
-import {
-  contentText,
-  createModels,
-  fauxAssistantMessage,
-  fauxProvider,
-  fauxToolCall,
-} from "@earendil-works/pi-ai";
-import type { FauxResponseFactory, ToolCall } from "@earendil-works/pi-ai";
-import { MemoryStorage } from "@earendil-works/pi-durable";
+import type { ToolCall } from "@earendil-works/pi-ai";
 import { expect, test, vi } from "vite-plus/test";
 
 import { ForecastDirection } from "@solyx/core/forecast";
@@ -23,10 +15,9 @@ import type { ResearchDesk } from "@solyx/core/research";
 
 import { createHistory } from "../src/history.ts";
 import type { HistoryOptions } from "../src/history.ts";
-import { AgentThinking } from "../src/providers.ts";
-import { createAgentRuntime } from "../src/runtime.ts";
-import { AgentEventType, AgentToolName } from "../src/wire.ts";
-import type { AgentWireEvent } from "../src/wire.ts";
+import { AgentToolName } from "../src/wire.ts";
+
+import { runCall } from "./fixtures/agent.ts";
 
 const TSMC = { market: Market.TW, symbol: "2330" };
 
@@ -171,55 +162,14 @@ function setup() {
 }
 
 /** Runs search_history through the agent, since it notes the news addresses it shows. */
-async function search(options: HistoryOptions, args: ToolCall["arguments"]) {
-  const faux = fauxProvider();
-  const models = createModels();
-  const events: AgentWireEvent[] = [];
-  let text = "";
-
-  models.setProvider(faux.provider);
-
-  const done: FauxResponseFactory = (context) => {
-    for (const message of context.messages) {
-      if (message.role === "toolResult") text = contentText(message.content);
-    }
-
-    return fauxAssistantMessage("Done.");
-  };
-
-  faux.setResponses([
-    fauxAssistantMessage(fauxToolCall(AgentToolName.SearchHistory, args), {
-      stopReason: "toolUse",
-    }),
-    done,
-  ]);
-
-  const runtime = createAgentRuntime({
-    store: Promise.resolve({
-      storage: new MemoryStorage(),
-      deleteConversation: vi.fn(async () => undefined),
-    }),
-    models,
-    model: async () => ({
-      model: faux.getModel(),
-      thinking: AgentThinking.Off,
-    }),
-    tools: async () => ({ offered: [createHistory(options)], deferred: [] }),
-    onEvent: (_sessionId, event) => events.push(event),
-  });
-
-  const { id } = await runtime.create();
-
-  await runtime.send(id, { text: "Seen this before?", context: "" });
-  await vi.waitFor(() =>
-    expect(
-      events.filter((event) => event.type === AgentEventType.RunEnd)
-    ).toHaveLength(1)
-  );
-  await runtime.close();
-
-  return text;
-}
+const search = async (options: HistoryOptions, args: ToolCall["arguments"]) =>
+  (
+    await runCall(
+      { tools: [createHistory(options)] },
+      AgentToolName.SearchHistory,
+      args
+    )
+  ).text;
 
 test("a search shows each kind best first, with the passages of a report that match", async () => {
   const { options, research, news } = setup();
