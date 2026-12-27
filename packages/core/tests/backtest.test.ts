@@ -497,6 +497,52 @@ describe("splits and what went ex", () => {
     }
   );
 
+  const risen: RuleStrategy["entry"] = {
+    crossesAbove: [{ price: "close" }, { value: 398 }],
+  };
+
+  test.each([
+    {
+      fills: "a buy",
+      strategy: {
+        entry: risen,
+        exit: { below: [{ price: "close" }, { value: 0 }] },
+      },
+      made: 0,
+    },
+    {
+      // Bought at 396 the week before.
+      fills: "a sale",
+      strategy: {
+        entry: { above: [{ price: "close" }, { value: 0 }] },
+        exit: risen,
+      },
+      made: 400 / 396 - 1,
+    },
+  ] satisfies { fills: string; strategy: RuleStrategy; made: number }[])(
+    "$fills on the open of a week that split later counts the shares its close does",
+    async ({ strategy, made }) => {
+      // Rises to 400 in the second week, which fills on the third's open, and splits one to four on that Wednesday.
+      const closes = [396, 396, 396, 396, 396, 400, 400, 400, 400, 400];
+
+      const daily = bars([...closes, 400, 400, 100, 100, 100], (index) =>
+        index === 12
+          ? { open: 100, high: 100, low: 100, reference: 100 }
+          : { reference: index > 12 ? 100 : closes[Math.min(index, 10) - 1] }
+      );
+
+      const result = await backtest(
+        kernel,
+        TSMC,
+        resampleDaily(daily, Interval.OneWeek, Market.TW),
+        strategy,
+        { capital: 10_000, costs: NO_COSTS, interval: Interval.OneWeek }
+      );
+
+      expect(result.all.totalReturn).toBeCloseTo(made);
+    }
+  );
+
   test("a run that withholds tax from dividends fails without the listing's distributions", async () => {
     await expect(
       backtest(kernel, TSMC, wentEx, holding, { costs: WITHHELD })

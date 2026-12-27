@@ -24,7 +24,7 @@ Every bar is timed in UTC; a daily or longer bar opens at midnight in the exchan
 
 ### Weeks and months
 
-Weekly and monthly bars are built on your computer from daily bars, so every source gives the same weeks. A week starts on Monday and a month on its first day. The merged bar takes the first open, the highest high, the lowest low, the last close and the summed volume.
+Weekly and monthly bars are built on your computer from daily bars, so every source gives the same weeks. A week starts on Monday and a month on its first day. The merged bar takes the first open, the highest high, the lowest low, the last close and the summed volume. Where a split or dividend falls inside the week or month, the sessions before it are first restated to the last one's price level, even with **Adjusted** off, so one bar never mixes prices from both sides.
 
 ### Today's bars
 
