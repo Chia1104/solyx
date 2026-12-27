@@ -1028,6 +1028,27 @@ test("a missing multiple tells a loss from a quarter that is not on file", async
   );
 });
 
+test("the quarters whose operating income had unusual charges taken off are told", async () => {
+  const { run, filed } = setup();
+
+  const read = async () =>
+    (await run(AgentToolName.GetFundamentals, { symbol: TSMC })).text;
+
+  filed.quarters = QUARTERS.map((each) => ({ ...each, unusualCharges: 0 }));
+
+  expect(await read()).not.toContain("unusual items apart");
+
+  filed.quarters = QUARTERS.map((each) =>
+    each.periodEnd === "2026-03-31"
+      ? { ...each, unusualCharges: 4_070_000_000 }
+      : each
+  );
+
+  expect(await read()).toContain(
+    "as most companies file it: 2026-03-31 4070, a gain where negative"
+  );
+});
+
 test("a fund's distributions read without statements or revenue, which it files none of", async () => {
   const { run, filed } = setup();
 

@@ -1,3 +1,4 @@
+import { sumBy } from "es-toolkit";
 import * as z from "zod";
 
 import type {
@@ -59,6 +60,22 @@ const reportsSchema = z.object({
     })
   ),
 });
+
+/** A statement in full, a period's lines each under its field, its headings without one and a line it reports nothing on without a figure. */
+const fullStatementSchema = z.object({
+  fp_end: z.string(),
+  fields: z.array(
+    z.object({ field: z.string().nullish(), value: z.string().nullish() })
+  ),
+});
+
+const fullStatementsSchema = z.object({ list: z.array(z.unknown()) });
+
+/** Longbridge's operating income, before the lines it lists apart as unusual. */
+const OPERATING_INCOME = "oper_inc";
+
+/** Those lines that companies count in their operating income, each a charge where positive. */
+const UNUSUAL_LINES = ["merger_restructure", "impairment_gw", "other_unusual"];
 
 const dividendRowSchema = z.object({
   id: z.string(),
@@ -157,6 +174,27 @@ function quartersOf(values: readonly LineValue[]): Quarter[] {
   );
 }
 
+interface OperatingIncome {
+  operatingIncome: number;
+  unusualCharges: number;
+}
+
+/** Operating income with the unusual charges taken off; `null` for a statement without one, as a bank's. */
+function operatingIncomeOf({
+  fields,
+}: z.infer<typeof fullStatementSchema>): OperatingIncome | null {
+  const lineOf = (name: string) =>
+    figure(fields.find(({ field }) => field === name)?.value ?? "");
+
+  const before = lineOf(OPERATING_INCOME);
+
+  if (before === null) return null;
+
+  const unusualCharges = sumBy(UNUSUAL_LINES, (name) => lineOf(name) ?? 0);
+
+  return { operatingIncome: before - unusualCharges, unusualCharges };
+}
+
 const line = (quarter: Quarter, field: string) =>
   quarter.lines.get(field) ?? null;
 
@@ -197,7 +235,8 @@ function ratioOf(description: string): number | null {
 /**
  * US listings' quarterly statements and distributions from Longbridge's fundamentals, on the
  * user's sign-in. Longbridge gives no filing date, so a quarter is dated by its results' release,
- * and it restates every past EPS once a split goes ex.
+ * and it restates every past EPS once a split goes ex. Its operating income leaves out what it
+ * holds unusual, so that comes from the statement in full, which lists those charges.
  */
 export function createLongbridgeFundamentals({
   api,
@@ -238,6 +277,41 @@ export function createLongbridgeFundamentals({
     return quartersOf(values).filter(({ periodEnd }) => periodEnd >= since);
   }
 
+  /** Each quarter's operating income by its last day; none while the statements in full cannot be read, which leaves the other figures whole. */
+  async function operatingIncomes(
+    symbol: SymbolRef
+  ): Promise<Map<string, OperatingIncome>> {
+    const what = `the income statements in full of ${symbol.symbol}`;
+
+    const read = async () => {
+      const { list } = await api.read(
+        "v1/quote/financials/statements",
+        {
+          symbol: code(symbol),
+          kind: ReportKind.Income,
+          report: QUARTERS_REPORT,
+        },
+        fullStatementsSchema,
+        what
+      );
+
+      return readRows(list, fullStatementSchema, "Longbridge", what);
+    };
+
+    const statements = await read().catch(() => []);
+
+    return new Map(
+      statements.flatMap((statement): [string, OperatingIncome][] => {
+        const periodEnd = day(statement.fp_end);
+        const income = operatingIncomeOf(statement);
+
+        return periodEnd === null || income === null
+          ? []
+          : [[periodEnd, income]];
+      })
+    );
+  }
+
   async function actions(symbol: SymbolRef): Promise<Action[]> {
     const what = `the corporate actions of ${symbol.symbol}`;
 
@@ -259,9 +333,10 @@ export function createLongbridgeFundamentals({
     async getStatements(symbol, since): Promise<QuarterStatement[]> {
       const sharesOn = exchangeDate(Market.US, now());
 
-      const [filed, taken] = await Promise.all([
+      const [filed, taken, incomes] = await Promise.all([
         quarters(symbol, ReportKind.Income, since),
         actions(symbol),
+        operatingIncomes(symbol),
       ]);
 
       const releases = taken
@@ -288,7 +363,7 @@ export function createLongbridgeFundamentals({
             revenue,
             // A bank reports no gross margin.
             grossProfit: margin === null ? null : (revenue * margin) / 100,
-            operatingIncome: line(quarter, "OperatingIncome"),
+            ...(incomes.get(quarter.periodEnd) ?? { operatingIncome: null }),
             netIncome: line(quarter, "NetProfit"),
             eps: line(quarter, "EPS"),
             sharesOn,
