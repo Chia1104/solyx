@@ -10,6 +10,14 @@ import { orpc } from "../../app/rpc.ts";
 export const financialTrendsQuery = (symbol: SymbolRef) =>
   orpc.fundamentals.trends.queryOptions({ input: symbol });
 
+/** Goes stale on its own as the filings do; its newest close is as of the read. */
+export const valuationQuery = (symbol: SymbolRef) =>
+  orpc.fundamentals.valuation.queryOptions({ input: symbol });
+
+/** Goes stale on its own, as the exchange's lists do. */
+export const peersQuery = (symbol: SymbolRef) =>
+  orpc.fundamentals.peers.queryOptions({ input: symbol });
+
 /** Goes stale on its own: the backend keeps the exchange's lists for an hour, and nothing pushes when it publishes a session. */
 export const sectorMoversQuery = (sector: TwSector) =>
   orpc.fundamentals.sectorMovers.queryOptions({ input: sector });

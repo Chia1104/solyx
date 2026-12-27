@@ -35,6 +35,13 @@
       "market": "大盤"
     }
   },
+  "listing": {
+    "tabs-label": "個股頁面",
+    "tabs": {
+      "chart": "圖表",
+      "valuation": "估值"
+    }
+  },
   "broker-mode": {
     "paper": "模擬交易",
     "live": "真實交易"
@@ -1111,6 +1118,32 @@
         "operating": "營益",
         "net": "淨利"
       }
+    },
+    "valuation": {
+      "title": "本益比",
+      "description": "每週收盤價除以當時已公布的近四季每股盈餘。",
+      "times": "{{multiple}} 倍",
+      "above": "高於 {{weeks, number}} 週中 {{share}} 的週",
+      "basis": "{{date}} 收盤 {{close}} ÷ 近四季每股盈餘 {{eps}}（至 {{period}}）",
+      "loss": "至 {{period}} 的近四季每股盈餘合計 {{eps}}，沒有獲利，所以沒有本益比。",
+      "eps-missing": "近四季的每股盈餘不齊，算不出本益比。",
+      "empty": "沒有財報或股價可以算本益比；ETF 等基金不申報財報。",
+      "weekly": "每週本益比",
+      "median": "中位數 {{multiple}}",
+      "middle": "半數的週落在 {{from}}–{{to}}",
+      "extremes": "最低 {{low}}（{{lowDate}} 當週），最高 {{high}}（{{highDate}} 當週）。",
+      "gaps": "線中斷處當時近四季沒有獲利，或每股盈餘不齊。"
+    },
+    "peers": {
+      "title": "同業比較",
+      "description": "交易所依 {{date}} 收盤價計算，與「{{industry}}」的其他上市櫃公司相比（含這檔共 {{listings, number}} 檔）。",
+      "multiple": "指標",
+      "median": "同業中位數",
+      "above": "高於同業",
+      "above-share": "{{peers, number}} 檔中的 {{share}}",
+      "price-to-earnings": "本益比",
+      "price-to-book": "股價淨值比",
+      "dividend-yield": "殖利率"
     }
   },
   "research": {

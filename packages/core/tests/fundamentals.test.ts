@@ -4,6 +4,7 @@ import type { Candle } from "../src/candles.ts";
 import {
   balanceSheetMetrics,
   cashFlowMetrics,
+  earningsValuation,
   premium,
   priceToEarnings,
   quarterOf,
@@ -628,4 +629,96 @@ test("a statement's last day names its calendar quarter", () => {
   // Fiscal quarters counted in weeks, ended days into the next calendar quarter.
   expect(quarterOf("2025-10-03")).toEqual({ year: 2025, quarter: 3 });
   expect(quarterOf("2028-01-01")).toEqual({ year: 2027, quarter: 4 });
+});
+
+test("a week behind which four quarters made no profit has no multiple, and one before any has none to begin at", () => {
+  const statements = [
+    ...QUARTERS.slice(0, 4),
+    quarter("2026-03-31", 1200, -60),
+    quarter("2026-06-30", 1350, 90),
+  ];
+
+  expect(
+    priceToEarnings(
+      Market.TW,
+      [
+        bar("2026-03-23", 1040),
+        bar("2026-04-06", 1040),
+        // Down 60 in the first quarter, public by 05-15: 18 lost in four.
+        bar("2026-05-18", 1000),
+        // Up 90 in the second, public by 08-14: 60 earned in four.
+        bar("2026-08-17", 1200),
+      ],
+      { statements, changes: [], through: "2026-08-21" }
+    )
+  ).toEqual([
+    { date: "2026-04-06", pe: 20 },
+    { date: "2026-05-18", pe: null },
+    { date: "2026-08-17", pe: 20 },
+  ]);
+});
+
+/** Weeks priced at each of `closes` over the 52 of 2025, from the Monday after it was public. */
+const valuedAt = (closes: readonly number[], newest: number | null = 16) => {
+  const weekly = closes.map((close, index) =>
+    bar(
+      Temporal.PlainDate.from("2026-04-06").add({ weeks: index }).toString(),
+      close
+    )
+  );
+
+  return earningsValuation(Market.TW, {
+    weekly,
+    daily: weekly.slice(-1),
+    statements: [...QUARTERS.slice(0, 3), quarter("2025-12-31", 1100, newest)],
+    changes: [],
+  });
+};
+
+test("a multiple stands against the weeks it has had, their median and their middle half", () => {
+  const valued = valuedAt([520, 1040, 1560, 2080, 1300]);
+
+  expect(valued).toMatchObject({
+    periodEnd: "2025-12-31",
+    asOf: "2026-05-04",
+    close: 1300,
+    trailingEps: 52,
+    priceToEarnings: 25,
+  });
+  expect(valued?.range).toEqual({
+    weeks: 5,
+    low: { date: "2026-04-06", pe: 10 },
+    high: { date: "2026-04-27", pe: 40 },
+    median: 25,
+    middle: { from: 20, to: 30 },
+    above: 2 / 5,
+  });
+});
+
+test("a loss and an EPS not on file both leave no multiple, told apart by the trailing EPS", () => {
+  expect(valuedAt([1040], -60)).toMatchObject({
+    trailingEps: -24,
+    priceToEarnings: null,
+    weeks: [],
+    range: null,
+  });
+  expect(valuedAt([1040], null)).toMatchObject({
+    trailingEps: null,
+    priceToEarnings: null,
+  });
+});
+
+test("nothing is valued without a statement or a bar", () => {
+  const source = { statements: QUARTERS, changes: [], weekly: [], daily: [] };
+  const bars = [bar("2026-04-06", 1040)];
+
+  expect(earningsValuation(Market.TW, source)).toBeNull();
+  expect(
+    earningsValuation(Market.TW, {
+      ...source,
+      statements: [],
+      weekly: bars,
+      daily: bars,
+    })
+  ).toBeNull();
 });

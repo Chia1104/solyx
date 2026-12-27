@@ -3,6 +3,7 @@ import { expect, test, vi } from "vite-plus/test";
 import { ScreenKind } from "@solyx/api/agent";
 import type { AgentScreen } from "@solyx/api/agent";
 import { ChartIndicator } from "@solyx/api/chart-indicator";
+import { ListingTab } from "@solyx/api/listing-tab";
 import { OverviewTab } from "@solyx/api/overview-tab";
 import { SettingsSection } from "@solyx/api/settings-section";
 import { Interval } from "@solyx/core/candles";
@@ -104,6 +105,7 @@ test("the screen reaches the context in words: a listing's chart, or a page of t
     kind: ScreenKind.Listing,
     symbol: listing(Market.TW, "2317"),
     name: "鴻海",
+    tab: ListingTab.Chart,
   };
 
   expect(
@@ -122,6 +124,10 @@ test("the screen reaches the context in words: a listing's chart, or a page of t
   expect(viewing({ ...daily, adjusted: false })).toBe(
     "TW 2317 (鴻海) on a 1d chart of prices as traded, not adjusted for splits or what went ex"
   );
+  // The chart is not on screen beside the valuation.
+  expect(
+    viewing({ ...daily, tab: ListingTab.Valuation, adjusted: false })
+  ).toBe("the valuation of TW 2317 (鴻海), its price to earnings week by week");
   expect(viewing({ kind: ScreenKind.Overview, tab: OverviewTab.News })).toBe(
     "the overview, the headlines"
   );
@@ -151,6 +157,7 @@ test("the backtest the panel shows reaches the context as the call that runs it"
     {
       kind: ScreenKind.Listing,
       symbol: listing(Market.TW, "2330"),
+      tab: ListingTab.Chart,
       interval: Interval.OneDay,
       indicators: [],
       adjusted: true,
@@ -191,6 +198,7 @@ test("a strategy the user wrote reaches the context as the agent's call for it",
     {
       kind: ScreenKind.Listing,
       symbol: listing(Market.TW, "2330"),
+      tab: ListingTab.Chart,
       interval: Interval.OneDay,
       indicators: [],
       adjusted: true,

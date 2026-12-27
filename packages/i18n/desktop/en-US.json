@@ -35,6 +35,13 @@
       "market": "Market"
     }
   },
+  "listing": {
+    "tabs-label": "Listing views",
+    "tabs": {
+      "chart": "Chart",
+      "valuation": "Valuation"
+    }
+  },
   "broker-mode": {
     "paper": "Paper trading",
     "live": "Live trading"
@@ -1111,6 +1118,32 @@
         "operating": "Operating",
         "net": "Net"
       }
+    },
+    "valuation": {
+      "title": "Price to earnings",
+      "description": "Each week's close over the last four quarters' EPS public by then.",
+      "times": "{{multiple}}×",
+      "above": "Above {{share}} of {{weeks, number}} weeks",
+      "basis": "Close of {{close}} on {{date}} ÷ trailing EPS {{eps}} (through {{period}})",
+      "loss": "EPS over the four quarters through {{period}} adds up to {{eps}}, which is no profit, so there is no multiple.",
+      "eps-missing": "The last four quarters' EPS are not all on file, so there is no multiple.",
+      "empty": "No results or prices to work a multiple out from. Funds such as ETFs file no results.",
+      "weekly": "Weekly multiple",
+      "median": "Median {{multiple}}",
+      "middle": "Half the weeks fell in {{from}}–{{to}}",
+      "extremes": "Low {{low}} in the week of {{lowDate}}, high {{high}} in the week of {{highDate}}.",
+      "gaps": "Where the line breaks, the four quarters then made no profit or were not all on file."
+    },
+    "peers": {
+      "title": "Against its industry",
+      "description": "As the exchanges work them out from the close of {{date}}, against the other listings in {{industry}} ({{listings, number}} with this one).",
+      "multiple": "Multiple",
+      "median": "Industry median",
+      "above": "Above",
+      "above-share": "{{share}} of {{peers, number}}",
+      "price-to-earnings": "Price to earnings",
+      "price-to-book": "Price to book",
+      "dividend-yield": "Dividend yield"
     }
   },
   "research": {

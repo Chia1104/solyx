@@ -1,4 +1,12 @@
-import { median, minBy, range, sumBy } from "es-toolkit";
+import {
+  dropWhile,
+  maxBy,
+  median,
+  minBy,
+  percentile,
+  range,
+  sumBy,
+} from "es-toolkit";
 
 import { dateEpochDay, shiftDate, shiftMonth } from "@solyx/utils/date";
 
@@ -814,13 +822,20 @@ export function trailingCash(
 // ISO weekday numbering, Monday 1 to Sunday 7.
 const FRIDAY = 5;
 
+/** A week's close over trailing EPS; `null` where the four quarters behind it add up to no profit or are not all on file. */
+export interface WeeklyMultiple {
+  /** The day its bar is dated, `YYYY-MM-DD`. */
+  date: string;
+  pe: number | null;
+}
+
 /**
  * Each weekly bar's close over the trailing EPS that was public by its last session, so results out
  * inside a week count in its close and a past multiple never leans on results the market had not
  * seen, on the shares of that session, since the close is a price for one of those, over the
  * listing's `shareChanges`. `through` is the newest bar's last session, which the bar's own time
- * does not tell; an earlier one is taken to close its week on the Friday. Bars are left out before
- * four quarters were public and while the trailing EPS is not a profit.
+ * does not tell; an earlier one is taken to close its week on the Friday. The weeks begin at the
+ * first that has a multiple.
  */
 export function priceToEarnings(
   market: Market,
@@ -834,10 +849,10 @@ export function priceToEarnings(
     changes: readonly Split[];
     through: string;
   }
-): { date: string; pe: number }[] {
+): WeeklyMultiple[] {
   const metrics = statementMetrics(statements, changes);
 
-  return bars.flatMap((bar, index) => {
+  const weeks = bars.map((bar, index): WeeklyMultiple => {
     const date = candleDate(market, bar.time);
 
     const friday = shiftDate(
@@ -852,11 +867,122 @@ export function priceToEarnings(
     );
 
     if (!known || known.trailingEps === null || known.trailingEps <= 0) {
-      return [];
+      return { date, pe: null };
     }
 
     const grown = sharesGrown(changes, known.sharesOn, last);
 
-    return [{ date, pe: (bar.close * grown) / known.trailingEps }];
+    return { date, pe: (bar.close * grown) / known.trailingEps };
   });
+
+  return dropWhile(weeks, ({ pe }) => pe === null);
+}
+
+/** Where a listing's multiple has stood over the weeks that had one. */
+export interface MultipleRange {
+  weeks: number;
+  low: { date: string; pe: number };
+  high: { date: string; pe: number };
+  median: number;
+  /** The middle half of the weeks, a quarter of them at or below `from` and a quarter at or above `to`. */
+  middle: { from: number; to: number };
+  /** The share of the weeks the multiple now is above; `null` while there is none now. */
+  above: number | null;
+}
+
+/** What a listing trades at against its trailing earnings, now and over the weeks its bars reach. */
+export interface EarningsValuation {
+  /** The last day of the newest quarter on file, whose trailing EPS the multiple now is over. */
+  periodEnd: string;
+  /** The session of the newest close. */
+  asOf: string;
+  close: number;
+  /** On the shares of that close; `null` while the last four quarters' are not all on file. */
+  trailingEps: number | null;
+  /** `null` where the trailing EPS is no profit or is not known. */
+  priceToEarnings: number | null;
+  /** Each week over the results public by it, so the newest may stand on a quarter before `periodEnd`'s until those are due. */
+  weeks: WeeklyMultiple[];
+  /** `null` where no week had a multiple. */
+  range: MultipleRange | null;
+}
+
+function multipleRange(
+  weeks: readonly WeeklyMultiple[],
+  now: number | null
+): MultipleRange | null {
+  const priced = weeks.flatMap(({ date, pe }) =>
+    pe === null ? [] : [{ date, pe }]
+  );
+
+  const low = minBy(priced, ({ pe }) => pe);
+  const high = maxBy(priced, ({ pe }) => pe);
+
+  if (!low || !high) return null;
+
+  const multiples = priced.map(({ pe }) => pe);
+
+  return {
+    weeks: priced.length,
+    low,
+    high,
+    median: median(multiples),
+    middle: { from: percentile(multiples, 25), to: percentile(multiples, 75) },
+    above:
+      now === null
+        ? null
+        : multiples.filter((pe) => pe < now).length / multiples.length,
+  };
+}
+
+/** A listing's multiple of its trailing earnings from its bars as traded and its filings, `null` without a statement or a bar. */
+export function earningsValuation(
+  market: Market,
+  {
+    weekly,
+    daily,
+    statements,
+    changes,
+  }: {
+    weekly: readonly Candle[];
+    daily: readonly Candle[];
+    statements: readonly QuarterStatement[];
+    /** The listing's `shareChanges`. */
+    changes: readonly Split[];
+  }
+): EarningsValuation | null {
+  const newest = statementMetrics(statements, changes).at(-1);
+  const latest = weekly.at(-1);
+  const session = daily.at(-1);
+
+  if (!newest || !latest || !session) return null;
+
+  // Before a session opens, or while a listing is halted, the newest close is of an earlier day's shares.
+  const asOf = candleDate(market, session.time);
+
+  const trailingEps =
+    newest.trailingEps === null
+      ? null
+      : newest.trailingEps / sharesGrown(changes, newest.sharesOn, asOf);
+
+  const multiple =
+    trailingEps === null || trailingEps <= 0
+      ? null
+      : latest.close / trailingEps;
+
+  const weeks = priceToEarnings(market, weekly, {
+    statements,
+    changes,
+    through: asOf,
+  });
+
+  return {
+    periodEnd: newest.statement.periodEnd,
+    asOf,
+    close: latest.close,
+    trailingEps,
+    priceToEarnings: multiple,
+    weeks,
+    range: multipleRange(weeks, multiple),
+  };
 }

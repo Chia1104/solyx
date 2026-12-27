@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-router";
 import * as z from "zod";
 
+import { ListingTab, listingTabSchema } from "@solyx/api/listing-tab";
 import { OverviewTab, overviewTabSchema } from "@solyx/api/overview-tab";
 import { isMarketDataReady } from "@solyx/api/settings";
 import {
@@ -94,8 +95,9 @@ const overviewRoute = createRoute({
   component: OverviewPage,
 });
 
-// A missing or unknown interval falls back to daily bars, a view to the news and a chart to bars, instead of failing the page.
+// A missing or unknown tab falls back to the chart, an interval to daily bars, a view to the news and a chart to bars, instead of failing the page.
 const symbolSearchSchema = z.object({
+  tab: listingTabSchema.default(ListingTab.Chart).catch(ListingTab.Chart),
   interval: intervalSchema.default(Interval.OneDay).catch(Interval.OneDay),
   view: lowerViewSchema.default(LowerView.News).catch(LowerView.News),
   chart: chartKindSchema.default(ChartKind.Candles).catch(ChartKind.Candles),

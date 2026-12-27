@@ -15,6 +15,7 @@
     "./embeddings": "./src/embeddings.ts",
     "./fundamentals": "./src/fundamentals.ts",
     "./inbox": "./src/inbox.ts",
+    "./listing-tab": "./src/listing-tab.ts",
     "./market": "./src/market.ts",
     "./news": "./src/news.ts",
     "./overview-tab": "./src/overview-tab.ts",

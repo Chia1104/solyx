@@ -4,7 +4,7 @@ import type { Context } from "@earendil-works/chord/context";
 import type { JsonRepresentation } from "@earendil-works/chord/json";
 import { ToolTask, defineExtension, hook } from "@earendil-works/pi-durable";
 import type { HookApi, ToolHookCall } from "@earendil-works/pi-durable";
-import { maxBy, median, minBy, pick, takeRight } from "es-toolkit";
+import { pick, takeRight } from "es-toolkit";
 import * as z from "zod";
 
 import { Interval, candleDate } from "@solyx/core/candles";
@@ -24,11 +24,10 @@ import type {
 import {
   balanceSheetMetrics,
   cashFlowMetrics,
+  earningsValuation,
   premium,
-  priceToEarnings,
   revenueTrend,
   shareChanges,
-  sharesGrown,
   statementMetrics,
   trailingCash,
 } from "@solyx/core/fundamentals";
@@ -829,30 +828,16 @@ async function valuationText(
     return unpriced;
   }
 
-  const latest = weekly.at(-1);
-  const session = daily.at(-1);
+  const valued = earningsValuation(symbol.market, { weekly, daily, ...filed });
+  const week = valued?.weeks.at(-1);
 
-  if (!latest || !session) return unpriced;
+  if (!valued?.range || !week) return unpriced;
 
-  // Before a session opens, or while a listing is halted, the newest close is of an earlier day's shares.
-  const through = candleDate(symbol.market, session.time);
-
-  const history = priceToEarnings(symbol.market, weekly, {
-    ...filed,
-    through,
-  });
-
-  const low = minBy(history, ({ pe }) => pe);
-  const high = maxBy(history, ({ pe }) => pe);
-
-  if (!low || !high) return unpriced;
-
-  const trailingEps =
-    newest.trailingEps / sharesGrown(changes, newest.sharesOn, through);
+  const { range } = valued;
 
   return [
-    `Price to earnings: ${figure(latest.close / trailingEps)}, the close of ${latest.close} in the week of ${candleDate(symbol.market, latest.time)} over trailing EPS ${figure(trailingEps)} (four quarters through ${newest.statement.periodEnd}, on the shares of that close).`,
-    `  Over weekly closes since ${history[0].date}, each against the trailing EPS public by its last session: low ${figure(low.pe)} in the week of ${low.date}, median ${figure(median(history.map(({ pe }) => pe)))}, high ${figure(high.pe)} in the week of ${high.date}.`,
+    `Price to earnings: ${figure(valued.priceToEarnings)}, the close of ${valued.close} in the week of ${week.date} over trailing EPS ${figure(valued.trailingEps)} (four quarters through ${valued.periodEnd}, on the shares of that close).`,
+    `  Over weekly closes since ${valued.weeks[0].date}, each against the trailing EPS public by its last session: low ${figure(range.low.pe)} in the week of ${range.low.date}, median ${figure(range.median)}, high ${figure(range.high.pe)} in the week of ${range.high.date}.`,
   ].join("\n");
 }
 
