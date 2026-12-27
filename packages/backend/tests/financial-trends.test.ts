@@ -44,6 +44,7 @@ function setup(source: string | undefined) {
     source: vi.fn<Fundamentals["source"]>(() => source),
     statements: vi.fn<Fundamentals["statements"]>(async () => STATEMENTS),
     monthlyRevenue: vi.fn<Fundamentals["monthlyRevenue"]>(async () => MONTHLY),
+    dividends: vi.fn<Fundamentals["dividends"]>(async () => []),
   };
 
   return { fundamentals, read: () => financialTrends(fundamentals, TSMC) };
@@ -72,6 +73,7 @@ test("a market no source covers answers null and reads nothing", async () => {
   expect(await read()).toBeNull();
   expect(fundamentals.statements).not.toHaveBeenCalled();
   expect(fundamentals.monthlyRevenue).not.toHaveBeenCalled();
+  expect(fundamentals.dividends).not.toHaveBeenCalled();
 });
 
 test("a listing that files nothing answers with none of either", async () => {
@@ -80,5 +82,23 @@ test("a listing that files nothing answers with none of either", async () => {
   fundamentals.statements.mockResolvedValue([]);
   fundamentals.monthlyRevenue.mockResolvedValue([]);
 
-  expect(await read()).toEqual({ quarters: [], months: [] });
+  expect(await read()).toEqual({
+    quarters: [],
+    epsCompared: true,
+    months: [],
+  });
+});
+
+test("a failed read of the distributions costs only what compares EPS", async () => {
+  const { fundamentals, read } = setup("fake");
+
+  fundamentals.dividends.mockRejectedValue(new Error("over the limit"));
+
+  const trends = await read();
+  const newest = trends?.quarters.at(-1);
+
+  expect(trends?.epsCompared).toBe(false);
+  expect(trends?.months).toHaveLength(12);
+  expect(newest?.revenueYoY).toBeCloseTo(1.1 ** 4 - 1);
+  expect(newest?.epsYoY).toBeNull();
 });

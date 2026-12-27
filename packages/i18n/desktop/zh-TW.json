@@ -1095,6 +1095,7 @@
       "title": "財務趨勢",
       "revenue": "季營收（{{currency}}）",
       "eps": "每股盈餘（{{currency}}）",
+      "eps-uncompared": "讀不到配股資料，無法跨季比較",
       "monthly": "月營收年增率（自結）",
       "quarter": "{{year}} Q{{quarter}}",
       "on-year": "年增率 {{change}}",

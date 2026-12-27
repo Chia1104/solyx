@@ -140,8 +140,10 @@ const quartersSchema = z.array(
     grossMargin: z.number().nullable(),
     operatingMargin: z.number().nullable(),
     netMargin: z.number().nullable(),
+    sharesOn: z.string(),
     epsYoY: z.number().nullable(),
     trailingEps: z.number().nullable(),
+    comparableEps: z.number().nullable(),
   })
 );
 
@@ -288,7 +290,7 @@ export function sourceFunctions(
     scriptFunction({
       name: "fundamentals.statements",
       description:
-        "A listing's quarterly income statements, oldest first, each for that quarter alone and public from knownFrom, with what get_fundamentals computes: margins and growth as fractions, and the EPS of the quarter and the three before it. A request a listing, kept half a day.",
+        "A listing's quarterly income statements, oldest first, each for that quarter alone and public from knownFrom, with what get_fundamentals computes: margins and growth as fractions, and the EPS of the quarter and the three before it. eps is as filed, on the shares of sharesOn; epsYoY and trailingEps carry earlier quarters over the stock dividends since onto the quarter's own shares, and comparableEps is each quarter's on the newest one's, which is the one to set quarters side by side by; the three are null where the distributions could not be read. Two requests a listing, kept half a day.",
       spread: true,
       signature: "(symbol: SymbolRef): Promise<Quarter[]>",
       input: listing,
@@ -296,9 +298,15 @@ export function sourceFunctions(
       async run([symbol]) {
         admit(symbol);
 
-        return statementMetrics(
-          await sources.fundamentals.statements(symbol)
-        ).map(({ statement, ...metrics }) => ({ ...statement, ...metrics }));
+        const [statements, dividends] = await Promise.all([
+          sources.fundamentals.statements(symbol),
+          // The statements still read while the distributions are out of reach.
+          sources.fundamentals.dividends(symbol).catch(() => null),
+        ]);
+
+        return statementMetrics(statements, dividends).map(
+          ({ statement, ...metrics }) => ({ ...statement, ...metrics })
+        );
       },
     }),
     scriptFunction({

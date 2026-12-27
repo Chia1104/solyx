@@ -356,15 +356,19 @@ export function FinancialTrends({ symbol }: { symbol: SymbolRef }) {
                 note={
                   <>
                     {newestQuarter.period}
-                    {onYear(newestQuarter.epsYoY)}
+                    {data.epsCompared
+                      ? onYear(newestQuarter.epsYoY)
+                      : ` · ${t("fundamentals.trends.eps-uncompared")}`}
                   </>
                 }
-                marks={quarters.map(({ period, statement: { eps } }) => ({
+                marks={quarters.map(({ period, comparableEps }) => ({
                   key: period,
-                  figure: eps,
+                  figure: comparableEps,
                   title: titled(
                     period,
-                    eps === null ? "–" : indicator.format(eps)
+                    comparableEps === null
+                      ? "–"
+                      : indicator.format(comparableEps)
                   ),
                 }))}
               />

@@ -16,18 +16,24 @@ const MONTHS = 12;
  * newest periods are taken, so the oldest one shown still has its year before.
  */
 export async function financialTrends(
-  fundamentals: Pick<Fundamentals, "source" | "statements" | "monthlyRevenue">,
+  fundamentals: Pick<
+    Fundamentals,
+    "source" | "statements" | "monthlyRevenue" | "dividends"
+  >,
   symbol: SymbolRef
 ): Promise<FinancialTrends | null> {
   if (fundamentals.source(symbol.market) === undefined) return null;
 
-  const [statements, monthly] = await Promise.all([
+  const [statements, monthly, dividends] = await Promise.all([
     fundamentals.statements(symbol),
     fundamentals.monthlyRevenue(symbol),
+    // The rest still draws while the distributions are out of reach.
+    fundamentals.dividends(symbol).catch(() => null),
   ]);
 
   return {
-    quarters: takeRight(statementMetrics(statements), QUARTERS),
+    quarters: takeRight(statementMetrics(statements, dividends), QUARTERS),
+    epsCompared: dividends !== null,
     months: takeRight(revenueTrend(monthly), MONTHS),
   };
 }

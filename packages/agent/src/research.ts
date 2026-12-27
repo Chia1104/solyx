@@ -27,6 +27,7 @@ import {
   premium,
   priceToEarnings,
   revenueTrend,
+  sharesGrown,
   statementMetrics,
   trailingCash,
 } from "@solyx/core/fundamentals";
@@ -42,6 +43,8 @@ import type {
   MultipleStanding,
   NetAssetValue,
   PeerStanding,
+  QuarterStatement,
+  StatementMetrics,
 } from "@solyx/core/fundamentals";
 import {
   BENCHMARK,
@@ -753,13 +756,38 @@ function nothingFiledText(
     : `With nothing on file, it is a fund that distributes nothing, a listing too new to have filed, or a code ${source} does not know.`;
 }
 
+/**
+ * What the stock dividends that went ex among the quarters shown do to their EPS, with each
+ * quarter's on the newest one's shares; nothing where none did.
+ */
+function restatedText(quarters: readonly StatementMetrics[]): string[] {
+  const restated = quarters.filter(
+    ({ statement, comparableEps }) => statement.eps !== comparableEps
+  );
+
+  if (restated.length === 0) return [];
+
+  const each = restated.map(
+    ({ statement, comparableEps }) =>
+      `${statement.periodEnd} ${figure(comparableEps)}`
+  );
+
+  return [
+    `  A stock dividend went ex among these quarters, so eps, which is as filed, falls with the number of shares and not with earnings; eps yoy and trailing eps already carry earlier quarters over it. EPS on the newest quarter's shares, to set quarters side by side by: ${each.join(", ")}.`,
+  ];
+}
+
 /** Where the shares trade against their trailing earnings now, and where they have over the bars the chart keeps. */
 async function valuationText(
   symbol: SymbolRef,
-  { fundamentals, marketData }: ResearchOptions
+  filed: {
+    statements: readonly QuarterStatement[];
+    dividends: readonly Dividend[];
+  },
+  marketData: ResearchOptions["marketData"]
 ): Promise<string> {
-  const statements = await fundamentals.statements(symbol);
-  const newest = statementMetrics(statements).at(-1);
+  const { statements, dividends } = filed;
+  const newest = statementMetrics(statements, dividends).at(-1);
 
   if (!newest || newest.trailingEps === null || newest.trailingEps <= 0) {
     return "Price to earnings: none, since the last four quarters have no EPS that adds up to a profit.";
@@ -767,23 +795,40 @@ async function valuationText(
 
   const unpriced = `Price to earnings: no bars to price trailing EPS ${figure(newest.trailingEps)} against.`;
   let weekly;
+  let daily;
 
   try {
-    weekly = await marketData.candles(symbol, Interval.OneWeek);
+    [weekly, daily] = await Promise.all([
+      marketData.candles(symbol, Interval.OneWeek),
+      marketData.candles(symbol, Interval.OneDay),
+    ]);
   } catch {
     // The statements still read while bars are out of reach.
     return unpriced;
   }
 
-  const history = priceToEarnings(symbol.market, weekly, statements);
   const latest = weekly.at(-1);
+  const session = daily.at(-1);
 
-  if (!latest || history.length === 0) return unpriced;
+  if (!latest || !session) return unpriced;
+
+  // Before a session opens, or while a listing is halted, the newest close is of an earlier day's shares.
+  const through = candleDate(symbol.market, session.time);
+
+  const history = priceToEarnings(symbol.market, weekly, {
+    ...filed,
+    through,
+  });
+
+  if (history.length === 0) return unpriced;
+
+  const trailingEps =
+    newest.trailingEps / sharesGrown(dividends, newest.sharesOn, through);
 
   const multiples = history.map(({ pe }) => pe);
 
   return [
-    `Price to earnings: ${figure(latest.close / newest.trailingEps)}, the close of ${latest.close} in the week of ${candleDate(symbol.market, latest.time)} over trailing EPS ${figure(newest.trailingEps)} (four quarters through ${newest.statement.periodEnd}).`,
+    `Price to earnings: ${figure(latest.close / trailingEps)}, the close of ${latest.close} in the week of ${candleDate(symbol.market, latest.time)} over trailing EPS ${figure(trailingEps)} (four quarters through ${newest.statement.periodEnd}, on the shares of that close).`,
     `  Over weekly closes since ${history[0].date}, each against the trailing EPS public that week: low ${figure(Math.min(...multiples))}, median ${figure(median(multiples))}, high ${figure(Math.max(...multiples))}.`,
   ].join("\n");
 }
@@ -978,6 +1023,11 @@ export function createResearch(options: ResearchOptions): Extension {
               : lines;
           };
 
+          const quarters = takeRight(
+            statementMetrics(statements.rows, dividends.rows),
+            LISTED_QUARTERS
+          );
+
           const nothingFiled =
             parts.every(({ failure }) => failure === null) &&
             statements.rows.length === 0 &&
@@ -1027,10 +1077,7 @@ export function createResearch(options: ResearchOptions): Extension {
               ...part("Quarterly statements", statements, [
                 "Quarters, each for the quarter alone, by its last day:",
                 "quarter,revenue,revenue yoy,revenue qoq,gross margin,operating margin,net margin,eps,eps yoy,trailing eps",
-                ...takeRight(
-                  statementMetrics(statements.rows),
-                  LISTED_QUARTERS
-                ).map((each) =>
+                ...quarters.map((each) =>
                   [
                     each.statement.periodEnd,
                     inMillions(each.statement.revenue),
@@ -1044,8 +1091,23 @@ export function createResearch(options: ResearchOptions): Extension {
                     figure(each.trailingEps),
                   ].join(",")
                 ),
+                ...restatedText(quarters),
+                ...(dividends.failure === null
+                  ? []
+                  : [
+                      "  The distributions could not be read, so eps yoy, trailing eps and the price to earnings below take a stock dividend for a fall in earnings.",
+                    ]),
                 ...(statements.rows.length > 0
-                  ? [await valuationText(symbol, options)]
+                  ? [
+                      await valuationText(
+                        symbol,
+                        {
+                          statements: statements.rows,
+                          dividends: dividends.rows,
+                        },
+                        options.marketData
+                      ),
+                    ]
                   : []),
               ]),
               ...part("Balance sheets", sheets, [
