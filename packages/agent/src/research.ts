@@ -757,7 +757,7 @@ function nothingFiledText(
 }
 
 /**
- * What the stock dividends and splits among the quarters shown do to their EPS, with each
+ * What the stock dividends, splits and capital reductions among the quarters shown do to their EPS, with each
  * quarter's on the newest one's shares; nothing where none did.
  */
 function restatedText(quarters: readonly StatementMetrics[]): string[] {
@@ -773,7 +773,7 @@ function restatedText(quarters: readonly StatementMetrics[]): string[] {
   );
 
   return [
-    `  A stock dividend or a split came among these quarters, so eps, which is as filed, falls with the number of shares and not with earnings; eps yoy and trailing eps already carry earlier quarters over it. EPS on the newest quarter's shares, to set quarters side by side by: ${each.join(", ")}.`,
+    `  A stock dividend, a split or a capital reduction came among these quarters, so eps, which is as filed, moves with the number of shares and not with earnings alone; eps yoy and trailing eps already carry earlier quarters over it. EPS on the newest quarter's shares, to set quarters side by side by: ${each.join(", ")}.`,
   ];
 }
 
