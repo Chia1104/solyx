@@ -35,6 +35,7 @@ import { BacktestOverlay } from "../modules/backtests/backtest-overlay.tsx";
 import { BacktestPanel } from "../modules/backtests/backtest-panel.tsx";
 import { FlowPanes } from "../modules/flows/flow-panes.tsx";
 import { ListingFlowsPanel } from "../modules/flows/listing-flows.tsx";
+import { CompanyView } from "../modules/fundamentals/company-view.tsx";
 import { EstimatesView } from "../modules/fundamentals/estimates-view.tsx";
 import { FinancialsView } from "../modules/fundamentals/financials-view.tsx";
 import { ValuationView } from "../modules/fundamentals/valuation-view.tsx";
@@ -434,6 +435,15 @@ export function SymbolPage() {
           getResetKey={() => symbolKey(symbol)}
           errorComponent={ErrorFallback}>
           <EstimatesView symbol={symbol} />
+        </CatchBoundary>
+      </Tabs.Panel>
+      <Tabs.Panel
+        id={ListingTab.Company}
+        className="mt-0 flex min-h-0 flex-1 flex-col p-0">
+        <CatchBoundary
+          getResetKey={() => symbolKey(symbol)}
+          errorComponent={ErrorFallback}>
+          <CompanyView symbol={symbol} />
         </CatchBoundary>
       </Tabs.Panel>
     </Tabs>

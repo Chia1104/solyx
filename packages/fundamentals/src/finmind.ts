@@ -513,6 +513,13 @@ export function createFinMind(
 
     getAnalystOpinion: async () => null,
 
+    // Nor what a company does or is classed as, which the exchanges list.
+    getProfile: async () => null,
+
+    getRevenueMix: async () => null,
+
+    getIndustry: async () => null,
+
     async getSplits(symbol, since) {
       const [splits, reductions] = await Promise.all([
         rows("TaiwanStockSplitPrice", symbol, since, splitRowSchema),

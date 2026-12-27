@@ -1,8 +1,15 @@
+import { BinaryReader, BinaryWriter, WireType } from "@bufbuild/protobuf/wire";
 import { expect, test } from "vite-plus/test";
 
+import { RankedFigure } from "@solyx/core/company";
 import { EstimatedLine } from "@solyx/core/estimates";
 import { Market, exchangeMidnight } from "@solyx/core/market";
-import { createLongbridge } from "@solyx/longbridge/client";
+import {
+  INVALID_SYMBOL,
+  LongbridgeError,
+  createLongbridge,
+} from "@solyx/longbridge/client";
+import { Command } from "@solyx/longbridge/wire";
 
 import { createLongbridgeFundamentals } from "../src/longbridge.ts";
 
@@ -63,6 +70,57 @@ interface Answers {
   actions?: { items: object[] };
   consensus?: { list: object[]; currency: string };
   opinion?: object;
+  overview?: object;
+  officers?: { professional_list: object[] };
+  segments?: object;
+  segmentHistory?: { historical: object[] };
+  industry?: { industry_name: string; items: object[] };
+  /** What the quote server answers its command with, given the symbols asked for. */
+  quoteServer?: (symbols: string[]) => Uint8Array;
+}
+
+/** The symbols a request to the quote server names. */
+function symbolsOf(body: Uint8Array): string[] {
+  const reader = new BinaryReader(body);
+  const symbols: string[] = [];
+
+  while (reader.pos < reader.len) {
+    reader.tag();
+    symbols.push(reader.string());
+  }
+
+  return symbols;
+}
+
+/** What the quote server answers of listings, each with its shares and a share's figures as text. */
+function staticInfos(
+  infos: Record<
+    string,
+    { shares: number; eps: string; bps: string; dividend: string }
+  >
+) {
+  const writer = new BinaryWriter();
+
+  for (const [symbol, { shares, eps, bps, dividend }] of Object.entries(
+    infos
+  )) {
+    writer
+      .tag(1, WireType.LengthDelimited)
+      .fork()
+      .tag(1, WireType.LengthDelimited)
+      .string(symbol)
+      .tag(9, WireType.Varint)
+      .int64(shares)
+      .tag(13, WireType.LengthDelimited)
+      .string(eps)
+      .tag(14, WireType.LengthDelimited)
+      .string(bps)
+      .tag(15, WireType.LengthDelimited)
+      .string(dividend)
+      .join();
+  }
+
+  return writer.finish();
 }
 
 /** Answers each path with its data in Longbridge's envelope, and records what was asked. */
@@ -73,13 +131,21 @@ function fakeLongbridge(answers: Answers) {
     language: string | null;
   }[] = [];
 
-  const byPath = new Map<string, Answers[keyof Answers]>([
+  const byPath = new Map<string, object | undefined>([
     ["/v1/quote/financial-reports", answers.reports],
     ["/v1/quote/financials/statements", answers.statements],
     ["/v1/quote/dividends", answers.dividends],
     ["/v1/quote/company-act", answers.actions],
     ["/v1/quote/financial-consensus-detail", answers.consensus],
     ["/v1/quote/institution-ratings/detail", answers.opinion],
+    ["/v1/quote/comp-overview", answers.overview],
+    ["/v1/quote/company-professionals", answers.officers],
+    ["/v1/quote/fundamentals/business-segments", answers.segments],
+    [
+      "/v1/quote/fundamentals/business-segments/history",
+      answers.segmentHistory,
+    ],
+    ["/v1/quote/institution-ratings/industry-rank", answers.industry],
   ]);
 
   const fetch = async (input: string | URL | Request, init?: RequestInit) => {
@@ -104,7 +170,14 @@ function fakeLongbridge(answers: Answers) {
   return {
     asked,
     longbridge: createLongbridgeFundamentals({
-      api: createLongbridge({ accessToken: async () => TOKEN, fetch }),
+      api: {
+        read: createLongbridge({ accessToken: async () => TOKEN, fetch }).read,
+        request: async (command, body) => {
+          expect(command).toBe(Command.QuerySecurityStaticInfo);
+
+          return answers.quoteServer?.(symbolsOf(body)) ?? new Uint8Array();
+        },
+      },
       now: () => new Date("2026-08-15T01:00:00Z"),
     }),
   };
@@ -827,4 +900,190 @@ test("ratings whose days are written another way fail rather than read as none",
   await expect(longbridge.getAnalystOpinion(APPLE)).rejects.toThrow(
     "none of the 1 rows"
   );
+});
+
+const overview = (company_name: string) => ({
+  name: "範例水果",
+  company_name,
+  founded: "1976",
+  employees: "164000",
+  address: "1 Example Way",
+  website: "www.example.com",
+  profile: company_name && "設計手機。",
+});
+
+test("reads what a company says of itself and who runs it, as of the day it is read", async () => {
+  const { asked, longbridge } = fakeLongbridge({
+    overview: overview("Example Fruit Inc."),
+    officers: {
+      professional_list: [
+        {
+          symbol: "AAPL.US",
+          professionals: [
+            { id: "1", name: "Jo Doe", title: "CEO", biography: "Long." },
+          ],
+        },
+      ],
+    },
+  });
+
+  expect(await longbridge.getProfile(APPLE)).toEqual({
+    name: "Example Fruit Inc.",
+    description: "設計手機。",
+    founded: "1976",
+    listedOn: null,
+    employees: 164_000,
+    address: "1 Example Way",
+    website: "https://www.example.com/",
+    officers: [{ name: "Jo Doe", title: "CEO" }],
+    asOf: "2026-08-14",
+  });
+  expect(
+    asked.find(({ path }) => path.endsWith("company-professionals"))?.params
+  ).toEqual({ symbols: "AAPL.US" });
+});
+
+test("a fund, whose overview names no company, has no profile, revenue mix or industry", async () => {
+  const { longbridge } = fakeLongbridge({
+    overview: overview(""),
+    officers: { professional_list: [{ professionals: [] }] },
+    segments: {
+      total: "",
+      currency: "",
+      fp_end: "",
+      rpt_date: "",
+      business: [],
+      regionals: [],
+    },
+    segmentHistory: { historical: [] },
+    industry: { industry_name: "", items: [] },
+  });
+
+  expect(await longbridge.getProfile(APPLE)).toBeNull();
+  expect(await longbridge.getRevenueMix(APPLE)).toBeNull();
+  expect(await longbridge.getIndustry(APPLE)).toBeNull();
+});
+
+test("reads the newest quarter's revenue by segment and region, and its segments over eight quarters", async () => {
+  const segment = (
+    name: string,
+    value: string,
+    percent: string,
+    yoy: string
+  ) => ({ id: name, name, value, percent, yoy });
+
+  const { asked, longbridge } = fakeLongbridge({
+    segments: {
+      total: "95",
+      currency: "USD",
+      fp_end: "2026.06.30",
+      rpt_date: "2026.08.02",
+      business: [
+        segment("手機", "100", "100", "25.5"),
+        // What is taken off between segments, which grew.
+        segment("沖銷", "-5", "", "-6.1"),
+      ],
+      regionals: [segment("美國", "95", "100", "")],
+    },
+    segmentHistory: {
+      historical: Array.from({ length: 10 }, (_, index) => ({
+        fp_end: `${2017 + index}.06.30`,
+        business: [segment("手機", String(index), "100", "")],
+      })),
+    },
+  });
+
+  const mix = await longbridge.getRevenueMix(APPLE);
+
+  expect(mix).toMatchObject({
+    currency: "USD",
+    periodEnd: "2026-06-30",
+    reportedOn: "2026-08-02",
+    revenue: 95,
+    segments: [
+      { name: "手機", revenue: 100, share: 1, onYear: 0.255 },
+      { name: "沖銷", revenue: -5, share: null, onYear: null },
+    ],
+    regions: [{ name: "美國", revenue: 95, share: 1, onYear: null }],
+  });
+  expect(mix?.quarters).toHaveLength(8);
+  expect(mix?.quarters.at(-1)).toEqual({
+    periodEnd: "2026-06-30",
+    parts: [{ name: "手機", revenue: 9, share: 1 }],
+  });
+  expect(asked.map(({ params }) => params)).toContainEqual({
+    symbol: "AAPL.US",
+    report: "qf",
+  });
+});
+
+test("an industry's companies carry what their shares tell, and one Longbridge no longer lists keeps its name alone", async () => {
+  const listed = {
+    "AAPL.US": { shares: 100, eps: "2.5", bps: "10", dividend: "0.5" },
+    "LOSS.US": { shares: 10, eps: "-1", bps: "-3", dividend: "0" },
+  };
+
+  const { longbridge } = fakeLongbridge({
+    industry: {
+      industry_name: "硬件",
+      items: [
+        { symbol: "AAPL.US", name: "範例水果" },
+        { symbol: "LOSS.US", name: "範例虧損" },
+        { symbol: "GONE.US", name: "範例下市" },
+      ],
+    },
+    // Longbridge refuses a request whole over one symbol it does not list.
+    quoteServer(symbols) {
+      if (symbols.includes("GONE.US")) {
+        throw new LongbridgeError("invalid symbol", INVALID_SYMBOL);
+      }
+
+      return staticInfos(
+        Object.fromEntries(
+          Object.entries(listed).filter(([symbol]) => symbols.includes(symbol))
+        )
+      );
+    },
+  });
+
+  expect(await longbridge.getIndustry(APPLE)).toEqual({
+    name: "硬件",
+    revenueMonth: null,
+    members: [
+      {
+        symbol: "AAPL",
+        name: "範例水果",
+        shares: 100,
+        session: null,
+        dividends: 0.5,
+        figures: {
+          [RankedFigure.NetIncome]: 250,
+          [RankedFigure.ReturnOnEquity]: 0.25,
+        },
+      },
+      {
+        symbol: "LOSS",
+        name: "範例虧損",
+        shares: 10,
+        session: null,
+        dividends: null,
+        figures: {
+          [RankedFigure.NetIncome]: -10,
+          // A return on a deficit would read as a gain.
+          [RankedFigure.ReturnOnEquity]: null,
+        },
+      },
+      {
+        symbol: "GONE",
+        name: "範例下市",
+        shares: null,
+        session: null,
+        dividends: null,
+        figures: {
+          [RankedFigure.NetIncome]: null,
+          [RankedFigure.ReturnOnEquity]: null,
+        },
+      },
+    ],
+  });
 });

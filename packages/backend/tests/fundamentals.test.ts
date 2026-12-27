@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vite-plus/test";
 
+import { RankedFigure } from "@solyx/core/company";
 import { GovernanceKind, RestrictionKind } from "@solyx/core/fundamentals";
 import type {
   ExchangeListsProvider,
@@ -20,6 +21,18 @@ const TAIWAN_50 = { market: Market.TW, symbol: "0050" };
 const PRICE_LIMITS = {
   after: "2026-10-06",
   band: { low: 882, high: 1070 },
+};
+
+const PROFILE = {
+  name: "範例積體電路製造股份有限公司",
+  description: null,
+  founded: "1987-02-21",
+  listedOn: "1994-09-05",
+  employees: null,
+  address: "新竹科學園區範例路 1 號",
+  website: "https://www.example.com/",
+  officers: [{ name: "王小明", title: "董事長、總經理" }],
+  asOf: "2026-10-06",
 };
 
 const SHORT_SALE = {
@@ -100,6 +113,11 @@ function setup(answers = memoryAnswers()) {
       async () => []
     ),
     getEstimates: vi.fn<FundamentalsProvider["getEstimates"]>(async () => null),
+    getProfile: vi.fn<FundamentalsProvider["getProfile"]>(async () => null),
+    getRevenueMix: vi.fn<FundamentalsProvider["getRevenueMix"]>(
+      async () => null
+    ),
+    getIndustry: vi.fn<FundamentalsProvider["getIndustry"]>(async () => null),
     getAnalystOpinion: vi.fn<FundamentalsProvider["getAnalystOpinion"]>(
       async () => null
     ),
@@ -142,6 +160,11 @@ function setup(answers = memoryAnswers()) {
         industry: { code: "01", name: "水泥工業" },
         shares: null,
       },
+      {
+        symbol: "9105",
+        industry: { code: "91", name: "存託憑證" },
+        shares: null,
+      },
     ]),
     getPriceLimits: vi.fn<ExchangeListsProvider["getPriceLimits"]>(async () => [
       { symbol: "2330", ...PRICE_LIMITS },
@@ -173,6 +196,20 @@ function setup(answers = memoryAnswers()) {
       async () => [
         { symbol: "2330", date: "2026-10-06", close: 1010, change: 10 },
         { symbol: "2303", date: "2026-10-06", close: 50, change: -1 },
+      ]
+    ),
+    getOtherCloses: vi.fn<ExchangeListsProvider["getOtherCloses"]>(async () => [
+      { symbol: "3711", date: "2026-10-06", close: 150, change: 0 },
+    ]),
+    getProfiles: vi.fn<ExchangeListsProvider["getProfiles"]>(async () => [
+      { symbol: "2330", ...PROFILE },
+    ]),
+    getMonthlyRevenues: vi.fn<ExchangeListsProvider["getMonthlyRevenues"]>(
+      async () => [
+        { symbol: "2330", month: "2026-09", revenue: 300, yearBefore: 200 },
+        { symbol: "2303", month: "2026-09", revenue: 500, yearBefore: null },
+        // Not filed for the month yet.
+        { symbol: "2454", month: "2026-08", revenue: 900, yearBefore: 100 },
       ]
     ),
     getListingNames: vi.fn<ExchangeListsProvider["getListingNames"]>(
@@ -472,6 +509,60 @@ test("a company is its own among those its market's exchanges list, read with it
   await fundamentals.peers(TSMC);
 
   expect(lists.getCompanies).toHaveBeenCalledExactlyOnceWith(Market.TW);
+});
+
+test("a company's profile comes from its exchange, and its provider is asked only of a listing the exchanges list none for", async () => {
+  const { provider, fundamentals } = setup();
+
+  expect(await fundamentals.profile(TSMC)).toEqual(PROFILE);
+  expect(provider.getProfile).not.toHaveBeenCalled();
+
+  expect(await fundamentals.profile(TAIWAN_50)).toBeNull();
+  expect(provider.getProfile).toHaveBeenCalledOnce();
+});
+
+test("a Taiwan listing's industry is put together from both exchanges' lists, its revenue all of the listing's own month", async () => {
+  const { provider, fundamentals } = setup();
+
+  const industry = await fundamentals.industry(TSMC);
+
+  expect(industry).toMatchObject({
+    name: CHIPS.name,
+    revenueMonth: "2026-09",
+  });
+  expect(industry?.members.map(({ symbol }) => symbol)).toEqual([
+    "2330",
+    "2303",
+    "2454",
+    "3711",
+  ]);
+  expect(industry?.members[0]).toMatchObject({
+    name: "台積電",
+    shares: 25_932_370_067,
+    session: { date: "2026-10-06", close: 1010, change: 10 },
+    figures: {
+      [RankedFigure.MonthlyRevenue]: 300,
+      [RankedFigure.RevenueGrowth]: 0.5,
+    },
+  });
+  expect(industry?.members[1]?.figures).toMatchObject({
+    [RankedFigure.MonthlyRevenue]: 500,
+    [RankedFigure.RevenueGrowth]: null,
+  });
+  expect(industry?.members[2]).toMatchObject({
+    name: "2454",
+    session: null,
+    figures: { [RankedFigure.MonthlyRevenue]: null },
+  });
+  // The other exchange's.
+  expect(industry?.members[3]?.session?.close).toBe(150);
+
+  expect(await fundamentals.industry(TAIWAN_50)).toBeNull();
+  // Receipts share a class but no business.
+  expect(
+    await fundamentals.industry({ market: Market.TW, symbol: "9105" })
+  ).toBeNull();
+  expect(provider.getIndustry).not.toHaveBeenCalled();
 });
 
 test("a sector's movers are its companies' shares times their change over the exchange's last session, read from two kept lists", async () => {

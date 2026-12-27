@@ -1,6 +1,15 @@
 import { sumBy, uniqBy } from "es-toolkit";
 import * as z from "zod";
 
+import { RankedFigure } from "@solyx/core/company";
+import type {
+  CompanyProfile,
+  IndustryMember,
+  IndustryMembers,
+  RevenueMix,
+  RevenuePart,
+  RevenueQuarter,
+} from "@solyx/core/company";
 import { EstimatedLine } from "@solyx/core/estimates";
 import type {
   AnalystOpinion,
@@ -22,8 +31,17 @@ import type {
 } from "@solyx/core/fundamentals";
 import { Market, exchangeDate } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
+import { readListed } from "@solyx/longbridge/client";
 import type { Longbridge } from "@solyx/longbridge/client";
+import {
+  Command,
+  decodeStaticInfo,
+  securitiesRequest,
+} from "@solyx/longbridge/wire";
+import type { StaticInfo } from "@solyx/longbridge/wire";
 import { readRows } from "@solyx/utils/rows";
+
+import { websiteOf } from "./website.ts";
 
 // The latest a quarter's figures are due, a 10-Q's for the smallest filers, and a fiscal year's 10-K.
 const QUARTER_DUE_DAYS = 45;
@@ -38,6 +56,8 @@ const ReportKind = {
 } as const;
 
 type ReportKind = (typeof ReportKind)[keyof typeof ReportKind];
+
+const US_SUFFIX = ".US";
 
 // Each quarter alone, as Longbridge reports them.
 const QUARTERS_REPORT = "qf";
@@ -158,6 +178,68 @@ const opinionSchema = z.object({
 // A rating's day comes as DD/MM/YYYY in it, with nothing else to tell the day by.
 const OPINION_LANGUAGE = "zh-HK";
 
+/** A fund's overview names no company. */
+const overviewSchema = z.object({
+  company_name: z.string(),
+  profile: z.string(),
+  founded: z.string(),
+  employees: z.string(),
+  address: z.string(),
+  website: z.string(),
+});
+
+const officerRowSchema = z.object({
+  name: z.string().min(1),
+  title: z.string(),
+});
+
+/** One group for each listing asked for. */
+const officersSchema = z.object({
+  professional_list: z.array(
+    z.object({ professionals: z.array(z.unknown()).nullish() })
+  ),
+});
+
+/** A part of a period's revenue, its share and its change on the year in percent, empty for none. */
+const segmentRowSchema = z.object({
+  name: z.string().min(1),
+  value: z.string().min(1).transform(Number).pipe(z.number()),
+  percent: z.string(),
+  yoy: z.string(),
+});
+
+const segmentsSchema = z.object({
+  currency: z.string(),
+  total: z.string(),
+  fp_end: z.string(),
+  rpt_date: z.string(),
+  business: z.array(z.unknown()),
+  regionals: z.array(z.unknown()),
+});
+
+const segmentQuarterSchema = z.object({
+  fp_end: z.string(),
+  business: z.array(segmentRowSchema),
+});
+
+const segmentHistorySchema = z.object({ historical: z.array(z.unknown()) });
+
+/** Quarters of segments kept, so the newest stands beside the same one a year before and a year more. */
+const SEGMENT_QUARTERS = 8;
+
+const memberRowSchema = z.object({
+  symbol: z.string().endsWith(US_SUFFIX),
+  name: z.string(),
+});
+
+const industrySchema = z.object({
+  industry_name: z.string(),
+  items: z.array(z.unknown()),
+});
+
+/** The most companies an answer of an industry holds, more than any industry has. */
+const INDUSTRY_SIZE = "500";
+
 const dividendRowSchema = z.object({
   id: z.string(),
   desc: z.string(),
@@ -195,8 +277,8 @@ const SPLITS = new Set(["StockSplit", "ReverseStockSplit"]);
 const ACTIONS_LANGUAGE = "en";
 
 export interface LongbridgeFundamentalsOptions {
-  /** The sign-in's HTTP API, whose budget its other readers share. */
-  api: Pick<Longbridge, "read">;
+  /** The sign-in's Longbridge, whose budget its other readers share. */
+  api: Pick<Longbridge, "read" | "request">;
   /** @default () => new Date() */
   now?: () => Date;
 }
@@ -309,6 +391,50 @@ function publishedOn(quarter: Quarter, releases: readonly string[]): string {
   return release !== undefined && release <= deadline ? release : deadline;
 }
 
+const partOf = ({
+  name,
+  value,
+  percent,
+  yoy,
+}: z.infer<typeof segmentRowSchema>): RevenuePart => {
+  const share = figure(percent);
+  const onYear = figure(yoy);
+
+  return {
+    name,
+    revenue: value,
+    share: share === null ? null : share / 100,
+    // A change of what is taken off between parts reads the wrong way round.
+    onYear: onYear === null || value <= 0 ? null : onYear / 100,
+  };
+};
+
+/** The figures of a share that rank a company, each times its shares where it is the company's. */
+function memberOf(
+  { symbol, name }: z.infer<typeof memberRowSchema>,
+  info: StaticInfo | undefined
+): IndustryMember {
+  const shares = info && info.totalShares > 0 ? info.totalShares : null;
+  const earned = figure(info?.epsTtm ?? "");
+  const book = figure(info?.bps ?? "");
+  const paid = figure(info?.dividend ?? "");
+
+  return {
+    symbol: symbol.slice(0, -US_SUFFIX.length),
+    name: name || symbol,
+    shares,
+    session: null,
+    dividends: paid !== null && paid > 0 ? paid : null,
+    figures: {
+      [RankedFigure.NetIncome]:
+        earned === null || shares === null ? null : earned * shares,
+      // A return on a deficit says nothing.
+      [RankedFigure.ReturnOnEquity]:
+        earned === null || book === null || book <= 0 ? null : earned / book,
+    },
+  };
+}
+
 function quarterEstimatesOf({
   fiscal_year,
   fiscal_period,
@@ -392,7 +518,7 @@ export function createLongbridgeFundamentals({
       throw new Error(`Longbridge has no fundamentals for ${symbol.market}`);
     }
 
-    return `${symbol.symbol}.US`;
+    return `${symbol.symbol}${US_SUFFIX}`;
   }
 
   async function quarters(
@@ -691,6 +817,140 @@ export function createLongbridgeFundamentals({
       return {
         ratings: ratings.toSorted(byDate),
         targets: targets.toSorted(byDate),
+      };
+    },
+
+    async getProfile(symbol): Promise<CompanyProfile | null> {
+      const what = `the profile of ${symbol.symbol}`;
+
+      const [overview, { professional_list: groups }] = await Promise.all([
+        api.read(
+          "v1/quote/comp-overview",
+          { symbol: code(symbol) },
+          overviewSchema,
+          what
+        ),
+        api.read(
+          "v1/quote/company-professionals",
+          { symbols: code(symbol) },
+          officersSchema,
+          `the officers of ${symbol.symbol}`
+        ),
+      ]);
+
+      if (!overview.company_name) return null;
+
+      return {
+        name: overview.company_name,
+        description: overview.profile || null,
+        founded: overview.founded || null,
+        listedOn: null,
+        employees: figure(overview.employees),
+        address: overview.address || null,
+        website: overview.website ? websiteOf(overview.website) : null,
+        officers: readRows(
+          groups.flatMap(({ professionals }) => professionals ?? []),
+          officerRowSchema,
+          "Longbridge",
+          `the officers of ${symbol.symbol}`
+        ),
+        asOf: exchangeDate(Market.US, now()),
+      };
+    },
+
+    async getRevenueMix(symbol): Promise<RevenueMix | null> {
+      const what = `the revenue segments of ${symbol.symbol}`;
+
+      const [newest, { historical }] = await Promise.all([
+        api.read(
+          "v1/quote/fundamentals/business-segments",
+          { symbol: code(symbol) },
+          segmentsSchema,
+          what
+        ),
+        api.read(
+          "v1/quote/fundamentals/business-segments/history",
+          { symbol: code(symbol), report: QUARTERS_REPORT },
+          segmentHistorySchema,
+          what
+        ),
+      ]);
+
+      const periodEnd = day(newest.fp_end);
+      const revenue = figure(newest.total);
+
+      if (periodEnd === null || revenue === null) return null;
+
+      const parts = (rows: readonly unknown[]) =>
+        readRows(rows, segmentRowSchema, "Longbridge", what).map(partOf);
+
+      const quarters = readRows(
+        historical,
+        segmentQuarterSchema,
+        "Longbridge",
+        what
+      )
+        .flatMap(({ fp_end, business }): RevenueQuarter[] => {
+          const ended = day(fp_end);
+
+          return ended === null
+            ? []
+            : [
+                {
+                  periodEnd: ended,
+                  parts: business.map((row) => {
+                    const { name, revenue, share } = partOf(row);
+
+                    return { name, revenue, share };
+                  }),
+                },
+              ];
+        })
+        .toSorted((a, b) => a.periodEnd.localeCompare(b.periodEnd))
+        .slice(-SEGMENT_QUARTERS);
+
+      return {
+        currency: newest.currency,
+        periodEnd,
+        reportedOn: day(newest.rpt_date),
+        revenue,
+        segments: parts(newest.business),
+        regions: parts(newest.regionals),
+        quarters,
+      };
+    },
+
+    async getIndustry(symbol): Promise<IndustryMembers | null> {
+      const what = `the industry of ${symbol.symbol}`;
+
+      const { industry_name: name, items } = await api.read(
+        "v1/quote/institution-ratings/industry-rank",
+        { symbol: code(symbol), page: "1", size: INDUSTRY_SIZE },
+        industrySchema,
+        what
+      );
+
+      if (!name || items.length === 0) return null;
+
+      const rows = readRows(items, memberRowSchema, "Longbridge", what);
+
+      const infos = await readListed(
+        rows.map((row) => row.symbol),
+        async (symbols) =>
+          decodeStaticInfo(
+            await api.request(
+              Command.QuerySecurityStaticInfo,
+              securitiesRequest(symbols)
+            )
+          )
+      );
+
+      const known = new Map(infos.map((info) => [info.symbol, info]));
+
+      return {
+        name,
+        members: rows.map((row) => memberOf(row, known.get(row.symbol))),
+        revenueMonth: null,
       };
     },
 

@@ -6,6 +6,7 @@
   "exports": {
     "./analysis": "./src/analysis.ts",
     "./attachment": "./src/attachment.ts",
+    "./company": "./src/company.ts",
     "./conversion": "./src/conversion.ts",
     "./estimates": "./src/estimates.ts",
     "./flows": "./src/flows.ts",

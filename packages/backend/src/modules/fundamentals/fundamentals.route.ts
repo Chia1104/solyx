@@ -7,6 +7,7 @@ import {
   listingCashFlows,
   listingDistributions,
 } from "./listing-financials.ts";
+import { listingIndustry } from "./listing-industry.ts";
 import { listingValuation } from "./listing-valuation.ts";
 
 export const fundamentalsRouter = contractOS.fundamentals.router({
@@ -33,6 +34,15 @@ export const fundamentalsRouter = contractOS.fundamentals.router({
   ),
   peers: contractOS.fundamentals.peers.handler(({ context, input }) =>
     context.fundamentals.peers(input)
+  ),
+  profile: contractOS.fundamentals.profile.handler(({ context, input }) =>
+    context.fundamentals.profile(input)
+  ),
+  revenueMix: contractOS.fundamentals.revenueMix.handler(({ context, input }) =>
+    context.fundamentals.revenueMix(input)
+  ),
+  industry: contractOS.fundamentals.industry.handler(({ context, input }) =>
+    listingIndustry(context, input)
   ),
   sectorMovers: contractOS.fundamentals.sectorMovers.handler(
     ({ context, input }) => context.fundamentals.sectorMovers(input)

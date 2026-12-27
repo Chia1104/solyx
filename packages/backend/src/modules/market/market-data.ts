@@ -13,7 +13,7 @@ import type { Listing, MarketDataProvider } from "@solyx/core/market-data";
 import { sessionQuote } from "@solyx/core/quote";
 import type { SessionQuote } from "@solyx/core/quote";
 import { SECTOR_INDICES } from "@solyx/core/sectors";
-import type { SectorQuote } from "@solyx/core/sectors";
+import type { SectorQuote, SessionClose } from "@solyx/core/sectors";
 import { Session, getSession } from "@solyx/core/session";
 import { DAY_MS, MINUTE_MS } from "@solyx/utils/date";
 import { freshFor, keepFresh } from "@solyx/utils/fresh";
@@ -218,6 +218,40 @@ export function createMarketData({
       const provider = await sources.provider(market);
 
       return provider ? sectorQuotes({ provider, market }) : null;
+    },
+
+    /** Each of `symbols`' newest session so far, by its symbol, one with none left out; none while no source covers `market`. A source that quotes one listing a request costs one each. */
+    async sessions(
+      market: Market,
+      symbols: readonly string[]
+    ): Promise<Map<string, SessionClose>> {
+      const provider = await sources.provider(market);
+
+      if (!provider) return new Map();
+
+      const quotes = await Promise.all(
+        symbols.map(async (symbol) => ({
+          symbol,
+          quote: await provider.getQuote({ market, symbol }),
+        }))
+      );
+
+      return new Map(
+        quotes.flatMap(({ symbol, quote }): [string, SessionClose][] =>
+          quote
+            ? [
+                [
+                  symbol,
+                  {
+                    date: quote.date,
+                    close: quote.last,
+                    change: quote.last - quote.reference,
+                  },
+                ],
+              ]
+            : []
+        )
+      );
     },
 
     /** The id of the source covering `market`; `null` while none does. */

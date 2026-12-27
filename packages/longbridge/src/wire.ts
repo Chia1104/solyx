@@ -366,6 +366,14 @@ export interface StaticInfo {
   nameEn: string;
   /** Its name in traditional Chinese. */
   nameHk: string;
+  /** The shares its listing trades as, a depositary receipt's as receipts; zero where Longbridge has none. */
+  totalShares: number;
+  /** A share's earnings over the last four quarters. */
+  epsTtm: string;
+  /** A share's book value. */
+  bps: string;
+  /** Cash paid on a share over the last year, though the field is named for a yield. */
+  dividend: string;
 }
 
 export const decodeStaticInfo = (body: Uint8Array): StaticInfo[] =>
@@ -373,6 +381,10 @@ export const decodeStaticInfo = (body: Uint8Array): StaticInfo[] =>
     symbol: text(info, 1),
     nameEn: text(info, 3),
     nameHk: text(info, 4),
+    totalShares: integer(info, 9),
+    epsTtm: text(info, 13),
+    bps: text(info, 14),
+    dividend: text(info, 15),
   }));
 
 /** Prices are decimal text, empty where the security has none. */

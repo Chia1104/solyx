@@ -38,6 +38,18 @@ export const valuationQuery = (symbol: SymbolRef) =>
 export const peersQuery = (symbol: SymbolRef) =>
   orpc.fundamentals.peers.queryOptions({ input: symbol });
 
+/** Goes stale on its own as `financialTrendsQuery` does. */
+export const companyProfileQuery = (symbol: SymbolRef) =>
+  orpc.fundamentals.profile.queryOptions({ input: symbol });
+
+/** Goes stale on its own as `financialTrendsQuery` does. */
+export const revenueMixQuery = (symbol: SymbolRef) =>
+  orpc.fundamentals.revenueMix.queryOptions({ input: symbol });
+
+/** Goes stale on its own; its companies' sessions are as of the read. */
+export const industryQuery = (symbol: SymbolRef) =>
+  orpc.fundamentals.industry.queryOptions({ input: symbol });
+
 /** Goes stale on its own: the backend keeps the exchange's lists for an hour, and nothing pushes when it publishes a session. */
 export const sectorMoversQuery = (sector: TwSector) =>
   orpc.fundamentals.sectorMovers.queryOptions({ input: sector });

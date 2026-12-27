@@ -41,7 +41,8 @@
       "chart": "Chart",
       "financials": "Financials",
       "valuation": "Valuation",
-      "estimates": "Estimates"
+      "estimates": "Estimates",
+      "company": "Company"
     }
   },
   "broker-mode": {
@@ -794,6 +795,7 @@
       "get_research": "Read research",
       "get_fundamentals": "Read fundamentals",
       "get_estimates": "Read analysts' estimates",
+      "get_company": "Read the company's profile and industry",
       "get_base_rates": "Read base rates",
       "get_flows": "Read investor flows",
       "get_macro": "Read economic figures",
@@ -847,6 +849,7 @@
       "get_research": "Reading research",
       "get_fundamentals": "Reading fundamentals",
       "get_estimates": "Reading analysts' estimates",
+      "get_company": "Reading the company's profile and industry",
       "get_base_rates": "Reading base rates",
       "get_flows": "Reading investor flows",
       "get_macro": "Reading economic figures",
@@ -1260,6 +1263,80 @@
         "mean": "Mean target",
         "high": "Highest",
         "low": "Lowest"
+      }
+    },
+    "company": {
+      "profile": "Profile",
+      "officers": "Management",
+      "none": "This listing is not a company: a fund such as an ETF has no business, revenue mix or industry of its own.",
+      "no-description": "The exchanges publish no description of its business.",
+      "facts": {
+        "name": "Full name",
+        "founded": "Founded",
+        "listed-on": "Listed",
+        "employees": "Employees",
+        "address": "Address",
+        "website": "Website"
+      }
+    },
+    "mix": {
+      "title": "Revenue mix",
+      "description": "By the segments the company reports, which some draw by region.",
+      "empty": "The company does not break its revenue into parts.",
+      "period": "Quarter to {{date}}",
+      "regions": "Revenue by region",
+      "region": "Region",
+      "revenue": "Revenue",
+      "on-year": "On the year",
+      "share": "Share"
+    },
+    "industry": {
+      "title": "Place in its industry",
+      "classed": {
+        "TW": "{{industry}}: the {{count, number}} companies the exchanges class there.",
+        "US": "{{industry}}: the {{count, number}} listings Longbridge classes there that analysts rate."
+      },
+      "figure": "Figure",
+      "value": "Value",
+      "place": "Place",
+      "figures": {
+        "market-value": "Market value",
+        "net-income": "Net income, last four quarters",
+        "monthly-revenue": "Revenue in {{month}}",
+        "revenue-growth": "That revenue on the year",
+        "return-on-equity": "Return on equity, last four quarters",
+        "dividend-yield": "Dividend yield"
+      },
+      "session": "The industry this session",
+      "breadth": "{{up, number}} up, {{down, number}} down, {{flat, number}} unchanged",
+      "up": "Up",
+      "down": "Down",
+      "flat": "Unchanged",
+      "band": "{{from}}–{{to}}",
+      "band-over": "{{from}} or more",
+      "companies_one": "{{label}}: {{count, number}} company",
+      "companies_other": "{{label}}: {{count, number}} companies",
+      "session-note": "The change is of all its companies' market value together.",
+      "largest": "Largest in the industry",
+      "company": "Company",
+      "move": "Change"
+    },
+    "sources": {
+      "title": "Sources",
+      "part": "Part",
+      "source": "Source",
+      "as-of": "As of",
+      "reported": "Quarter to {{period}}, reported {{date}}",
+      "of": {
+        "profile": {
+          "TW": "TWSE and TPEx open data",
+          "US": "Longbridge, on the day it was read"
+        },
+        "mix": "Longbridge, from the company's filings",
+        "industry": {
+          "TW": "TWSE and TPEx open data: last closes and monthly revenue",
+          "US": "Longbridge quotes and share data"
+        }
       }
     }
   },

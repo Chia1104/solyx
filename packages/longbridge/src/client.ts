@@ -1,4 +1,4 @@
-import { noop } from "es-toolkit";
+import { chunk, noop } from "es-toolkit";
 import ky from "ky";
 import * as z from "zod";
 
@@ -92,6 +92,40 @@ export class LongbridgeError extends Error {
     this.rateLimited = rateLimited;
     this.retryAfterMs = retryAfterMs;
   }
+}
+
+/** The code Longbridge answers a symbol it does not list with. */
+export const INVALID_SYMBOL = 301_600;
+
+/** The most symbols one request to the quote server takes. */
+const MAX_SYMBOLS = 500;
+
+/**
+ * What `read` answers for `symbols`, in requests of as many as one takes. A symbol Longbridge does
+ * not list fails its request whole, so then each is asked alone and that one left out.
+ */
+export async function readListed<Answer>(
+  symbols: readonly string[],
+  read: (symbols: readonly string[]) => Promise<Answer[]>
+): Promise<Answer[]> {
+  const ask = async (asked: readonly string[]): Promise<Answer[]> => {
+    try {
+      return await read(asked);
+    } catch (error) {
+      if (
+        !(error instanceof LongbridgeError) ||
+        error.code !== INVALID_SYMBOL
+      ) {
+        throw error;
+      }
+
+      if (asked.length === 1) return [];
+
+      return (await Promise.all(asked.map((one) => ask([one])))).flat();
+    }
+  };
+
+  return (await Promise.all(chunk(symbols, MAX_SYMBOLS).map(ask))).flat();
 }
 
 const envelopeSchema = z.object({

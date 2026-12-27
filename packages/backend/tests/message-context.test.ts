@@ -139,6 +139,9 @@ test("the screen reaches the context in words: a listing's chart, or a page of t
       adjusted: true,
     })
   ).toContain("the estimates of US AAPL (Apple): what analysts expect");
+  expect(viewing({ ...daily, tab: ListingTab.Company, adjusted: true })).toBe(
+    "the company view of TW 2317 (鴻海): what the company is and who runs it, its place in its industry and how that industry moved, which get_company reads and a fund has none of"
+  );
   expect(
     viewing({ ...daily, tab: ListingTab.Valuation, adjusted: false })
   ).toBe(
