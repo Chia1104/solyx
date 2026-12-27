@@ -1393,6 +1393,9 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
+      '@bufbuild/protobuf':
+        specifier: catalog:utils
+        version: 2.17.0
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12

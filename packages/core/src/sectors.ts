@@ -259,6 +259,9 @@ export const TW_SECTOR_INDUSTRY: Record<TwSector, string> = {
   [TwSector.HomeLiving]: "38",
 };
 
+/** The code the exchanges class depositary receipts under, whatever their issuers do. */
+export const TW_DEPOSITARY_RECEIPTS = "91";
+
 /** The sector whose index is drawn from the exchange's industry `code`; `null` for an industry with none, as depositary receipts. */
 export function sectorOfIndustry(code: string): TwSector | null {
   const found = Object.values(TwSector).find(

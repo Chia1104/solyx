@@ -14,6 +14,12 @@ import { dateEpochDay, shiftDate, shiftMonth } from "@solyx/utils/date";
 import { candleDate } from "./candles.ts";
 import type { Candle } from "./candles.ts";
 import type {
+  CompanyProfile,
+  IndustryMembers,
+  MemberSession,
+  RevenueMix,
+} from "./company.ts";
+import type {
   AnalystOpinion,
   Estimates,
   ExpectedRelease,
@@ -179,6 +185,12 @@ export interface FundamentalsProvider {
   getEstimates(symbol: SymbolRef): Promise<Estimates | null>;
   /** `null` for a listing no analyst rates, as a fund, or where the provider has none of its market's. */
   getAnalystOpinion(symbol: SymbolRef): Promise<AnalystOpinion | null>;
+  /** `null` for a listing that is no company, as a fund, or where the provider keeps none of its market's. */
+  getProfile(symbol: SymbolRef): Promise<CompanyProfile | null>;
+  /** `null` for a company that breaks its revenue into no parts, or where the provider has none of its market's. */
+  getRevenueMix(symbol: SymbolRef): Promise<RevenueMix | null>;
+  /** The industry it classes the listing in, without its companies' sessions; `null` for one it classes in none, as a fund, or where the provider classes none of its market's. */
+  getIndustry(symbol: SymbolRef): Promise<IndustryMembers | null>;
 }
 
 /** What a fund is, as its exchange lists it. */
@@ -305,6 +317,16 @@ export interface Company {
   shares: number | null;
 }
 
+/** What a company sold over its newest month on file, as its exchange lists it. */
+export interface CompanyMonth {
+  /** `YYYY-MM`. */
+  month: string;
+  /** In the market's currency. */
+  revenue: number;
+  /** The same month's a year before; `null` where the list gives none. */
+  yearBefore: number | null;
+}
+
 /** Where one of a listing's multiples stands among the same multiple of its industry's other listings. */
 export interface MultipleStanding {
   /** The listing's own; `null` where its exchange works none out. */
@@ -355,12 +377,18 @@ export interface ExchangeListsProvider {
   getMeetings(market: Market): Promise<Listed<ShareholdersMeeting>[]>;
   /** Every listed company, with the industry the exchanges class it in and the shares it has issued. */
   getCompanies(market: Market): Promise<Listed<Company>[]>;
+  /** What every listed company says of itself. */
+  getProfiles(market: Market): Promise<Listed<CompanyProfile>[]>;
+  /** What every listed company that has filed it sold over the newest month. */
+  getMonthlyRevenues(market: Market): Promise<Listed<CompanyMonth>[]>;
   /** Every listing the exchanges quoted in the last session, warrants aside, with its name there. */
   getListingNames(market: Market): Promise<Listed<ListingName>[]>;
   /** Every listing's price limits as the exchanges set them after the last session. */
   getPriceLimits(market: Market): Promise<Listed<PriceLimits>[]>;
   /** The last session's close of every listing the market's sector indices are drawn from. */
   getSectorCloses(market: Market): Promise<Listed<SessionClose>[]>;
+  /** The last session's close of every other listing, warrants aside. */
+  getOtherCloses(market: Market): Promise<Listed<MemberSession>[]>;
   /** What the exchanges and the regulator keep on record of how each company is run, as their lists hold it now. */
   getGovernance(market: Market): Promise<Listed<GovernanceRecord>[]>;
 }
@@ -417,6 +445,12 @@ export interface Fundamentals {
   peers(symbol: SymbolRef): Promise<PeerStanding | null>;
   /** The company as its exchange lists it; `null` for a listing no source lists as a company, which a fund is. */
   company(symbol: SymbolRef): Promise<Company | null>;
+  /** What the company says of itself; `null` for a listing no source keeps as a company, which a fund is. */
+  profile(symbol: SymbolRef): Promise<CompanyProfile | null>;
+  /** What its revenue comes from; `null` where it breaks it into no parts or no source has its market's. */
+  revenueMix(symbol: SymbolRef): Promise<RevenueMix | null>;
+  /** The industry it is classed in, its companies' sessions only where its exchanges list them; `null` for a listing classed in none, which a fund is. */
+  industry(symbol: SymbolRef): Promise<IndustryMembers | null>;
   /** Which of a Taiwan sector's companies moved its market value most over the exchange's last session; `null` while no source lists them. */
   sectorMovers(sector: TwSector): Promise<SectorMovers | null>;
   /** What the exchanges keep on record of how the company is run, newest first; none while no source lists its market's. */

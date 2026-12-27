@@ -340,6 +340,9 @@ function setup(
     },
     expectedReleases: async () => [],
     estimates: async () => null,
+    profile: async () => null,
+    revenueMix: async () => null,
+    industry: async () => null,
     analystOpinion: async () => null,
     restrictions: async () => [],
     fund: async () => {

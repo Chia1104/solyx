@@ -9,6 +9,7 @@
     "./calendar": "./src/calendar.ts",
     "./candles": "./src/candles.ts",
     "./changes": "./src/changes.ts",
+    "./company": "./src/company.ts",
     "./council": "./src/council.ts",
     "./embedding": "./src/embedding.ts",
     "./estimates": "./src/estimates.ts",

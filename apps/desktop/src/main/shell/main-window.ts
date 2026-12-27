@@ -95,7 +95,7 @@ export function createWindows() {
 
     // External links go to the system browser; the window itself never leaves the app UI.
     win.webContents.setWindowOpenHandler(({ url }) => {
-      if (url.startsWith("https://")) void shell.openExternal(url);
+      if (/^https?:\/\//.test(url)) void shell.openExternal(url);
 
       return { action: "deny" };
     });

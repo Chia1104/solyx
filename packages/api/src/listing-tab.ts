@@ -12,6 +12,8 @@ export const ListingTab = {
   Valuation: "valuation",
   /** What analysts estimate of it, in a market a source has estimates of. */
   Estimates: "estimates",
+  /** What the company is, what its revenue comes from and where it stands in its industry. */
+  Company: "company",
 } as const;
 
 export type ListingTab = (typeof ListingTab)[keyof typeof ListingTab];

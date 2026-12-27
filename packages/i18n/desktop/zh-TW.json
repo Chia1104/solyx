@@ -41,7 +41,8 @@
       "chart": "圖表",
       "financials": "財務",
       "valuation": "估值",
-      "estimates": "預估"
+      "estimates": "預估",
+      "company": "公司"
     }
   },
   "broker-mode": {
@@ -794,6 +795,7 @@
       "get_research": "讀取研究",
       "get_fundamentals": "讀取財報",
       "get_estimates": "讀取分析師預估",
+      "get_company": "讀取公司簡介與產業排名",
       "get_base_rates": "讀取歷史基準",
       "get_flows": "讀取籌碼",
       "get_macro": "讀取總經數據",
@@ -847,6 +849,7 @@
       "get_research": "正在讀取研究",
       "get_fundamentals": "正在讀取財報",
       "get_estimates": "正在讀取分析師預估",
+      "get_company": "正在讀取公司簡介與產業排名",
       "get_base_rates": "正在讀取歷史基準",
       "get_flows": "正在讀取籌碼",
       "get_macro": "正在讀取總經數據",
@@ -1260,6 +1263,80 @@
         "mean": "平均目標價",
         "high": "最高",
         "low": "最低"
+      }
+    },
+    "company": {
+      "profile": "公司簡介",
+      "officers": "經營團隊",
+      "none": "這檔沒有公司資料。ETF 等基金與台股的特別股都沒有。",
+      "no-description": "資料來源沒有這家公司的業務說明。",
+      "facts": {
+        "name": "全名",
+        "founded": "成立",
+        "listed-on": "上市（櫃）日",
+        "employees": "員工人數",
+        "address": "地址",
+        "website": "網站"
+      }
+    },
+    "mix": {
+      "title": "營收組成",
+      "description": "依公司財報揭露的部門，有些公司以地區劃分部門。",
+      "empty": "這家公司沒有揭露營收組成。",
+      "period": "截至 {{date}} 的一季",
+      "regions": "各地區營收",
+      "region": "地區",
+      "revenue": "營收",
+      "on-year": "較去年同季",
+      "share": "占比"
+    },
+    "industry": {
+      "title": "產業排名",
+      "classed": {
+        "TW": "交易所歸在「{{industry}}」的 {{count, number}} 家上市櫃公司。",
+        "US": "長橋歸在「{{industry}}」、有分析師評級的 {{count, number}} 家公司。"
+      },
+      "figure": "項目",
+      "value": "數值",
+      "place": "名次",
+      "figures": {
+        "market-value": "市值",
+        "net-income": "近四季淨利",
+        "monthly-revenue": "{{month}} 營收",
+        "revenue-growth": "該月營收年增率",
+        "return-on-equity": "近四季股東權益報酬率",
+        "dividend-yield": "殖利率"
+      },
+      "session": "產業當日表現",
+      "breadth": "上漲 {{up, number}}、下跌 {{down, number}}、平盤 {{flat, number}}",
+      "up": "上漲",
+      "down": "下跌",
+      "flat": "平盤",
+      "band": "{{from}}–{{to}}",
+      "band-over": "{{from}} 以上",
+      "companies_one": "{{label}}：{{count, number}} 家",
+      "companies_other": "{{label}}：{{count, number}} 家",
+      "session-note": "漲跌幅以所有公司的市值合計。",
+      "largest": "產業內市值前十大",
+      "company": "公司",
+      "move": "漲跌幅"
+    },
+    "sources": {
+      "title": "資料來源",
+      "part": "內容",
+      "source": "來源",
+      "as-of": "資料日期",
+      "reported": "截至 {{period}} 的一季，{{date}} 公布",
+      "of": {
+        "profile": {
+          "TW": "證交所與櫃買中心開放資料",
+          "US": "長橋（讀取當天）"
+        },
+        "mix": "長橋整理的公司財報",
+        "industry": {
+          "TW": "證交所與櫃買中心開放資料：最近收盤價與月營收",
+          "US": "長橋報價與股本資料"
+        }
       }
     }
   },

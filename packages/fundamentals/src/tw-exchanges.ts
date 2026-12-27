@@ -3,8 +3,10 @@ import ky from "ky";
 import type { KyInstance } from "ky";
 import * as z from "zod";
 
+import type { CompanyProfile, MemberSession } from "@solyx/core/company";
 import { GovernanceKind, RestrictionKind } from "@solyx/core/fundamentals";
 import type {
+  CompanyMonth,
   ExNotice,
   ExchangeListsProvider,
   ExchangeMultiples,
@@ -18,13 +20,16 @@ import type {
 } from "@solyx/core/fundamentals";
 import { Market, exchangeDate } from "@solyx/core/market";
 import type { PriceLimits } from "@solyx/core/risk";
-import { twRocDaySchema } from "@solyx/core/rules/tw";
+import { TW_ROC_YEAR_OFFSET, twRocDaySchema } from "@solyx/core/rules/tw";
+import { TW_DEPOSITARY_RECEIPTS } from "@solyx/core/sectors";
 import type { SessionClose } from "@solyx/core/sectors";
 import { weekdays } from "@solyx/core/session";
 import type { ClosuresProvider } from "@solyx/core/session";
 import { shiftDate } from "@solyx/utils/date";
 import { failuresOf } from "@solyx/utils/http";
 import { readRows } from "@solyx/utils/rows";
+
+import { websiteOf } from "./website.ts";
 
 const TWSE_API_URL = "https://openapi.twse.com.tw/v1/";
 
@@ -515,10 +520,6 @@ const INDUSTRIES = new Map([
   ["91", "存託憑證"],
 ]);
 
-// The exchanges class depositary receipts under this code, and list for them the shares of their
-// foreign issuer, which are not the receipts the listing trades as.
-const DEPOSITARY_RECEIPTS = "91";
-
 const company = (
   symbol: string,
   code: string,
@@ -526,7 +527,8 @@ const company = (
 ): Listed<Company> => ({
   symbol,
   industry: { code, name: INDUSTRIES.get(code) ?? code },
-  shares: code === DEPOSITARY_RECEIPTS ? null : shares,
+  // The lists give a depositary receipt its foreign issuer's shares, not the receipts it trades as.
+  shares: code === TW_DEPOSITARY_RECEIPTS ? null : shares,
 });
 
 // A count of shares; one written any other way reads as none, which leaves the company's industry standing.
@@ -565,6 +567,144 @@ const tpexCompanySchema = z
       row.IssueShares
     )
   );
+
+// A day of the Gregorian calendar, which the lists of companies write as `19870221`.
+const compactDaySchema = textSchema
+  .regex(/^\d{8}$/)
+  .transform((day) => `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}`)
+  .pipe(z.iso.date())
+  .nullable()
+  .catch(null);
+
+const websiteSchema = textOrNothingSchema.transform((text) =>
+  text === null ? null : websiteOf(text)
+);
+
+// What a company writes of itself, with a rare character as its number, such as `&#23791;`, and spaces to line its parts up.
+const writtenSchema = textSchema.transform((text) =>
+  text
+    .replaceAll(/&#(\d{1,6});/g, (_, code) =>
+      String.fromCodePoint(Number(code))
+    )
+    .replaceAll(/\s+/g, " ")
+);
+
+const writtenOrNothingSchema = writtenSchema
+  .transform((text) =>
+    NOTHING.has(text) || /^[-－]+$/.test(text) ? null : text
+  )
+  .catch(null);
+
+// A post named with who holds it where a company calls it otherwise, `總裁: 王小明`.
+const NAMED_POST = /^(總裁|執行長)[:：]\s*([^:：;；]+)$/;
+
+/** Those who run a company, one who holds several posts named once with them all. */
+function officers(posts: readonly (readonly [string, string | null])[]) {
+  const titles = new Map<string, string[]>();
+
+  for (const [post, written] of posts) {
+    if (written === null) continue;
+
+    const [, title = post, name = written] = NAMED_POST.exec(written) ?? [];
+
+    titles.set(name, [...(titles.get(name) ?? []), title]);
+  }
+
+  return [...titles].map(([name, held]) => ({ name, title: held.join("、") }));
+}
+
+const CHAIR = "董事長";
+
+const GENERAL_MANAGER = "總經理";
+
+const SPOKESPERSON = "發言人";
+
+const twseProfileSchema = z
+  .object({
+    [TWSE_COMPANY_CODE]: codeSchema,
+    公司名稱: writtenSchema.pipe(z.string().min(1)),
+    住址: writtenOrNothingSchema,
+    董事長: writtenOrNothingSchema,
+    總經理: writtenOrNothingSchema,
+    發言人: writtenOrNothingSchema,
+    成立日期: compactDaySchema,
+    上市日期: compactDaySchema,
+    網址: websiteSchema,
+    出表日期: twRocDaySchema,
+  })
+  .transform((row): Listed<CompanyProfile> => ({
+    symbol: row[TWSE_COMPANY_CODE],
+    name: row.公司名稱,
+    description: null,
+    founded: row.成立日期,
+    listedOn: row.上市日期,
+    employees: null,
+    address: row.住址,
+    website: row.網址,
+    officers: officers([
+      [CHAIR, row.董事長],
+      [GENERAL_MANAGER, row.總經理],
+      [SPOKESPERSON, row.發言人],
+    ]),
+    asOf: row.出表日期,
+  }));
+
+const tpexProfileSchema = z
+  .object({
+    SecuritiesCompanyCode: codeSchema,
+    CompanyName: writtenSchema.pipe(z.string().min(1)),
+    Address: writtenOrNothingSchema,
+    Chairman: writtenOrNothingSchema,
+    GeneralManager: writtenOrNothingSchema,
+    Spokesman: writtenOrNothingSchema,
+    DateOfIncorporation: compactDaySchema,
+    DateOfListing: compactDaySchema,
+    WebAddress: websiteSchema,
+    Date: twRocDaySchema,
+  })
+  .transform((row): Listed<CompanyProfile> => ({
+    symbol: row.SecuritiesCompanyCode,
+    name: row.CompanyName,
+    description: null,
+    founded: row.DateOfIncorporation,
+    listedOn: row.DateOfListing,
+    employees: null,
+    address: row.Address,
+    website: row.WebAddress,
+    officers: officers([
+      [CHAIR, row.Chairman],
+      [GENERAL_MANAGER, row.GeneralManager],
+      [SPOKESPERSON, row.Spokesman],
+    ]),
+    asOf: row.Date,
+  }));
+
+// A month of the Republic of China calendar, `11511`.
+const rocMonthSchema = textSchema
+  .regex(/^\d{2,3}(0[1-9]|1[0-2])$/)
+  .transform(
+    (month) =>
+      `${Number(month.slice(0, -2)) + TW_ROC_YEAR_OFFSET}-${month.slice(-2)}`
+  );
+
+// Both exchanges list a month's revenue under the same names, in thousands.
+const thousandsSchema = textSchema
+  .regex(/^-?\d+$/)
+  .transform((thousands) => Number(thousands) * 1000);
+
+const companyMonthSchema = z
+  .object({
+    [TWSE_COMPANY_CODE]: codeSchema,
+    資料年月: rocMonthSchema,
+    "營業收入-當月營收": thousandsSchema,
+    "營業收入-去年當月營收": thousandsSchema.nullable().catch(null),
+  })
+  .transform((row): Listed<CompanyMonth> => ({
+    symbol: row[TWSE_COMPANY_CODE],
+    month: row.資料年月,
+    revenue: row["營業收入-當月營收"],
+    yearBefore: row["營業收入-去年當月營收"],
+  }));
 
 // The exchanges number warrants, tens of thousands of which their lists of price limits hold, in
 // six characters from `03` to `08` on TWSE and from `7` on TPEx, and nothing else so.
@@ -631,18 +771,38 @@ const tpexNameSchema = z
     name: row.CompanyName,
   }));
 
+// How far a close moved, with its sign.
+const changeSchema = textSchema.regex(/^[-+]?\d+(\.\d+)?$/).transform(Number);
+
 // A listing's close of TWSE's last session; one that did not trade has no close and is left out.
 const twseCloseSchema = z
   .object({
     Code: codeSchema,
     Date: twRocDaySchema,
     ClosingPrice: priceSchema,
-    Change: textSchema.regex(/^[-+]?\d+(\.\d+)?$/).transform(Number),
+    Change: changeSchema,
   })
   .transform((row): Listed<SessionClose> => ({
     symbol: row.Code,
     date: row.Date,
     close: row.ClosingPrice,
+    change: row.Change,
+  }));
+
+// TPEx's, which marks a listing that did not trade with dashes, and writes `除權` or the like for the change of one that went ex.
+const tpexCloseSchema = z
+  .object({
+    SecuritiesCompanyCode: codeSchema,
+    Date: twRocDaySchema,
+    Close: priceSchema,
+    Change: changeSchema.or(
+      textSchema.regex(/^除/).transform((): null => null)
+    ),
+  })
+  .transform((row): Listed<MemberSession> => ({
+    symbol: row.SecuritiesCompanyCode,
+    date: row.Date,
+    close: row.Close,
     change: row.Change,
   }));
 
@@ -906,6 +1066,33 @@ export function createTwExchanges(
       return lists.flat();
     },
 
+    async getProfiles(market) {
+      if (market !== Market.TW) return [];
+
+      const lists = await Promise.all([
+        list(twse, "opendata/t187ap03_L", twseProfileSchema, TWSE_COMPANY_CODE),
+        list(tpex, "mopsfin_t187ap03_O", tpexProfileSchema),
+      ]);
+
+      return lists.flat();
+    },
+
+    async getMonthlyRevenues(market) {
+      if (market !== Market.TW) return [];
+
+      const lists = await Promise.all([
+        list(
+          twse,
+          "opendata/t187ap05_L",
+          companyMonthSchema,
+          TWSE_COMPANY_CODE
+        ),
+        list(tpex, "mopsfin_t187ap05_O", companyMonthSchema, TWSE_COMPANY_CODE),
+      ]);
+
+      return lists.flat();
+    },
+
     async getPriceLimits(market) {
       if (market !== Market.TW) return [];
 
@@ -945,6 +1132,18 @@ export function createTwExchanges(
       if (market !== Market.TW) return [];
 
       return list(twse, "exchangeReport/STOCK_DAY_ALL", twseCloseSchema);
+    },
+
+    async getOtherCloses(market) {
+      if (market !== Market.TW) return [];
+
+      const quotes = await list(
+        tpex,
+        "tpex_mainboard_daily_close_quotes",
+        tpexCloseSchema
+      );
+
+      return quotes.filter(({ symbol }) => !WARRANT_CODE.test(symbol));
     },
 
     async getGovernance(market) {

@@ -1,6 +1,11 @@
 import { type } from "@orpc/contract";
 import * as z from "zod";
 
+import type {
+  CompanyProfile,
+  IndustryStanding,
+  RevenueMix,
+} from "@solyx/core/company";
 import type { AnalystOpinion } from "@solyx/core/estimates";
 import type {
   BalanceSheetMetrics,
@@ -48,6 +53,16 @@ export const fundamentalsContract = {
     .output(type<EarningsValuation | null>()),
   /** Its multiples against its industry's; `null` for one its exchanges class in none, or whose market lists none. */
   peers: deviceOc.input(symbolRefSchema).output(type<PeerStanding | null>()),
+  /** What the company says of itself; `null` for a listing that is no company, as a fund. */
+  profile: deviceOc
+    .input(symbolRefSchema)
+    .output(type<CompanyProfile | null>()),
+  /** `null` for a company that breaks its revenue into no parts, or whose market no source has them of. */
+  revenueMix: deviceOc.input(symbolRefSchema).output(type<RevenueMix | null>()),
+  /** Its place in its industry and the industry's newest session; `null` for a listing classed in none, as a fund. */
+  industry: deviceOc
+    .input(symbolRefSchema)
+    .output(type<IndustryStanding | null>()),
   /** `null` while no source lists the sector's companies. */
   sectorMovers: deviceOc
     .input(z.enum(TwSector))

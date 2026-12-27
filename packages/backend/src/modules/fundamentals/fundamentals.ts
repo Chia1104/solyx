@@ -13,6 +13,8 @@ import { HOUR_MS } from "@solyx/utils/date";
 import { freshFor, keepFresh } from "@solyx/utils/fresh";
 import type { AnswerStores } from "@solyx/utils/fresh";
 
+import { twIndustry } from "./tw-industry.ts";
+
 // Five years of quarters, so a multiple three years back still has four quarters behind it.
 const STATEMENT_YEARS = 5;
 
@@ -163,6 +165,27 @@ export function createFundamentals({
     DAILY_LIST_FRESH_MS
   );
 
+  const profiles = listed(
+    "company-profiles",
+    exchanges,
+    (provider, market) => provider.getProfiles(market),
+    FRESH_MS
+  );
+
+  const monthlyRevenues = listed(
+    "company-months",
+    exchanges,
+    (provider, market) => provider.getMonthlyRevenues(market),
+    FRESH_MS
+  );
+
+  const otherCloses = listed(
+    "other-closes",
+    exchanges,
+    (provider, market) => provider.getOtherCloses(market),
+    DAILY_LIST_FRESH_MS
+  );
+
   const listingNames = listed(
     "listing-names",
     exchanges,
@@ -199,18 +222,31 @@ export function createFundamentals({
     };
   }
 
-  // Each kept as a list of one at most, as the filings are kept.
-  const estimates = fresh("estimates", async (provider, symbol) => {
-    const answered = await provider.getEstimates(symbol);
+  /** `ask`'s one answer per listing, kept as a list of one at most, as the filings are kept. */
+  function freshOne<Answer>(
+    scope: string,
+    ask: (
+      provider: FundamentalsProvider,
+      symbol: SymbolRef
+    ) => Promise<Answer | null>
+  ) {
+    const read = fresh(scope, async (provider, symbol) => {
+      const answered = await ask(provider, symbol);
 
-    return answered ? [answered] : [];
-  });
+      return answered === null ? [] : [answered];
+    });
 
-  const analystOpinion = fresh("analyst-opinion", async (provider, symbol) => {
-    const answered = await provider.getAnalystOpinion(symbol);
+    return async (symbol: SymbolRef): Promise<Answer | null> =>
+      (await read(symbol)).at(0) ?? null;
+  }
 
-    return answered ? [answered] : [];
-  });
+  const providedProfile = freshOne("profile", (provider, symbol) =>
+    provider.getProfile(symbol)
+  );
+
+  const providedIndustry = freshOne("industry", (provider, symbol) =>
+    provider.getIndustry(symbol)
+  );
 
   return {
     source: (market) => covering(market)?.id,
@@ -247,10 +283,43 @@ export function createFundamentals({
       provider.getExpectedReleases(symbol)
     ),
 
-    estimates: async (symbol) => (await estimates(symbol)).at(0) ?? null,
+    estimates: freshOne("estimates", (provider, symbol) =>
+      provider.getEstimates(symbol)
+    ),
 
-    analystOpinion: async (symbol) =>
-      (await analystOpinion(symbol)).at(0) ?? null,
+    analystOpinion: freshOne("analyst-opinion", (provider, symbol) =>
+      provider.getAnalystOpinion(symbol)
+    ),
+
+    profile: async (symbol) =>
+      (await profiles.of(symbol)).at(0) ?? providedProfile(symbol),
+
+    revenueMix: freshOne("revenue-mix", (provider, symbol) =>
+      provider.getRevenueMix(symbol)
+    ),
+
+    async industry(symbol) {
+      const { market } = symbol;
+      const listed = await companies.all(market);
+
+      if (listed.length === 0) return providedIndustry(symbol);
+
+      const [names, indexed, others, worked, months] = await Promise.all([
+        listingNames.all(market),
+        sectorCloses.all(market),
+        otherCloses.all(market),
+        multiples.all(market),
+        monthlyRevenues.all(market),
+      ]);
+
+      return twIndustry(symbol.symbol, {
+        companies: listed,
+        names,
+        closes: [...indexed, ...others],
+        multiples: worked,
+        months,
+      });
+    },
 
     dividends: fresh("dividends", (provider, symbol, today) =>
       provider.getDividends(

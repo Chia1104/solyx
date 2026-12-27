@@ -12,7 +12,7 @@ import type {
 } from "@solyx/core/market-data";
 import { regularHours, weekdays } from "@solyx/core/session";
 import type { TradingDays } from "@solyx/core/session";
-import { LongbridgeError } from "@solyx/longbridge/client";
+import { INVALID_SYMBOL, LongbridgeError } from "@solyx/longbridge/client";
 import type { Longbridge } from "@solyx/longbridge/client";
 import {
   Command,
@@ -27,7 +27,7 @@ import {
 } from "@solyx/longbridge/wire";
 import type { BookEntry, QuotePush, Trade } from "@solyx/longbridge/wire";
 
-import { INVALID_SYMBOL, bookSide } from "./longbridge.ts";
+import { bookSide } from "./longbridge.ts";
 
 /** What one sign-in holds subscribed at once, every listing's bars and books between them. */
 const MAX_SUBSCRIPTIONS = 500;

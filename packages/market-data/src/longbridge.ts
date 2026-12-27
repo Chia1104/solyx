@@ -1,4 +1,3 @@
-import { chunk } from "es-toolkit";
 import * as z from "zod";
 
 import { Interval, candleDate } from "@solyx/core/candles";
@@ -17,7 +16,11 @@ import type {
   ExchangeDays,
   TradingCalendarProvider,
 } from "@solyx/core/session";
-import { LongbridgeError } from "@solyx/longbridge/client";
+import {
+  INVALID_SYMBOL,
+  LongbridgeError,
+  readListed,
+} from "@solyx/longbridge/client";
 import type { Longbridge } from "@solyx/longbridge/client";
 import {
   AdjustType,
@@ -38,12 +41,6 @@ import type {
   Candlestick,
   SecurityQuote,
 } from "@solyx/longbridge/wire";
-
-/** The code Longbridge answers a symbol it does not list with. */
-export const INVALID_SYMBOL = 301_600;
-
-/** The most symbols one quote request takes. */
-const MAX_QUOTE_SYMBOLS = 500;
 
 /** The most bars one request returns: the latest ones, since the range query needs a history quota. */
 const MAX_CANDLES = 1000;
@@ -195,31 +192,15 @@ export interface LongbridgeMarketDataOptions {
 }
 
 /**
- * Quotes asked for within one turn of the event loop, read together in requests of up to
- * `MAX_QUOTE_SYMBOLS`, so a market's sector funds cost one request rather than one each. `read`
- * answers `null` where Longbridge does not list a symbol asked for, which fails the request whole,
- * so then each is asked alone; a symbol it lists no quote of has none.
+ * Quotes asked for within one turn of the event loop, read together, so a market's sector funds
+ * cost one request rather than one each; a symbol Longbridge lists no quote of has none.
  */
 function batchQuotes(
-  read: (codes: readonly string[]) => Promise<SecurityQuote[] | null>
+  read: (codes: readonly string[]) => Promise<SecurityQuote[]>
 ) {
   let waiting:
     | { codes: Set<string>; answer: Promise<Map<string, SecurityQuote>> }
     | undefined;
-
-  async function quotes(
-    codes: readonly string[]
-  ): Promise<Map<string, SecurityQuote>> {
-    const found = await read(codes);
-
-    if (found) return new Map(found.map((quote) => [quote.symbol, quote]));
-
-    if (codes.length === 1) return new Map();
-
-    const each = await Promise.all(codes.map((one) => quotes([one])));
-
-    return new Map(each.flatMap((one) => [...one]));
-  }
 
   return async (code: string): Promise<SecurityQuote | null> => {
     if (!waiting) {
@@ -232,11 +213,9 @@ function batchQuotes(
           async () => {
             waiting = undefined;
 
-            const each = await Promise.all(
-              chunk([...codes], MAX_QUOTE_SYMBOLS).map(quotes)
-            );
+            const quotes = await readListed([...codes], read);
 
-            return new Map(each.flatMap((one) => [...one]));
+            return new Map(quotes.map((quote) => [quote.symbol, quote]));
           }
         ),
       };
@@ -284,8 +263,13 @@ export function createLongbridgeMarketData(
     }
   }
 
-  const quoteOf = batchQuotes((codes) =>
-    listed(Command.QuerySecurityQuote, securitiesRequest(codes), decodeQuotes)
+  const quoteOf = batchQuotes(async (codes) =>
+    decodeQuotes(
+      await longbridge.request(
+        Command.QuerySecurityQuote,
+        securitiesRequest(codes)
+      )
+    )
   );
 
   async function securityQuote(

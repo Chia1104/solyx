@@ -7,6 +7,7 @@ import type { Tracer } from "@opentelemetry/api";
 import { noop, omit, sum } from "es-toolkit";
 
 import { createAnalysis } from "@solyx/agent/analysis";
+import { createCompanyTools } from "@solyx/agent/company";
 import { createEstimateTools } from "@solyx/agent/estimates";
 import { createFlowTools } from "@solyx/agent/flows";
 import { createHeadlineTools } from "@solyx/agent/headlines";
@@ -71,6 +72,7 @@ import { isErrnoError } from "@solyx/utils/error";
 import { isEnumValue } from "@solyx/utils/is";
 
 import type { Calendar } from "../calendar/calendar.ts";
+import { listingIndustry } from "../fundamentals/listing-industry.ts";
 import type { Macro } from "../macro/macro.ts";
 import type { MarketDataModule } from "../market/market-data.ts";
 import type { Rotations } from "../market/rotations.ts";
@@ -120,7 +122,7 @@ interface AgentServiceOptions extends AgentModelsOptions {
   diagnostics: Diagnostics;
   /** The market data, with what the overview reads of a listing or a market. */
   marketData: MarketData &
-    Pick<MarketDataModule, "quote" | "sectors" | "candlesSince">;
+    Pick<MarketDataModule, "quote" | "sectors" | "sessions" | "candlesSince">;
   /** The app's listing search, the one the workspace's search opens. */
   searchListings: (input: {
     query: string;
@@ -391,6 +393,11 @@ export function createAgentService(options: AgentServiceOptions) {
     fundamentals: options.fundamentals,
   });
 
+  const company = createCompanyTools({
+    fundamentals: options.fundamentals,
+    industry: (symbol) => listingIndustry(options, symbol),
+  });
+
   const flows = createFlowTools({ flows: options.flows });
 
   const macro = createMacroTools({
@@ -463,6 +470,7 @@ export function createAgentService(options: AgentServiceOptions) {
     ...quotes,
     ...research.tools,
     ...estimates,
+    ...company,
     ...flows,
     ...macro,
     ...sectors,

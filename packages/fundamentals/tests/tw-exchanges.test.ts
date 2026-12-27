@@ -853,6 +853,119 @@ test("reads both exchanges' companies, each with its industry by the exchanges' 
   ]);
 });
 
+test("reads what both exchanges' companies say of themselves, one who holds several posts named once", async () => {
+  const { exchanges } = fakeExchanges({
+    [`${TWSE}opendata/t187ap03_L`]: [
+      {
+        出表日期: "1151011",
+        公司代號: "2330",
+        公司名稱: "範例電子股份有限公司",
+        住址: "新竹科學園區範例路 1 號",
+        董事長: "王小明",
+        // The company calls the post otherwise.
+        總經理: "總裁: 王小明",
+        發言人: "陳小華",
+        成立日期: "19870221",
+        上市日期: "19940905",
+        網址: "www.example.com",
+      },
+    ],
+    [`${TPEX}mopsfin_t187ap03_O`]: [
+      {
+        Date: "1151011",
+        SecuritiesCompanyCode: "5483",
+        CompanyName: "範例矽晶股份有限公司",
+        Address: "1 Example Rd.　　Hsinchu",
+        Chairman: "林小&#23791;",
+        GeneralManager: "-",
+        Spokesman: "張小強",
+        DateOfIncorporation: "19810101",
+        DateOfListing: "",
+        WebAddress: "無網站",
+      },
+    ],
+  });
+
+  expect(await exchanges.getProfiles(Market.TW)).toEqual([
+    {
+      symbol: "2330",
+      name: "範例電子股份有限公司",
+      description: null,
+      founded: "1987-02-21",
+      listedOn: "1994-09-05",
+      employees: null,
+      address: "新竹科學園區範例路 1 號",
+      website: "https://www.example.com/",
+      officers: [
+        { name: "王小明", title: "董事長、總裁" },
+        { name: "陳小華", title: "發言人" },
+      ],
+      asOf: "2026-10-11",
+    },
+    {
+      symbol: "5483",
+      name: "範例矽晶股份有限公司",
+      description: null,
+      founded: "1981-01-01",
+      listedOn: null,
+      employees: null,
+      address: "1 Example Rd. Hsinchu",
+      website: null,
+      officers: [
+        { name: "林小峯", title: "董事長" },
+        { name: "張小強", title: "發言人" },
+      ],
+      asOf: "2026-10-11",
+    },
+  ]);
+});
+
+test("reads both exchanges' newest month of revenue, listed in thousands", async () => {
+  const month = (code: string, sold: string, before: string) => ({
+    出表日期: "1151017",
+    資料年月: "11509",
+    公司代號: code,
+    公司名稱: "範例",
+    "營業收入-當月營收": sold,
+    "營業收入-去年當月營收": before,
+  });
+
+  const { exchanges } = fakeExchanges({
+    [`${TWSE}opendata/t187ap05_L`]: [month("2330", "300", "200")],
+    [`${TPEX}mopsfin_t187ap05_O`]: [month("5483", "50", "")],
+  });
+
+  expect(await exchanges.getMonthlyRevenues(Market.TW)).toEqual([
+    { symbol: "2330", month: "2026-09", revenue: 300_000, yearBefore: 200_000 },
+    { symbol: "5483", month: "2026-09", revenue: 50_000, yearBefore: null },
+  ]);
+});
+
+test("reads the Taipei Exchange's closes, one that went ex without its change, and leaves out its warrants and what did not trade", async () => {
+  const close = (code: string, last: string, change: string) => ({
+    Date: "1151016",
+    SecuritiesCompanyCode: code,
+    CompanyName: "範例",
+    Close: last,
+    Change: change,
+  });
+
+  const { sent, exchanges } = fakeExchanges({
+    [`${TPEX}tpex_mainboard_daily_close_quotes`]: [
+      close("5483", "146.00", "+2.50"),
+      close("6231", "281.00", "除權 "),
+      close("6488", "---", "---"),
+      close("73001P", "1.00", "0.00"),
+    ],
+  });
+
+  expect(await exchanges.getOtherCloses(Market.TW)).toEqual([
+    { symbol: "5483", date: "2026-10-16", close: 146, change: 2.5 },
+    { symbol: "6231", date: "2026-10-16", close: 281, change: null },
+  ]);
+  expect(sent).toEqual([`${TPEX}tpex_mainboard_daily_close_quotes`]);
+});
+
 test("reads the limits both exchanges set for the next session, a listing without limits among them", async () => {
   const { sent, exchanges } = fakeExchanges({
     [`${TWSE}exchangeReport/TWT84U`]: [
@@ -1142,6 +1255,9 @@ test("outside Taiwan there is nothing to read, and it costs no request", async (
   expect(await exchanges.getClosures(Market.US)).toEqual([]);
   expect(await exchanges.getCompanies(Market.US)).toEqual([]);
   expect(await exchanges.getSectorCloses(Market.US)).toEqual([]);
+  expect(await exchanges.getOtherCloses(Market.US)).toEqual([]);
+  expect(await exchanges.getProfiles(Market.US)).toEqual([]);
+  expect(await exchanges.getMonthlyRevenues(Market.US)).toEqual([]);
   expect(await exchanges.getGovernance(Market.US)).toEqual([]);
   expect(await exchanges.getPriceLimits(Market.US)).toEqual([]);
   expect(sent).toEqual([]);

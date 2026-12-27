@@ -21,6 +21,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@bufbuild/protobuf": "catalog:utils",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:"

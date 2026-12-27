@@ -10,6 +10,7 @@ import { ChartIndicator } from "@solyx/api/chart-indicator";
 import { ListingTab } from "@solyx/api/listing-tab";
 import { OverviewTab, overviewMarket } from "@solyx/api/overview-tab";
 import { yearsBefore } from "@solyx/core/candles";
+import { REVENUE_MIX_MARKETS } from "@solyx/core/company";
 import { Market, symbolKey } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
 import { setupRules } from "@solyx/core/strategy-templates";
@@ -94,6 +95,11 @@ function listingContext(
     case ListingTab.Estimates:
       return {
         viewing: `the estimates of ${listing}: what analysts expect of its results, how past ones came out against that, their ratings and their price targets, which get_estimates reads`,
+      };
+
+    case ListingTab.Company:
+      return {
+        viewing: `the company view of ${listing}: what the company is and who runs it${REVENUE_MIX_MARKETS.has(screen.symbol.market) ? ", what its revenue comes from" : ""}, its place in its industry and how that industry moved, which get_company reads and a fund has none of`,
       };
 
     case ListingTab.Chart: {
