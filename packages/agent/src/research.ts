@@ -1232,7 +1232,7 @@ export function createResearch(options: ResearchOptions) {
                 `Distributions, oldest first, per share in ${currency}, stock at its par value:`,
                 "announced,period,cash,cash ex,cash paid,stock,stock ex",
                 ...takeRight(dividends.rows, LISTED_DIVIDENDS).map(dividendRow),
-                `Cash gone ex in the year through ${today}: ${perShare(trailingCash(dividends.rows, splits.rows, today))} per share${splits.failure === null ? "" : ", as paid, since the splits could not be read"}.`,
+                `Cash gone ex in the year through ${today}: ${perShare(trailingCash(dividends.rows, changes, today))} per share of today's${splits.failure === null ? "" : ", but for any split, since the splits could not be read"}.`,
               ]),
             ].join("\n"),
           };

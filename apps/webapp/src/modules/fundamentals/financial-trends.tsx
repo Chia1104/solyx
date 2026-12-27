@@ -1,124 +1,18 @@
-import type { ReactNode } from "react";
-
-import { cn } from "@heroui/react";
-import { useQuery } from "@tanstack/react-query";
 import { scaleLinear } from "d3-scale";
 import { line } from "d3-shape";
 import { useTranslation } from "react-i18next";
 
+import type { FinancialTrends as FinancialTrendsData } from "@solyx/api/fundamentals";
 import { quarterOf } from "@solyx/core/fundamentals";
 import type { StatementMetrics } from "@solyx/core/fundamentals";
 import { Market, currencyOf } from "@solyx/core/market";
-import type { SymbolRef } from "@solyx/core/market";
 import { cssPercent } from "@solyx/utils/format";
 
 import { ChartMark } from "../../components/chart-mark.tsx";
-import { LoadError } from "../../components/load-error.tsx";
 import { LINE_COLORS } from "../market/chart-palette.ts";
 import { numberFormats } from "../market/number-formats.ts";
 
-import { financialTrendsQuery } from "./fundamentals-query.ts";
-import { columnScale } from "./trend-columns.ts";
-
-/** One period on a tile: its figure and what hovering it says. */
-interface TrendMark {
-  key: string;
-  figure: number | null;
-  title: string;
-}
-
-/**
- * A figure over its periods, oldest first: with the newest highlighted.
- * The plot is only as wide as its columns, so the periods named under it sit at its two ends.
- */
-function TrendColumns({ marks }: { marks: readonly TrendMark[] }) {
-  const { zero, columns } = columnScale(marks.map(({ figure }) => figure));
-
-  return (
-    <div className="flex w-fit max-w-full flex-col gap-1.5">
-      <div className="relative h-12">
-        <ol className="flex h-full gap-[3px]">
-          {marks.map((mark, index) => {
-            const place = columns[index];
-
-            return (
-              <li key={mark.key} className="relative h-full w-4 min-w-1 shrink">
-                <ChartMark label={mark.title}>
-                  {place ? (
-                    <span
-                      className={cn(
-                        "absolute inset-x-0 min-h-px",
-                        place.falls ? "rounded-b-[2px]" : "rounded-t-[2px]",
-                        index === marks.length - 1 ? "bg-accent" : "bg-muted"
-                      )}
-                      style={{
-                        top: cssPercent(place.top),
-                        height: cssPercent(place.height),
-                      }}
-                    />
-                  ) : null}
-                </ChartMark>
-              </li>
-            );
-          })}
-        </ol>
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 h-px bg-border"
-          style={{ top: cssPercent(zero) }}
-        />
-      </div>
-      <div
-        aria-hidden
-        className="flex justify-between gap-3 text-[10px] text-muted tabular-nums">
-        <span>{marks.at(0)?.key}</span>
-        <span>{marks.at(-1)?.key}</span>
-      </div>
-    </div>
-  );
-}
-
-function Tile({
-  label,
-  figure,
-  note,
-  marks,
-}: {
-  label: string;
-  /** The newest period's figure. */
-  figure: string;
-  /** What that figure is of or against. */
-  note: ReactNode;
-  marks: readonly TrendMark[];
-}) {
-  return (
-    <figure className="flex min-w-0 flex-col gap-1.5">
-      <figcaption className="flex flex-col">
-        <span className="truncate text-xs text-muted">{label}</span>
-        <span className="flex flex-wrap items-baseline gap-x-1.5">
-          <span className="font-medium">{figure}</span>
-          <span className="text-xs text-muted tabular-nums">{note}</span>
-        </span>
-      </figcaption>
-      <TrendColumns marks={marks} />
-    </figure>
-  );
-}
-
-/** How a period's figure and its change on the year are written. */
-function useTrendText() {
-  const { t, i18n } = useTranslation();
-  const { percentChange } = numberFormats(i18n.language);
-
-  return {
-    titled: (period: string, figure: string) =>
-      t("fundamentals.trends.mark", { period, figure }),
-    onYear: (change: number | null) =>
-      change === null
-        ? null
-        : ` · ${t("fundamentals.trends.on-year", { change: percentChange.format(change) })}`,
-  };
-}
+import { TILE_GRID, Tile, useTrendText } from "./trend-tile.tsx";
 
 /** The newest quarter's EPS over each quarter's on its shares; nothing where it reports none. */
 function EpsTile({
@@ -362,87 +256,75 @@ function MarginLines({
   );
 }
 
-/**
- * A listing's filed figures over its newest quarters and months, as the fundamentals module keeps
- * them. Nothing shows for a market no source covers or a listing that files none, as a fund does.
- */
-export function FinancialTrends({ symbol }: { symbol: SymbolRef }) {
+/** A listing's income statements over its newest quarters, each on the year before, and its revenue over its newest months. */
+export function FinancialTrends({
+  market,
+  trends,
+}: {
+  market: Market;
+  trends: FinancialTrendsData;
+}) {
   const { t, i18n } = useTranslation();
   const { titled, onYear } = useTrendText();
   const { compactAmount, percentChange } = numberFormats(i18n.language);
+  const currency = currencyOf(market);
 
-  const { data, error, refetch } = useQuery(financialTrendsQuery(symbol));
-
-  if (error) return <LoadError error={error} onRetry={() => void refetch()} />;
-
-  if (!data) return null;
-
-  const currency = currencyOf(symbol.market);
-
-  const quarters = data.quarters.map((each) => {
-    const period = t(
+  const quarters = trends.quarters.map((each) => ({
+    ...each,
+    period: t(
       "fundamentals.trends.quarter",
       quarterOf(each.statement.periodEnd)
-    );
-
-    return { ...each, period };
-  });
+    ),
+  }));
 
   const newestQuarter = quarters.at(-1);
-  const newestMonth = data.months.at(-1);
-
-  if (!newestQuarter && !newestMonth) return null;
+  const newestMonth = trends.months.at(-1);
 
   return (
-    <section className="flex flex-col gap-2">
-      <h4 className="text-xs font-medium text-muted">
-        {t("fundamentals.trends.title")}
-      </h4>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-x-6 gap-y-4">
-        {newestQuarter ? (
-          <>
-            <Tile
-              label={t("fundamentals.trends.revenue", { currency })}
-              figure={compactAmount.format(newestQuarter.statement.revenue)}
-              note={
-                <>
-                  {newestQuarter.period}
-                  {onYear(newestQuarter.revenueYoY)}
-                </>
-              }
-              marks={quarters.map(({ period, statement }) => ({
-                key: period,
-                figure: statement.revenue,
-                title: titled(period, compactAmount.format(statement.revenue)),
-              }))}
-            />
-            <EpsTile
-              market={symbol.market}
-              quarters={quarters}
-              compared={data.epsCompared}
-            />
-            <MarginLines quarters={quarters} />
-          </>
-        ) : null}
-        {newestMonth && newestMonth.yoy !== null ? (
+    <div className={TILE_GRID}>
+      {newestQuarter ? (
+        <>
           <Tile
-            label={t("fundamentals.trends.monthly")}
-            figure={percentChange.format(newestMonth.yoy)}
-            note={t("fundamentals.trends.month-revenue", {
-              month: newestMonth.month,
-              revenue: compactAmount.format(newestMonth.revenue),
-            })}
-            marks={data.months.map(({ month, yoy }) => ({
-              key: month,
-              figure: yoy,
-              title: titled(
-                month,
-                yoy === null ? "–" : percentChange.format(yoy)
-              ),
+            label={t("fundamentals.trends.revenue", { currency })}
+            figure={compactAmount.format(newestQuarter.statement.revenue)}
+            note={
+              <>
+                {newestQuarter.period}
+                {onYear(newestQuarter.revenueYoY)}
+              </>
+            }
+            marks={quarters.map(({ period, statement }) => ({
+              key: period,
+              figure: statement.revenue,
+              title: titled(period, compactAmount.format(statement.revenue)),
             }))}
           />
-        ) : null}
-      </div>
-    </section>
+          <EpsTile
+            market={market}
+            quarters={quarters}
+            compared={trends.epsCompared}
+          />
+          <MarginLines quarters={quarters} />
+        </>
+      ) : null}
+      {newestMonth && newestMonth.yoy !== null ? (
+        <Tile
+          label={t("fundamentals.trends.monthly")}
+          figure={percentChange.format(newestMonth.yoy)}
+          note={t("fundamentals.trends.month-revenue", {
+            month: newestMonth.month,
+            revenue: compactAmount.format(newestMonth.revenue),
+          })}
+          marks={trends.months.map(({ month, yoy }) => ({
+            key: month,
+            figure: yoy,
+            title: titled(
+              month,
+              yoy === null ? "–" : percentChange.format(yoy)
+            ),
+          }))}
+        />
+      ) : null}
+    </div>
   );
 }

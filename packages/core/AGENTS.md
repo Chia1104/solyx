@@ -59,6 +59,8 @@ The trading domain every other package builds on: market rules (tick sizes, boar
   - A fund's kind stays in the exchange's words and a multiple is the exchange's own figure, never the app's.
   - A statement holds one quarter alone, in the market's currency, with the day its figures were public. A balance sheet keeps its three borrowing lines as filed rather than added up, since long-term debt due within a year is filed apart from them. A cash flow holds one quarter alone, with capital expenditure as what was paid.
   - A distribution's announcement day, ex day and payment day are each `null` until set; a fund's carries no announcement.
+  - A distribution is paid on the shares held before its ex day, so `trailingCash` and `distributionRecord` carry its cash over the stock that goes ex with it as over what follows, onto the shares of the day asked about.
+  - A statement splits neither its expenses nor what lies past its operating income, so `incomePath` gives what lies between two lines whole.
   - A fund's reports come a whole market at once: its newest net asset value for the session it was struck for, and each monthly cost in percent of net assets as the source gives it.
   - A past multiple is priced only against the results public by the last session its close is of, and the newest against every quarter on file. `earningsValuation` works out a listing's multiple at its last finished session, its weeks and their range, so the page and the agent cite the same; a week behind which four quarters made no profit keeps its place without one.
 - `./flows` is who trades a listing and its market, session by session, in shares for a listing or the market's currency for the market.

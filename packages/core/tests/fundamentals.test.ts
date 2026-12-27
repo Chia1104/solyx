@@ -2,9 +2,12 @@ import { expect, test } from "vite-plus/test";
 
 import type { Candle } from "../src/candles.ts";
 import {
+  IncomeLine,
   balanceSheetMetrics,
   cashFlowMetrics,
+  distributionRecord,
   earningsValuation,
+  incomePath,
   premium,
   priceToEarnings,
   quarterOf,
@@ -766,4 +769,97 @@ test("nothing is valued without a statement or a bar", () => {
       daily: bars,
     })
   ).toBeNull();
+});
+
+test("cash that goes ex together with stock is paid on the shares held before both", () => {
+  const paid = {
+    ...dividend(5, "2026-08-20"),
+    stock: 10,
+    stockExDate: "2026-08-20",
+  };
+
+  // One share became two, so each of today's had half of the five.
+  expect(trailingCash([paid], shareChanges([paid], []), "2026-09-16")).toBe(
+    2.5
+  );
+});
+
+test("distributions gather by the year they went ex, on today's shares, from the first year with any", () => {
+  const dividends = [
+    dividend(4, "2024-07-01"),
+    dividend(1, "2024-12-30"),
+    dividend(3, "2026-07-01"),
+    dividend(9, "2026-12-01"),
+  ];
+
+  const record = distributionRecord(
+    dividends,
+    [{ exDate: "2025-01-10", ratio: 2 }],
+    "2026-09-16",
+    10
+  );
+
+  expect(record.years).toEqual([
+    { year: 2024, cash: 2.5, stock: 0 },
+    { year: 2025, cash: 0, stock: 0 },
+    { year: 2026, cash: 3, stock: 0 },
+  ]);
+  expect(record.trailingCash).toBe(3);
+  expect(record.ahead).toEqual([dividends[3]]);
+  expect(distributionRecord([], [], "2026-09-16", 10)).toEqual({
+    trailingCash: 0,
+    years: [],
+    ahead: [],
+  });
+});
+
+test("a distribution is ahead until it is paid, and one whose days were never set only for a year", () => {
+  const unpaid = {
+    ...dividend(3, "2026-09-10"),
+    cashPaidOn: "2026-10-08",
+  };
+
+  const unset = { ...dividend(2, null), announced: "2026-08-12" };
+  const forgotten = { ...dividend(1, null), announced: "2025-08-12" };
+
+  const { ahead } = distributionRecord(
+    [forgotten, unset, unpaid],
+    [],
+    "2026-09-16",
+    10
+  );
+
+  expect(ahead).toEqual([unset, unpaid]);
+});
+
+test("a statement goes from revenue to net income by the lines it reports", () => {
+  const filed = quarter("2026-06-30", 1000, 1, { netIncome: -100 });
+
+  expect(incomePath(filed)).toEqual([
+    { line: IncomeLine.Revenue, amount: 1000, since: null },
+    {
+      line: IncomeLine.GrossProfit,
+      amount: 500,
+      since: { line: IncomeLine.Revenue, change: -500 },
+    },
+    {
+      line: IncomeLine.OperatingIncome,
+      amount: 400,
+      since: { line: IncomeLine.GrossProfit, change: -100 },
+    },
+    {
+      line: IncomeLine.NetIncome,
+      amount: -100,
+      since: { line: IncomeLine.OperatingIncome, change: -500 },
+    },
+  ]);
+
+  // As a bank files it.
+  expect(
+    incomePath({ ...filed, grossProfit: null, operatingIncome: null }).at(-1)
+  ).toEqual({
+    line: IncomeLine.NetIncome,
+    amount: -100,
+    since: { line: IncomeLine.Revenue, change: -1100 },
+  });
 });

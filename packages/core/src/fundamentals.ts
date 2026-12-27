@@ -1,4 +1,12 @@
-import { maxBy, median, minBy, percentile, range, sumBy } from "es-toolkit";
+import {
+  dropWhile,
+  maxBy,
+  median,
+  minBy,
+  percentile,
+  range,
+  sumBy,
+} from "es-toolkit";
 
 import { dateEpochDay, shiftDate, shiftMonth } from "@solyx/utils/date";
 
@@ -792,23 +800,166 @@ export function revenueTrend(
 }
 
 /**
+ * What a distribution pays in cash per share of `date`'s, over the listing's `shareChanges`. It is
+ * paid on the shares held before its ex day, so one that goes ex together with stock counts that
+ * stock too.
+ */
+const cashOn = (
+  { cash, cashExDate }: Dividend,
+  changes: readonly Split[],
+  date: string
+) =>
+  cashExDate === null
+    ? 0
+    : cash / sharesGrown(changes, shiftDate(cashExDate, -1), date);
+
+/**
  * Cash of the distributions that went ex in the year through `date` (`YYYY-MM-DD`), per share of
- * `date`'s once `splits` are carried over.
+ * `date`'s once the listing's `shareChanges` are carried over.
  */
 export function trailingCash(
   dividends: readonly Dividend[],
-  splits: readonly Split[],
+  changes: readonly Split[],
   date: string
 ): number {
   const yearBefore = Temporal.PlainDate.from(date)
     .subtract({ years: 1 })
     .toString();
 
-  return sumBy(dividends, ({ cash, cashExDate }) =>
-    cashExDate !== null && cashExDate > yearBefore && cashExDate <= date
-      ? cash / sharesGrown(splits, cashExDate, date)
+  return sumBy(dividends, (dividend) =>
+    dividend.cashExDate !== null &&
+    dividend.cashExDate > yearBefore &&
+    dividend.cashExDate <= date
+      ? cashOn(dividend, changes, date)
       : 0
   );
+}
+
+/** What went ex over a calendar year. */
+export interface DistributionYear {
+  year: number;
+  /** Per share of today's, so a stock dividend or split since reads as no cut. */
+  cash: number;
+  /** As distributed, per share of then at its par value. */
+  stock: number;
+}
+
+/** What a listing has distributed and what it has decided on. */
+export interface DistributionRecord {
+  /** Cash gone ex in the year through today, per share of today's. */
+  trailingCash: number;
+  /** Oldest first from the first year with any through this one, whose rest may still come; none where nothing went ex over them. */
+  years: DistributionYear[];
+  /** Those with an ex or a payment day still to come or not yet set, oldest first. */
+  ahead: Dividend[];
+}
+
+/**
+ * A listing's distributions by the year they went ex, `count` years through `today`'s
+ * (`YYYY-MM-DD`), over its `shareChanges`. One announced over a year ago whose days were never
+ * set is taken for a gap in the source rather than one ahead.
+ */
+export function distributionRecord(
+  dividends: readonly Dividend[],
+  changes: readonly Split[],
+  today: string,
+  count: number
+): DistributionRecord {
+  const thisYear = Temporal.PlainDate.from(today).year;
+  const wentEx = (date: string | null) => date !== null && date <= today;
+
+  const years = range(thisYear - count + 1, thisYear + 1).map(
+    (year): DistributionYear => {
+      const within = (date: string | null) =>
+        wentEx(date) && date?.startsWith(`${year}-`) === true;
+
+      return {
+        year,
+        cash: sumBy(dividends, (each) =>
+          within(each.cashExDate) ? cashOn(each, changes, today) : 0
+        ),
+        stock: sumBy(dividends, ({ stock, stockExDate }) =>
+          within(stockExDate) ? stock : 0
+        ),
+      };
+    }
+  );
+
+  const yearBefore = Temporal.PlainDate.from(today)
+    .subtract({ years: 1 })
+    .toString();
+
+  const comes = ({
+    announced,
+    cashExDate,
+    cashPaidOn,
+    stockExDate,
+  }: Dividend) => {
+    const days = [cashExDate, cashPaidOn, stockExDate].filter(
+      (date) => date !== null
+    );
+
+    return days.length === 0
+      ? announced !== null && announced > yearBefore
+      : days.some((date) => date > today);
+  };
+
+  return {
+    trailingCash: trailingCash(dividends, changes, today),
+    years: dropWhile(years, ({ cash, stock }) => cash === 0 && stock === 0),
+    ahead: dividends.filter(comes),
+  };
+}
+
+/** The lines a statement goes down by, from what it sold to what its owners keep. */
+export const IncomeLine = {
+  Revenue: "revenue",
+  GrossProfit: "gross-profit",
+  OperatingIncome: "operating-income",
+  NetIncome: "net-income",
+} as const;
+
+export type IncomeLine = (typeof IncomeLine)[keyof typeof IncomeLine];
+
+/** A line of a quarter with all that came between it and the line before, which the statement does not split. */
+export interface IncomeStep {
+  line: IncomeLine;
+  amount: number;
+  /** `null` for the first. */
+  since: { line: IncomeLine; change: number } | null;
+}
+
+/** A quarter's way from its revenue to its net income by the lines it reports, passing over one it does not, as a bank's gross profit. */
+export function incomePath({
+  revenue,
+  grossProfit,
+  operatingIncome,
+  netIncome,
+}: QuarterStatement): IncomeStep[] {
+  const lines = [
+    { line: IncomeLine.Revenue, amount: revenue },
+    { line: IncomeLine.GrossProfit, amount: grossProfit },
+    { line: IncomeLine.OperatingIncome, amount: operatingIncome },
+    { line: IncomeLine.NetIncome, amount: netIncome },
+  ];
+
+  const steps: IncomeStep[] = [];
+
+  for (const { line, amount } of lines) {
+    if (amount === null) continue;
+
+    const before = steps.at(-1);
+
+    steps.push({
+      line,
+      amount,
+      since: before
+        ? { line: before.line, change: amount - before.amount }
+        : null,
+    });
+  }
+
+  return steps;
 }
 
 // ISO weekday numbering, Monday 1 to Sunday 7.

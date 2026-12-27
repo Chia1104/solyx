@@ -4,6 +4,8 @@ import * as z from "zod";
 export const ListingTab = {
   /** Its chart, with the book beside it and `LowerView`'s panes under it. */
   Chart: "chart",
+  /** Its filed statements and distributions. */
+  Financials: "financials",
   Valuation: "valuation",
 } as const;
 

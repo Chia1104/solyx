@@ -929,7 +929,7 @@ test("fundamentals show each quarter alone with its growth, and what the shares 
   );
   expect(text).toContain("2026-09-25,115年第2季,7.5,not set,not set,0,none");
   expect(text).toContain(
-    "Cash gone ex in the year through 2026-09-29: 7 per share."
+    "Cash gone ex in the year through 2026-09-29: 7 per share of today's."
   );
 });
 
@@ -977,6 +977,38 @@ test("a stock dividend among the quarters is told, and the multiple stands on to
   expect(between).toContain("2026-03-31 10.");
 });
 
+test("the cash of a year is told on the shares after the stock dividend that followed it", async () => {
+  const { run, filed } = setup();
+
+  const paid = {
+    period: "114年",
+    announced: "2026-06-04",
+    cash: 12,
+    stock: 0,
+    cashExDate: "2026-06-22",
+    cashPaidOn: null,
+    stockExDate: null,
+  };
+
+  // One share became two.
+  filed.dividends = [
+    paid,
+    {
+      ...paid,
+      cash: 0,
+      stock: 10,
+      cashExDate: null,
+      stockExDate: "2026-09-02",
+    },
+  ];
+
+  const { text } = await run(AgentToolName.GetFundamentals, { symbol: TSMC });
+
+  expect(text).toContain(
+    "Cash gone ex in the year through 2026-09-29: 6 per share of today's."
+  );
+});
+
 test("a distribution keeps the tenths of a cent it pays a share", async () => {
   const { run, filed } = setup();
 
@@ -996,7 +1028,7 @@ test("a distribution keeps the tenths of a cent it pays a share", async () => {
 
   expect(text).toContain("2026-08-20,Q3,0.115,2026-09-08,2026-09-22,0,none");
   expect(text).toContain(
-    "Cash gone ex in the year through 2026-09-29: 0.115 per share."
+    "Cash gone ex in the year through 2026-09-29: 0.115 per share of today's."
   );
 });
 
@@ -1023,7 +1055,7 @@ test("the multiple and the cash paid stand on the shares after a split", async (
   filed.splits = [{ exDate: "2026-09-21", ratio: 10 }];
 
   expect(await read()).toContain(
-    "Cash gone ex in the year through 2026-09-29: 0.7 per share."
+    "Cash gone ex in the year through 2026-09-29: 0.7 per share of today's."
   );
 
   filed.splits = new Error("over the limit");
@@ -1033,7 +1065,9 @@ test("the multiple and the cash paid stand on the shares after a split", async (
   expect(unread).toContain(
     "The splits could not be read, so eps yoy, trailing eps and the multiples may be off by the ratio of one: over the limit"
   );
-  expect(unread).toContain(": 7 per share, as paid, since");
+  expect(unread).toContain(
+    ": 7 per share of today's, but for any split, since"
+  );
 });
 
 test("a missing multiple tells a loss from a quarter that is not on file", async () => {

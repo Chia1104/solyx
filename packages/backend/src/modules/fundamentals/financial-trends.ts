@@ -10,7 +10,7 @@ import type { Fundamentals } from "@solyx/core/fundamentals";
 import type { SymbolRef } from "@solyx/core/market";
 
 // Two years of quarters and one of months, so each newest period shows beside the year before it.
-const QUARTERS = 8;
+export const QUARTERS = 8;
 
 const MONTHS = 12;
 

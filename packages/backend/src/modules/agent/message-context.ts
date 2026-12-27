@@ -67,33 +67,51 @@ function backtestCall(
   return `backtest.rules(${JSON.stringify({ ...reach, strategy: setupRules(strategy), ...options })})`;
 }
 
+/** A listing's page as the tab on screen shows it, since its chart and backtest are out of sight on another. */
+function listingContext(
+  screen: Extract<AgentScreen, { kind: typeof ScreenKind.Listing }>,
+  now: Date
+): Pick<TurnContext, "viewing" | "backtest"> {
+  const listing = listingText(screen);
+
+  switch (screen.tab) {
+    case ListingTab.Financials:
+      return {
+        viewing: `the financials of ${listing}: its filed income, balance sheets and cash flows, which a fund files none of, and its distributions`,
+      };
+
+    case ListingTab.Valuation: {
+      const industry =
+        screen.symbol.market === Market.TW
+          ? ", and its price to earnings, price to book and dividend yield beside its industry's medians"
+          : "";
+
+      return {
+        viewing: `the valuation of ${listing}: its price to earnings week by week${industry}, none of which shows for a fund`,
+      };
+    }
+
+    case ListingTab.Chart: {
+      const drawn = screen.indicators
+        .map((indicator) => INDICATOR_WORDS[indicator])
+        .join(", ");
+
+      return {
+        viewing: `${listing} on a ${screen.interval} chart${screen.adjusted ? "" : " of prices as traded, not adjusted for splits or what went ex"}${drawn && ` with ${drawn}`}`,
+        backtest: screen.backtest && backtestCall(screen.backtest, now),
+      };
+    }
+  }
+}
+
 /** What a message's context says of the screen it was written at. */
 export function screenContext(
   screen: AgentScreen | null,
   now: Date
 ): Pick<TurnContext, "viewing" | "backtest"> {
   switch (screen?.kind) {
-    case ScreenKind.Listing: {
-      if (screen.tab === ListingTab.Valuation) {
-        const industry =
-          screen.symbol.market === Market.TW
-            ? ", and its price to earnings, price to book and dividend yield beside its industry's medians"
-            : "";
-
-        return {
-          viewing: `the valuation of ${listingText(screen)}: its price to earnings week by week${industry}, none of which shows for a fund`,
-        };
-      }
-
-      const drawn = screen.indicators
-        .map((indicator) => INDICATOR_WORDS[indicator])
-        .join(", ");
-
-      return {
-        viewing: `${listingText(screen)} on a ${screen.interval} chart${screen.adjusted ? "" : " of prices as traded, not adjusted for splits or what went ex"}${drawn && ` with ${drawn}`}`,
-        backtest: screen.backtest && backtestCall(screen.backtest, now),
-      };
-    }
+    case ScreenKind.Listing:
+      return listingContext(screen, now);
 
     case ScreenKind.Overview: {
       const market = overviewMarket(screen.tab, screen.market);
