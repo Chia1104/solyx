@@ -1,12 +1,17 @@
 import { type } from "@orpc/contract";
 import * as z from "zod";
 
-import type { EarningsValuation, PeerStanding } from "@solyx/core/fundamentals";
+import type {
+  BalanceSheetMetrics,
+  CashFlowMetrics,
+  EarningsValuation,
+  PeerStanding,
+} from "@solyx/core/fundamentals";
 import { symbolRefSchema } from "@solyx/core/market";
 import { TwSector } from "@solyx/core/sectors";
 import type { SectorMovers } from "@solyx/core/sectors";
 
-import type { FinancialTrends } from "../fundamentals.ts";
+import type { FinancialTrends, ListingDistributions } from "../fundamentals.ts";
 
 import { deviceOc } from "./access.ts";
 
@@ -15,6 +20,15 @@ export const fundamentalsContract = {
   trends: deviceOc
     .input(symbolRefSchema)
     .output(type<FinancialTrends | null>()),
+  /** Its newest quarters' balance sheets, oldest first; none for a listing that files none, as a fund does. */
+  balanceSheets: deviceOc
+    .input(symbolRefSchema)
+    .output(type<BalanceSheetMetrics[]>()),
+  /** Its newest quarters' cash flows, oldest first; none for a listing that files none. */
+  cashFlows: deviceOc.input(symbolRefSchema).output(type<CashFlowMetrics[]>()),
+  distributions: deviceOc
+    .input(symbolRefSchema)
+    .output(type<ListingDistributions>()),
   /** What it trades at against its trailing earnings; `null` for a listing that files no results, as a fund does, or whose market no source covers. */
   valuation: deviceOc
     .input(symbolRefSchema)

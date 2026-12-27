@@ -71,6 +71,12 @@ const fullStatementSchema = z.object({
 
 const fullStatementsSchema = z.object({ list: z.array(z.unknown()) });
 
+/** A lender's revenue before its provision for credit losses, as it files it; the reports' own revenue has that taken off. */
+const LENDER_REVENUE = "rev_before_ll";
+
+/** Net income before preferred dividends, as filed; the reports' own has those taken off. */
+const NET_INCOME = "ni";
+
 /** Longbridge's operating income, before the lines it lists apart as unusual. */
 const OPERATING_INCOME = "oper_inc";
 
@@ -174,25 +180,38 @@ function quartersOf(values: readonly LineValue[]): Quarter[] {
   );
 }
 
-interface OperatingIncome {
-  operatingIncome: number;
-  unusualCharges: number;
+/** What a quarter's income statement in full tells and its report does not. */
+interface FullIncome {
+  /** `null` for a company that is no lender. */
+  lenderRevenue: number | null;
+  netIncome: number | null;
+  /** Operating income with the unusual charges taken off, and how much they were; `null` alone for a statement without one, as a bank's. */
+  operating: Pick<QuarterStatement, "operatingIncome" | "unusualCharges">;
 }
 
-/** Operating income with the unusual charges taken off; `null` for a statement without one, as a bank's. */
-function operatingIncomeOf({
+const NOT_READ: FullIncome = {
+  lenderRevenue: null,
+  netIncome: null,
+  operating: { operatingIncome: null },
+};
+
+function fullIncomeOf({
   fields,
-}: z.infer<typeof fullStatementSchema>): OperatingIncome | null {
+}: z.infer<typeof fullStatementSchema>): FullIncome {
   const lineOf = (name: string) =>
     figure(fields.find(({ field }) => field === name)?.value ?? "");
 
   const before = lineOf(OPERATING_INCOME);
-
-  if (before === null) return null;
-
   const unusualCharges = sumBy(UNUSUAL_LINES, (name) => lineOf(name) ?? 0);
 
-  return { operatingIncome: before - unusualCharges, unusualCharges };
+  return {
+    lenderRevenue: lineOf(LENDER_REVENUE),
+    netIncome: lineOf(NET_INCOME),
+    operating:
+      before === null
+        ? { operatingIncome: null }
+        : { operatingIncome: before - unusualCharges, unusualCharges },
+  };
 }
 
 const line = (quarter: Quarter, field: string) =>
@@ -235,8 +254,9 @@ function ratioOf(description: string): number | null {
 /**
  * US listings' quarterly statements and distributions from Longbridge's fundamentals, on the
  * user's sign-in. Longbridge gives no filing date, so a quarter is dated by its results' release,
- * and it restates every past EPS once a split goes ex. Its operating income leaves out what it
- * holds unusual, so that comes from the statement in full, which lists those charges.
+ * and it restates every past EPS once a split goes ex. Its reports' operating income leaves out what
+ * it holds unusual, their revenue a lender's credit losses and their net income preferred dividends,
+ * so those come from the statement in full, which lists each apart.
  */
 export function createLongbridgeFundamentals({
   api,
@@ -277,10 +297,10 @@ export function createLongbridgeFundamentals({
     return quartersOf(values).filter(({ periodEnd }) => periodEnd >= since);
   }
 
-  /** Each quarter's operating income by its last day; none while the statements in full cannot be read, which leaves the other figures whole. */
-  async function operatingIncomes(
+  /** Each quarter's statement in full by its last day; none while they cannot be read, which leaves the reports' own figures. */
+  async function fullIncomes(
     symbol: SymbolRef
-  ): Promise<Map<string, OperatingIncome>> {
+  ): Promise<Map<string, FullIncome>> {
     const what = `the income statements in full of ${symbol.symbol}`;
 
     const read = async () => {
@@ -301,13 +321,10 @@ export function createLongbridgeFundamentals({
     const statements = await read().catch(() => []);
 
     return new Map(
-      statements.flatMap((statement): [string, OperatingIncome][] => {
+      statements.flatMap((statement): [string, FullIncome][] => {
         const periodEnd = day(statement.fp_end);
-        const income = operatingIncomeOf(statement);
 
-        return periodEnd === null || income === null
-          ? []
-          : [[periodEnd, income]];
+        return periodEnd === null ? [] : [[periodEnd, fullIncomeOf(statement)]];
       })
     );
   }
@@ -336,7 +353,7 @@ export function createLongbridgeFundamentals({
       const [filed, taken, incomes] = await Promise.all([
         quarters(symbol, ReportKind.Income, since),
         actions(symbol),
-        operatingIncomes(symbol),
+        fullIncomes(symbol),
       ]);
 
       const releases = taken
@@ -355,16 +372,17 @@ export function createLongbridgeFundamentals({
         if (revenue === null) return [];
 
         const margin = line(quarter, "GrossMgn");
+        const full = incomes.get(quarter.periodEnd) ?? NOT_READ;
 
         return [
           {
             periodEnd: quarter.periodEnd,
             knownFrom: publishedOn(quarter, releases),
-            revenue,
+            revenue: full.lenderRevenue ?? revenue,
             // A bank reports no gross margin.
             grossProfit: margin === null ? null : (revenue * margin) / 100,
-            ...(incomes.get(quarter.periodEnd) ?? { operatingIncome: null }),
-            netIncome: line(quarter, "NetProfit"),
+            ...full.operating,
+            netIncome: full.netIncome ?? line(quarter, "NetProfit"),
             eps: line(quarter, "EPS"),
             sharesOn,
           },

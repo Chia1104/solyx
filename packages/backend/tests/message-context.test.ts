@@ -124,7 +124,12 @@ test("the screen reaches the context in words: a listing's chart, or a page of t
   expect(viewing({ ...daily, adjusted: false })).toBe(
     "TW 2317 (鴻海) on a 1d chart of prices as traded, not adjusted for splits or what went ex"
   );
-  // The chart is not on screen beside the valuation.
+  // The chart is on screen on its own tab alone.
+  expect(
+    viewing({ ...daily, tab: ListingTab.Financials, adjusted: true })
+  ).toBe(
+    "the financials of TW 2317 (鴻海): its filed income, balance sheets and cash flows, which a fund files none of, and its distributions"
+  );
   expect(
     viewing({ ...daily, tab: ListingTab.Valuation, adjusted: false })
   ).toBe(

@@ -76,13 +76,16 @@ test("groups a listing's statement lines into quarters, oldest first, each due o
       data: [
         line("2026-06-30", "Revenue", 1_270_000),
         line("2026-06-30", "GrossProfit", 760_000),
+        line("2026-06-30", "OperatingExpenses", 125_000),
+        // Other operating gains and losses, which the expenses leave out.
+        line("2026-06-30", "OTHNOE", 5000),
         line("2026-06-30", "OperatingIncome", 640_000),
         line("2026-06-30", "IncomeAfterTaxes", 541_000),
         line("2026-06-30", "EquityAttributableToOwnersOfParent", 540_000),
         line("2026-06-30", "EPS", 27.25),
         line("2026-03-31", "Revenue", 1_134_000),
         line("2026-03-31", "EPS", 22.08),
-        // A quarter without revenue says nothing a statement can hold.
+        // A quarter with neither revenue nor net income says nothing a statement can hold.
         line("2025-12-31", "EPS", 19.51),
         { date: "2026-06-30", type: "TAX" },
       ],
@@ -104,6 +107,7 @@ test("groups a listing's statement lines into quarters, oldest first, each due o
       knownFrom: "2026-08-14",
       revenue: 1_270_000,
       grossProfit: 760_000,
+      operatingExpenses: 125_000,
       operatingIncome: 640_000,
       netIncome: 540_000,
       eps: 27.25,
@@ -120,6 +124,51 @@ test("groups a listing's statement lines into quarters, oldest first, each due o
     data_id: "2330",
     start_date: "2025-10-01",
   });
+});
+
+test("a financial company's quarter reads by the lines its industry files", async () => {
+  const read = async (lines: Record<string, number>) => {
+    const { finmind } = fakeFinMind({
+      body: {
+        data: Object.entries({ ...lines, EPS: 1 }).map(([type, value]) =>
+          line("2026-06-30", type, value)
+        ),
+      },
+    });
+
+    return finmind.getStatements(TSMC, "2026-01-01");
+  };
+
+  // A broker.
+  expect(
+    await read({
+      Income: 900,
+      Expense: 700,
+      OperatingIncome: 200,
+      IncomeAfterTaxes: 180,
+    })
+  ).toMatchObject([{ revenue: 900, operatingIncome: 200, netIncome: 180 }]);
+
+  // A bills house.
+  expect(
+    await read({
+      NetInterestIncome: -40,
+      NetNonInterestIncome: 100,
+      IncomeAfterTax: 30,
+    })
+  ).toMatchObject([{ revenue: 60, operatingIncome: null, netIncome: 30 }]);
+
+  // An insurer, which has filed no revenue since 2026.
+  expect(
+    await read({
+      保險服務結果: 80,
+      財務結果: 40,
+      OperatingIncome: 120,
+      IncomeAfterTaxes: 90,
+    })
+  ).toMatchObject([
+    { revenue: null, operatingIncome: 120, netIncome: 90, eps: 1 },
+  ]);
 });
 
 test("net income falls back to the whole group's where the parent's is not named", async () => {

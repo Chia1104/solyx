@@ -139,8 +139,9 @@ const quartersSchema = z.array(
   z.object({
     periodEnd: z.string(),
     knownFrom: z.string(),
-    revenue: z.number(),
+    revenue: z.number().nullable(),
     grossProfit: z.number().nullable(),
+    operatingExpenses: z.number().optional(),
     operatingIncome: z.number().nullable(),
     unusualCharges: z.number().optional(),
     netIncome: z.number().nullable(),
@@ -300,7 +301,7 @@ export function sourceFunctions(
     scriptFunction({
       name: "fundamentals.statements",
       description:
-        "A listing's quarterly income statements, oldest first, each for that quarter alone and public from knownFrom, with what get_fundamentals computes: margins and growth as fractions, and the EPS of the quarter and the three before it. operatingIncome is as filed for a Taiwan listing; for a US one it follows Longbridge's own lines, with unusualCharges, what it lists apart as restructuring, impairments and other unusual items, taken off, while grossProfit may leave out some of them. eps is basic and as filed, or for a US listing diluted and as restated for its splits since, on the shares of sharesOn; epsYoY and trailingEps carry earlier quarters over the stock dividends, splits and capital reductions since onto the quarter's own shares, and comparableEps is each quarter's on the newest one's, which is the one to set quarters side by side by; the three are null where the distributions or the splits could not be read. Three requests a listing, kept half a day.",
+        "A listing's quarterly income statements, oldest first, each for that quarter alone and public from knownFrom, with what get_fundamentals computes: margins and growth as fractions, and the EPS of the quarter and the three before it. revenue is null for a quarter filed without one, as Taiwan's insurers have since 2026, and margins are null without revenue above zero. operatingExpenses is as filed for a Taiwan listing, which counts other operating gains and losses apart, and absent for a US one. operatingIncome is as filed for a Taiwan listing; for a US one it follows Longbridge's own lines, with unusualCharges, what it lists apart as restructuring, impairments and other unusual items, taken off, while grossProfit may leave out some of them. eps is basic and as filed, or for a US listing diluted and as restated for its splits since, on the shares of sharesOn; epsYoY and trailingEps carry earlier quarters over the stock dividends, splits and capital reductions since onto the quarter's own shares, and comparableEps is each quarter's on the newest one's, which is the one to set quarters side by side by; the three are null where the distributions or the splits could not be read. Three requests a listing, kept half a day.",
       spread: true,
       signature: "(symbol: SymbolRef): Promise<Quarter[]>",
       input: listing,

@@ -280,6 +280,50 @@ test("operating income is left empty, and nothing else, where the full statement
   }
 });
 
+test("a lender's revenue is before its credit losses and its net income before preferred dividends", async () => {
+  const reports = report("IS", [
+    {
+      field: "OperatingRevenue",
+      values: [{ period: "Q2 2026", date: "2026-06-30", value: "900000000" }],
+    },
+    {
+      field: "NetProfit",
+      values: [{ period: "Q2 2026", date: "2026-06-30", value: "280000000" }],
+    },
+  ]);
+
+  const read = async (statements: Answers["statements"]) => {
+    const { longbridge } = fakeLongbridge({
+      reports,
+      actions: RELEASES,
+      statements,
+    });
+
+    return longbridge.getStatements(APPLE, "2026-01-01");
+  };
+
+  expect(
+    await read({
+      list: [
+        inFull("2026-06-30", {
+          rev_before_ll: "1000000000",
+          ll: "100000000",
+          total_rev: "900000000",
+          ni: "300000000",
+          ni_avail_incl: "280000000",
+        }),
+      ],
+    })
+  ).toMatchObject([
+    { revenue: 1_000_000_000, operatingIncome: null, netIncome: 300_000_000 },
+  ]);
+
+  // Without the statement in full, the report's own figures stand.
+  expect(await read(new Error("no permission"))).toMatchObject([
+    { revenue: 900_000_000, netIncome: 280_000_000 },
+  ]);
+});
+
 test("a quarter without a release within 45 days is dated by the 10-Q's deadline", async () => {
   const { longbridge } = fakeLongbridge({
     reports: report("IS", [

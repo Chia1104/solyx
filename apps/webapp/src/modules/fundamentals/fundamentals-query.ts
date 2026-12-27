@@ -10,6 +10,18 @@ import { orpc } from "../../app/rpc.ts";
 export const financialTrendsQuery = (symbol: SymbolRef) =>
   orpc.fundamentals.trends.queryOptions({ input: symbol });
 
+/** Goes stale on its own as `financialTrendsQuery` does. */
+export const balanceSheetsQuery = (symbol: SymbolRef) =>
+  orpc.fundamentals.balanceSheets.queryOptions({ input: symbol });
+
+/** Goes stale on its own as `financialTrendsQuery` does. */
+export const cashFlowsQuery = (symbol: SymbolRef) =>
+  orpc.fundamentals.cashFlows.queryOptions({ input: symbol });
+
+/** Goes stale on its own as the filings do; its close is as of the read. */
+export const distributionsQuery = (symbol: SymbolRef) =>
+  orpc.fundamentals.distributions.queryOptions({ input: symbol });
+
 /** Goes stale on its own as the filings do; its newest close is as of the read. */
 export const valuationQuery = (symbol: SymbolRef) =>
   orpc.fundamentals.valuation.queryOptions({ input: symbol });

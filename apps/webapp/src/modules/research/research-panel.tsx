@@ -30,7 +30,6 @@ import { LoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { DraftButton } from "../agent/draft-button.tsx";
 import { timedDay } from "../calendar/upcoming-events.tsx";
-import { FinancialTrends } from "../fundamentals/financial-trends.tsx";
 import { ListingRotation } from "../market/listing-rotation.tsx";
 import { numberFormats } from "../market/number-formats.ts";
 import { PublishedTime } from "../news/news-list.tsx";
@@ -320,7 +319,6 @@ function ReportView({
       {report.valuation ? (
         <ValuationRange symbol={report.symbol} valuation={report.valuation} />
       ) : null}
-      <FinancialTrends symbol={report.symbol} />
       <Events events={report.events} passed={passedEvents} />
       {Object.values(ReportSection).map((section) => {
         const part = report.sections[section];
@@ -405,13 +403,11 @@ function CoverageView({
     stances,
   } = coverage;
 
-  // A listing's filings are the app's to show whether or not the agent has written of it.
   if (!report && forecasts.length === 0) {
     return (
       <div className="flex flex-col gap-4 px-4 py-4 text-sm">
         <p className="text-muted">{t("research.empty")}</p>
         <ListingRotation symbol={symbol} />
-        <FinancialTrends symbol={symbol} />
       </div>
     );
   }
@@ -434,7 +430,6 @@ function CoverageView({
       ) : (
         <div className="flex flex-col gap-4 text-sm">
           <p className="text-muted">{t("research.report.none")}</p>
-          <FinancialTrends symbol={symbol} />
         </div>
       )}
       <section className="flex flex-col gap-3">

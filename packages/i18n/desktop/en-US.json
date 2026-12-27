@@ -39,6 +39,7 @@
     "tabs-label": "Listing views",
     "tabs": {
       "chart": "Chart",
+      "financials": "Financials",
       "valuation": "Valuation"
     }
   },
@@ -1101,7 +1102,6 @@
   },
   "fundamentals": {
     "trends": {
-      "title": "Filed figures",
       "revenue": "Quarterly revenue, {{currency}}",
       "eps": "EPS, {{currency}}",
       "eps-diluted": "Diluted EPS, {{currency}}",
@@ -1147,6 +1147,66 @@
       "price-to-earnings": "Price to earnings",
       "price-to-book": "Price to book",
       "dividend-yield": "Dividend yield"
+    },
+    "financials": {
+      "unit": "Each quarter alone, in {{currency}}.",
+      "empty": "This listing files no statements, as funds such as ETFs do not.",
+      "unreported": "Not reported, or not given by the source: {{lines}}."
+    },
+    "income": {
+      "title": "Income",
+      "path": "From revenue to net income",
+      "quarter": "Quarter",
+      "lines": {
+        "revenue": "Revenue",
+        "gross-profit": "Gross profit",
+        "operating-income": "Operating income",
+        "net-income": "Net income"
+      },
+      "between": {
+        "cost": "Cost of sales",
+        "operating-expenses": "Operating expenses",
+        "other-operating": "Other operating gains and losses",
+        "all-operating": "Operating expenses and other operating items",
+        "cost-and-operating": "Cost and operating expenses",
+        "below-operating": "Non-operating items, tax and minorities",
+        "all-after-cost": "Expenses, non-operating items, tax and minorities",
+        "everything": "Costs, expenses, tax and all else"
+      },
+      "no-revenue": "This quarter was filed without revenue, as Taiwan's insurers have since 2026."
+    },
+    "balance": {
+      "title": "Balance sheet",
+      "unit": "At each quarter's end, in {{currency}}.",
+      "assets": "Total assets",
+      "liabilities": "Liabilities to assets",
+      "cash": "Cash",
+      "current-ratio": "Current ratio"
+    },
+    "cash-flow": {
+      "title": "Cash flow",
+      "operating": "Operating cash flow",
+      "capital-expenditure": "Capital expenditure",
+      "free": "Free cash flow",
+      "over-year": "{{amount}} over four quarters"
+    },
+    "distributions": {
+      "title": "Distributions",
+      "description": "By the day they went ex, cash per share of today's.",
+      "trailing": "Cash of the last year's distributions, per share",
+      "yield": "Yield {{share}}",
+      "against": "on the close of {{close}} on {{date}}",
+      "empty": "No distributions in the last 10 years.",
+      "cash-by-year": "Cash by year, {{currency}}",
+      "stock-by-year": "Stock by year at par, {{currency}}",
+      "year-so-far": "{{year}} so far",
+      "ahead": "Still to go ex or be paid",
+      "period": "Period",
+      "cash": "Cash, {{currency}}",
+      "stock": "Stock",
+      "ex-day": "Ex day",
+      "paid-on": "Paid on",
+      "not-set": "Not set"
     }
   },
   "research": {

@@ -18,7 +18,8 @@ FinMind supplies Taiwan listings' statements, monthly revenue and dividends. US 
 
 ### Cleaning the rows
 
-- A quarter without revenue is dropped, and so is a balance sheet without total assets.
+- A quarter with neither revenue nor net income is dropped, and so is a balance sheet without total assets.
+- A broker's revenue is the income it files, and a bank's or bills house's is net of interest paid, before any provision for credit losses. Taiwan's insurers have filed none since 2026, so those quarters have no revenue or margins.
 - Net income is the profit attributable to the parent's owners, or after-tax income where that line is missing.
 - Cash flows are filed year to date, so each quarter is its year-to-date figure less the quarter before; the first quarter is taken as filed. A quarter whose predecessor is missing has no figure.
 - Capital spending is the cash paid for property, plant and equipment.
@@ -38,26 +39,26 @@ Each Taiwan quarter is taken as known from its filing deadline, so a past multip
 
 ## Derived figures
 
-| Figure                        | How it is worked out                                                                                            |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Growth                        | $$\frac{\text{now} - \text{before}}{\lvert \text{before} \rvert}$$, so a loss turning to profit reads as a rise |
-| Revenue and EPS, year on year | Against the quarter twelve months earlier                                                                       |
-| Revenue, quarter on quarter   | Against the quarter before                                                                                      |
-| Monthly revenue               | Against the same month a year earlier, and the month before                                                     |
-| Gross, operating, net margin  | The line ÷ revenue                                                                                              |
-| Trailing EPS                  | The last four quarters added up; none if one is missing                                                         |
-| Current ratio                 | Current assets ÷ current liabilities                                                                            |
-| Liabilities to assets         | Total liabilities ÷ total assets                                                                                |
-| Free cash flow                | Operating cash flow − capital spending, per quarter and over four quarters                                      |
-| Trailing cash dividend        | Cash paid with an ex-dividend day in the past year                                                              |
-| P/E now                       | The latest weekly close ÷ the newest trailing EPS                                                               |
-| P/E history                   | Each weekly close over three years ÷ the trailing EPS public by that week's last session: low, median and high  |
+| Figure                        | How it is worked out                                                                                                                               |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Growth                        | $$\frac{\text{now} - \text{before}}{\lvert \text{before} \rvert}$$, so a loss turning to profit reads as a rise                                    |
+| Revenue and EPS, year on year | Against the quarter twelve months earlier                                                                                                          |
+| Revenue, quarter on quarter   | Against the quarter before                                                                                                                         |
+| Monthly revenue               | Against the same month a year earlier, and the month before                                                                                        |
+| Gross, operating, net margin  | The line ÷ revenue                                                                                                                                 |
+| Trailing EPS                  | The last four quarters added up; none if one is missing                                                                                            |
+| Current ratio                 | Current assets ÷ current liabilities                                                                                                               |
+| Liabilities to assets         | Total liabilities ÷ total assets                                                                                                                   |
+| Free cash flow                | Operating cash flow − capital spending, per quarter and over four quarters                                                                         |
+| Trailing cash dividend        | Each distribution gone ex, until the one a year after it does; dropped 60 days past its year if none follows, or at a year if it was a special one |
+| P/E now                       | The latest weekly close ÷ the newest trailing EPS                                                                                                  |
+| P/E history                   | Each weekly close over three years ÷ the trailing EPS public by that week's last session: low, median and high                                     |
 
 For a US listing, Longbridge restates past EPS onto today's shares after a split. Solyx carries that EPS back over the split for the weeks before it, and counts the cash paid before it on the shares after.
 
 A US listing's operating income has restructuring, impairments and other unusual charges taken off, which Longbridge lists apart. For most companies that is the figure they filed, but it can differ, so check the company's own report before relying on it. Gross margin may leave out such a charge, and US EPS is diluted, where Taiwan's is basic.
 
-P/E history leaves out weeks with trailing EPS at or below zero or fewer than four public quarters. Growth and margins are empty where the figure before is zero or missing.
+P/E history leaves out weeks with trailing EPS at or below zero or fewer than four public quarters. Growth is empty where the figure before is zero or missing, and a margin where revenue is missing or not above zero.
 
 The exchanges' own P/E, dividend yield and price-to-book come from TWSE and TPEx as they publish them; Solyx does not recompute them.
 

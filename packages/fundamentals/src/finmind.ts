@@ -242,7 +242,14 @@ function byQuarter(lines: readonly z.infer<typeof statementRowSchema>[]) {
     }));
 }
 
-/** The sum of the lines a statement reports; `null` where it reports none of them. */
+/** A bank's or bills house's net revenue from its two parts, where FinMind leaves their sum out; `null` unless both are filed. */
+function netRevenue(line: (name: string) => number | null): number | null {
+  const interest = line("NetInterestIncome");
+  const rest = line("NetNonInterestIncome");
+
+  return interest === null || rest === null ? null : interest + rest;
+}
+
 /**
  * How many shares one is after a capital reduction; `null` where its reason or its prices do not
  * tell. One that covers losses moves the price by the number of shares alone. One that pays capital
@@ -267,6 +274,7 @@ function sharesLeft(
   return ratio > 0 && ratio < 1 ? ratio : null;
 }
 
+/** The sum of the lines a statement reports; `null` where it reports none of them. */
 const sumOf = (...lines: (number | null)[]) =>
   lines.every((line) => line === null)
     ? null
@@ -370,9 +378,11 @@ export function createFinMind(
 
       return byQuarter(lines).flatMap(
         ({ periodEnd, line }): QuarterStatement[] => {
-          const revenue = line("Revenue");
+          // Brokers file an income line in place of revenue.
+          const revenue = line("Revenue", "Income") ?? netRevenue(line);
+          const netIncome = line(...NET_INCOME_LINES);
 
-          if (revenue === null) return [];
+          if (revenue === null && netIncome === null) return [];
 
           return [
             {
@@ -380,8 +390,9 @@ export function createFinMind(
               knownFrom: twFilingDeadline(periodEnd),
               revenue,
               grossProfit: line("GrossProfit"),
+              operatingExpenses: line("OperatingExpenses") ?? undefined,
               operatingIncome: line("OperatingIncome"),
-              netIncome: line(...NET_INCOME_LINES),
+              netIncome,
               eps: line("EPS"),
             },
           ];

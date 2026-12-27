@@ -31,6 +31,7 @@ import { BacktestOverlay } from "../modules/backtests/backtest-overlay.tsx";
 import { BacktestPanel } from "../modules/backtests/backtest-panel.tsx";
 import { FlowPanes } from "../modules/flows/flow-panes.tsx";
 import { ListingFlowsPanel } from "../modules/flows/listing-flows.tsx";
+import { FinancialsView } from "../modules/fundamentals/financials-view.tsx";
 import { ValuationView } from "../modules/fundamentals/valuation-view.tsx";
 import { ChartKind } from "../modules/market/chart-kind.ts";
 import { ChartTools } from "../modules/market/chart-tools.tsx";
@@ -401,6 +402,15 @@ export function SymbolPage() {
         id={ListingTab.Chart}
         className="mt-0 flex min-h-0 flex-1 flex-col p-0">
         <ListingChart symbol={symbol} depth={depth} error={error} />
+      </Tabs.Panel>
+      <Tabs.Panel
+        id={ListingTab.Financials}
+        className="mt-0 flex min-h-0 flex-1 flex-col p-0">
+        <CatchBoundary
+          getResetKey={() => symbolKey(symbol)}
+          errorComponent={ErrorFallback}>
+          <FinancialsView symbol={symbol} />
+        </CatchBoundary>
       </Tabs.Panel>
       <Tabs.Panel
         id={ListingTab.Valuation}

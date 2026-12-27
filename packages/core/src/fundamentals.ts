@@ -1,4 +1,13 @@
-import { maxBy, median, minBy, percentile, range, sumBy } from "es-toolkit";
+import {
+  dropWhile,
+  maxBy,
+  median,
+  minBy,
+  percentile,
+  range,
+  sumBy,
+  uniq,
+} from "es-toolkit";
 
 import { dateEpochDay, shiftDate, shiftMonth } from "@solyx/utils/date";
 
@@ -14,9 +23,12 @@ export interface QuarterStatement {
   periodEnd: string;
   /** The exchange-local date its figures were public: the filing's where the provider tells it, else the filing deadline. */
   knownFrom: string;
-  revenue: number;
+  /** Net of what it paid for them where the industry files it so, as banks do; `null` where a quarter is filed without one, as Taiwan's insurers have since 2026. */
+  revenue: number | null;
   /** `null` where the industry reports none, as banks do; it may leave out those of `unusualCharges` the company counts in its cost of sales. */
   grossProfit: number | null;
+  /** As filed, other operating gains and losses apart; absent where the provider gives none. */
+  operatingExpenses?: number;
   operatingIncome: number | null;
   /**
    * What `operatingIncome` was lowered by for restructuring, impairments and other unusual items,
@@ -509,37 +521,44 @@ function growth(
   return (now - before) / Math.abs(before);
 }
 
-const share = (part: number | null, whole: number) =>
-  part === null || whole === 0 ? null : part / whole;
+/** A part of a whole; `null` where the whole is not above zero, as an insurer's revenue in a quarter of investment losses, since a loss would read as a gain. */
+const share = (part: number | null, whole: number | null) =>
+  part === null || whole === null || whole <= 0 ? null : part / whole;
 
 // Half a quarter: a last day further than this from the one looked for is another quarter's.
 const QUARTER_SLACK_DAYS = 45;
+
+/**
+ * Finds the day `months` before the one at an index of `days` (`YYYY-MM-DD`), or after it where
+ * negative, as the index of the nearest; `undefined` where none is within `slack` days of it.
+ */
+function dayFinder(days: readonly string[], slack: number) {
+  const epochDays = days.map(dateEpochDay);
+
+  return (index: number, months: number): number | undefined => {
+    const target = dateEpochDay(
+      Temporal.PlainDate.from(days[index]).subtract({ months }).toString()
+    );
+
+    const apart = (each: number) => Math.abs(epochDays[each] - target);
+    const nearest = minBy(range(days.length), apart);
+
+    return nearest !== undefined && apart(nearest) <= slack
+      ? nearest
+      : undefined;
+  };
+}
 
 /**
  * Finds the quarter `months` before the one at an index of `quarters`, by the nearest last day
  * rather than by month, since a fiscal year counted in weeks ends a quarter in May and the next
  * in September; `undefined` where none ended near it.
  */
-function quarterFinder<Quarter extends { periodEnd: string }>(
-  quarters: readonly Quarter[]
-) {
-  const ends = quarters.map(({ periodEnd }) => dateEpochDay(periodEnd));
-
-  return (index: number, months: number): number | undefined => {
-    const target = dateEpochDay(
-      Temporal.PlainDate.from(quarters[index].periodEnd)
-        .subtract({ months })
-        .toString()
-    );
-
-    const apart = (each: number) => Math.abs(ends[each] - target);
-    const nearest = minBy(range(ends.length), apart);
-
-    return nearest !== undefined && apart(nearest) <= QUARTER_SLACK_DAYS
-      ? nearest
-      : undefined;
-  };
-}
+const quarterFinder = (quarters: readonly { periodEnd: string }[]) =>
+  dayFinder(
+    quarters.map(({ periodEnd }) => periodEnd),
+    QUARTER_SLACK_DAYS
+  );
 
 /** The sum of four quarters' figures; `null` where one is missing. */
 function yearOf(
@@ -792,23 +811,270 @@ export function revenueTrend(
 }
 
 /**
- * Cash of the distributions that went ex in the year through `date` (`YYYY-MM-DD`), per share of
- * `date`'s once `splits` are carried over.
+ * What a distribution pays in cash per share of `date`'s, over the listing's `shareChanges`. It is
+ * paid on the shares held before its ex day, so one that goes ex together with stock counts that
+ * stock too.
+ */
+const cashOn = (
+  { cash, cashExDate }: Dividend,
+  changes: readonly Split[],
+  date: string
+) =>
+  cashExDate === null
+    ? 0
+    : cash / sharesGrown(changes, shiftDate(cashExDate, -1), date);
+
+/** The day a year before one, both `YYYY-MM-DD`. */
+const yearBefore = (date: string) =>
+  Temporal.PlainDate.from(date).subtract({ years: 1 }).toString();
+
+// How far a distribution's ex day moves from one year to the next.
+const EX_DAY_SLACK_DAYS = 60;
+
+/**
+ * The ex days through `date` (`YYYY-MM-DD`) that make up a year's distributions. Each counts until
+ * the one a year after it comes, or for as long past its year as that one may be late, so a year
+ * neither holds two of an annual distribution nor none as its day moves. A special one, paid apart
+ * from those that come every year, is owed no other and counts for its year alone.
+ */
+function yearOfExDays(dividends: readonly Dividend[], date: string) {
+  const days = uniq(
+    dividends.flatMap(({ cash, cashExDate }) =>
+      cash > 0 && cashExDate !== null && cashExDate <= date ? [cashExDate] : []
+    )
+  );
+
+  const nearest = dayFinder(days, EX_DAY_SLACK_DAYS);
+
+  // Each the other's nearest, so a month's distribution is not taken for the one before it.
+  const paired = (index: number, months: number) => {
+    const other = nearest(index, months);
+
+    return other !== undefined && nearest(other, -months) === index;
+  };
+
+  const followed = days.map((_, index) => paired(index, -12));
+  const recurring = days.map((_, index) => paired(index, 12));
+
+  const special = (index: number) => {
+    const before = yearBefore(days[index]);
+
+    return (
+      !recurring[index] &&
+      days.some(
+        (day, other) => recurring[other] && day > before && day < days[index]
+      )
+    );
+  };
+
+  const since = yearBefore(date);
+  const overdueSince = shiftDate(since, -EX_DAY_SLACK_DAYS);
+
+  return new Set(
+    days.filter(
+      (exDate, index) =>
+        !followed[index] &&
+        (exDate > since || (exDate > overdueSince && !special(index)))
+    )
+  );
+}
+
+/**
+ * Cash of a year's distributions as of `date` (`YYYY-MM-DD`), per share of `date`'s once the
+ * listing's `shareChanges` are carried over.
  */
 export function trailingCash(
   dividends: readonly Dividend[],
-  splits: readonly Split[],
+  changes: readonly Split[],
   date: string
 ): number {
-  const yearBefore = Temporal.PlainDate.from(date)
-    .subtract({ years: 1 })
-    .toString();
+  const counted = yearOfExDays(dividends, date);
 
-  return sumBy(dividends, ({ cash, cashExDate }) =>
-    cashExDate !== null && cashExDate > yearBefore && cashExDate <= date
-      ? cash / sharesGrown(splits, cashExDate, date)
+  return sumBy(dividends, (dividend) =>
+    dividend.cashExDate !== null && counted.has(dividend.cashExDate)
+      ? cashOn(dividend, changes, date)
       : 0
   );
+}
+
+/** What went ex over a calendar year. */
+export interface DistributionYear {
+  year: number;
+  /** Per share of today's, so a stock dividend or split since reads as no cut. */
+  cash: number;
+  /** As distributed, per share of then at its par value. */
+  stock: number;
+}
+
+/** What a listing has distributed and what it has decided on. */
+export interface DistributionRecord {
+  /** `trailingCash` as of today. */
+  trailingCash: number;
+  /** Oldest first from the first year with any through this one, whose rest may still come; none where nothing went ex over them. */
+  years: DistributionYear[];
+  /** Those with an ex or a payment day still to come or not yet set, oldest first. */
+  ahead: Dividend[];
+}
+
+/**
+ * A listing's distributions by the year they went ex, `count` years through `today`'s
+ * (`YYYY-MM-DD`), over its `shareChanges`. One with a day not set and nothing dated over the last
+ * year is taken for a gap in the source rather than one ahead.
+ */
+export function distributionRecord(
+  dividends: readonly Dividend[],
+  changes: readonly Split[],
+  today: string,
+  count: number
+): DistributionRecord {
+  const thisYear = Temporal.PlainDate.from(today).year;
+  const wentEx = (date: string | null) => date !== null && date <= today;
+
+  const years = range(thisYear - count + 1, thisYear + 1).map(
+    (year): DistributionYear => {
+      const within = (date: string | null) =>
+        wentEx(date) && date?.startsWith(`${year}-`) === true;
+
+      return {
+        year,
+        cash: sumBy(dividends, (each) =>
+          within(each.cashExDate) ? cashOn(each, changes, today) : 0
+        ),
+        stock: sumBy(dividends, ({ stock, stockExDate }) =>
+          within(stockExDate) ? stock : 0
+        ),
+      };
+    }
+  );
+
+  const since = yearBefore(today);
+
+  const comes = ({
+    announced,
+    cash,
+    cashExDate,
+    cashPaidOn,
+    stock,
+    stockExDate,
+  }: Dividend) => {
+    const days = [
+      ...(cash > 0 ? [cashExDate, cashPaidOn] : []),
+      ...(stock > 0 ? [stockExDate] : []),
+    ];
+
+    return (
+      days.some((date) => date !== null && date > today) ||
+      (days.includes(null) &&
+        [announced, ...days].some((date) => date !== null && date > since))
+    );
+  };
+
+  return {
+    trailingCash: trailingCash(dividends, changes, today),
+    years: dropWhile(years, ({ cash, stock }) => cash === 0 && stock === 0),
+    ahead: dividends.filter(comes),
+  };
+}
+
+/** The lines a statement goes down by, from what it sold to what its owners keep. */
+export const IncomeLine = {
+  Revenue: "revenue",
+  GrossProfit: "gross-profit",
+  OperatingIncome: "operating-income",
+  NetIncome: "net-income",
+} as const;
+
+export type IncomeLine = (typeof IncomeLine)[keyof typeof IncomeLine];
+
+/** What takes a statement from one of its lines to the next, whole where it does not split it. */
+export const IncomeItem = {
+  Cost: "cost",
+  OperatingExpenses: "operating-expenses",
+  /** Other operating gains and losses, and anything else the statement counts there. */
+  OtherOperating: "other-operating",
+  AllOperating: "all-operating",
+  CostAndOperating: "cost-and-operating",
+  BelowOperating: "below-operating",
+  AllAfterCost: "all-after-cost",
+  Everything: "everything",
+} as const;
+
+export type IncomeItem = (typeof IncomeItem)[keyof typeof IncomeItem];
+
+export interface IncomeChange {
+  item: IncomeItem;
+  /** Negative where it lowers the line after it. */
+  amount: number;
+}
+
+/** A line of a quarter with what led to it from the line before. */
+export interface IncomeStep {
+  line: IncomeLine;
+  amount: number;
+  /** They add up to the difference from the line before; none for the first. */
+  changes: IncomeChange[];
+}
+
+/** What lies between two lines of a statement that splits nothing between them. */
+function unsplit(from: IncomeLine, to: IncomeLine): IncomeItem {
+  if (to === IncomeLine.GrossProfit) return IncomeItem.Cost;
+
+  const afterCost = from !== IncomeLine.Revenue;
+
+  if (to === IncomeLine.OperatingIncome) {
+    return afterCost ? IncomeItem.AllOperating : IncomeItem.CostAndOperating;
+  }
+
+  if (from === IncomeLine.OperatingIncome) return IncomeItem.BelowOperating;
+
+  return afterCost ? IncomeItem.AllAfterCost : IncomeItem.Everything;
+}
+
+/** A quarter's way from its revenue to its net income by the lines it reports, passing over one it does not, as a bank's gross profit. */
+export function incomePath({
+  revenue,
+  grossProfit,
+  operatingExpenses,
+  operatingIncome,
+  netIncome,
+}: QuarterStatement): IncomeStep[] {
+  const lines = [
+    { line: IncomeLine.Revenue, amount: revenue },
+    { line: IncomeLine.GrossProfit, amount: grossProfit },
+    { line: IncomeLine.OperatingIncome, amount: operatingIncome },
+    { line: IncomeLine.NetIncome, amount: netIncome },
+  ];
+
+  const steps: IncomeStep[] = [];
+
+  for (const { line, amount } of lines) {
+    if (amount === null) continue;
+
+    const before = steps.at(-1);
+
+    if (!before) {
+      steps.push({ line, amount, changes: [] });
+      continue;
+    }
+
+    const change = amount - before.amount;
+    const item = unsplit(before.line, line);
+
+    const split =
+      item === IncomeItem.AllOperating && operatingExpenses !== undefined
+        ? [
+            { item: IncomeItem.OperatingExpenses, amount: -operatingExpenses },
+            {
+              item: IncomeItem.OtherOperating,
+              amount: change + operatingExpenses,
+            },
+          ].filter((each) => each.amount !== 0)
+        : [{ item, amount: change }];
+
+    steps.push({ line, amount, changes: split });
+  }
+
+  return steps;
 }
 
 // ISO weekday numbering, Monday 1 to Sunday 7.

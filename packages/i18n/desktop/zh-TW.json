@@ -39,6 +39,7 @@
     "tabs-label": "個股頁面",
     "tabs": {
       "chart": "圖表",
+      "financials": "財務",
       "valuation": "估值"
     }
   },
@@ -1101,7 +1102,6 @@
   },
   "fundamentals": {
     "trends": {
-      "title": "財務趨勢",
       "revenue": "季營收（{{currency}}）",
       "eps": "每股盈餘（{{currency}}）",
       "eps-diluted": "稀釋每股盈餘（{{currency}}）",
@@ -1147,6 +1147,66 @@
       "price-to-earnings": "本益比",
       "price-to-book": "股價淨值比",
       "dividend-yield": "殖利率"
+    },
+    "financials": {
+      "unit": "各季單季數字，單位 {{currency}}。",
+      "empty": "這檔沒有申報財報；ETF 等基金不申報財報。",
+      "unreported": "公司沒有申報或資料來源沒有提供：{{lines}}。"
+    },
+    "income": {
+      "title": "損益",
+      "path": "營收到淨利",
+      "quarter": "季度",
+      "lines": {
+        "revenue": "營收",
+        "gross-profit": "毛利",
+        "operating-income": "營業利益",
+        "net-income": "淨利"
+      },
+      "between": {
+        "cost": "營業成本",
+        "operating-expenses": "營業費用",
+        "other-operating": "其他營業損益",
+        "all-operating": "營業費用與其他營業損益",
+        "cost-and-operating": "營業成本與費用",
+        "below-operating": "業外、稅與非控制權益",
+        "all-after-cost": "營業費用、業外、稅與非控制權益",
+        "everything": "成本、費用、業外、稅與非控制權益"
+      },
+      "no-revenue": "這一季的財報沒有營收科目；台灣的保險公司自 2026 年起不再申報營收。"
+    },
+    "balance": {
+      "title": "資產負債",
+      "unit": "各季季底數字，單位 {{currency}}。",
+      "assets": "總資產",
+      "liabilities": "負債占資產",
+      "cash": "現金",
+      "current-ratio": "流動比率（倍）"
+    },
+    "cash-flow": {
+      "title": "現金流",
+      "operating": "營業現金流",
+      "capital-expenditure": "資本支出",
+      "free": "自由現金流",
+      "over-year": "近四季 {{amount}}"
+    },
+    "distributions": {
+      "title": "股利",
+      "description": "依除權息日計算；現金股利換算成今日的股數。",
+      "trailing": "近一年每股現金股利（已除息）",
+      "yield": "殖利率 {{share}}",
+      "against": "以 {{date}} 收盤 {{close}} 計",
+      "empty": "近 10 年沒有配發股利。",
+      "cash-by-year": "每年現金股利（{{currency}}）",
+      "stock-by-year": "每年股票股利（面額 {{currency}}）",
+      "year-so-far": "{{year}} 至今",
+      "ahead": "待除權息或待發放",
+      "period": "所屬期間",
+      "cash": "現金（{{currency}}）",
+      "stock": "股票",
+      "ex-day": "除權息日",
+      "paid-on": "發放日",
+      "not-set": "未定"
     }
   },
   "research": {
