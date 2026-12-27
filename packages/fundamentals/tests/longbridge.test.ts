@@ -44,11 +44,11 @@ const report = (kind: string, lines: Line[]) => ({
   },
 });
 
-const action = (id: string, kind: string, date: string) => ({
+const action = (id: string, kind: string, date: string, desc = "") => ({
   id,
   action: kind,
   act_type: "",
-  act_desc: "",
+  act_desc: desc,
   date,
   date_type: "",
   date_zone: "EST",
@@ -66,6 +66,7 @@ function fakeLongbridge(answers: Answers) {
   const asked: {
     path: string;
     params: Record<string, string>;
+    language: string | null;
   }[] = [];
 
   const byPath = new Map<string, Answers[keyof Answers]>([
@@ -81,6 +82,7 @@ function fakeLongbridge(answers: Answers) {
     asked.push({
       path: url.pathname,
       params: Object.fromEntries(url.searchParams),
+      language: request.headers.get("accept-language"),
     });
 
     const answer = byPath.get(url.pathname);
@@ -96,6 +98,7 @@ function fakeLongbridge(answers: Answers) {
     asked,
     longbridge: createLongbridgeFundamentals({
       api: createLongbridge({ accessToken: async () => TOKEN, fetch }),
+      now: () => new Date("2026-08-15T01:00:00Z"),
     }),
   };
 }
@@ -161,6 +164,8 @@ test("a quarter's statement is that quarter alone, dated by the release of its r
       operatingIncome: null,
       netIncome: null,
       eps: null,
+      // New York's day, still the one before.
+      sharesOn: "2026-08-14",
     },
     {
       periodEnd: "2025-12-27",
@@ -170,6 +175,7 @@ test("a quarter's statement is that quarter alone, dated by the release of its r
       operatingIncome: null,
       netIncome: null,
       eps: null,
+      sharesOn: "2026-08-14",
     },
     {
       periodEnd: "2026-06-27",
@@ -179,6 +185,7 @@ test("a quarter's statement is that quarter alone, dated by the release of its r
       operatingIncome: 35_695_000_000,
       netIncome: 29_789_000_000,
       eps: 2.02,
+      sharesOn: "2026-08-14",
     },
   ]);
 
@@ -475,5 +482,43 @@ test("a read while signed out fails with the sign-in's reason", async () => {
 
   await expect(longbridge.getStatements(APPLE, "2026-01-01")).rejects.toThrow(
     "Sign in to Longbridge"
+  );
+});
+
+test("a split's ratio is read from its description in English, whichever way it goes", async () => {
+  const { longbridge, asked } = fakeLongbridge({
+    actions: {
+      items: [
+        action("s3", "StockSplit", "20260612", "1.5-for-1 Stock Split"),
+        action(
+          "s2",
+          "ReverseStockSplit",
+          "20250902",
+          "1-for-10 Reverse Stock Split"
+        ),
+        // Longbridge files some reverse splits as splits.
+        action("s1", "StockSplit", "20210802", "1-for-8 Stock Split"),
+        // Before the day asked from.
+        action("s0", "StockSplit", "20140609", "7-for-1 Stock Split"),
+        action("d1", "DividendExDate", "20260810", "Cash dividend 0.27 USD"),
+      ],
+    },
+  });
+
+  expect(await longbridge.getSplits(APPLE, "2016-08-14")).toEqual([
+    { exDate: "2021-08-02", ratio: 1 / 8 },
+    { exDate: "2025-09-02", ratio: 1 / 10 },
+    { exDate: "2026-06-12", ratio: 1.5 },
+  ]);
+  expect(asked[0]?.language).toBe("en");
+});
+
+test("a split that names no ratio fails rather than being left out", async () => {
+  const { longbridge } = fakeLongbridge({
+    actions: { items: [action("s1", "StockSplit", "20260612", "拆股")] },
+  });
+
+  await expect(longbridge.getSplits(APPLE, "2016-08-14")).rejects.toThrow(
+    "Longbridge gave AAPL's split of 2026-06-12 no ratio: 拆股"
   );
 });

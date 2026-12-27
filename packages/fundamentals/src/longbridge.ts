@@ -6,6 +6,7 @@ import type {
   Dividend,
   FundamentalsProvider,
   QuarterStatement,
+  Split,
 } from "@solyx/core/fundamentals";
 import { Market, exchangeDate } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
@@ -68,10 +69,11 @@ const dividendRowSchema = z.object({
 
 const dividendsSchema = z.object({ list: z.array(z.unknown()) });
 
-/** A company's action: a distribution's announcement, ex, record and payment days under its id, and each quarter's results as released. */
+/** A company's action: a distribution's announcement, ex, record and payment days under its id, each quarter's results as released, and each split. */
 const actionRowSchema = z.object({
   id: z.string(),
   action: z.string(),
+  act_desc: z.string(),
   date: z.string(),
 });
 
@@ -88,9 +90,17 @@ const RESULTS_EXPECTED = "ReportDate";
 /** The action whose days, announcement first, belong to one distribution. */
 const DISTRIBUTION = "DividendExDate";
 
+/** The actions that date a split, whose description alone tells its ratio and which way it goes. */
+const SPLITS = new Set(["StockSplit", "ReverseStockSplit"]);
+
+// A split's ratio is read from its description, which Longbridge writes in the language asked for.
+const ACTIONS_LANGUAGE = "en";
+
 export interface LongbridgeFundamentalsOptions {
   /** The sign-in's HTTP API, whose budget its other readers share. */
   api: Pick<Longbridge, "read">;
+  /** @default () => new Date() */
+  now?: () => Date;
 }
 
 /** A figure as Longbridge writes it; `null` for the empty text it sends for none. */
@@ -174,12 +184,24 @@ function cashOf(description: string): number | null {
   return amount === undefined ? null : Number(amount);
 }
 
+/** How many shares one became, from a description such as `10-for-1 Stock Split`; `null` where it names no ratio. */
+function ratioOf(description: string): number | null {
+  const [, became, was] =
+    /(\d+(?:\.\d+)?)-for-(\d+(?:\.\d+)?)/.exec(description) ?? [];
+
+  const ratio = Number(became) / Number(was);
+
+  return Number.isFinite(ratio) && ratio > 0 ? ratio : null;
+}
+
 /**
  * US listings' quarterly statements and distributions from Longbridge's fundamentals, on the
- * user's sign-in. Longbridge gives no filing date, so a quarter is dated by its results' release.
+ * user's sign-in. Longbridge gives no filing date, so a quarter is dated by its results' release,
+ * and it restates every past EPS once a split goes ex.
  */
 export function createLongbridgeFundamentals({
   api,
+  now = () => new Date(),
 }: LongbridgeFundamentalsOptions): FundamentalsProvider {
   function code(symbol: SymbolRef): string {
     if (symbol.market !== Market.US) {
@@ -223,7 +245,8 @@ export function createLongbridgeFundamentals({
       "v1/quote/company-act",
       { symbol: code(symbol), req_type: "1", version: "3" },
       actionsSchema,
-      what
+      what,
+      ACTIONS_LANGUAGE
     );
 
     return readRows(items, actionRowSchema, "Longbridge", what);
@@ -234,6 +257,8 @@ export function createLongbridgeFundamentals({
     markets: [Market.US],
 
     async getStatements(symbol, since): Promise<QuarterStatement[]> {
+      const sharesOn = exchangeDate(Market.US, now());
+
       const [filed, taken] = await Promise.all([
         quarters(symbol, ReportKind.Income, since),
         actions(symbol),
@@ -266,6 +291,7 @@ export function createLongbridgeFundamentals({
             operatingIncome: line(quarter, "OperatingIncome"),
             netIncome: line(quarter, "NetProfit"),
             eps: line(quarter, "EPS"),
+            sharesOn,
           },
         ];
       });
@@ -325,6 +351,29 @@ export function createLongbridgeFundamentals({
     },
 
     getMonthlyRevenue: async () => [],
+
+    async getSplits(symbol, since): Promise<Split[]> {
+      return (await actions(symbol))
+        .flatMap(({ action, act_desc, date }): Split[] => {
+          const exDate = day(date);
+
+          if (!SPLITS.has(action) || exDate === null || exDate < since) {
+            return [];
+          }
+
+          const ratio = ratioOf(act_desc);
+
+          // Left out, it would put every multiple before it off by its ratio with nothing said.
+          if (ratio === null) {
+            throw new Error(
+              `Longbridge gave ${symbol.symbol}'s split of ${exDate} no ratio: ${act_desc}`
+            );
+          }
+
+          return [{ exDate, ratio }];
+        })
+        .toSorted((a, b) => a.exDate.localeCompare(b.exDate));
+    },
 
     async getReportDates(symbol): Promise<string[]> {
       const expected = (await actions(symbol)).flatMap(({ action, date }) => {

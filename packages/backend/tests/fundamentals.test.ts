@@ -95,6 +95,7 @@ function setup(answers = memoryAnswers()) {
       async () => []
     ),
     getDividends: vi.fn<FundamentalsProvider["getDividends"]>(async () => []),
+    getSplits: vi.fn<FundamentalsProvider["getSplits"]>(async () => []),
     getReportDates: vi.fn<FundamentalsProvider["getReportDates"]>(
       async () => []
     ),

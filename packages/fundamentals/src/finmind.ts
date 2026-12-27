@@ -451,6 +451,9 @@ export function createFinMind(
     // Taiwan's rules set the day each quarter is due by, which the calendar works out itself.
     getReportDates: async () => [],
 
+    // FinMind keeps every EPS as filed, so none was restated for a split.
+    getSplits: async () => [],
+
     async getDividends(symbol, since) {
       // FinMind dates a distribution after it goes ex, so asking from `since` finds every one announced since.
       const distributions = await rows(

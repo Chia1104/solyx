@@ -160,6 +160,33 @@ describe("openCache", () => {
     expect(store.read(american, span.from, span.to)).toHaveLength(2);
   });
 
+  test("Longbridge's statements kept without the day whose shares they count are dropped, and no other answer", async () => {
+    // The migrations before the one that drops them.
+    const before = pathOf("migrations");
+
+    await cp(MIGRATIONS, before, {
+      recursive: true,
+      filter: (path) => !path.includes("refetch_us_statements"),
+    });
+
+    const old = openCache(pathOf(), before);
+    const kept = { askedAt: Date.now(), answer: [] };
+
+    old.answers("fundamentals:statements").write("longbridge:US:NVDA", kept);
+    old.answers("fundamentals:statements").write("finmind:TW:2330", kept);
+    old.answers("fundamentals:dividends").write("longbridge:US:NVDA", kept);
+    old.close();
+
+    const { answers } = open();
+    const statements = answers("fundamentals:statements");
+
+    expect(statements.read("longbridge:US:NVDA")).toBeUndefined();
+    expect(statements.read("finmind:TW:2330")).toEqual(kept);
+    expect(
+      answers("fundamentals:dividends").read("longbridge:US:NVDA")
+    ).toEqual(kept);
+  });
+
   test("bars outlive the connection", () => {
     const first = open();
 
