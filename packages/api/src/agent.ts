@@ -7,6 +7,7 @@ import { strategyNameSchema } from "@solyx/core/strategy";
 
 import { backtestSetupSchema } from "./backtests.ts";
 import { chartIndicatorSchema } from "./chart-indicator.ts";
+import { listingTabSchema } from "./listing-tab.ts";
 import { overviewTabSchema } from "./overview-tab.ts";
 import { settingsSectionSchema } from "./settings-section.ts";
 
@@ -26,6 +27,8 @@ export const agentScreenSchema = z.discriminatedUnion("kind", [
     symbol: symbolRefSchema,
     /** The exchange's name for it, as the renderer already shows it. */
     name: z.string().max(200).optional(),
+    /** The view its page shows; the chart below is on screen only on the chart's. */
+    tab: listingTabSchema,
     interval: intervalSchema,
     /** What its chart draws with its bars on that interval. */
     indicators: z.array(chartIndicatorSchema),

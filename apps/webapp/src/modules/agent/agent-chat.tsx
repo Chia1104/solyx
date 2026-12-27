@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { ScreenKind } from "@solyx/api/agent";
 import type { AgentScreen } from "@solyx/api/agent";
 import { ChartIndicator, offeredIndicators } from "@solyx/api/chart-indicator";
+import { ListingTab } from "@solyx/api/listing-tab";
 import { SettingsSection } from "@solyx/api/settings-section";
 import { Interval } from "@solyx/core/candles";
 import { symbolKey } from "@solyx/core/market";
@@ -52,7 +53,8 @@ function useScreen(): AgentScreen | null {
   const backtest = useBacktestStore((state) => {
     const shown = listing && state.listings[symbolKey(listing.params)];
 
-    return listing?.search.view === LowerView.Backtest &&
+    return listing?.search.tab === ListingTab.Chart &&
+      listing.search.view === LowerView.Backtest &&
       shown?.view === PanelView.Run
       ? shown.run
       : undefined;
@@ -60,7 +62,7 @@ function useScreen(): AgentScreen | null {
 
   if (listing) {
     const { market, symbol } = listing.params;
-    const { interval, chart } = listing.search;
+    const { tab, interval, chart } = listing.search;
     const offered = offeredIndicators(market, interval);
 
     // The session chart draws the newest session's minute bars and their VWAP, whatever is picked.
@@ -68,6 +70,7 @@ function useScreen(): AgentScreen | null {
       return {
         kind: ScreenKind.Listing,
         symbol: { market, symbol },
+        tab,
         interval: Interval.OneMinute,
         indicators: [ChartIndicator.Vwap],
         // One session has nothing to make up for.
@@ -79,6 +82,7 @@ function useScreen(): AgentScreen | null {
     return {
       kind: ScreenKind.Listing,
       symbol: { market, symbol },
+      tab,
       interval,
       // An indicator the chart cannot draw on this interval stays switched on but is not shown.
       indicators: enabled.filter((indicator) => offered.includes(indicator)),

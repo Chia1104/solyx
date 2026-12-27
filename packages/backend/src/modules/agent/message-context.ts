@@ -7,9 +7,10 @@ import { ScreenKind } from "@solyx/api/agent";
 import type { AgentScreen } from "@solyx/api/agent";
 import type { BacktestSetup } from "@solyx/api/backtests";
 import { ChartIndicator } from "@solyx/api/chart-indicator";
+import { ListingTab } from "@solyx/api/listing-tab";
 import { OverviewTab, overviewMarket } from "@solyx/api/overview-tab";
 import { yearsBefore } from "@solyx/core/candles";
-import { symbolKey } from "@solyx/core/market";
+import { Market, symbolKey } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
 import { setupRules } from "@solyx/core/strategy-templates";
 
@@ -73,6 +74,17 @@ export function screenContext(
 ): Pick<TurnContext, "viewing" | "backtest"> {
   switch (screen?.kind) {
     case ScreenKind.Listing: {
+      if (screen.tab === ListingTab.Valuation) {
+        const industry =
+          screen.symbol.market === Market.TW
+            ? ", and its price to earnings, price to book and dividend yield beside its industry's medians"
+            : "";
+
+        return {
+          viewing: `the valuation of ${listingText(screen)}: its price to earnings week by week${industry}, none of which shows for a fund`,
+        };
+      }
+
       const drawn = screen.indicators
         .map((indicator) => INDICATOR_WORDS[indicator])
         .join(", ");

@@ -14,9 +14,9 @@ import { useCandles } from "./use-candles.ts";
 /**
  * The listing's code and name and its last price against its reference, on one line: the
  * session's as the book reports it where the page follows it, else the last daily close against
- * the close before. A pushed price flashes in its direction. As the main view narrows the name
- * truncates and the market and the change in points drop out; the code, the price and the change
- * in percent always show.
+ * its bar's, or against the close before where the bar has none. A pushed price flashes in its
+ * direction. As the main view narrows the name truncates and the market and the change in points
+ * drop out; the code, the price and the change in percent always show.
  */
 export function SymbolQuote({
   symbol,
@@ -34,7 +34,8 @@ export function SymbolQuote({
   const bars = candles.data?.candles ?? [];
   const live = depth?.last !== null && depth?.last !== undefined;
   const last = live ? depth.last : (bars.at(-1)?.close ?? null);
-  const base = live ? depth.reference : (bars.at(-2)?.close ?? null);
+  const reference = live ? depth.reference : bars.at(-1)?.reference;
+  const base = reference ?? bars.at(-2)?.close ?? null;
   const change = last !== null && base !== null ? last - base : null;
   const tone = change === null ? null : directionOf(direction, change)?.text;
   const priceElement = usePriceFlash(last, direction, live);
@@ -68,9 +69,9 @@ export function SymbolQuote({
           {change !== null && base !== null ? (
             <>
               <dt className="sr-only">
-                {live
-                  ? t("chart.quote.change-reference")
-                  : t("chart.quote.change")}
+                {reference === undefined
+                  ? t("chart.quote.change")
+                  : t("chart.quote.change-reference")}
               </dt>
               <dd
                 className={cn(

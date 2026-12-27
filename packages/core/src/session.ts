@@ -1,5 +1,7 @@
 import { shiftDate } from "@solyx/utils/date";
 
+import { candleDate } from "./candles.ts";
+import type { Candle } from "./candles.ts";
 import {
   Market,
   exchangeClock,
@@ -128,6 +130,19 @@ export function regularHours(
     earlyClose(market, date, trades)?.regular ?? REGULAR_WINDOWS[market];
 
   return { open: midnight + start * 60, close: midnight + end * 60 };
+}
+
+/** The daily bars whose session is over at `at`, since the last price of one still under way is no close. */
+export function finishedBars(
+  market: Market,
+  daily: readonly Candle[],
+  at: Date,
+  trades: TradingDays
+): Candle[] {
+  const today = exchangeDate(market, at);
+  const over = at.getTime() >= regularHours(market, today, trades).close * 1000;
+
+  return daily.filter(({ time }) => over || candleDate(market, time) < today);
 }
 
 // No market stays closed for a year, so a search past that finds no session.
