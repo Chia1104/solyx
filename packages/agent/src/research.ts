@@ -792,8 +792,12 @@ async function valuationText(
   const { statements, dividends, splits } = filed;
   const newest = statementMetrics(statements, dividends).at(-1);
 
-  if (!newest || newest.trailingEps === null || newest.trailingEps <= 0) {
-    return "Price to earnings: none, since the last four quarters have no EPS that adds up to a profit.";
+  if (!newest || newest.trailingEps === null) {
+    return "Price to earnings: none, since the EPS of the last four quarters are not all on file, which says nothing of a loss.";
+  }
+
+  if (newest.trailingEps <= 0) {
+    return `Price to earnings: none, since the EPS of the last four quarters add up to ${figure(newest.trailingEps)}, which is no profit.`;
   }
 
   const unpriced = `Price to earnings: no bars to price trailing EPS ${figure(newest.trailingEps)} against.`;
