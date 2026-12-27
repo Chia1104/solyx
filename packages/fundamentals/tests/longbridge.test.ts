@@ -56,6 +56,7 @@ const action = (id: string, kind: string, date: string, desc = "") => ({
 
 /** What the fake server answers each of Longbridge's paths with; a refusal as an error. */
 interface Answers {
+  statements?: { list: object[] } | Error;
   reports?: ReturnType<typeof report> | Error;
   dividends?: { list: object[] };
   actions?: { items: object[] };
@@ -71,6 +72,7 @@ function fakeLongbridge(answers: Answers) {
 
   const byPath = new Map<string, Answers[keyof Answers]>([
     ["/v1/quote/financial-reports", answers.reports],
+    ["/v1/quote/financials/statements", answers.statements],
     ["/v1/quote/dividends", answers.dividends],
     ["/v1/quote/company-act", answers.actions],
   ]);
@@ -103,6 +105,22 @@ function fakeLongbridge(answers: Answers) {
   };
 }
 
+/** A quarter's income statement in full, its lines under a heading, as Longbridge lays it out. */
+const inFull = (fp_end: string, lines: Record<string, string>) => ({
+  ff_year: Number(fp_end.slice(0, 4)),
+  fp_end,
+  fields: [
+    { name: "Expenses", field: "", level: 1, value: "", yoy: "" },
+    ...Object.entries(lines).map(([field, value]) => ({
+      name: field,
+      field,
+      level: 2,
+      value,
+      yoy: "",
+    })),
+  ],
+});
+
 const RELEASES = {
   items: [
     action("r1", "FinancialReport", "20260731"),
@@ -133,12 +151,6 @@ test("a quarter's statement is that quarter alone, dated by the release of its r
         ],
       },
       {
-        field: "OperatingIncome",
-        values: [
-          { period: "Q3 2026", date: "2026-06-27", value: "35695000000.0000" },
-        ],
-      },
-      {
         field: "NetProfit",
         values: [
           { period: "Q3 2026", date: "2026-06-27", value: "29789000000.0000" },
@@ -150,6 +162,9 @@ test("a quarter's statement is that quarter alone, dated by the release of its r
       },
     ]),
     actions: RELEASES,
+    statements: {
+      list: [inFull("2026-06-27", { oper_inc: "35695000000.0000" })],
+    },
   });
 
   const statements = await longbridge.getStatements(APPLE, "2025-07-01");
@@ -183,6 +198,7 @@ test("a quarter's statement is that quarter alone, dated by the release of its r
       revenue: 109_417_000_000,
       grossProfit: 54_708_500_000,
       operatingIncome: 35_695_000_000,
+      unusualCharges: 0,
       netIncome: 29_789_000_000,
       eps: 2.02,
       sharesOn: "2026-08-14",
@@ -196,6 +212,72 @@ test("a quarter's statement is that quarter alone, dated by the release of its r
     kind: "IS",
     report: "qf",
   });
+});
+
+const REVENUES = report("IS", [
+  {
+    field: "OperatingRevenue",
+    values: [
+      { period: "Q1 2026", date: "2026-03-28", value: "13577000000" },
+      { period: "Q2 2026", date: "2026-06-27", value: "16128000000" },
+    ],
+  },
+  {
+    // Before what Longbridge holds unusual.
+    field: "OperatingIncome",
+    values: [{ period: "Q1 2026", date: "2026-03-28", value: "934000000" }],
+  },
+]);
+
+test("operating income has the charges Longbridge lists apart taken off, gains among them added", async () => {
+  const { longbridge, asked } = fakeLongbridge({
+    reports: REVENUES,
+    actions: RELEASES,
+    statements: {
+      list: [
+        inFull("2026-06-27", {
+          oper_inc: "1966000000",
+          merger_restructure: "",
+          other_unusual: "-7000000",
+          // A line of the ones above, already counted in it.
+          legal_settle: "-7000000",
+        }),
+        inFull("2026-03-28", {
+          oper_inc: "934000000",
+          merger_restructure: "139000000",
+          impairment_gw: "3900000000",
+          other_unusual: "31000000",
+        }),
+      ],
+    },
+  });
+
+  expect(await longbridge.getStatements(APPLE, "2026-01-01")).toMatchObject([
+    { operatingIncome: -3_136_000_000, unusualCharges: 4_070_000_000 },
+    { operatingIncome: 1_973_000_000, unusualCharges: -7_000_000 },
+  ]);
+  expect(
+    asked.find(({ path }) => path.endsWith("financials/statements"))?.params
+  ).toEqual({ symbol: "AAPL.US", kind: "IS", report: "qf" });
+});
+
+test("operating income is left empty, and nothing else, where the full statement has none or cannot be read", async () => {
+  for (const statements of [
+    { list: [inFull("2026-03-28", { non_int_exp: "27200000000" })] },
+    new Error("no permission"),
+  ]) {
+    const { longbridge } = fakeLongbridge({
+      reports: REVENUES,
+      actions: RELEASES,
+      statements,
+    });
+
+    const [quarter] = await longbridge.getStatements(APPLE, "2026-01-01");
+
+    expect(quarter.revenue).toBe(13_577_000_000);
+    expect(quarter.operatingIncome).toBeNull();
+    expect(quarter).not.toHaveProperty("unusualCharges");
+  }
 });
 
 test("a quarter without a release within 45 days is dated by the 10-Q's deadline", async () => {
