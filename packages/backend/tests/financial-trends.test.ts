@@ -45,6 +45,7 @@ function setup(source: string | undefined) {
     statements: vi.fn<Fundamentals["statements"]>(async () => STATEMENTS),
     monthlyRevenue: vi.fn<Fundamentals["monthlyRevenue"]>(async () => MONTHLY),
     dividends: vi.fn<Fundamentals["dividends"]>(async () => []),
+    splits: vi.fn<Fundamentals["splits"]>(async () => []),
   };
 
   return { fundamentals, read: () => financialTrends(fundamentals, TSMC) };
@@ -89,16 +90,30 @@ test("a listing that files nothing answers with none of either", async () => {
   });
 });
 
-test("a failed read of the distributions costs only what compares EPS", async () => {
+test("quarters on either side of a split are compared on one count of shares", async () => {
   const { fundamentals, read } = setup("fake");
 
-  fundamentals.dividends.mockRejectedValue(new Error("over the limit"));
+  // Before the newest quarter's results alone, whose EPS then counts four times the shares.
+  fundamentals.splits.mockResolvedValue([{ exDate: "2026-06-15", ratio: 4 }]);
 
-  const trends = await read();
-  const newest = trends?.quarters.at(-1);
+  const newest = (await read())?.quarters.at(-1);
 
-  expect(trends?.epsCompared).toBe(false);
-  expect(trends?.months).toHaveLength(12);
-  expect(newest?.revenueYoY).toBeCloseTo(1.1 ** 4 - 1);
-  expect(newest?.epsYoY).toBeNull();
+  expect(newest?.epsYoY).toBeCloseTo(4 * 1.1 ** 4 - 1);
 });
+
+test.each(["dividends", "splits"] as const)(
+  "a failed read of the %s costs only what compares EPS",
+  async (part) => {
+    const { fundamentals, read } = setup("fake");
+
+    fundamentals[part].mockRejectedValue(new Error("over the limit"));
+
+    const trends = await read();
+    const newest = trends?.quarters.at(-1);
+
+    expect(trends?.epsCompared).toBe(false);
+    expect(trends?.months).toHaveLength(12);
+    expect(newest?.revenueYoY).toBeCloseTo(1.1 ** 4 - 1);
+    expect(newest?.epsYoY).toBeNull();
+  }
+);

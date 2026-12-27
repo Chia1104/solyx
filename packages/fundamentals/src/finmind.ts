@@ -20,6 +20,7 @@ import type {
   FundamentalsProvider,
   MonthlyRevenue,
   QuarterStatement,
+  Split,
 } from "@solyx/core/fundamentals";
 import { Market } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
@@ -99,6 +100,13 @@ const dividendRowSchema = z.object({
   CashExDividendTradingDate: dayOrUnsetSchema,
   CashDividendPaymentDate: dayOrUnsetSchema,
   StockExDividendTradingDate: dayOrUnsetSchema,
+});
+
+// A change of par value, a split or a reverse split, by the close before it and the price it opens from.
+const splitRowSchema = z.object({
+  date: z.iso.date(),
+  before_price: z.number().positive(),
+  after_price: z.number().positive(),
 });
 
 const tradingDateRowSchema = z.object({ date: z.iso.date() });
@@ -451,8 +459,21 @@ export function createFinMind(
     // Taiwan's rules set the day each quarter is due by, which the calendar works out itself.
     getReportDates: async () => [],
 
-    // FinMind keeps every EPS as filed, so none was restated for a split.
-    getSplits: async () => [],
+    async getSplits(symbol, since) {
+      const splits = await rows(
+        "TaiwanStockSplitPrice",
+        symbol,
+        since,
+        splitRowSchema
+      );
+
+      return splits
+        .map(({ date, before_price, after_price }): Split => ({
+          exDate: date,
+          ratio: before_price / after_price,
+        }))
+        .toSorted((a, b) => a.exDate.localeCompare(b.exDate));
+    },
 
     async getDividends(symbol, since) {
       // FinMind dates a distribution after it goes ex, so asking from `since` finds every one announced since.

@@ -954,7 +954,7 @@ test("a stock dividend among the quarters is told, and the multiple stands on to
 
   expect(after).toContain("Price to earnings: 27.78, the close of 1000");
   expect(after).toContain("over trailing EPS 36 (");
-  expect(after).not.toContain("A stock dividend went ex among");
+  expect(after).not.toContain("came among these quarters");
 
   // Of the day after the newest close, which is still a price for one of the shares before it.
   filed.dividends = [wentEx("2026-09-30")];
@@ -969,7 +969,9 @@ test("a stock dividend among the quarters is told, and the multiple stands on to
 
   const between = await read();
 
-  expect(between).toContain("A stock dividend went ex among these quarters");
+  expect(between).toContain(
+    "A stock dividend or a split came among these quarters"
+  );
   expect(between).toContain("2026-03-31 10.");
 });
 
@@ -1002,7 +1004,7 @@ test("the multiple and the cash paid stand on the shares after a split", async (
   const unread = await read();
 
   expect(unread).toContain(
-    "The splits could not be read, so multiples from before one are off by its ratio: over the limit"
+    "The splits could not be read, so eps yoy, trailing eps and the multiples may be off by the ratio of one: over the limit"
   );
   expect(unread).toContain(": 7 per share, as paid, since");
 });

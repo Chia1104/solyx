@@ -120,6 +120,7 @@ function fakeSources() {
       dividends: vi.fn<AnalysisSources["fundamentals"]["dividends"]>(
         async () => []
       ),
+      splits: vi.fn<AnalysisSources["fundamentals"]["splits"]>(async () => []),
       company: vi.fn<AnalysisSources["fundamentals"]["company"]>(async () => ({
         industry: { code: "24", name: "半導體業" },
         shares: 25_932_370_067,

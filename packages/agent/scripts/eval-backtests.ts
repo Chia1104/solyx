@@ -173,6 +173,7 @@ const sources: AnalysisSources = {
     monthlyRevenue: unavailable("Fundamentals"),
     multiples: unavailable("Fundamentals"),
     dividends: unavailable("Fundamentals"),
+    splits: unavailable("Fundamentals"),
     company: unavailable("Fundamentals"),
   },
 };

@@ -7,6 +7,7 @@ import {
   premium,
   priceToEarnings,
   revenueTrend,
+  shareChanges,
   statementMetrics,
   trailingCash,
 } from "../src/fundamentals.ts";
@@ -15,6 +16,7 @@ import type {
   CashFlow,
   Dividend,
   QuarterStatement,
+  Split,
 } from "../src/fundamentals.ts";
 import { Market } from "../src/market.ts";
 import { twFilingDeadline } from "../src/rules/tw.ts";
@@ -242,21 +244,27 @@ test("revenueTrend compares each month with the one before and the year before",
 });
 
 /** One share became three on `stockExDate`. */
-const tripled = (stockExDate: string | null): Dividend => ({
-  period: "114年",
-  announced: "2026-06-10",
-  cash: 0,
-  stock: 20,
-  cashExDate: null,
-  cashPaidOn: null,
-  stockExDate,
-});
+const tripled = (stockExDate: string | null, splits: Split[] = []): Split[] =>
+  shareChanges(
+    [
+      {
+        period: "114年",
+        announced: "2026-06-10",
+        cash: 0,
+        stock: 20,
+        cashExDate: null,
+        cashPaidOn: null,
+        stockExDate,
+      },
+    ],
+    splits
+  );
 
 test("an EPS is carried over a stock dividend onto the shares of the quarter it is set against", () => {
   // The second quarter was due on 08-14, before the ex-date, and the third after it.
   const metrics = statementMetrics(
     [...QUARTERS, quarter("2026-09-30", 1500, 9)],
-    [tripled("2026-09-02")]
+    tripled("2026-09-02")
   );
 
   // Fourteen a share a year before is 14 / 3 on three times the shares.
@@ -272,10 +280,10 @@ test("an EPS is carried over a stock dividend onto the shares of the quarter it 
 test("a stock dividend with no ex-date yet, or one the results already count, moves no EPS", () => {
   const plain = statementMetrics(QUARTERS, []);
 
-  expect(statementMetrics(QUARTERS, [tripled(null)])).toEqual(plain);
-  expect(statementMetrics(QUARTERS, [tripled("2024-09-02")])).toEqual(plain);
+  expect(statementMetrics(QUARTERS, tripled(null))).toEqual(plain);
+  expect(statementMetrics(QUARTERS, tripled("2024-09-02"))).toEqual(plain);
   // Gone ex after the newest results were filed.
-  expect(statementMetrics(QUARTERS, [tripled("2026-09-02")])).toEqual(plain);
+  expect(statementMetrics(QUARTERS, tripled("2026-09-02"))).toEqual(plain);
 });
 
 /** `QUARTERS` with the profit their EPS makes of `shares`, the newest one's its own. */
@@ -289,10 +297,10 @@ const filedOver = (shares: number, newest: { eps: number; shares: number }) =>
 
 test("a stock dividend between a filing and its deadline is carried as the shares its EPS counts tell", () => {
   // The second quarter is due on 08-14, and one share became three on 08-10.
-  const dividends = [tripled("2026-08-10")];
+  const changes = tripled("2026-08-10");
 
   const newest = (statements: QuarterStatement[]) =>
-    statementMetrics(statements, dividends).at(-1);
+    statementMetrics(statements, changes).at(-1);
 
   // Filed on 08-05, on the shares of then, as the year before was.
   const ahead = filedOver(100, { eps: 24, shares: 101 });
@@ -306,8 +314,7 @@ test("a stock dividend between a filing and its deadline is carried as the share
   expect(
     priceToEarnings(Market.TW, [bar("2026-08-14", 480)], {
       statements: ahead,
-      dividends,
-      splits: [],
+      changes,
       through: "2026-08-14",
     })
   ).toEqual([{ date: "2026-08-14", pe: (480 * 3) / 74 }]);
@@ -318,6 +325,42 @@ test("a stock dividend between a filing and its deadline is carried as the share
   expect(after?.sharesOn).toBe("2026-08-14");
   expect(after?.epsYoY).toBeCloseTo(1);
   expect(after?.trailingEps).toBeCloseTo(8 + (20 + 16 + 14) / 3);
+});
+
+test("a stock dividend after a change of par value counts at the new one", () => {
+  const split = { exDate: "2026-03-09", ratio: 4 };
+  const later = { exDate: "2026-10-05", ratio: 2 };
+
+  // At a par value of 2.5, twenty dollars of stock are eight shares.
+  expect(tripled("2026-09-02", [split, later])).toEqual([
+    split,
+    later,
+    { exDate: "2026-09-02", ratio: 9 },
+  ]);
+  expect(tripled("2026-03-02", [split])).toContainEqual({
+    exDate: "2026-03-02",
+    ratio: 3,
+  });
+});
+
+test("EPS as filed is carried over a split onto the shares of the quarter it is set against", () => {
+  const splits = [{ exDate: "2026-08-25", ratio: 4 }];
+
+  const metrics = statementMetrics(
+    [...QUARTERS, quarter("2026-09-30", 1500, 7)],
+    splits
+  );
+
+  expect(metrics[6].epsYoY).toBeCloseTo(7 / (14 / 4) - 1);
+  expect(metrics[6].trailingEps).toBeCloseTo(7 + (16 + 20 + 24) / 4);
+  expect(metrics[5].trailingEps).toBe(74);
+  expect(
+    priceToEarnings(
+      Market.TW,
+      [bar("2026-08-17", 1480), bar("2026-08-24", 370)],
+      { statements: QUARTERS, changes: splits, through: "2026-08-28" }
+    ).map(({ pe }) => pe)
+  ).toEqual([20, 20]);
 });
 
 test("no EPS is set against another while the distributions could not be read", () => {
@@ -339,8 +382,7 @@ test("priceToEarnings sets a close after a stock dividend against EPS on the sha
       [bar("2026-08-24", 1480), bar("2026-08-31", 480), bar("2026-09-07", 500)],
       {
         statements: QUARTERS,
-        dividends: [tripled("2026-09-02")],
-        splits: [],
+        changes: tripled("2026-09-02"),
         through,
       }
     ).map(({ pe }) => pe);
@@ -352,8 +394,7 @@ test("a stock dividend yet to go ex leaves the newest close's multiple alone", (
   expect(
     priceToEarnings(Market.TW, [bar("2026-08-31", 1480)], {
       statements: QUARTERS,
-      dividends: [tripled("2026-09-02")],
-      splits: [],
+      changes: tripled("2026-09-02"),
       through: "2026-09-01",
     })
   ).toEqual([{ date: "2026-08-31", pe: 20 }]);
@@ -374,8 +415,7 @@ const aroundSplit = (statements: QuarterStatement[], through: string) =>
     ],
     {
       statements,
-      dividends: [],
-      splits: [{ exDate: "2026-08-24", ratio: 10 }],
+      changes: [{ exDate: "2026-08-24", ratio: 10 }],
       through,
     }
   ).map(({ pe }) => pe);
@@ -398,8 +438,7 @@ test("a reverse split carries EPS the other way", () => {
   expect(
     priceToEarnings(Market.TW, [bar("2026-08-17", 148)], {
       statements: restatedOn("2026-09-30"),
-      dividends: [],
-      splits: [{ exDate: "2026-08-24", ratio: 0.1 }],
+      changes: [{ exDate: "2026-08-24", ratio: 0.1 }],
       through: "2026-08-21",
     })
   ).toEqual([{ date: "2026-08-17", pe: 20 }]);
@@ -428,7 +467,7 @@ test("priceToEarnings uses only the results that were public on each bar's day",
         bar("2026-05-14", 1240),
         bar("2026-05-15", 1240),
       ],
-      { statements: QUARTERS, dividends: [], splits: [], through: "2026-05-15" }
+      { statements: QUARTERS, changes: [], through: "2026-05-15" }
     )
   ).toEqual([
     { date: "2026-03-31", pe: 20 },
@@ -443,8 +482,7 @@ test("priceToEarnings has no multiple while the trailing EPS is a loss", () => {
   expect(
     priceToEarnings(Market.TW, [bar("2026-09-01", 100)], {
       statements: losses,
-      dividends: [],
-      splits: [],
+      changes: [],
       through: "2026-09-01",
     })
   ).toEqual([]);
