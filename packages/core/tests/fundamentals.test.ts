@@ -654,6 +654,28 @@ test("a year holds four quarterly distributions and twelve monthly ones on every
   }
 });
 
+test("a special distribution counts for its year alone, where a regular one waits for the next", () => {
+  // A special one in December among quarterly ones, the next of which comes days late.
+  const dividends = [
+    dividend(1, "2022-11-02"),
+    dividend(1, "2023-02-02"),
+    dividend(1, "2023-05-04"),
+    dividend(1, "2023-08-24"),
+    dividend(1, "2023-11-02"),
+    dividend(15, "2023-12-27"),
+    dividend(1, "2024-02-01"),
+    dividend(1, "2024-04-25"),
+    dividend(1, "2024-07-26"),
+    dividend(1, "2024-11-01"),
+    dividend(1, "2025-02-07"),
+  ];
+
+  expect(trailingCash(dividends, [], "2024-12-26")).toBe(19);
+  expect(trailingCash(dividends, [], "2024-12-27")).toBe(4);
+  expect(trailingCash(dividends, [], "2025-02-06")).toBe(4);
+  expect(trailingCash(dividends, [], "2025-02-07")).toBe(4);
+});
+
 test("two distributions that go ex on one day both give way to the next year's", () => {
   const dividends = [
     dividend(3, "2025-07-03"),

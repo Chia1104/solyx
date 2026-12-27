@@ -824,13 +824,18 @@ const cashOn = (
     ? 0
     : cash / sharesGrown(changes, shiftDate(cashExDate, -1), date);
 
+/** The day a year before one, both `YYYY-MM-DD`. */
+const yearBefore = (date: string) =>
+  Temporal.PlainDate.from(date).subtract({ years: 1 }).toString();
+
 // How far a distribution's ex day moves from one year to the next.
 const EX_DAY_SLACK_DAYS = 60;
 
 /**
  * The ex days through `date` (`YYYY-MM-DD`) that make up a year's distributions. Each counts until
  * the one a year after it comes, or for as long past its year as that one may be late, so a year
- * neither holds two of an annual distribution nor none as its day moves.
+ * neither holds two of an annual distribution nor none as its day moves. A special one, paid apart
+ * from those that come every year, is owed no other and counts for its year alone.
  */
 function yearOfExDays(dividends: readonly Dividend[], date: string) {
   const days = uniq(
@@ -842,20 +847,35 @@ function yearOfExDays(dividends: readonly Dividend[], date: string) {
   const nearest = dayFinder(days, EX_DAY_SLACK_DAYS);
 
   // Each the other's nearest, so a month's distribution is not taken for the one before it.
-  const followed = (index: number) => {
-    const next = nearest(index, -12);
+  const paired = (index: number, months: number) => {
+    const other = nearest(index, months);
 
-    return next !== undefined && nearest(next, 12) === index;
+    return other !== undefined && nearest(other, -months) === index;
   };
 
-  const yearBefore = Temporal.PlainDate.from(date)
-    .subtract({ years: 1 })
-    .toString();
+  const followed = days.map((_, index) => paired(index, -12));
+  const recurring = days.map((_, index) => paired(index, 12));
 
-  const since = shiftDate(yearBefore, -EX_DAY_SLACK_DAYS);
+  const special = (index: number) => {
+    const before = yearBefore(days[index]);
+
+    return (
+      !recurring[index] &&
+      days.some(
+        (day, other) => recurring[other] && day > before && day < days[index]
+      )
+    );
+  };
+
+  const since = yearBefore(date);
+  const overdueSince = shiftDate(since, -EX_DAY_SLACK_DAYS);
 
   return new Set(
-    days.filter((exDate, index) => exDate > since && !followed(index))
+    days.filter(
+      (exDate, index) =>
+        !followed[index] &&
+        (exDate > since || (exDate > overdueSince && !special(index)))
+    )
   );
 }
 
@@ -927,9 +947,7 @@ export function distributionRecord(
     }
   );
 
-  const yearBefore = Temporal.PlainDate.from(today)
-    .subtract({ years: 1 })
-    .toString();
+  const since = yearBefore(today);
 
   const comes = ({
     announced,
@@ -947,7 +965,7 @@ export function distributionRecord(
     return (
       days.some((date) => date !== null && date > today) ||
       (days.includes(null) &&
-        [announced, ...days].some((date) => date !== null && date > yearBefore))
+        [announced, ...days].some((date) => date !== null && date > since))
     );
   };
 
