@@ -22,6 +22,14 @@ export const cashFlowsQuery = (symbol: SymbolRef) =>
 export const distributionsQuery = (symbol: SymbolRef) =>
   orpc.fundamentals.distributions.queryOptions({ input: symbol });
 
+/** Goes stale on its own as `financialTrendsQuery` does. */
+export const estimatesQuery = (symbol: SymbolRef) =>
+  orpc.fundamentals.estimates.queryOptions({ input: symbol });
+
+/** Goes stale on its own as `financialTrendsQuery` does. */
+export const analystOpinionQuery = (symbol: SymbolRef) =>
+  orpc.fundamentals.analystOpinion.queryOptions({ input: symbol });
+
 /** Goes stale on its own as the filings do; its newest close is as of the read. */
 export const valuationQuery = (symbol: SymbolRef) =>
   orpc.fundamentals.valuation.queryOptions({ input: symbol });

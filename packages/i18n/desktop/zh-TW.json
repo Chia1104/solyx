@@ -40,7 +40,8 @@
     "tabs": {
       "chart": "圖表",
       "financials": "財務",
-      "valuation": "估值"
+      "valuation": "估值",
+      "estimates": "預估"
     }
   },
   "broker-mode": {
@@ -792,6 +793,7 @@
       "forget": "遺忘記憶",
       "get_research": "讀取研究",
       "get_fundamentals": "讀取財報",
+      "get_estimates": "讀取分析師預估",
       "get_base_rates": "讀取歷史基準",
       "get_flows": "讀取籌碼",
       "get_macro": "讀取總經數據",
@@ -844,6 +846,7 @@
       "forget": "正在遺忘記憶",
       "get_research": "正在讀取研究",
       "get_fundamentals": "正在讀取財報",
+      "get_estimates": "正在讀取分析師預估",
       "get_base_rates": "正在讀取歷史基準",
       "get_flows": "正在讀取籌碼",
       "get_macro": "正在讀取總經數據",
@@ -1207,6 +1210,57 @@
       "ex-day": "除權息日",
       "paid-on": "發放日",
       "not-set": "未定"
+    },
+    "estimates": {
+      "next": "下次財報預估",
+      "source": "分析師的共識預估，由長橋提供；不是公司的數字。",
+      "empty": "沒有分析師預估這檔；ETF 等基金沒有預估。",
+      "none-ahead": "目前沒有未來季度的預估。",
+      "quarter": "FY{{year}} Q{{quarter}}",
+      "expected-on": "預計 {{date}} 前後公布",
+      "day-unknown": "公布日未定",
+      "line": "項目",
+      "estimate": "預估",
+      "estimate-in": "預估（{{currency}}）",
+      "actual": "實際",
+      "surprise": "差距",
+      "on-year": "較去年同季",
+      "not-out": "未公布",
+      "history": "預估與實際",
+      "history-description": "依公司的會計年度分季，單位 {{currency}}。調整後每股盈餘不計一次性項目，不能和每股盈餘互比。",
+      "fiscal-quarter": "會計季度",
+      "lines": {
+        "revenue": "營收",
+        "ebit": "息稅前利潤",
+        "net-income": "淨利",
+        "eps": "每股盈餘",
+        "adjusted-eps": "調整後每股盈餘"
+      }
+    },
+    "ratings": {
+      "title": "分析師評級",
+      "source": "由標普全球彙整、長橋提供。下圖是每月最後一次的比例。",
+      "analysts_one": "{{count, number}} 位分析師",
+      "analysts_other": "{{count, number}} 位分析師",
+      "kinds": {
+        "strong-buy": "強力買進",
+        "buy": "買進",
+        "hold": "持有",
+        "underperform": "落後大盤",
+        "sell": "賣出"
+      }
+    },
+    "targets": {
+      "title": "目標價",
+      "source": "由標普全球彙整、長橋提供；是分析師的看法，不是預測會到的價格。",
+      "from-price": "較當時股價 {{price}} {{change}}",
+      "range": "{{date}} 的平均；最低 {{low}}，最高 {{high}}",
+      "lines": {
+        "price": "股價",
+        "mean": "平均目標價",
+        "high": "最高",
+        "low": "最低"
+      }
     }
   },
   "research": {

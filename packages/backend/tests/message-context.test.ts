@@ -131,6 +131,15 @@ test("the screen reaches the context in words: a listing's chart, or a page of t
     "the financials of TW 2317 (鴻海): its filed income, balance sheets and cash flows, which a fund files none of, and its distributions"
   );
   expect(
+    viewing({
+      ...daily,
+      symbol: listing(Market.US, "AAPL"),
+      name: "Apple",
+      tab: ListingTab.Estimates,
+      adjusted: true,
+    })
+  ).toContain("the estimates of US AAPL (Apple): what analysts expect");
+  expect(
     viewing({ ...daily, tab: ListingTab.Valuation, adjusted: false })
   ).toBe(
     "the valuation of TW 2317 (鴻海): its price to earnings week by week, and its price to earnings, price to book and dividend yield beside its industry's medians, none of which shows for a fund"

@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { ScreenKind } from "@solyx/api/agent";
 import type { AgentScreen } from "@solyx/api/agent";
 import { ChartIndicator, offeredIndicators } from "@solyx/api/chart-indicator";
-import { ListingTab } from "@solyx/api/listing-tab";
+import { ListingTab, shownListingTab } from "@solyx/api/listing-tab";
 import { SettingsSection } from "@solyx/api/settings-section";
 import { Interval } from "@solyx/core/candles";
 import { symbolKey } from "@solyx/core/market";
@@ -53,7 +53,9 @@ function useScreen(): AgentScreen | null {
   const backtest = useBacktestStore((state) => {
     const shown = listing && state.listings[symbolKey(listing.params)];
 
-    return listing?.search.tab === ListingTab.Chart &&
+    return listing &&
+      shownListingTab(listing.search.tab, listing.params.market) ===
+        ListingTab.Chart &&
       listing.search.view === LowerView.Backtest &&
       shown?.view === PanelView.Run
       ? shown.run
@@ -62,7 +64,8 @@ function useScreen(): AgentScreen | null {
 
   if (listing) {
     const { market, symbol } = listing.params;
-    const { tab, interval, chart } = listing.search;
+    const { interval, chart } = listing.search;
+    const tab = shownListingTab(listing.search.tab, market);
     const offered = offeredIndicators(market, interval);
 
     // The session chart draws the newest session's minute bars and their VWAP, whatever is picked.

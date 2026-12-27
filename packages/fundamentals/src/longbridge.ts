@@ -1,6 +1,15 @@
 import { sumBy } from "es-toolkit";
 import * as z from "zod";
 
+import { EstimatedLine } from "@solyx/core/estimates";
+import type {
+  AnalystOpinion,
+  Estimates,
+  LineEstimate,
+  PriceTargets,
+  QuarterEstimates,
+  RatingCounts,
+} from "@solyx/core/estimates";
 import type {
   BalanceSheet,
   CashFlow,
@@ -82,6 +91,65 @@ const OPERATING_INCOME = "oper_inc";
 
 /** Those lines that companies count in their operating income, each a charge where positive. */
 const UNUSUAL_LINES = ["merger_restructure", "impairment_gw", "other_unusual"];
+
+/** What Longbridge calls each line it has estimates of; its normalized EPS leaves one-off items out. */
+const ESTIMATED_LINES = {
+  [EstimatedLine.Revenue]: "revenue",
+  [EstimatedLine.Ebit]: "ebit",
+  [EstimatedLine.NetIncome]: "net_income",
+  [EstimatedLine.Eps]: "eps",
+  [EstimatedLine.AdjustedEps]: "normalized_eps",
+} as const satisfies Record<EstimatedLine, string>;
+
+/** A quarter's estimates, each line's figures as decimal text, empty for none. */
+const consensusRowSchema = z.object({
+  fiscal_year: z.number().int(),
+  /** The fiscal quarter alone, such as `4`. */
+  fiscal_period: z.string().regex(/^[1-4]$/),
+  details: z.array(
+    z.object({
+      key: z.string(),
+      estimate: z.string(),
+      actual: z.string(),
+      is_released: z.boolean(),
+    })
+  ),
+});
+
+const consensusSchema = z.object({
+  list: z.array(z.unknown()),
+  currency: z.string(),
+});
+
+/** A snapshot's counts, its day alone written as the language asked for writes one. */
+const ratingRowSchema = z.object({
+  date: z.string().regex(/^\d{2}\/\d{2}\/\d{4}$/),
+  strong_buy: z.number(),
+  buy: z.number(),
+  hold: z.number(),
+  under: z.number(),
+  sell: z.number(),
+});
+
+const priceSchema = z.string().transform(Number).pipe(z.number().positive());
+
+/** A snapshot's targets and the price then, its time as UTC seconds. */
+const targetRowSchema = z.object({
+  timestamp: z.string().regex(/^\d+$/),
+  price: priceSchema,
+  avg_target: priceSchema,
+  min_target: priceSchema,
+  max_target: priceSchema,
+});
+
+/** A listing nobody rates has neither list. */
+const opinionSchema = z.object({
+  evaluate: z.object({ list: z.array(z.unknown()).nullish() }).nullish(),
+  target: z.object({ list: z.array(z.unknown()).nullish() }).nullish(),
+});
+
+// A rating's day comes as DD/MM/YYYY in it, with nothing else to tell the day by.
+const OPINION_LANGUAGE = "zh-HK";
 
 const dividendRowSchema = z.object({
   id: z.string(),
@@ -232,6 +300,34 @@ function publishedOn(quarter: Quarter, releases: readonly string[]): string {
   const release = releases.find((date) => date > quarter.periodEnd);
 
   return release !== undefined && release <= deadline ? release : deadline;
+}
+
+function quarterEstimatesOf({
+  fiscal_year,
+  fiscal_period,
+  details,
+}: z.infer<typeof consensusRowSchema>): QuarterEstimates {
+  const lineOf = (line: EstimatedLine): LineEstimate => {
+    const detail = details.find(({ key }) => key === ESTIMATED_LINES[line]);
+
+    return {
+      estimate: figure(detail?.estimate ?? ""),
+      actual: detail?.is_released ? figure(detail.actual) : null,
+    };
+  };
+
+  return {
+    fiscalYear: fiscal_year,
+    fiscalQuarter: Number(fiscal_period),
+    released: details.some(({ is_released }) => is_released),
+    lines: {
+      [EstimatedLine.Revenue]: lineOf(EstimatedLine.Revenue),
+      [EstimatedLine.Ebit]: lineOf(EstimatedLine.Ebit),
+      [EstimatedLine.NetIncome]: lineOf(EstimatedLine.NetIncome),
+      [EstimatedLine.Eps]: lineOf(EstimatedLine.Eps),
+      [EstimatedLine.AdjustedEps]: lineOf(EstimatedLine.AdjustedEps),
+    },
+  };
 }
 
 /** What a distribution pays a share in US dollars, from Longbridge's description of it; `null` where it names none. */
@@ -478,6 +574,86 @@ export function createLongbridgeFundamentals({
       });
 
       return [...new Set(expected)].toSorted();
+    },
+
+    async getEstimates(symbol): Promise<Estimates | null> {
+      const what = `the estimates of ${symbol.symbol}`;
+
+      const { list, currency } = await api.read(
+        "v1/quote/financial-consensus-detail",
+        { symbol: code(symbol) },
+        consensusSchema,
+        what
+      );
+
+      if (list.length === 0) return null;
+
+      return {
+        currency,
+        quarters: readRows(list, consensusRowSchema, "Longbridge", what)
+          .map(quarterEstimatesOf)
+          .toSorted(
+            (a, b) =>
+              a.fiscalYear - b.fiscalYear || a.fiscalQuarter - b.fiscalQuarter
+          ),
+      };
+    },
+
+    async getAnalystOpinion(symbol): Promise<AnalystOpinion | null> {
+      const what = `the analysts' ratings of ${symbol.symbol}`;
+
+      const { evaluate, target } = await api.read(
+        "v1/quote/institution-ratings/detail",
+        { symbol: code(symbol) },
+        opinionSchema,
+        what,
+        OPINION_LANGUAGE
+      );
+
+      const ratings = readRows(
+        evaluate?.list ?? [],
+        ratingRowSchema,
+        "Longbridge",
+        what
+      ).map(({ date, strong_buy, buy, hold, under, sell }): RatingCounts => ({
+        date: date.split("/").toReversed().join("-"),
+        strongBuy: strong_buy,
+        buy,
+        hold,
+        underperform: under,
+        sell,
+      }));
+
+      const targets = readRows(
+        target?.list ?? [],
+        targetRowSchema,
+        "Longbridge",
+        what
+      ).map(
+        ({
+          timestamp,
+          price,
+          avg_target,
+          min_target,
+          max_target,
+        }): PriceTargets => ({
+          date: exchangeDate(Market.US, new Date(Number(timestamp) * 1000)),
+          price,
+          mean: avg_target,
+          low: min_target,
+          high: max_target,
+        })
+      );
+
+      if (ratings.length === 0 && targets.length === 0) return null;
+
+      const byDate = (a: { date: string }, b: { date: string }) =>
+        a.date.localeCompare(b.date);
+
+      return {
+        ratings: ratings.toSorted(byDate),
+        targets: targets.toSorted(byDate),
+      };
     },
 
     async getDividends(symbol, since): Promise<Dividend[]> {

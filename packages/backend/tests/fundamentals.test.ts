@@ -99,6 +99,10 @@ function setup(answers = memoryAnswers()) {
     getReportDates: vi.fn<FundamentalsProvider["getReportDates"]>(
       async () => []
     ),
+    getEstimates: vi.fn<FundamentalsProvider["getEstimates"]>(async () => null),
+    getAnalystOpinion: vi.fn<FundamentalsProvider["getAnalystOpinion"]>(
+      async () => null
+    ),
   };
 
   const lists = {

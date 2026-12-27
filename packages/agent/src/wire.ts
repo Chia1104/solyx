@@ -214,6 +214,7 @@ export const AgentToolName = {
   Forget: "forget",
   GetResearch: "get_research",
   GetFundamentals: "get_fundamentals",
+  GetEstimates: "get_estimates",
   GetBaseRates: "get_base_rates",
   GetFlows: "get_flows",
   GetMacro: "get_macro",

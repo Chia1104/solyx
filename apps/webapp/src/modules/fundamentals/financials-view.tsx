@@ -1,14 +1,10 @@
-import type { ReactNode } from "react";
-
 import { useQuery } from "@tanstack/react-query";
-import type { UseQueryResult } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { currencyOf, symbolKey } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
 
-import { LoadError } from "../../components/load-error.tsx";
-import { LoadingState } from "../../components/loading-state.tsx";
+import { Loaded } from "../../components/loaded.tsx";
 import { PageColumn } from "../../components/page.tsx";
 import { Section } from "../../components/section.tsx";
 import { numberFormats } from "../market/number-formats.ts";
@@ -23,19 +19,6 @@ import {
   financialTrendsQuery,
 } from "./fundamentals-query.ts";
 import { IncomePath } from "./income-path.tsx";
-
-/** What a query answered as `children` draw it, or that it loads or failed, so each part of the page stands on its own. */
-function Loaded<Data>({
-  query: { data, error, refetch },
-  children,
-}: {
-  query: Pick<UseQueryResult<Data>, "data" | "error" | "refetch">;
-  children: (data: Data) => ReactNode;
-}) {
-  if (error) return <LoadError error={error} onRetry={() => void refetch()} />;
-
-  return data === undefined ? <LoadingState /> : children(data);
-}
 
 function IncomeSection({ symbol }: { symbol: SymbolRef }) {
   const { t } = useTranslation();

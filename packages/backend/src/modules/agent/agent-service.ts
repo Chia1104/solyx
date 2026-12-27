@@ -7,6 +7,7 @@ import type { Tracer } from "@opentelemetry/api";
 import { noop, omit, sum } from "es-toolkit";
 
 import { createAnalysis } from "@solyx/agent/analysis";
+import { createEstimateTools } from "@solyx/agent/estimates";
 import { createFlowTools } from "@solyx/agent/flows";
 import { createHeadlineTools } from "@solyx/agent/headlines";
 import { createHistory } from "@solyx/agent/history";
@@ -386,6 +387,10 @@ export function createAgentService(options: AgentServiceOptions) {
     read: conversationTexts,
   });
 
+  const estimates = createEstimateTools({
+    fundamentals: options.fundamentals,
+  });
+
   const flows = createFlowTools({ flows: options.flows });
 
   const macro = createMacroTools({
@@ -457,6 +462,7 @@ export function createAgentService(options: AgentServiceOptions) {
     analysis,
     ...quotes,
     ...research.tools,
+    ...estimates,
     ...flows,
     ...macro,
     ...sectors,

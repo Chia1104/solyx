@@ -339,6 +339,8 @@ function setup(
       return filed.splits;
     },
     reportDates: async () => [],
+    estimates: async () => null,
+    analystOpinion: async () => null,
     restrictions: async () => [],
     fund: async () => {
       if (filed.fundFailure) throw new Error(filed.fundFailure);
