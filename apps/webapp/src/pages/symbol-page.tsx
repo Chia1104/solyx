@@ -6,7 +6,11 @@ import { CatchBoundary, getRouteApi } from "@tanstack/react-router";
 import { clamp } from "es-toolkit";
 import { useTranslation } from "react-i18next";
 
-import { ListingTab } from "@solyx/api/listing-tab";
+import {
+  ListingTab,
+  listingTabs,
+  shownListingTab,
+} from "@solyx/api/listing-tab";
 import { Interval, isIntraday } from "@solyx/core/candles";
 import { Market, symbolKey } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
@@ -31,6 +35,7 @@ import { BacktestOverlay } from "../modules/backtests/backtest-overlay.tsx";
 import { BacktestPanel } from "../modules/backtests/backtest-panel.tsx";
 import { FlowPanes } from "../modules/flows/flow-panes.tsx";
 import { ListingFlowsPanel } from "../modules/flows/listing-flows.tsx";
+import { EstimatesView } from "../modules/fundamentals/estimates-view.tsx";
 import { FinancialsView } from "../modules/fundamentals/financials-view.tsx";
 import { ValuationView } from "../modules/fundamentals/valuation-view.tsx";
 import { ChartKind } from "../modules/market/chart-kind.ts";
@@ -350,7 +355,8 @@ function ChartControls({ symbol }: { symbol: SymbolRef }) {
 export function SymbolPage() {
   const { t } = useTranslation();
   const symbol = route.useParams();
-  const { tab, chart } = route.useSearch();
+  const { tab: picked, chart } = route.useSearch();
+  const tab = shownListingTab(picked, symbol.market);
   const navigate = route.useNavigate();
   const tradeRail = useLayoutStore((state) => state.tradeRail);
   const setTicketSymbol = useTicketStore((state) => state.setSymbol);
@@ -388,7 +394,7 @@ export function SymbolPage() {
         <ViewOptions
           tabs
           label={t("listing.tabs-label")}
-          options={Object.values(ListingTab).map((id) => ({
+          options={listingTabs(symbol.market).map((id) => ({
             id,
             label: t(`listing.tabs.${id}`),
           }))}
@@ -419,6 +425,15 @@ export function SymbolPage() {
           getResetKey={() => symbolKey(symbol)}
           errorComponent={ErrorFallback}>
           <ValuationView symbol={symbol} />
+        </CatchBoundary>
+      </Tabs.Panel>
+      <Tabs.Panel
+        id={ListingTab.Estimates}
+        className="mt-0 flex min-h-0 flex-1 flex-col p-0">
+        <CatchBoundary
+          getResetKey={() => symbolKey(symbol)}
+          errorComponent={ErrorFallback}>
+          <EstimatesView symbol={symbol} />
         </CatchBoundary>
       </Tabs.Panel>
     </Tabs>

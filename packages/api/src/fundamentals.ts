@@ -1,3 +1,4 @@
+import type { Estimates, NextEstimates } from "@solyx/core/estimates";
 import type {
   DistributionRecord,
   RevenueTrend,
@@ -18,4 +19,12 @@ export interface FinancialTrends {
 export interface ListingDistributions extends DistributionRecord {
   /** Its `trailingCash` as of `asOf`, its last finished session, as a share of that close; `null` while its bars cannot be read. */
   yield: { share: number; close: number; asOf: string } | null;
+}
+
+/** Analysts' estimates of a listing's results. */
+export interface ListingEstimates extends Estimates {
+  /** The first quarter still to come; `null` where the estimates reach none. */
+  next: NextEstimates | null;
+  /** The day `next`'s results are expected, `YYYY-MM-DD`; `null` where the source gives none for that quarter or could not be read. */
+  expectedOn: string | null;
 }

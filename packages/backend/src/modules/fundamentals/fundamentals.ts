@@ -199,6 +199,19 @@ export function createFundamentals({
     };
   }
 
+  // Each kept as a list of one at most, as the filings are kept.
+  const estimates = fresh("estimates", async (provider, symbol) => {
+    const answered = await provider.getEstimates(symbol);
+
+    return answered ? [answered] : [];
+  });
+
+  const analystOpinion = fresh("analyst-opinion", async (provider, symbol) => {
+    const answered = await provider.getAnalystOpinion(symbol);
+
+    return answered ? [answered] : [];
+  });
+
   return {
     source: (market) => covering(market)?.id,
 
@@ -230,9 +243,14 @@ export function createFundamentals({
       )
     ),
 
-    reportDates: fresh("report-dates", (provider, symbol) =>
-      provider.getReportDates(symbol)
+    expectedReleases: fresh("expected-releases", (provider, symbol) =>
+      provider.getExpectedReleases(symbol)
     ),
+
+    estimates: async (symbol) => (await estimates(symbol)).at(0) ?? null,
+
+    analystOpinion: async (symbol) =>
+      (await analystOpinion(symbol)).at(0) ?? null,
 
     dividends: fresh("dividends", (provider, symbol, today) =>
       provider.getDividends(

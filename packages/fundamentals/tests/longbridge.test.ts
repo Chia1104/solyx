@@ -1,5 +1,6 @@
 import { expect, test } from "vite-plus/test";
 
+import { EstimatedLine } from "@solyx/core/estimates";
 import { Market, exchangeMidnight } from "@solyx/core/market";
 import { createLongbridge } from "@solyx/longbridge/client";
 
@@ -60,6 +61,8 @@ interface Answers {
   reports?: ReturnType<typeof report> | Error;
   dividends?: { list: object[] };
   actions?: { items: object[] };
+  consensus?: { list: object[]; currency: string };
+  opinion?: object;
 }
 
 /** Answers each path with its data in Longbridge's envelope, and records what was asked. */
@@ -75,6 +78,8 @@ function fakeLongbridge(answers: Answers) {
     ["/v1/quote/financials/statements", answers.statements],
     ["/v1/quote/dividends", answers.dividends],
     ["/v1/quote/company-act", answers.actions],
+    ["/v1/quote/financial-consensus-detail", answers.consensus],
+    ["/v1/quote/institution-ratings/detail", answers.opinion],
   ]);
 
   const fetch = async (input: string | URL | Request, init?: RequestInit) => {
@@ -510,22 +515,32 @@ test("a distribution pays the cash its description names, announced on the first
   ]);
 });
 
-test("the days a company's coming results are expected come from its corporate actions, soonest first", async () => {
+test("the days a company's coming results are expected come from its corporate actions with the quarter each reports, soonest first", async () => {
   const { longbridge } = fakeLongbridge({
     actions: {
       items: [
-        action("e2", "ReportDate", "20270128"),
-        action("e1", "ReportDate", "20261030"),
-        action("e1", "ReportDate", "20261030"),
+        action("e4", "ReportDate", "20270730", "Earnings Call"),
+        action(
+          "e3",
+          "ReportDate",
+          "20270428",
+          "FY2027 Semi-Annual Earning Release"
+        ),
+        action("e2", "ReportDate", "20270128", "FY2027 Q1 Earning Release"),
+        action("e1", "ReportDate", "20261030", "FY2026 Annual Earning Release"),
+        action("e1", "ReportDate", "20261030", "FY2026 Annual Earning Release"),
         // Results already out date no expected release.
         action("r1", "FinancialReport", "20260730"),
       ],
     },
   });
 
-  expect(await longbridge.getReportDates(APPLE)).toEqual([
-    "2026-10-30",
-    "2027-01-28",
+  // A half year's or a year's results are out with its last quarter's.
+  expect(await longbridge.getExpectedReleases(APPLE)).toEqual([
+    { date: "2026-10-30", quarter: { fiscalYear: 2026, fiscalQuarter: 4 } },
+    { date: "2027-01-28", quarter: { fiscalYear: 2027, fiscalQuarter: 1 } },
+    { date: "2027-04-28", quarter: { fiscalYear: 2027, fiscalQuarter: 2 } },
+    { date: "2027-07-30", quarter: null },
   ]);
 });
 
@@ -646,5 +661,170 @@ test("a split that names no ratio fails rather than being left out", async () =>
 
   await expect(longbridge.getSplits(APPLE, "2016-08-14")).rejects.toThrow(
     "Longbridge gave AAPL's split of 2026-06-12 no ratio: 拆股"
+  );
+});
+
+/** A quarter's estimates as Longbridge writes them, an empty text for a figure it lacks. */
+const consensus = (
+  fiscal_year: number,
+  fiscal_period: string,
+  lines: Record<string, [estimate: string, actual: string, released: boolean]>
+) => ({
+  fiscal_year,
+  fiscal_period,
+  period_text: `Q${fiscal_period} ${fiscal_year}`,
+  details: Object.entries(lines).map(
+    ([key, [estimate, actual, is_released]]) => ({
+      key,
+      name: key,
+      estimate,
+      actual,
+      is_released,
+      comp: "",
+    })
+  ),
+});
+
+test("estimates read by fiscal quarter, oldest first, an actual only once its line is out", async () => {
+  const { longbridge } = fakeLongbridge({
+    consensus: {
+      currency: "USD",
+      list: [
+        consensus(2027, "1", {
+          revenue: ["120.0000", "0.0000", false],
+          eps: ["1.2000", "", false],
+        }),
+        consensus(2026, "4", {
+          revenue: ["100.0000", "110.0000", true],
+          eps: ["1.0000", "-0.5000", true],
+          normalized_eps: ["1.1000", "1.3000", true],
+          net_income: ["", "30.0000", true],
+        }),
+      ],
+    },
+  });
+
+  const estimates = await longbridge.getEstimates(APPLE);
+
+  expect(estimates?.currency).toBe("USD");
+  expect(
+    estimates?.quarters.map(({ fiscalYear, fiscalQuarter, released }) => [
+      fiscalYear,
+      fiscalQuarter,
+      released,
+    ])
+  ).toEqual([
+    [2026, 4, true],
+    [2027, 1, false],
+  ]);
+  expect(estimates?.quarters[0].lines).toEqual({
+    [EstimatedLine.Revenue]: { estimate: 100, actual: 110 },
+    [EstimatedLine.Ebit]: { estimate: null, actual: null },
+    [EstimatedLine.NetIncome]: { estimate: null, actual: 30 },
+    [EstimatedLine.Eps]: { estimate: 1, actual: -0.5 },
+    [EstimatedLine.AdjustedEps]: { estimate: 1.1, actual: 1.3 },
+  });
+  expect(estimates?.quarters[1].lines[EstimatedLine.Revenue]).toEqual({
+    estimate: 120,
+    actual: null,
+  });
+});
+
+const rating = (date: string, strong_buy: number | null) => ({
+  date,
+  strong_buy,
+  buy: 2,
+  hold: 3,
+  under: 1,
+  sell: 0,
+});
+
+const target = (date: string, price: string) => ({
+  timestamp: periodEnd(date),
+  date: "",
+  price,
+  avg_target: "250.5",
+  min_target: "180",
+  max_target: "300",
+  meet: false,
+});
+
+test("ratings and price targets read by their days, asked for in the language whose dates are read", async () => {
+  const { asked, longbridge } = fakeLongbridge({
+    opinion: {
+      evaluate: { list: [rating("11/12/2026", 5), rating("04/12/2026", 4)] },
+      target: {
+        list: [target("2026-12-07", "200.5"), target("2026-12-14", "")],
+      },
+    },
+  });
+
+  expect(await longbridge.getAnalystOpinion(APPLE)).toEqual({
+    ratings: [
+      {
+        date: "2026-12-04",
+        strongBuy: 4,
+        buy: 2,
+        hold: 3,
+        underperform: 1,
+        sell: 0,
+      },
+      {
+        date: "2026-12-11",
+        strongBuy: 5,
+        buy: 2,
+        hold: 3,
+        underperform: 1,
+        sell: 0,
+      },
+    ],
+    // A snapshot without a price is dropped.
+    targets: [
+      { date: "2026-12-07", price: 200.5, mean: 250.5, low: 180, high: 300 },
+    ],
+  });
+  expect(asked[0]?.language).toBe("zh-HK");
+});
+
+test("a listing rated without targets keeps its ratings, and no strong buy counts as none", async () => {
+  const { longbridge } = fakeLongbridge({
+    opinion: {
+      evaluate: { list: [rating("11/12/2026", null)] },
+      target: {
+        list: [
+          {
+            ...target("2026-12-14", "200.5"),
+            avg_target: "",
+            min_target: "",
+            max_target: "",
+          },
+        ],
+      },
+    },
+  });
+
+  expect(await longbridge.getAnalystOpinion(APPLE)).toMatchObject({
+    ratings: [{ date: "2026-12-11", strongBuy: 0, buy: 2 }],
+    targets: [],
+  });
+});
+
+test("a listing nobody covers has no estimates and no ratings", async () => {
+  const { longbridge } = fakeLongbridge({
+    consensus: { currency: "", list: [] },
+    opinion: { evaluate: null, target: {} },
+  });
+
+  expect(await longbridge.getEstimates(APPLE)).toBeNull();
+  expect(await longbridge.getAnalystOpinion(APPLE)).toBeNull();
+});
+
+test("ratings whose days are written another way fail rather than read as none", async () => {
+  const { longbridge } = fakeLongbridge({
+    opinion: { evaluate: { list: [rating("2026-12-11", 5)] }, target: {} },
+  });
+
+  await expect(longbridge.getAnalystOpinion(APPLE)).rejects.toThrow(
+    "none of the 1 rows"
   );
 });

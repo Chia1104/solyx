@@ -91,6 +91,11 @@ function listingContext(
       };
     }
 
+    case ListingTab.Estimates:
+      return {
+        viewing: `the estimates of ${listing}: what analysts expect of its results, how past ones came out against that, their ratings and their price targets, which get_estimates reads`,
+      };
+
     case ListingTab.Chart: {
       const drawn = screen.indicators
         .map((indicator) => INDICATOR_WORDS[indicator])

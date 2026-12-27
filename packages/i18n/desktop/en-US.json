@@ -40,7 +40,8 @@
     "tabs": {
       "chart": "Chart",
       "financials": "Financials",
-      "valuation": "Valuation"
+      "valuation": "Valuation",
+      "estimates": "Estimates"
     }
   },
   "broker-mode": {
@@ -792,6 +793,7 @@
       "forget": "Forget a memory",
       "get_research": "Read research",
       "get_fundamentals": "Read fundamentals",
+      "get_estimates": "Read analysts' estimates",
       "get_base_rates": "Read base rates",
       "get_flows": "Read investor flows",
       "get_macro": "Read economic figures",
@@ -844,6 +846,7 @@
       "forget": "Forgetting a memory",
       "get_research": "Reading research",
       "get_fundamentals": "Reading fundamentals",
+      "get_estimates": "Reading analysts' estimates",
       "get_base_rates": "Reading base rates",
       "get_flows": "Reading investor flows",
       "get_macro": "Reading economic figures",
@@ -1207,6 +1210,57 @@
       "ex-day": "Ex day",
       "paid-on": "Paid on",
       "not-set": "Not set"
+    },
+    "estimates": {
+      "next": "Next results",
+      "source": "The analysts' consensus, from Longbridge; not the company's figures.",
+      "empty": "No analyst estimates this listing. Funds such as ETFs have no estimates.",
+      "none-ahead": "No quarter still to come is estimated.",
+      "quarter": "FY{{year}} Q{{quarter}}",
+      "expected-on": "Expected around {{date}}",
+      "day-unknown": "Day not known",
+      "line": "Line",
+      "estimate": "Estimate",
+      "estimate-in": "Estimate, {{currency}}",
+      "actual": "Actual",
+      "surprise": "Surprise",
+      "on-year": "On the year",
+      "not-out": "Not out",
+      "history": "Estimates and results",
+      "history-description": "By the company's fiscal quarters, in {{currency}}. Adjusted EPS leaves out one-off items, so it does not compare with EPS.",
+      "fiscal-quarter": "Fiscal quarter",
+      "lines": {
+        "revenue": "Revenue",
+        "ebit": "EBIT",
+        "net-income": "Net income",
+        "eps": "EPS",
+        "adjusted-eps": "Adjusted EPS"
+      }
+    },
+    "ratings": {
+      "title": "Analysts' ratings",
+      "source": "Compiled by S&P Global, from Longbridge. The columns are each month's last count as shares.",
+      "analysts_one": "{{count, number}} analyst rates it",
+      "analysts_other": "{{count, number}} analysts rate it",
+      "kinds": {
+        "strong-buy": "Strong buy",
+        "buy": "Buy",
+        "hold": "Hold",
+        "underperform": "Underperform",
+        "sell": "Sell"
+      }
+    },
+    "targets": {
+      "title": "Price targets",
+      "source": "Compiled by S&P Global, from Longbridge. They are analysts' opinions, not where the price will go.",
+      "from-price": "{{change}} from its price then, {{price}}",
+      "range": "Mean on {{date}}; low {{low}}, high {{high}}",
+      "lines": {
+        "price": "Price",
+        "mean": "Mean target",
+        "high": "Highest",
+        "low": "Lowest"
+      }
     }
   },
   "research": {

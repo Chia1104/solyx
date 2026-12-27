@@ -1,6 +1,7 @@
 import { type } from "@orpc/contract";
 import * as z from "zod";
 
+import type { AnalystOpinion } from "@solyx/core/estimates";
 import type {
   BalanceSheetMetrics,
   CashFlowMetrics,
@@ -11,7 +12,11 @@ import { symbolRefSchema } from "@solyx/core/market";
 import { TwSector } from "@solyx/core/sectors";
 import type { SectorMovers } from "@solyx/core/sectors";
 
-import type { FinancialTrends, ListingDistributions } from "../fundamentals.ts";
+import type {
+  FinancialTrends,
+  ListingDistributions,
+  ListingEstimates,
+} from "../fundamentals.ts";
 
 import { deviceOc } from "./access.ts";
 
@@ -29,6 +34,14 @@ export const fundamentalsContract = {
   distributions: deviceOc
     .input(symbolRefSchema)
     .output(type<ListingDistributions>()),
+  /** `null` for a listing no analyst estimates, as a fund, or whose market no source has estimates of. */
+  estimates: deviceOc
+    .input(symbolRefSchema)
+    .output(type<ListingEstimates | null>()),
+  /** `null` for a listing no analyst rates, as a fund, or whose market no source has ratings of. */
+  analystOpinion: deviceOc
+    .input(symbolRefSchema)
+    .output(type<AnalystOpinion | null>()),
   /** What it trades at against its trailing earnings; `null` for a listing that files no results, as a fund does, or whose market no source covers. */
   valuation: deviceOc
     .input(symbolRefSchema)
