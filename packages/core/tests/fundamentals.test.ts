@@ -510,25 +510,54 @@ test("quarters restated on one day compare as they are, whatever split in betwee
   });
 });
 
-test("priceToEarnings uses only the results that were public on each bar's day", () => {
-  expect(
+test("priceToEarnings sets each week's close against the results public by its last session", () => {
+  const read = (through: string) =>
     priceToEarnings(
       Market.TW,
       [
-        // Before the fourth quarter of 2025 was due, four quarters are not yet public.
+        // Four quarters are public once the last of 2025 is, on Tuesday 03-31.
+        bar("2026-03-23", 1040),
         bar("2026-03-30", 1040),
-        bar("2026-03-31", 1040),
-        // The first quarter of 2026 is due on 05-15.
-        bar("2026-05-14", 1240),
-        bar("2026-05-15", 1240),
+        bar("2026-05-04", 1040),
+        // The first quarter of 2026 is public on Friday 05-15.
+        bar("2026-05-11", 1240),
       ],
-      { statements: QUARTERS, changes: [], through: "2026-05-15" }
-    )
-  ).toEqual([
-    { date: "2026-03-31", pe: 20 },
-    { date: "2026-05-14", pe: 1240 / 52 },
-    { date: "2026-05-15", pe: 20 },
+      { statements: QUARTERS, changes: [], through }
+    );
+
+  const before = [
+    { date: "2026-03-30", pe: 20 },
+    { date: "2026-05-04", pe: 20 },
+  ];
+
+  expect(read("2026-05-15")).toEqual([
+    ...before,
+    { date: "2026-05-11", pe: 20 },
   ]);
+  // The newest week has not come to the day yet.
+  expect(read("2026-05-14")).toEqual([
+    ...before,
+    { date: "2026-05-11", pe: 1240 / 52 },
+  ]);
+});
+
+test("results public on a weekend, or while no week traded, count from the next close", () => {
+  const read = (knownFrom: string) =>
+    priceToEarnings(
+      Market.TW,
+      [bar("2026-05-11", 1240), bar("2026-05-25", 1240)],
+      {
+        statements: QUARTERS.map((each) =>
+          each.periodEnd === "2026-03-31" ? { ...each, knownFrom } : each
+        ),
+        changes: [],
+        through: "2026-05-29",
+      }
+    ).map(({ pe }) => pe);
+
+  expect(read("2026-05-15")).toEqual([20, 20]);
+  expect(read("2026-05-16")).toEqual([1240 / 52, 20]);
+  expect(read("2026-05-20")).toEqual([1240 / 52, 20]);
 });
 
 test("priceToEarnings has no multiple while the trailing EPS is a loss", () => {
