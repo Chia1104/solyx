@@ -1098,7 +1098,7 @@
       "revenue": "Quarterly revenue, {{currency}}",
       "eps": "EPS, {{currency}}",
       "eps-diluted": "Diluted EPS, {{currency}}",
-      "eps-uncompared": "Stock dividends or splits unavailable, so quarters can't be compared",
+      "eps-uncompared": "Stock dividends, splits or reductions unavailable, so quarters can't be compared",
       "monthly": "Monthly revenue on the year, unaudited",
       "quarter": "{{year}} Q{{quarter}}",
       "on-year": "{{change}} on the year",

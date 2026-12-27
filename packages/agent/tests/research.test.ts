@@ -936,7 +936,7 @@ test("a stock dividend among the quarters is told, and the multiple stands on to
   const between = await read();
 
   expect(between).toContain(
-    "A stock dividend or a split came among these quarters"
+    "A stock dividend, a split or a capital reduction came among these quarters"
   );
   expect(between).toContain("2026-03-31 10.");
 });

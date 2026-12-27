@@ -1098,7 +1098,7 @@
       "revenue": "季營收（{{currency}}）",
       "eps": "每股盈餘（{{currency}}）",
       "eps-diluted": "稀釋每股盈餘（{{currency}}）",
-      "eps-uncompared": "讀不到配股或分割資料，無法跨季比較",
+      "eps-uncompared": "讀不到配股、分割或減資資料，無法跨季比較",
       "monthly": "月營收年增率（自結）",
       "quarter": "{{year}} Q{{quarter}}",
       "on-year": "年增率 {{change}}",

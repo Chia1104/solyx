@@ -94,12 +94,14 @@ export interface Dividend {
   stockExDate: string | null;
 }
 
-/** A split of a listing's shares, as a change of par value is, or a reverse split. */
+/** A split of a listing's shares, as a change of par value is, a reverse split or a capital reduction. */
 export interface Split {
   /** The first session the shares trade split, `YYYY-MM-DD`. */
   exDate: string;
-  /** How many shares one became, below one for a reverse split. */
+  /** How many shares one became, below one for a reverse split or a reduction. */
   ratio: number;
+  /** Set for a capital reduction, which cancels shares and leaves their par value as it was. */
+  reduction?: true;
 }
 
 /** A limit the exchange puts on how a listing trades. */
@@ -557,6 +559,14 @@ function yearOf(
 // The par value of a Taiwan share until its company changes it, which splits the shares as many ways.
 const PAR_VALUE = 10;
 
+/** The par value of a Taiwan share on `date` (`YYYY-MM-DD`), as the splits up to it left it. */
+export const parValueOn = (splits: readonly Split[], date: string): number =>
+  splits.reduce(
+    (value, { exDate, ratio, reduction }) =>
+      reduction || exDate > date ? value : value / ratio,
+    PAR_VALUE
+  );
+
 /**
  * Everything that changed how many shares one is: the splits, and each stock dividend with an
  * ex-date as the split it amounts to at the par value of that day.
@@ -568,12 +578,7 @@ export function shareChanges(
   const paid = dividends.flatMap(({ stock, stockExDate }): Split[] => {
     if (stock <= 0 || stockExDate === null) return [];
 
-    const before = splits.filter(({ exDate }) => exDate <= stockExDate);
-
-    const parValue = before.reduce(
-      (value, { ratio }) => value / ratio,
-      PAR_VALUE
-    );
+    const parValue = parValueOn(splits, stockExDate);
 
     return [{ exDate: stockExDate, ratio: 1 + stock / parValue }];
   });
@@ -608,10 +613,15 @@ function countedShares({ netIncome, eps }: QuarterStatement): number | null {
   return shares > 0 ? shares : null;
 }
 
+// A company's results count a capital reduction once it takes effect, which its shares trade on
+// only weeks later, under a new certificate.
+const REDUCTION_LEAD_DAYS = 90;
+
 /**
  * The day whose shares each statement's EPS counts, oldest first as given. A company often files
  * before the deadline `knownFrom` may be, so where shares went ex or split between a quarter's end
- * and that day, the shares its EPS was worked out over tell which side of it the filing fell on.
+ * and that day, or were reduced soon after it, the shares its EPS was worked out over tell which
+ * side of it the filing fell on.
  */
 function sharesDays(
   statements: readonly QuarterStatement[],
@@ -627,9 +637,15 @@ function sharesDays(
       continue;
     }
 
+    const reducedBy = shiftDate(knownFrom, REDUCTION_LEAD_DAYS);
+
     const [exDate] = changes
+      .filter(
+        (change) =>
+          change.exDate > periodEnd &&
+          change.exDate <= (change.reduction ? reducedBy : knownFrom)
+      )
       .map((change) => change.exDate)
-      .filter((date) => date > periodEnd && date <= knownFrom)
       .toSorted();
 
     const shares = countedShares(statement);
@@ -641,14 +657,18 @@ function sharesDays(
     }
 
     const dayBefore = shiftDate(exDate, -1);
+    const after = exDate > knownFrom ? exDate : knownFrom;
 
     const grown =
       shares / (before * sharesGrown(changes, days[index - 1], dayBefore));
 
-    // Nearer the count from before it went ex than the one after.
-    const ahead = grown < Math.sqrt(sharesGrown(changes, dayBefore, knownFrom));
+    // Nearer the count from before it went ex than the one after, whichever of the two is larger.
+    const change = Math.log(sharesGrown(changes, dayBefore, after));
 
-    days.push(ahead ? dayBefore : knownFrom);
+    const ahead =
+      Math.abs(Math.log(grown)) < Math.abs(Math.log(grown) - change);
+
+    days.push(ahead ? (dayBefore < knownFrom ? dayBefore : knownFrom) : after);
   }
 
   return days;

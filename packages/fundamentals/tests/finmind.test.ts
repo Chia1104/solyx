@@ -451,6 +451,56 @@ test("reads each split by the prices around it, whichever way it goes and whatev
   });
 });
 
+test("reads what a capital reduction left of each share, whether it covers losses or pays capital back", async () => {
+  const reduction = (
+    date: string,
+    reason: string,
+    before: number,
+    after: number
+  ) => ({
+    date,
+    stock_id: "2330",
+    ClosingPriceonTheLastTradingDay: before,
+    PostReductionReferencePrice: after,
+    LimitUp: after * 1.1,
+    LimitDown: after * 0.9,
+    OpeningReferencePrice: after,
+    ExrightReferencePrice: -1,
+    ReasonforCapitalReduction: reason,
+  });
+
+  const { finmind } = fakeDatasets({
+    TaiwanStockSplitPrice: [
+      { date: "2025-08-25", before_price: 400, after_price: 100 },
+    ],
+    TaiwanStockCapitalReductionReferencePrice: [
+      reduction("2020-10-12", "Making up losses", 6, 12),
+      reduction("2021-10-12", "彌補虧損", 8, 10),
+      // Ten dollars back for each of six shares in ten: 80 - 6 leaves 74 over four.
+      reduction("2022-09-19", "Cash refund", 80, 185),
+      // At a par value of 2.5 since the split: 20 - 0.5 leaves 19.5 over eight in ten.
+      reduction("2026-03-09", "現金減資", 20, 24.375),
+      // At par the price tells nothing, and nor does a reason of another kind.
+      reduction("2023-09-19", "Cash refund", 10, 10),
+      reduction("2024-09-19", "Demerger", 50, 60),
+    ],
+  });
+
+  const splits = await finmind.getSplits(TSMC, "2016-12-27");
+
+  expect(splits.map(({ exDate, reduction }) => [exDate, reduction])).toEqual([
+    ["2020-10-12", true],
+    ["2021-10-12", true],
+    ["2022-09-19", true],
+    ["2025-08-25", undefined],
+    ["2026-03-09", true],
+  ]);
+
+  for (const [index, ratio] of [0.5, 0.8, 0.4, 4, 0.8].entries()) {
+    expect(splits[index].ratio).toBeCloseTo(ratio);
+  }
+});
+
 test("fails when none of a dataset's rows read, rather than answer that nothing is filed", async () => {
   const { finmind } = fakeFinMind({
     body: { data: [{ date: "2026-06-30", type: "Revenue", value: "n/a" }] },

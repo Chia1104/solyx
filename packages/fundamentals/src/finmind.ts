@@ -13,6 +13,7 @@ import type {
   InvestorTrades,
   MarketMargin,
 } from "@solyx/core/flows";
+import { parValueOn } from "@solyx/core/fundamentals";
 import type {
   BalanceSheet,
   CashFlow,
@@ -108,6 +109,19 @@ const splitRowSchema = z.object({
   before_price: z.number().positive(),
   after_price: z.number().positive(),
 });
+
+// A capital reduction, by the close before it, the price its shares count from after it, and why.
+const reductionRowSchema = z.object({
+  date: z.iso.date(),
+  ClosingPriceonTheLastTradingDay: z.number().positive(),
+  PostReductionReferencePrice: z.number().positive(),
+  ReasonforCapitalReduction: z.string(),
+});
+
+// FinMind gives a reason in Chinese or in English, as each exchange does.
+const COVERS_LOSSES = /彌補虧損|making up losses/i;
+
+const PAYS_BACK = /現金減資|退還股款|cash refund/i;
 
 const tradingDateRowSchema = z.object({ date: z.iso.date() });
 
@@ -229,6 +243,30 @@ function byQuarter(lines: readonly z.infer<typeof statementRowSchema>[]) {
 }
 
 /** The sum of the lines a statement reports; `null` where it reports none of them. */
+/**
+ * How many shares one is after a capital reduction; `null` where its reason or its prices do not
+ * tell. One that covers losses moves the price by the number of shares alone. One that pays capital
+ * back gives the par value of each share cancelled, so what is left of the close is spread over
+ * the rest.
+ */
+function sharesLeft(
+  row: z.infer<typeof reductionRowSchema>,
+  parValue: number
+): number | null {
+  const close = row.ClosingPriceonTheLastTradingDay;
+  const reference = row.PostReductionReferencePrice;
+  const reason = row.ReasonforCapitalReduction;
+
+  const ratio = COVERS_LOSSES.test(reason)
+    ? close / reference
+    : PAYS_BACK.test(reason)
+      ? (close - parValue) / (reference - parValue)
+      : Number.NaN;
+
+  // Prices next to the par value leave no ratio to read, and a reduction never adds shares.
+  return ratio > 0 && ratio < 1 ? ratio : null;
+}
+
 const sumOf = (...lines: (number | null)[]) =>
   lines.every((line) => line === null)
     ? null
@@ -460,19 +498,33 @@ export function createFinMind(
     getReportDates: async () => [],
 
     async getSplits(symbol, since) {
-      const splits = await rows(
-        "TaiwanStockSplitPrice",
-        symbol,
-        since,
-        splitRowSchema
-      );
+      const [splits, reductions] = await Promise.all([
+        rows("TaiwanStockSplitPrice", symbol, since, splitRowSchema),
+        rows(
+          "TaiwanStockCapitalReductionReferencePrice",
+          symbol,
+          since,
+          reductionRowSchema
+        ),
+      ]);
 
-      return splits
-        .map(({ date, before_price, after_price }): Split => ({
+      const split = splits.map(
+        ({ date, before_price, after_price }): Split => ({
           exDate: date,
           ratio: before_price / after_price,
-        }))
-        .toSorted((a, b) => a.exDate.localeCompare(b.exDate));
+        })
+      );
+
+      return [
+        ...split,
+        ...reductions.flatMap((row): Split[] => {
+          const ratio = sharesLeft(row, parValueOn(split, row.date));
+
+          return ratio === null
+            ? []
+            : [{ exDate: row.date, ratio, reduction: true }];
+        }),
+      ].toSorted((a, b) => a.exDate.localeCompare(b.exDate));
     },
 
     async getDividends(symbol, since) {
