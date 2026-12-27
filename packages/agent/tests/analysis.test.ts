@@ -155,7 +155,11 @@ async function analyzeWith(
   const candlesSince = vi.fn(async () => bars);
   const sources = fakeSources();
 
-  sources.fundamentals.dividends.mockResolvedValue(dividends);
+  if (dividends) {
+    sources.fundamentals.dividends.mockResolvedValue(dividends);
+  } else {
+    sources.fundamentals.dividends.mockRejectedValue(new Error("over limit"));
+  }
 
   const runner = createScriptRunner();
 
@@ -573,9 +577,7 @@ test("a script's statements read without what compares EPS while the distributio
     return [quarter.eps, quarter.grossMargin, quarter.comparableEps];`
   );
 
-  expect(results).toEqual([
-    { status: ToolCallStatus.Ok, output: "Result: [15,0.55,null]" },
-  ]);
+  expect(results).toEqual([{ status: "ok", output: "Result: [15,0.55,null]" }]);
 });
 
 test("a script reads the counted sources for a limited number of listings, and the exchange's own list for any", async () => {

@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 
-import { ToggleButton, ToggleButtonGroup } from "@heroui/react";
 import { CatchBoundary, getRouteApi } from "@tanstack/react-router";
 import { clamp } from "es-toolkit";
 import { useTranslation } from "react-i18next";

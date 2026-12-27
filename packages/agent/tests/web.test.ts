@@ -221,7 +221,7 @@ async function readText(
   page: Partial<WebPage>,
   args: { find?: string } = {}
 ): Promise<string> {
-  const vendor = fakeVendor();
+  const { runtime, vendor, results, ended, start } = setup();
 
   vendor.read.mockResolvedValue({
     url: FOUND,
@@ -230,8 +230,6 @@ async function readText(
     text: "",
     ...page,
   });
-
-  const { runtime, results, ended, start } = setup(vendor);
 
   await start(
     ApprovalMode.Auto,

@@ -44,6 +44,7 @@ import type {
   NetAssetValue,
   PeerStanding,
   QuarterStatement,
+  StatementMetrics,
 } from "@solyx/core/fundamentals";
 import {
   BENCHMARK,
@@ -777,21 +778,32 @@ function restatedText(quarters: readonly StatementMetrics[]): string[] {
 /** Where the shares trade against their trailing earnings now, and where they have over the bars the chart keeps. */
 async function valuationText(
   symbol: SymbolRef,
-  statements: readonly QuarterStatement[],
-  { marketData }: ResearchOptions
+  filed: {
+    statements: readonly QuarterStatement[];
+    dividends: readonly Dividend[];
+  },
+  marketData: ResearchOptions["marketData"]
 ): Promise<string> {
-  const newest = statementMetrics(statements).at(-1);
+  const { statements, dividends } = filed;
+  const newest = statementMetrics(statements, dividends).at(-1);
 
   if (!newest || newest.trailingEps === null || newest.trailingEps <= 0) {
     return "Price to earnings: none, since the last four quarters have no EPS that adds up to a profit.";
   }
 
   const unpriced = `Price to earnings: no bars to price trailing EPS ${figure(newest.trailingEps)} against.`;
+  let weekly;
+  let daily;
 
-  // The statements still read while bars are out of reach.
-  const weekly = await marketData
-    .candles(symbol, Interval.OneWeek)
-    .catch(() => []);
+  try {
+    [weekly, daily] = await Promise.all([
+      marketData.candles(symbol, Interval.OneWeek),
+      marketData.candles(symbol, Interval.OneDay),
+    ]);
+  } catch {
+    // The statements still read while bars are out of reach.
+    return unpriced;
+  }
 
   const latest = weekly.at(-1);
   const session = daily.at(-1);
@@ -1117,7 +1129,16 @@ export function createResearch(options: ResearchOptions) {
                       "  The distributions could not be read, so eps yoy, trailing eps and the price to earnings below take a stock dividend for a fall in earnings.",
                     ]),
                 ...(statements.rows.length > 0
-                  ? [await valuationText(symbol, statements.rows, options)]
+                  ? [
+                      await valuationText(
+                        symbol,
+                        {
+                          statements: statements.rows,
+                          dividends: dividends.rows,
+                        },
+                        options.marketData
+                      ),
+                    ]
                   : []),
               ]),
               ...part("Balance sheets", sheets, [

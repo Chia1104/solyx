@@ -741,6 +741,35 @@ function createTradingTools(
       ? "the latest bar covers its week or month so far, and is dated by its first session"
       : "the latest bar is still forming while its session is open";
 
+  /**
+   * Bars with every split and what went ex marked on them, which those shorter than a day take from
+   * the daily ones; `unmarked` says why they carry none where the daily ones cannot be read.
+   */
+  async function markedCandles(
+    symbol: SymbolRef,
+    interval: Interval
+  ): Promise<{ candles: Candle[]; unmarked: string[] }> {
+    const candles = await candlesOf(symbol, interval);
+
+    if (!isIntraday(interval)) return { candles, unmarked: [] };
+
+    try {
+      const daily = await ports.marketData.candles(symbol, Interval.OneDay);
+
+      return {
+        candles: withSessionMoves(symbol.market, candles, daily),
+        unmarked: [],
+      };
+    } catch (error) {
+      return {
+        candles,
+        unmarked: [
+          `Prices are as traded, and whether any split or went ex among these bars is not known, since the daily bars that tell could not be read: ${errorMessage(error)}`,
+        ],
+      };
+    }
+  }
+
   const heading = async (symbol: SymbolRef, interval: Interval, last: Candle) =>
     `${symbolLabel(symbol)}, ${interval} bars, as_of ${barTime(symbol.market, interval, last.time)} (session ${await sessionOf(symbol.market)}; ${lastBarText(interval)})`;
 

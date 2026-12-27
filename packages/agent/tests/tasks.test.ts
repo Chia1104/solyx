@@ -336,6 +336,16 @@ test("tasks read with when they run, how their last run went and what they send"
     "Sends:",
     "/watchlist-upkeep",
   ]);
+
+  kept.set(id, {
+    ...task,
+    nextRunAt: null,
+    missedAt: taipei("2026-10-07T08:30:00"),
+  });
+
+  expect((await run(AgentToolName.GetTasks, {})).text).toContain(
+    "Never ran.\nMissed its run of 2026-10-07 08:30 Asia/Taipei, and any before it"
+  );
 });
 
 const DRAFT: ScheduledTaskDraft = {
