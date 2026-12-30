@@ -43,7 +43,11 @@ import { createWatchlistTools } from "@solyx/agent/watchlist";
 import type { WatchlistPort } from "@solyx/agent/watchlist";
 import { createWebTools } from "@solyx/agent/web";
 import { ApprovalMode } from "@solyx/agent/wire";
-import type { AgentSession, AgentSessionSetup } from "@solyx/agent/wire";
+import type {
+  AgentSession,
+  AgentSessionSetup,
+  TakenBackMessage,
+} from "@solyx/agent/wire";
 import { AgentUpdateType, ScreenKind, previewText } from "@solyx/api/agent";
 import type { AgentScreen, AgentUpdate } from "@solyx/api/agent";
 import { OverviewTab, overviewLink } from "@solyx/api/overview-tab";
@@ -93,6 +97,7 @@ import {
   fileText,
   keepAttachments,
   keptText,
+  removeKept,
 } from "./attachments.ts";
 import { startConversion } from "./conversion.ts";
 import type { ConversionOptions } from "./conversion.ts";
@@ -610,6 +615,24 @@ export function createAgentService(options: AgentServiceOptions) {
     options.onActivity();
   }
 
+  /**
+   * Takes away the files kept for messages taken back. Their user gets them back all the same, so
+   * a folder that stays is only noted; it goes with its conversation.
+   */
+  async function dropFiles(id: string, messages: readonly TakenBackMessage[]) {
+    const paths = messages.flatMap(({ attachments }) =>
+      attachments.flatMap(({ path }) => (path === undefined ? [] : [path]))
+    );
+
+    try {
+      await removeKept(workspace(id), paths);
+    } catch (error) {
+      options.diagnostics.recovered(error, "agent.attachments", {
+        conversation: id,
+      });
+    }
+  }
+
   /** Sends a message with the app's context for its moment; `scheduled` names the task that sent it in the user's place. */
   async function send(
     id: string,
@@ -664,7 +687,7 @@ export function createAgentService(options: AgentServiceOptions) {
     );
 
     try {
-      await runtime.send(id, {
+      return await runtime.send(id, {
         text,
         context: formatContext({
           now,
@@ -748,7 +771,21 @@ export function createAgentService(options: AgentServiceOptions) {
     /** How many tokens the conversation's next request holds. */
     contextTokens: (id: string) => runtime.contextTokens(id),
 
-    abort: (id: string) => runtime.abort(id),
+    async withdraw(id: string, submissionId: string) {
+      const message = await runtime.withdraw(id, submissionId);
+
+      if (message) await dropFiles(id, [message]);
+
+      return message;
+    },
+
+    async abort(id: string) {
+      const messages = await runtime.abort(id);
+
+      await dropFiles(id, messages);
+
+      return messages;
+    },
 
     continue: (id: string, asksEveryCall: boolean) =>
       runtime.continue(id, asksEveryCall),

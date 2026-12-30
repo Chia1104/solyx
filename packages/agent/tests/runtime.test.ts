@@ -522,8 +522,9 @@ function twoModels() {
   return { ...fixture, used, answer, pickStrong };
 }
 
-test("a message sent while a run goes on brings the model picked for it, and that run keeps its own", async () => {
-  const { runtime, faux, ended, asked, used, answer, pickStrong } = twoModels();
+test("a message sent while a run goes on joins it on its own model, and the next run takes the one picked", async () => {
+  const { runtime, faux, view, ended, asked, used, answer, pickStrong } =
+    twoModels();
 
   const { id } = await runtime.create();
 
@@ -536,11 +537,126 @@ test("a message sent while a run goes on brings the model picked for it, and tha
   const call = await asked(id);
 
   await pickStrong(id);
-  await runtime.send(id, { text: "Then think harder", context: "" });
+  await runtime.send(id, { text: "Leave the last one", context: "" });
   await runtime.approve(id, call, true);
+  await ended();
+
+  expect(view(id).items.map(({ kind }) => kind)).toEqual([
+    "user",
+    "assistant",
+    "tool",
+    "user",
+    "assistant",
+  ]);
+
+  await runtime.send(id, { text: "Then think harder", context: "" });
   await ended(2);
 
   expect(used).toEqual(["steady", "steady", "strong"]);
+
+  await runtime.close();
+});
+
+test("a message that joins a run asks every call from then on where it says so", async () => {
+  const quote = tool("quote");
+  const remove = tool("remove");
+
+  const { runtime, faux, ended, asked } = agentFixture({
+    extensions: async () => [
+      extensionOf(remove, ToolTier.Guarded),
+      {
+        extension: defineExtension({
+          name: "quotes",
+          tools: [quote.registration],
+        }),
+        tier: () => ToolTier.Unasked,
+      },
+    ],
+  });
+
+  const { id } = await runtime.create();
+
+  faux.setResponses([
+    fauxAssistantMessage(fauxToolCall("remove", {}), { stopReason: "toolUse" }),
+    ...callThen("quote"),
+  ]);
+
+  await runtime.send(id, { text: "Remove it", context: "" });
+
+  const first = await asked(id);
+
+  await runtime.send(id, {
+    text: "Quote it",
+    context: "",
+    asksEveryCall: true,
+  });
+  await runtime.approve(id, first, true);
+  await vi.waitFor(async () => expect(await asked(id)).not.toBe(first));
+
+  expect(quote.execute).not.toHaveBeenCalled();
+
+  await runtime.approve(id, await asked(id), true);
+  await ended();
+
+  expect(quote.execute).toHaveBeenCalledOnce();
+
+  await runtime.close();
+});
+
+test("messages the agent has not read are taken back, one alone or all as the run stops", async () => {
+  const { runtime, faux, view, asked, ended } = guarded();
+  const { id } = await runtime.create();
+
+  faux.setResponses(callThen("remove"));
+
+  await runtime.send(id, { text: "Remove it", context: "" });
+  await asked(id);
+
+  const one = await runtime.send(id, { text: "One", context: "secret" });
+
+  const two = await runtime.send(id, {
+    text: "Two",
+    context: "secret",
+    attachments: [
+      {
+        kind: AttachmentKind.Text,
+        name: "fills.csv",
+        path: "attachments/1/fills.csv",
+        mimeType: "text/csv",
+        size: 3,
+        text: "a,b",
+      },
+    ],
+  });
+
+  const three = await runtime.send(id, { text: "Three", context: "" });
+
+  expect(await runtime.withdraw(id, one)).toEqual({
+    submissionId: one,
+    text: "One",
+    attachments: [],
+  });
+  expect(await runtime.withdraw(id, one)).toBeNull();
+
+  expect(await runtime.abort(id)).toEqual([
+    {
+      submissionId: two,
+      text: "Two",
+      attachments: [
+        {
+          name: "fills.csv",
+          path: "attachments/1/fills.csv",
+          mimeType: "text/csv",
+          size: 3,
+        },
+      ],
+    },
+    { submissionId: three, text: "Three", attachments: [] },
+  ]);
+  await ended();
+
+  expect(view(id).queued).toBeUndefined();
+  expect(view(id).items.filter((item) => item.kind === "user")).toHaveLength(1);
 
   await runtime.close();
 });

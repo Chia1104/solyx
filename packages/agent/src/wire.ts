@@ -31,6 +31,7 @@ import { strategyChangeSchema, strategyNameSchema } from "@solyx/core/strategy";
 import { themeDraftSchema } from "@solyx/core/theme";
 import { isEnumValue } from "@solyx/utils/is";
 
+import type { AttachmentView } from "./attachment.ts";
 import { agentModelPickSchema } from "./providers.ts";
 import type { AgentModelRef, AgentThinking } from "./providers.ts";
 
@@ -70,6 +71,15 @@ export interface AgentSession {
   thinking: AgentThinking | null;
   /** The scheduled task that started it while nobody watched; `null` for one the user started. */
   schedule: SessionSchedule | null;
+}
+
+/** A message taken back before the agent read it, for its user to change and send again. */
+export interface TakenBackMessage {
+  /** What `send` answered it with. */
+  submissionId: string;
+  text: string;
+  /** The files it carried. */
+  attachments: AttachmentView[];
 }
 
 /** What a new conversation starts on, picked before its first message. */

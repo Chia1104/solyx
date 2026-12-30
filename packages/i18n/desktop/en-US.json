@@ -714,7 +714,8 @@
         "read-failed": "{{name}} couldn't be read. It may have been moved, or not downloaded yet.",
         "too-many-pixels": "{{name}} has more than 50 million pixels.",
         "secret": "{{name}} holds a private key or a certificate, so it can't be attached.",
-        "too-many": "{{name}} wasn't attached: a message carries at most 5 files."
+        "too-many": "{{name}} wasn't attached: a message carries at most 5 files.",
+        "elsewhere": "{{name}} was attached elsewhere. Attach it again."
       }
     },
     "composer-menu": {
@@ -732,7 +733,12 @@
     "working": "Working…",
     "compacting": "Summarizing earlier messages…",
     "retrying": "The request failed, trying again: {{error}}",
-    "queued": "Sends once the agent is done.",
+    "take-back": "Take back to edit",
+    "waiting": {
+      "next-step": "The agent reads it after its current step.",
+      "after-run": "Sends once the agent is done.",
+      "next-run": "Goes with the next run."
+    },
     "continue": "Continue",
     "continue-failed": "Couldn't continue",
     "context-meter": {

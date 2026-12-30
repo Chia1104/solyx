@@ -61,6 +61,7 @@ import {
 } from "./composer-menu.tsx";
 import type { ComposerSuggestion } from "./composer-menu.tsx";
 import { ComposerTokenKind, replaceToken, tokenAt } from "./composer-token.ts";
+import { keepSentFiles, takeBack } from "./taken-back.ts";
 
 // What the file picker offers; whatever is picked or dropped is read by its bytes all the same.
 const ACCEPTED_FILES = [
@@ -400,7 +401,8 @@ function useConversationSetup(sessionId: string | null) {
 }
 
 /**
- * Writes to the conversation on screen, starting one when there is none, on a model that can run. Enter sends and
+ * Writes to the conversation on screen, starting one when there is none, on a model that can run. A message sent
+ * while the agent works joins what it is doing, and one it has not read yet comes back as the run stops. Enter sends and
  * Shift+Enter breaks the line; Enter that confirms an input method's composition does neither. `@` suggests a
  * listing and a leading `/` a skill: while the list is open, Enter and Tab pick and Escape closes it.
  */
@@ -422,6 +424,8 @@ export function AgentComposer({
   const detachedFocus = useAgentStore((state) => state.detachedFocus);
   const draft = useAgentStore((state) => state.draft);
   const setDraft = useAgentStore((state) => state.setDraft);
+  const takenBack = useAgentStore((state) => state.takenBack);
+  const setTakenBack = useAgentStore((state) => state.setTakenBack);
 
   const {
     settings,
@@ -488,6 +492,21 @@ export function AgentComposer({
     setDraft(null);
   }, [draft, form, setDraft]);
 
+  // Messages taken back go before what is being written, which came after them.
+  useEffect(() => {
+    if (takenBack === null) return;
+
+    const written = form.getValues("text");
+
+    form.setValue(
+      "text",
+      [takenBack.text, written].filter((part) => part.trim()).join("\n\n")
+    );
+    form.setFocus("text");
+    files.takeBack(takenBack.files, takenBack.missing);
+    setTakenBack(null);
+  }, [takenBack, form, files, setTakenBack]);
+
   const compaction = useCompaction(sessionId);
   const { compact, compacting } = compaction;
   const busy = running || compacting;
@@ -509,7 +528,7 @@ export function AgentComposer({
       const id = await session();
       const locale = currentLocale();
 
-      await client.agent.send({
+      const submissionId = await client.agent.send({
         id,
         text: message,
         attachments,
@@ -523,6 +542,8 @@ export function AgentComposer({
         locale,
         timeZone: currentTimeZone(),
       });
+
+      if (running) keepSentFiles(submissionId, attachments);
     },
     onSuccess: () => {
       form.reset();
@@ -532,12 +553,19 @@ export function AgentComposer({
       queryClient.invalidateQueries({ queryKey: orpc.agent.sessions.key() }),
   });
 
-  const abort = useMutation(orpc.agent.abort.mutationOptions());
+  const abort = useMutation(
+    orpc.agent.abort.mutationOptions({
+      onSuccess: (messages) => setTakenBack(takeBack(messages)),
+    })
+  );
 
   const submit = form.handleSubmit(({ text }) => {
     const command = messageCommand(text);
 
     if (command?.command === AgentCommand.Compact) {
+      // It is asked for between runs, as its button is; the text stays until then.
+      if (busy) return;
+
       compact.mutate(
         { id: sessionId, instructions: command.rest || null },
         { onSuccess: () => form.reset() }
@@ -559,7 +587,7 @@ export function AgentComposer({
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
 
-      if (!busy && !held) void submit();
+      if (!compacting && !held) void submit();
     }
   }
 
@@ -683,7 +711,8 @@ export function AgentComposer({
                 }}>
                 <Icon icon={StopIcon} />
               </Button>
-            ) : (
+            ) : null}
+            {compacting || (running && !text.trim()) ? null : (
               <Button
                 isIconOnly
                 type="submit"

@@ -15,7 +15,11 @@ import type {
   PiInstance,
 } from "@chia1104/motoko-pi";
 import { applyEvent, emptySessionView } from "@chia1104/motoko-wire";
-import type { MotokoEvent, MotokoSessionView } from "@chia1104/motoko-wire";
+import type {
+  MotokoEvent,
+  MotokoSessionView,
+  QueuedInput,
+} from "@chia1104/motoko-wire";
 import { clampThinkingLevel } from "@earendil-works/pi-ai";
 import type { Api, Model, Models } from "@earendil-works/pi-ai";
 import type {
@@ -28,7 +32,11 @@ import * as z from "zod";
 
 import { ASKING_TIERS, GUARDED_TIERS, autoApproveBy } from "./approval.ts";
 import type { AutoChecks } from "./approval.ts";
-import { AttachmentKind, MAX_TEXT_ATTACHMENT_BYTES } from "./attachment.ts";
+import {
+  AttachmentKind,
+  MAX_TEXT_ATTACHMENT_BYTES,
+  messageDetailsSchema,
+} from "./attachment.ts";
 import type { MessageDetails, ReadAttachment } from "./attachment.ts";
 import { agentModelRefSchema, agentThinkingSchema } from "./providers.ts";
 import type {
@@ -44,6 +52,7 @@ import type {
   AgentSession,
   AgentSessionSetup,
   SessionSchedule,
+  TakenBackMessage,
 } from "./wire.ts";
 
 /** The model the user configured, which pi-ai authenticates through the host's credentials. */
@@ -190,6 +199,16 @@ const messageContext = (parts: Readonly<Record<string, string>>) =>
     .filter(([, text]) => text !== "")
     .map(([tag, text]) => `<${tag}>\n${text}\n</${tag}>`)
     .join("\n");
+
+const takenBack = ({
+  submissionId,
+  text,
+  details,
+}: QueuedInput): TakenBackMessage => ({
+  submissionId,
+  text,
+  attachments: messageDetailsSchema.safeParse(details).data?.attachments ?? [],
+});
 
 /**
  * An extension whose tools are the model's alone unless they name their callers, so a script
@@ -356,6 +375,17 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     }
 
     return sessions;
+  }
+
+  /** What the conversation is doing; `undefined` for one the instance does not hold. */
+  const statusOf = async (sessionId: string) =>
+    (await listed()).find(({ id }) => id === sessionId)?.status;
+
+  /** The model the run going on asks, or `undefined` once its provider no longer lists it. */
+  async function runningModel(sessionId: string) {
+    const { model } = await instance.session(sessionId).settings();
+
+    return options.models.getModel(model.provider, model.modelId);
   }
 
   /**
@@ -596,14 +626,17 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
       }),
 
     /**
-     * Admits a message, which starts a run, or waits for the one going to end. Rejects without admitting it while the model is not set up.
+     * Admits a message, which starts a run, or joins the one going on once its calls under way
+     * end, and answers the id `withdraw` takes it back by until then. Rejects without admitting it
+     * while the model is not set up.
      */
-    async send(sessionId: string, turn: AgentTurn): Promise<void> {
+    async send(sessionId: string, turn: AgentTurn): Promise<string> {
       const { model, change } = await nextRun(sessionId);
+      const joins = (await statusOf(sessionId)) !== "idle";
 
       const attachments = await messageAttachments(
         turn.attachments ?? [],
-        model
+        (joins ? await runningModel(sessionId) : undefined) ?? model
       );
 
       const details: MessageDetails = {
@@ -627,21 +660,39 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
           : []
       );
 
-      await instance.session(sessionId).submit({
+      const { submissionId } = await instance.session(sessionId).submit({
         text: turn.text,
         context: messageContext({
           app_context: turn.context,
           attachments: attachmentsText(attachments),
         }),
         requestId: crypto.randomUUID(),
-        // The run that takes the message goes on it, while one going on keeps its own.
-        configure: change,
+        // A run going on keeps the model it started on, so a message that joins it changes nothing.
+        ...(joins ? { whenBusy: "steer" } : { configure: change }),
         details,
         ...(images.length > 0 && { images }),
         ...(turn.asksEveryCall && {
           requiresApproval: { add: ASKING_TIERS },
         }),
       });
+
+      return submissionId;
+    },
+
+    /** Takes back a message still waiting to be read; `null` once a run took it. */
+    async withdraw(
+      sessionId: string,
+      submissionId: string
+    ): Promise<TakenBackMessage | null> {
+      const waiting = (await view(sessionId)).queued?.find(
+        (input) => input.submissionId === submissionId
+      );
+
+      const { outcome } = await instance
+        .session(sessionId)
+        .withdraw(submissionId);
+
+      return waiting && outcome === "withdrawn" ? takenBack(waiting) : null;
     },
 
     /**
@@ -675,10 +726,8 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
      * the summary is admitted; its events show it go.
      */
     async compact(sessionId: string, instructions?: string) {
-      const session = (await listed()).find(({ id }) => id === sessionId);
-
       // A summary is written beside a run going on, on its model, which the pick must not switch.
-      if (session?.status === "idle") {
+      if ((await statusOf(sessionId)) === "idle") {
         const { change } = await nextRun(sessionId);
 
         await instance.session(sessionId).configure(change);
@@ -696,9 +745,14 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     /** What the conversation spent, by model. */
     usage: (sessionId: string) => instance.session(sessionId).usage(),
 
-    /** Stops a run; what it streamed so far is kept, ending as aborted. */
-    async abort(sessionId: string) {
-      await instance.session(sessionId).abort();
+    /**
+     * Stops a run; what it streamed so far is kept, ending as aborted. Answers the messages that
+     * still waited to be read, oldest first, which it takes back.
+     */
+    async abort(sessionId: string): Promise<TakenBackMessage[]> {
+      const { withdrawn } = await instance.session(sessionId).abort();
+
+      return withdrawn.map(takenBack);
     },
 
     /** Stops the conversation's run, if one is going, then erases it. */

@@ -21,6 +21,7 @@ import {
   fileText,
   keepAttachments,
   keptText,
+  removeKept,
 } from "../src/modules/agent/attachments.ts";
 import { createPdfThreads } from "../src/modules/agent/pdf-threads.ts";
 
@@ -194,6 +195,44 @@ test("files are never written through a link the conversation's commands made", 
     ).rejects.toThrow("not in its conversation's folder");
 
     expect(await readdir(elsewhere)).toEqual([]);
+  } finally {
+    await rm(elsewhere, { recursive: true, force: true });
+  }
+});
+
+test("what was kept for a message taken back goes, and nothing outside the conversation's folder", async () => {
+  const elsewhere = await mkdtemp(join(tmpdir(), "solyx-elsewhere-"));
+
+  try {
+    const { attachments } = await keepAttachments(
+      workspace,
+      [new File(["a,b\n"], "fills.csv"), new File(["c,d\n"], "more.csv")],
+      1,
+      noPdfs
+    );
+
+    const paths = attachments.map(({ path = "" }) => path);
+
+    await keepAttachments(
+      workspace,
+      [new File(["e\n"], "kept.csv")],
+      2,
+      noPdfs
+    );
+    await removeKept(workspace, paths);
+
+    expect(await readdir(join(workspace, "attachments"))).toEqual(["2"]);
+
+    // Taken away already, or named where no message's file is kept.
+    await removeKept(workspace, [...paths, "attachments/../notes.md"]);
+
+    await writeFile(join(elsewhere, "mine.csv"), "f\n");
+    await symlink(elsewhere, join(workspace, "attachments", "3"));
+
+    await expect(
+      removeKept(workspace, ["attachments/3/mine.csv"])
+    ).rejects.toThrow("not in its conversation's folder");
+    expect(await readdir(elsewhere)).toEqual(["mine.csv"]);
   } finally {
     await rm(elsewhere, { recursive: true, force: true });
   }

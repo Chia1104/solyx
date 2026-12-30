@@ -10,6 +10,7 @@ import { LoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 
 import { ActivityMark } from "./agent-activity.tsx";
+import { TakeBackAction } from "./agent-message-actions.tsx";
 import { UserMessage } from "./agent-message.tsx";
 import { motoko } from "./agent-session.ts";
 import { AgentTurn } from "./agent-turn.tsx";
@@ -118,13 +119,24 @@ function SummaryFailure({ error }: { error: string }) {
   );
 }
 
-/** Messages that wait for the run under way, each sent once the agent is free. */
+/** When a waiting message is read: by the run going on, after it, or by the next one. */
+function readWhen(queued: readonly QueuedInput[], running: boolean) {
+  if (!running) return "agent.waiting.next-run";
+
+  return queued.every(({ whenBusy }) => whenBusy === "steer")
+    ? "agent.waiting.next-step"
+    : "agent.waiting.after-run";
+}
+
+/** Messages the agent has not read yet, each of which the user may take back. */
 function QueuedMessages({
   sessionId,
   queued,
+  running,
 }: {
   sessionId: string;
   queued: readonly QueuedInput[];
+  running: boolean;
 }) {
   const { t } = useTranslation();
 
@@ -135,9 +147,17 @@ function QueuedMessages({
           key={input.submissionId}
           sessionId={sessionId}
           message={input}
+          action={
+            <TakeBackAction
+              sessionId={sessionId}
+              submissionId={input.submissionId}
+            />
+          }
         />
       ))}
-      <p className="self-end text-xs text-muted">{t("agent.queued")}</p>
+      <p className="self-end text-xs text-muted">
+        {t(readWhen(queued, running))}
+      </p>
     </div>
   );
 }
@@ -180,7 +200,11 @@ function ThreadTurns({
         <RunActivity compacting={compacting} />
       ) : null}
       {view.queued ? (
-        <QueuedMessages sessionId={sessionId} queued={view.queued} />
+        <QueuedMessages
+          sessionId={sessionId}
+          queued={view.queued}
+          running={running}
+        />
       ) : null}
     </>
   );

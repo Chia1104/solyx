@@ -26,6 +26,8 @@ export const FileRefusal = {
   ReadFailed: "read-failed",
   /** The message already carries as many files as one may. */
   TooMany: "too-many",
+  /** Its message was taken back where the file was never held, such as in another window. */
+  Elsewhere: "elsewhere",
 } as const;
 
 type FileRefusal = (typeof FileRefusal)[keyof typeof FileRefusal];
@@ -80,8 +82,11 @@ export function useComposerFiles({
     setFiles(next);
   }
 
-  async function add(incoming: readonly File[]) {
-    if (incoming.length === 0) return;
+  async function add(
+    incoming: readonly File[],
+    missing: readonly string[] = []
+  ) {
+    if (incoming.length === 0 && missing.length === 0) return;
 
     setReading((count) => count + 1);
 
@@ -91,7 +96,11 @@ export function useComposerFiles({
       );
 
       const kept = [...held.current];
-      const turnedAway: RefusedFile[] = [];
+
+      const turnedAway: RefusedFile[] = missing.map((name) => ({
+        name,
+        reason: FileRefusal.Elsewhere,
+      }));
 
       for (const { file, verdict } of verdicts) {
         if ("refusal" in verdict) {
@@ -145,6 +154,9 @@ export function useComposerFiles({
     ready: reading === 0 && !unreadable,
     /** Takes files the user picked, as `add` does without waiting for it. */
     pick: (picked: File[]) => void add(picked),
+    /** Takes the files of messages taken back, saying which are `missing`. */
+    takeBack: (files: readonly File[], missing: readonly string[]) =>
+      void add(files, missing),
     drop: (event: { items: readonly DropItem[] }) => void drop(event),
     /** Takes the files a paste carries, in place of writing their names. */
     paste: (event: ClipboardEvent<HTMLElement>) => {

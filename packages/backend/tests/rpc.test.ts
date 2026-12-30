@@ -304,6 +304,8 @@ test("a paired device starts only conversations that ask, and its messages' runs
         asksEveryCall,
         files: attachments.map((file) => file.name),
       });
+
+      return "1";
     },
   };
 

@@ -714,7 +714,8 @@
         "read-failed": "無法讀取 {{name}}，檔案可能已移動或尚未下載。",
         "too-many-pixels": "{{name}} 超過 5,000 萬像素。",
         "secret": "{{name}} 含有私鑰或憑證，不能附加。",
-        "too-many": "{{name}} 沒有附加：一則訊息最多 5 個檔案。"
+        "too-many": "{{name}} 沒有附加：一則訊息最多 5 個檔案。",
+        "elsewhere": "{{name}} 是在別處附加的，請重新附加。"
       }
     },
     "composer-menu": {
@@ -732,7 +733,12 @@
     "working": "處理中…",
     "compacting": "正在整理較早的訊息…",
     "retrying": "請求失敗，正在重試：{{error}}",
-    "queued": "Agent 完成後送出。",
+    "take-back": "收回到輸入框",
+    "waiting": {
+      "next-step": "Agent 做完目前這一步就會讀到。",
+      "after-run": "Agent 完成後送出。",
+      "next-run": "下次執行時一併送出。"
+    },
     "continue": "繼續",
     "continue-failed": "無法繼續",
     "context-meter": {

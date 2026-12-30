@@ -61,9 +61,12 @@ function MessageMeta({
 export function UserMessage({
   sessionId,
   message,
+  action,
 }: {
   sessionId: string;
   message: Pick<MessageItem, "text" | "images" | "details" | "at">;
+  /** What the user may do with it besides copying it, in place of writing it anew. */
+  action?: ReactNode;
 }) {
   const attachments =
     messageDetailsSchema.safeParse(message.details).data?.attachments ?? [];
@@ -85,7 +88,7 @@ export function UserMessage({
         </p>
       </Expandable>
       <MessageMeta at={message.at} text={message.text} end>
-        <EditAction text={message.text} />
+        {action ?? <EditAction text={message.text} />}
       </MessageMeta>
     </div>
   );

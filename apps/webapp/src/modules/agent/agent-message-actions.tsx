@@ -6,12 +6,16 @@ import {
   Copy01Icon,
   PencilEdit02Icon,
   Tick02Icon,
+  Undo02Icon,
 } from "@hugeicons/core-free-icons";
+import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
+import { orpc } from "../../app/rpc.ts";
 import { Icon } from "../../components/icon.tsx";
 
 import { useAgentStore } from "./agent-store.ts";
+import { takeBack } from "./taken-back.ts";
 
 // How long a copied message shows a check.
 const COPIED_MS = 1500;
@@ -19,10 +23,12 @@ const COPIED_MS = 1500;
 function MessageAction({
   label,
   onPress,
+  isPending,
   children,
 }: {
   label: string;
   onPress: () => void;
+  isPending?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -33,6 +39,7 @@ function MessageAction({
         variant="ghost"
         aria-label={label}
         className="size-6 text-muted"
+        isPending={isPending}
         onPress={onPress}>
         {children}
       </Button>
@@ -78,6 +85,34 @@ export function EditAction({ text }: { text: string }) {
       label={t("agent.edit-message")}
       onPress={() => setDraft(text)}>
       <Icon icon={PencilEdit02Icon} className="size-3.5" />
+    </MessageAction>
+  );
+}
+
+/** Takes back a message the agent has not read yet, putting it in the composer again. */
+export function TakeBackAction({
+  sessionId,
+  submissionId,
+}: {
+  sessionId: string;
+  submissionId: string;
+}) {
+  const { t } = useTranslation();
+  const setTakenBack = useAgentStore((state) => state.setTakenBack);
+
+  const withdraw = useMutation(
+    orpc.agent.withdraw.mutationOptions({
+      // One the agent read first stays in the thread, which its events show.
+      onSuccess: (message) => setTakenBack(takeBack(message ? [message] : [])),
+    })
+  );
+
+  return (
+    <MessageAction
+      label={t("agent.take-back")}
+      isPending={withdraw.isPending}
+      onPress={() => withdraw.mutate({ id: sessionId, submissionId })}>
+      <Icon icon={Undo02Icon} className="size-3.5" />
     </MessageAction>
   );
 }

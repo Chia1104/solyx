@@ -40,6 +40,9 @@ export const agentRouter = agent.router({
   fileText: agent.fileText.handler(({ context, input }) =>
     context.agent.fileText(input)
   ),
+  withdraw: agent.withdraw.handler(({ context, input }) =>
+    context.agent.withdraw(input.id, input.submissionId)
+  ),
   abort: agent.abort.handler(({ context, input }) =>
     context.agent.abort(input)
   ),
