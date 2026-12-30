@@ -146,26 +146,26 @@ test("a task is kept on the user's clock and runs its calls as auto unless told 
       timeZone: "Asia/Taipei",
       locale: "zh-TW",
       approval: ScheduleApproval.Auto,
-      maxTurns: 50,
+      maxToolCalls: 150,
       enabled: true,
     },
   ]);
   expect(asked).toHaveBeenCalledTimes(2);
 });
 
-test("a task takes the tool rounds its call sets, 50 unless it says, and none past what a task may", async () => {
+test("a task makes the tool calls its call sets, 150 unless it says, and none past what a task may", async () => {
   const { run, kept, asked } = setup();
 
-  await run(AgentToolName.SaveTask, { ...BRIEF, maxTurns: 12 });
+  await run(AgentToolName.SaveTask, { ...BRIEF, maxToolCalls: 12 });
 
-  expect([...kept.values()]).toMatchObject([{ maxTurns: 12 }]);
+  expect([...kept.values()]).toMatchObject([{ maxToolCalls: 12 }]);
 
   await expect(
-    run(AgentToolName.SaveTask, { ...BRIEF, maxTurns: 501 })
-  ).rejects.toThrow("maxTurns");
+    run(AgentToolName.SaveTask, { ...BRIEF, maxToolCalls: 1501 })
+  ).rejects.toThrow("maxToolCalls");
   await expect(
-    run(AgentToolName.SaveTask, { ...BRIEF, maxTurns: 0 })
-  ).rejects.toThrow("maxTurns");
+    run(AgentToolName.SaveTask, { ...BRIEF, maxToolCalls: 0 })
+  ).rejects.toThrow("maxToolCalls");
   expect(asked).toHaveBeenCalledOnce();
 });
 
@@ -187,7 +187,7 @@ test("a task is written again under its id, switched off or set to wait on the c
       listings: [TSMC],
       themes: ["outbreak"],
       approval: ScheduleApproval.Ask,
-      maxTurns: 50,
+      maxToolCalls: 150,
       enabled: false,
     })
   ).toMatchObject({
@@ -206,7 +206,7 @@ test("a task is written again under its id, switched off or set to wait on the c
         },
       },
       approval: ScheduleApproval.Ask,
-      maxTurns: 50,
+      maxToolCalls: 150,
       enabled: false,
     },
   ]);
@@ -330,7 +330,7 @@ test("tasks read with when they run, how their last run went and what they send"
 
   expect(text.split("\n")).toEqual([
     `## Morning brief (id ${id})`,
-    "Runs at 08:30 Asia/Taipei, on days TW trades; calls that must ask: auto; at most 50 tool rounds a run; switched on.",
+    "Runs at 08:30 Asia/Taipei, on days TW trades; calls that must ask: auto; at most 150 tool calls a run; switched on.",
     "Last ran 2026-10-07 08:30.",
     "Next run 2026-10-08 08:30 Asia/Taipei.",
     "Sends:",
@@ -355,7 +355,7 @@ const DRAFT: ScheduledTaskDraft = {
   timeZone: "Asia/Taipei",
   locale: "zh-TW",
   approval: ScheduleApproval.Auto,
-  maxTurns: 50,
+  maxToolCalls: 150,
   enabled: true,
 };
 

@@ -2512,9 +2512,9 @@
         "ask": "The run rests at the first such call until you answer it in its conversation.",
         "auto": "Reads pages the run found, runs shell commands and strategies judged harmless and adds new notes to memory; everything else waits for you."
       },
-      "max-turns": "Most steps a run takes",
-      "max-turns-description": "A run that reaches it stops there, and you can continue it. Lower it for a model that repeats its calls.",
-      "max-turns-range": "Enter a whole number from 1 to {{max}}",
+      "max-tool-calls": "Most tool calls a run makes",
+      "max-tool-calls-description": "A run that reaches it answers with what it has. Lower it for a model that repeats its calls.",
+      "max-tool-calls-range": "Enter a whole number from 1 to {{max}}",
       "required": "Fill this in",
       "too-long": "Keep it within {{count}} characters",
       "secret": "This looks like a key, token or ID number, which a task never holds",

@@ -93,10 +93,10 @@ export const SCHEDULE_NAME_LENGTH = 80;
 
 export const SCHEDULE_PROMPT_LENGTH = 4_000;
 
-/** The tool rounds a task's run takes at most unless the task says otherwise. */
-export const DEFAULT_SCHEDULE_TURNS = 50;
+/** The tool calls a task's run makes at most unless the task says otherwise. */
+export const DEFAULT_SCHEDULE_CALLS = 150;
 
-export const MAX_SCHEDULE_TURNS = 500;
+export const MAX_SCHEDULE_CALLS = 1500;
 
 /** A scheduled task as the user writes it. */
 export const scheduledTaskDraftSchema = z.object({
@@ -118,11 +118,10 @@ export const scheduledTaskDraftSchema = z.object({
   locale: z.string().min(1),
   approval: z.enum(ScheduleApproval),
   /**
-   * The tool rounds one run takes at most, a round being one reply's calls however many it makes
-   * at once. Nobody watches a run, so one that keeps calling tools stops there and waits to be
-   * continued.
+   * The tool calls one run makes at most. Nobody watches a run, so one that keeps calling tools is
+   * made to answer there with what it has.
    */
-  maxTurns: z.number().int().min(1).max(MAX_SCHEDULE_TURNS),
+  maxToolCalls: z.number().int().min(1).max(MAX_SCHEDULE_CALLS),
   enabled: z.boolean(),
 });
 

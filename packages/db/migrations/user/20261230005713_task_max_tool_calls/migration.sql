@@ -1,0 +1,1 @@
+ALTER TABLE `scheduled_tasks` ADD `max_tool_calls` integer DEFAULT 150 NOT NULL;

@@ -183,6 +183,9 @@ const PLACEHOLDER_MODEL: ModelRef = {
   modelId: "claude-fable-5-1",
 };
 
+// The rounds a run that used up its calls has to answer in, being told so at each call past them.
+const ANSWERING_TURNS = 3;
+
 const BUSY = "The agent is still answering in this conversation";
 
 const encoder = new TextEncoder();
@@ -521,13 +524,13 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
 
     /**
      * Starts a conversation on what was picked for it. `schedule` names the scheduled task that
-     * starts it, and `maxTurns` the tool rounds a run of it takes at most, both of which only the
+     * starts it, and `maxToolCalls` the tool calls a run of it makes at most, both of which only the
      * host can say.
      */
     async create(
       setup = DEFAULT_SETUP,
       schedule: SessionSchedule | null = null,
-      maxTurns?: number
+      maxToolCalls?: number
     ): Promise<AgentSession> {
       const kept: SessionMetadata = { ...setup, schedule, named: false };
 
@@ -535,7 +538,11 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
 
       const info = await instance.createSession({
         metadata: kept,
-        ...(maxTurns !== undefined && { maxTurns }),
+        ...(maxToolCalls !== undefined && {
+          maxToolCalls,
+          // Every round within the bound makes a call, so only a run that calls on past it is ended.
+          maxTurns: maxToolCalls + ANSWERING_TURNS,
+        }),
         ...(rule && { requiresApproval: rule }),
       });
 

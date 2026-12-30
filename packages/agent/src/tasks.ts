@@ -194,11 +194,11 @@ function lastRunText({ lastRun, running, timeZone }: ListedTask): string {
 function taskText(task: ListedTask): string {
   const { name, id, schedule, timeZone, approval, enabled } = task;
   const { nextRunAt, missedAt } = task;
-  const rounds = `at most ${task.maxTurns} tool rounds a run`;
+  const calls = `at most ${task.maxToolCalls} tool calls a run`;
 
   return [
     `## ${name} (id ${id})`,
-    `Runs ${whenText(schedule, timeZone)}; calls that must ask: ${approval}; ${rounds}; ${enabled ? "switched on" : "switched off"}.`,
+    `Runs ${whenText(schedule, timeZone)}; calls that must ask: ${approval}; ${calls}; ${enabled ? "switched on" : "switched off"}.`,
     lastRunText(task),
     ...(missedAt === null
       ? []
@@ -261,7 +261,7 @@ export function createTaskTools({
       schedule: taskSchedule(args),
       ...tasks.clock(),
       approval: args.approval,
-      maxTurns: args.maxTurns,
+      maxToolCalls: args.maxToolCalls,
       enabled: args.enabled,
     });
 

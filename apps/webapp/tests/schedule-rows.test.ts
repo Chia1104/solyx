@@ -74,7 +74,7 @@ const task: ScheduledTaskView = {
   timeZone: "Asia/Taipei",
   locale: Locale.EnUS,
   approval: ScheduleApproval.Ask,
-  maxTurns: 50,
+  maxToolCalls: 150,
   enabled: true,
   createdAt: 0,
   updatedAt: 0,

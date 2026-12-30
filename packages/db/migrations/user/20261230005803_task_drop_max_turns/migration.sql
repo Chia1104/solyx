@@ -1,0 +1,1 @@
+ALTER TABLE `scheduled_tasks` DROP COLUMN `max_turns`;

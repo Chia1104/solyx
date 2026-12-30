@@ -864,7 +864,7 @@ export function createAgentService(options: AgentServiceOptions) {
           approvalMode: UNATTENDED_MODE[task.approval],
         },
         { id: task.id, name: task.name },
-        task.maxTurns
+        task.maxToolCalls
       );
 
       try {

@@ -679,6 +679,42 @@ test("the model reads why the user declined a call", async () => {
   await runtime.close();
 });
 
+test("a run that used up its tool calls answers with what it has, and one that calls on is ended", async () => {
+  const quote = tool("quote");
+
+  const { runtime, faux, view, ended } = agentFixture({
+    extensions: async () => [extensionOf(quote, ToolTier.Read)],
+  });
+
+  const { id } = await runtime.create(undefined, null, 2);
+  const calling = () => callThen("quote")[0];
+
+  faux.setResponses([
+    calling(),
+    calling(),
+    calling(),
+    fauxAssistantMessage("Two of the three."),
+    ...Array.from({ length: 5 }, calling),
+  ]);
+
+  await runtime.send(id, { text: "Quote three", context: "" });
+  await ended();
+
+  expect(quote.execute).toHaveBeenCalledTimes(2);
+  expect(view(id).items.at(-1)).toMatchObject({ text: "Two of the three." });
+
+  await runtime.send(id, { text: "Go on", context: "" });
+  await ended(2);
+
+  expect(quote.execute).toHaveBeenCalledTimes(4);
+  expect(view(id).items.at(-1)).toMatchObject({
+    kind: "notice",
+    code: "turn_limit",
+  });
+
+  await runtime.close();
+});
+
 test("compacting while a run goes on leaves that run on its own model", async () => {
   const { runtime, faux, ended, asked, used, answer, pickStrong } = twoModels();
 

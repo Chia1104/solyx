@@ -27,8 +27,8 @@ import type { ScheduledTaskView, TaskDraft } from "@solyx/api/schedules";
 import { Locale } from "@solyx/api/settings";
 import { holdsSecret } from "@solyx/core/memory";
 import {
-  DEFAULT_SCHEDULE_TURNS,
-  MAX_SCHEDULE_TURNS,
+  DEFAULT_SCHEDULE_CALLS,
+  MAX_SCHEDULE_CALLS,
   SCHEDULE_NAME_LENGTH,
   SCHEDULE_PROMPT_LENGTH,
   ScheduleApproval,
@@ -79,7 +79,7 @@ const APPROVAL_ICON: Record<ScheduleApproval, IconSvgElement> = {
   [ScheduleApproval.Auto]: SecurityCheckIcon,
 };
 
-const RANGE = { max: MAX_SCHEDULE_TURNS };
+const RANGE = { max: MAX_SCHEDULE_CALLS };
 
 /** A task as its form holds it; rebuilt per language so field errors come out localized. */
 function useTaskFormSchema() {
@@ -102,11 +102,13 @@ function useTaskFormSchema() {
         ),
         approval: z.enum(ScheduleApproval),
         // An emptied number field holds NaN, which is no integer.
-        maxTurns: z
-          .int({ error: t("settings.schedules.max-turns-range", RANGE) })
-          .min(1, { error: t("settings.schedules.max-turns-range", RANGE) })
-          .max(MAX_SCHEDULE_TURNS, {
-            error: t("settings.schedules.max-turns-range", RANGE),
+        maxToolCalls: z
+          .int({ error: t("settings.schedules.max-tool-calls-range", RANGE) })
+          .min(1, {
+            error: t("settings.schedules.max-tool-calls-range", RANGE),
+          })
+          .max(MAX_SCHEDULE_CALLS, {
+            error: t("settings.schedules.max-tool-calls-range", RANGE),
           }),
         ...timingFieldSchemas(t),
       })
@@ -121,7 +123,7 @@ const NEW_TASK: TaskForm = {
   name: "",
   prompt: "",
   approval: ScheduleApproval.Ask,
-  maxTurns: DEFAULT_SCHEDULE_TURNS,
+  maxToolCalls: DEFAULT_SCHEDULE_CALLS,
 };
 
 const formOf = ({
@@ -129,13 +131,13 @@ const formOf = ({
   prompt,
   schedule,
   approval,
-  maxTurns,
+  maxToolCalls,
 }: ScheduledTaskDraft): TaskForm => ({
   ...NEW_TASK,
   name,
   prompt,
   approval,
-  maxTurns,
+  maxToolCalls,
   ...timingOf(schedule),
 });
 
@@ -151,7 +153,7 @@ function draftOf(form: TaskForm, enabled: boolean): TaskDraft {
     timeZone: currentTimeZone(),
     locale: currentLocale(),
     approval: form.approval,
-    maxTurns: form.maxTurns,
+    maxToolCalls: form.maxToolCalls,
     enabled,
   };
 }
@@ -257,22 +259,22 @@ function TaskEditor({
         />
         <Controller
           control={form.control}
-          name="maxTurns"
+          name="maxToolCalls"
           render={({ field, fieldState }) => (
             <NumberField
               isRequired
               isInvalid={fieldState.invalid}
               minValue={1}
-              maxValue={MAX_SCHEDULE_TURNS}
+              maxValue={MAX_SCHEDULE_CALLS}
               value={field.value}
               onChange={field.onChange}
               onBlur={field.onBlur}>
-              <Label>{t("settings.schedules.max-turns")}</Label>
+              <Label>{t("settings.schedules.max-tool-calls")}</Label>
               <NumberField.Group>
                 <NumberField.Input className="tabular-nums" />
               </NumberField.Group>
               <Description>
-                {t("settings.schedules.max-turns-description")}
+                {t("settings.schedules.max-tool-calls-description")}
               </Description>
               <FieldError>{fieldState.error?.message}</FieldError>
             </NumberField>

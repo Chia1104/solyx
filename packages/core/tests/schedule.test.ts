@@ -234,7 +234,7 @@ test("a draft refuses what cannot run: a span too short, a time that is none, a 
     timeZone: "Asia/Taipei",
     locale: "zh-TW",
     approval: ScheduleApproval.Ask,
-    maxTurns: 50,
+    maxToolCalls: 150,
     enabled: true,
   };
 
@@ -251,9 +251,9 @@ test("a draft refuses what cannot run: a span too short, a time that is none, a 
     })),
     { ...draft, timeZone: "Mars/Olympus" },
     { ...draft, approval: "bypass" },
-    { ...draft, maxTurns: 0 },
-    { ...draft, maxTurns: 2.5 },
-    { ...draft, maxTurns: 501 },
+    { ...draft, maxToolCalls: 0 },
+    { ...draft, maxToolCalls: 2.5 },
+    { ...draft, maxToolCalls: 1501 },
     { ...draft, prompt: "Read it with sk-abcdefghijklmnopqrstuvwxyz first." },
   ];
 

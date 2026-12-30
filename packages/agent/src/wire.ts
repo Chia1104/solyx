@@ -19,8 +19,8 @@ import {
   memoryKindSchema,
 } from "@solyx/core/memory";
 import {
-  DEFAULT_SCHEDULE_TURNS,
-  MAX_SCHEDULE_TURNS,
+  DEFAULT_SCHEDULE_CALLS,
+  MAX_SCHEDULE_CALLS,
   MIN_INTERVAL_MINUTES,
   ScheduleApproval,
   ScheduleKind,
@@ -447,10 +447,10 @@ export const saveTaskArgumentsSchema = z.object({
     .describe(
       "How a run nobody watches gets past a call that must ask. auto: a page its own searches found is read, a shell command or a strategy's code judged harmless runs, a new note is saved, and the rest waits for the user. ask: every such call waits, so the run rests at the first"
     ),
-  maxTurns: scheduledTaskDraftSchema.shape.maxTurns
-    .default(DEFAULT_SCHEDULE_TURNS)
+  maxToolCalls: scheduledTaskDraftSchema.shape.maxToolCalls
+    .default(DEFAULT_SCHEDULE_CALLS)
     .describe(
-      `The tool rounds one run takes at most, from 1 to ${MAX_SCHEDULE_TURNS}; a run that reaches it stops there until the user continues it. Fewer suits a task that needs a few calls, or a model that repeats its calls`
+      `The tool calls one run makes at most, from 1 to ${MAX_SCHEDULE_CALLS}; a run that reaches it answers with what it has. Fewer suits a task that needs a few calls, or a model that repeats its calls`
     ),
   enabled: z
     .boolean()

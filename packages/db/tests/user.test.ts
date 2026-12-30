@@ -374,7 +374,7 @@ describe("schedule store", () => {
     timeZone: "Asia/Taipei",
     locale: "zh-TW",
     approval: ScheduleApproval.Auto,
-    maxTurns: 50,
+    maxToolCalls: 150,
     enabled: true,
     createdAt: 1_790_000_000_000,
     updatedAt: 1_790_000_000_000,
@@ -387,6 +387,55 @@ describe("schedule store", () => {
     name: "Hourly check",
     schedule: { kind: ScheduleKind.Interval, everyMinutes: 60 },
   };
+
+  test("a task kept with a bound on its rounds keeps three calls for each, up to the most one takes", async () => {
+    // The file as it stood before the migrations that count calls in place of rounds.
+    const before = pathOf("migrations-before");
+
+    for (const folder of await readdir(MIGRATIONS)) {
+      if (
+        !/task_(max_tool_calls|calls_of_turns|drop_max_turns)$/.test(folder)
+      ) {
+        await cp(join(MIGRATIONS, folder), join(before, folder), {
+          recursive: true,
+        });
+      }
+    }
+
+    const file = pathOf();
+
+    openUserData(file, before).close();
+
+    const db = new DatabaseSync(file);
+
+    for (const [id, turns] of [
+      ["brief", 50],
+      ["long", 501],
+    ] as const) {
+      db.prepare(
+        "INSERT INTO scheduled_tasks (id, name, prompt, schedule, time_zone, locale, approval, enabled, created_at, updated_at, max_turns) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      ).run(
+        id,
+        brief.name,
+        brief.prompt,
+        JSON.stringify(brief.schedule),
+        brief.timeZone,
+        brief.locale,
+        brief.approval,
+        1,
+        brief.createdAt,
+        brief.updatedAt,
+        turns
+      );
+    }
+
+    db.close();
+
+    expect(open().schedules.list()).toStrictEqual([
+      brief,
+      { ...brief, id: "long", maxToolCalls: 1500 },
+    ]);
+  });
 
   test("tasks keep the order they were made in, and saving one again replaces it", () => {
     const { schedules } = open();
