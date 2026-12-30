@@ -661,6 +661,24 @@ test("messages the agent has not read are taken back, one alone or all as the ru
   await runtime.close();
 });
 
+test("the model reads why the user declined a call", async () => {
+  const { requests, respond } = recording();
+  const { runtime, faux, ended, asked } = guarded();
+  const { id } = await runtime.create();
+
+  faux.setResponses(callThen("remove").map(respond));
+
+  await runtime.send(id, { text: "Remove it", context: "" });
+  await runtime.approve(id, await asked(id), false, "Keep the newest one");
+  await ended();
+
+  expect(JSON.stringify(requests.at(-1)?.messages.at(-1))).toContain(
+    "This call was declined: Keep the newest one"
+  );
+
+  await runtime.close();
+});
+
 test("compacting while a run goes on leaves that run on its own model", async () => {
   const { runtime, faux, ended, asked, used, answer, pickStrong } = twoModels();
 

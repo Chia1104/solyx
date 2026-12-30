@@ -79,6 +79,9 @@ export interface AgentUpdate {
   type: AgentUpdateType;
 }
 
+/** The longest reason the user may give the agent for declining a call. */
+export const MAX_COMMENT_LENGTH = 500;
+
 /** The most of a file's text a preview shows, since a file may hold far more than a page draws at once. */
 export const PREVIEW_CHARACTERS = 100_000;
 

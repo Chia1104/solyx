@@ -793,8 +793,12 @@ export function createAgentService(options: AgentServiceOptions) {
     compact: (id: string, instructions: string | null) =>
       runtime.compact(id, instructions ?? undefined),
 
-    approve: (id: string, toolCallId: string, approved: boolean) =>
-      runtime.approve(id, toolCallId, approved),
+    approve: (
+      id: string,
+      toolCallId: string,
+      approved: boolean,
+      comment?: string
+    ) => runtime.approve(id, toolCallId, approved, comment),
 
     async setApprovalMode(id: string, mode: ApprovalMode) {
       await runtime.setApprovalMode(id, mode);

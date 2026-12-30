@@ -715,9 +715,18 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
       }
     },
 
-    /** Answers a call waiting for the user to allow it. */
-    async approve(sessionId: string, toolCallId: string, approved: boolean) {
-      await instance.session(sessionId).approve([{ toolCallId, approved }]);
+    /** Answers a call waiting for the user to allow it; the model reads `comment` where they decline it. */
+    async approve(
+      sessionId: string,
+      toolCallId: string,
+      approved: boolean,
+      comment?: string
+    ) {
+      await instance
+        .session(sessionId)
+        .approve([
+          { toolCallId, approved, ...(comment !== undefined && { comment }) },
+        ]);
     },
 
     /**

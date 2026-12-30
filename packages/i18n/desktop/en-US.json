@@ -936,6 +936,7 @@
       "output": "Output"
     },
     "approval": {
+      "reason": "Why not (optional), for the agent to read",
       "title": "Allow this call?",
       "description": "{{tool}} comes from an MCP server outside Solyx. Check what it's about to send.",
       "shell-description": "This command runs in a sandbox, in this conversation's folder and off the network. Check it before you allow it.",

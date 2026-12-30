@@ -13,7 +13,7 @@ import { agentSessionSetupSchema, approvalModeSchema } from "@solyx/agent/wire";
 import type { AgentSession, TakenBackMessage } from "@solyx/agent/wire";
 import { timeZoneSchema } from "@solyx/core/schedule";
 
-import { agentScreenSchema } from "../agent.ts";
+import { MAX_COMMENT_LENGTH, agentScreenSchema } from "../agent.ts";
 import type { AgentUpdate, FileText } from "../agent.ts";
 import { localeSchema } from "../settings.ts";
 
@@ -99,10 +99,15 @@ export const agentContract = {
     .output(type<void>()),
   /** How many tokens the conversation's next request holds, as the model's provider would count them roughly. */
   contextTokens: deviceOc.input(idSchema).output(type<number>()),
-  /** Answers a call waiting for the user to allow it. */
+  /** Answers a call waiting for the user to allow it; the agent reads `comment` where they decline it. */
   approve: oc
     .input(
-      z.object({ id: idSchema, toolCallId: idSchema, approved: z.boolean() })
+      z.object({
+        id: idSchema,
+        toolCallId: idSchema,
+        approved: z.boolean(),
+        comment: z.string().trim().min(1).max(MAX_COMMENT_LENGTH).optional(),
+      })
     )
     .output(type<void>()),
   /** Sets whether the conversation's tool calls ask first, from its next call on. */

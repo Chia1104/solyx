@@ -6,7 +6,14 @@ import type {
   ToolItem,
   ToolStatus,
 } from "@chia1104/motoko-wire";
-import { Button, Disclosure, Spinner, cn } from "@heroui/react";
+import {
+  Button,
+  Disclosure,
+  Input,
+  Spinner,
+  TextField,
+  cn,
+} from "@heroui/react";
 import {
   Cancel01Icon,
   Clock01Icon,
@@ -35,6 +42,7 @@ import {
   scriptArgumentsSchema,
   taskSchedule,
 } from "@solyx/agent/wire";
+import { MAX_COMMENT_LENGTH } from "@solyx/api/agent";
 import { intervalSchema } from "@solyx/core/candles";
 import {
   marketSchema,
@@ -434,6 +442,7 @@ function ApprovalCard({
 }) {
   const { t } = useTranslation();
   const { description, body, review } = useApprovalRequest(tool);
+  const [reason, setReason] = useState("");
 
   const answer = useMutation({
     mutationFn: (approved: boolean) =>
@@ -441,6 +450,7 @@ function ApprovalCard({
         id: sessionId,
         toolCallId: tool.toolCallId,
         approved,
+        comment: approved ? undefined : reason.trim() || undefined,
       }),
   });
 
@@ -452,12 +462,35 @@ function ApprovalCard({
         {body}
       </pre>
       {review}
+      {inWindow ? (
+        <TextField
+          aria-label={t("agent.approval.reason")}
+          value={reason}
+          onChange={setReason}
+          isDisabled={answer.isPending}
+          maxLength={MAX_COMMENT_LENGTH}>
+          <Input
+            placeholder={t("agent.approval.reason")}
+            autoComplete="off"
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.nativeEvent.isComposing) {
+                return;
+              }
+
+              event.preventDefault();
+
+              if (reason.trim()) answer.mutate(false);
+            }}
+          />
+        </TextField>
+      ) : null}
       <div className="flex gap-2">
         <Button
           size="sm"
           variant="secondary"
           isPending={answer.isPending && answer.variables}
-          isDisabled={answer.isPending || !inWindow}
+          // A reason is only read where the call is declined, so allowing it would lose what was written.
+          isDisabled={answer.isPending || !inWindow || reason.trim() !== ""}
           onPress={() => answer.mutate(true)}>
           {t("agent.approval.allow")}
         </Button>
