@@ -2,13 +2,12 @@ import { SessionBusyError, defineAgent } from "@chia1104/motoko-core";
 import type {
   HistoryEntry,
   Image,
-  JsonObject,
   ModelRef,
   SessionInfo,
   Spent,
   ToolDefinition,
 } from "@chia1104/motoko-core";
-import { createPiRuntime, defineContext } from "@chia1104/motoko-pi";
+import { createPiRuntime } from "@chia1104/motoko-pi";
 import type {
   AppExtension,
   InstanceReport,
@@ -139,9 +138,6 @@ export interface ImportedConversation {
   ownUsage: Spent;
 }
 
-/** The metadata `send` admits a message with, which names the turn its context waits under. */
-const turnMetadataSchema = z.object({ turn: z.string() });
-
 /** What the runtime keeps of a conversation in its session's metadata. */
 const sessionMetadataSchema = z.object({
   approvalMode: z.enum(ApprovalMode).catch(ApprovalMode.Ask),
@@ -187,6 +183,13 @@ const carriedText = (text: string) =>
   encoder.encode(text).byteLength <= MAX_TEXT_ATTACHMENT_BYTES
     ? { text }
     : { characters: text.length };
+
+/** What the model reads after a message's own text, each part under a tag that says what it is. */
+const messageContext = (parts: Readonly<Record<string, string>>) =>
+  Object.entries(parts)
+    .filter(([, text]) => text !== "")
+    .map(([tag, text]) => `<${tag}>\n${text}\n</${tag}>`)
+    .join("\n");
 
 /**
  * An extension whose tools are the model's alone unless they name their callers, so a script
@@ -234,27 +237,6 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
   // Each conversation's metadata, read once at start and kept as this runtime changes it. A session
   // it does not hold is one a sub-agent works in.
   const metadata = new Map<string, SessionMetadata>();
-
-  // A message's context and files, from `send` to the contexts that store them with it, by the
-  // turn its metadata names. Each is taken once, before the message is admitted.
-  const turns = new Map<string, { context: string; attachments: string }>();
-
-  const turnOf = (input: { metadata?: JsonObject }) => {
-    const turn = turnMetadataSchema.safeParse(input.metadata).data?.turn;
-
-    return turn === undefined ? undefined : turns.get(turn);
-  };
-
-  const contexts: AppExtension[] = [
-    defineContext({
-      name: "app_context",
-      input: (input) => turnOf(input)?.context,
-    }),
-    defineContext({
-      name: "attachments",
-      input: (input) => turnOf(input)?.attachments || undefined,
-    }),
-  ];
 
   const titles = createTitles({
     models: options.models,
@@ -323,10 +305,7 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     },
     autoApprove: autoApproveBy(options.autoChecks ?? {}),
     ...(options.env && { envFor: () => options.env! }),
-    extensionsFor: async () => [
-      ...contexts,
-      ...(await options.extensions()).map(modelOnly),
-    ],
+    extensionsFor: async () => (await options.extensions()).map(modelOnly),
   });
 
   const instance: PiInstance = runtime.get(solyx, INSTANCE);
@@ -627,13 +606,6 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
         model
       );
 
-      const id = crypto.randomUUID();
-
-      turns.set(id, {
-        context: turn.context,
-        attachments: attachmentsText(attachments),
-      });
-
       const details: MessageDetails = {
         attachments: attachments.map(({ name, mimeType, size, path }) => ({
           name,
@@ -655,22 +627,21 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
           : []
       );
 
-      try {
-        await instance.session(sessionId).submit({
-          text: turn.text,
-          requestId: id,
-          metadata: { turn: id },
-          // The run that takes the message goes on it, while one going on keeps its own.
-          configure: change,
-          details,
-          ...(images.length > 0 && { images }),
-          ...(turn.asksEveryCall && {
-            requiresApproval: { add: ASKING_TIERS },
-          }),
-        });
-      } finally {
-        turns.delete(id);
-      }
+      await instance.session(sessionId).submit({
+        text: turn.text,
+        context: messageContext({
+          app_context: turn.context,
+          attachments: attachmentsText(attachments),
+        }),
+        requestId: crypto.randomUUID(),
+        // The run that takes the message goes on it, while one going on keeps its own.
+        configure: change,
+        details,
+        ...(images.length > 0 && { images }),
+        ...(turn.asksEveryCall && {
+          requiresApproval: { add: ASKING_TIERS },
+        }),
+      });
     },
 
     /**

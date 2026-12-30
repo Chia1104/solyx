@@ -543,8 +543,12 @@ export function createAgentService(options: AgentServiceOptions) {
         const { kind } = instanceReport;
         const error = "error" in instanceReport ? instanceReport.error : kind;
 
-        // The user is asked instead, and a decisions provider that is down is not the app's fault.
-        const outcome = kind === "auto_approve_failed" ? "recovered" : "report";
+        // A provider that fails is not the app's fault: the user is asked instead of a decisions
+        // model, and the conversation shows why a request failed.
+        const outcome =
+          kind === "auto_approve_failed" || kind === "request_failed"
+            ? "recovered"
+            : "report";
 
         options.diagnostics[outcome](error, "agent.runtime", { report: kind });
 

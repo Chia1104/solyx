@@ -99,11 +99,11 @@ catalogs:
   # The agent's runtime. A beta may change its API or what it stores in any release, so it is pinned,
   # and it takes exactly one version of pi, so the two are upgraded together.
   motoko:
-    "@chia1104/motoko-client": 0.1.0-beta.1
-    "@chia1104/motoko-core": 0.1.0-beta.1
-    "@chia1104/motoko-node": 0.1.0-beta.1
-    "@chia1104/motoko-pi": 0.1.0-beta.1
-    "@chia1104/motoko-wire": 0.1.0-beta.1
+    "@chia1104/motoko-client": 0.1.0-beta.3
+    "@chia1104/motoko-core": 0.1.0-beta.3
+    "@chia1104/motoko-node": 0.1.0-beta.3
+    "@chia1104/motoko-pi": 0.1.0-beta.3
+    "@chia1104/motoko-wire": 0.1.0-beta.3
   react:
     "@types/react": ^19.3.4
     "@types/react-dom": ^19.3.0
@@ -186,8 +186,8 @@ peerDependencyRules:
 # pnpm holds back a version published within the last day; these are the maintainer's own packages,
 # taken on the day of their release.
 minimumReleaseAgeExclude:
-  - "@chia1104/motoko-client@0.1.0-beta.1"
-  - "@chia1104/motoko-core@0.1.0-beta.1"
-  - "@chia1104/motoko-node@0.1.0-beta.1"
-  - "@chia1104/motoko-pi@0.1.0-beta.1"
-  - "@chia1104/motoko-wire@0.1.0-beta.1"
+  - "@chia1104/motoko-client@0.1.0-beta.3"
+  - "@chia1104/motoko-core@0.1.0-beta.3"
+  - "@chia1104/motoko-node@0.1.0-beta.3"
+  - "@chia1104/motoko-pi@0.1.0-beta.3"
+  - "@chia1104/motoko-wire@0.1.0-beta.3"

@@ -244,7 +244,9 @@ test("a unit that keeps failing or never gives a ballot gives no vote, and is as
     MagiVote.Approve,
     null,
   ]);
-  expect(votes(id)[2].reason).toContain("503 The model is overloaded");
+  // The vote is kept, so it names the failure's code and not the provider's words.
+  expect(votes(id)[2].reason).toContain("model_error");
+  expect(votes(id)[2].reason).not.toContain("503");
   expect(Object.fromEntries(asked)).toEqual({
     "MELCHIOR-1": 3,
     "BALTHASAR-2": 1,
