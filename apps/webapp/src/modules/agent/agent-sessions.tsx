@@ -21,6 +21,7 @@ import type { AgentSession } from "@solyx/agent/wire";
 import { useClock } from "../../app/clock.ts";
 import { orpc } from "../../app/rpc.ts";
 import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
+import { EnumToggle } from "../../components/enum-toggle.tsx";
 import { Icon } from "../../components/icon.tsx";
 
 import { agentSessionsQuery } from "./agent-query.ts";
@@ -80,6 +81,17 @@ function DeleteSessionDialog({
   );
 }
 
+/** Who started a conversation: the user, or a scheduled task in their place. */
+const Origin = {
+  User: "user",
+  Schedule: "schedule",
+} as const;
+
+type Origin = (typeof Origin)[keyof typeof Origin];
+
+const originOf = ({ schedule }: AgentSession) =>
+  schedule === null ? Origin.User : Origin.Schedule;
+
 /** Earlier conversations to switch to or delete, and starting a new one. */
 export function AgentSessionControls({
   sessionId,
@@ -91,13 +103,28 @@ export function AgentSessionControls({
   const select = useAgentStore((state) => state.select);
   const { data: sessions = [] } = useQuery(agentSessionsQuery());
   const [listOpen, setListOpen] = useState(false);
+  const [picked, setPicked] = useState<Origin | null>(null);
   // Kept after the dialog closes, so it still names the conversation while it fades out.
   const [target, setTarget] = useState<AgentSession | null>(null);
   const [confirming, setConfirming] = useState(false);
 
+  // Scheduled runs pile up, so they are listed apart; the list opens on the side of the conversation on screen.
+  const mixed = sessions.some(({ schedule }) => schedule !== null);
+  const open = sessions.find(({ id }) => id === sessionId);
+  const origin = picked ?? (open ? originOf(open) : Origin.User);
+
+  const listed = mixed
+    ? sessions.filter((session) => originOf(session) === origin)
+    : sessions;
+
+  const showList = (next: boolean) => {
+    setListOpen(next);
+    setPicked(null);
+  };
+
   return (
     <div className="ml-auto flex items-center gap-1">
-      <Popover isOpen={listOpen} onOpenChange={setListOpen}>
+      <Popover isOpen={listOpen} onOpenChange={showList}>
         <Button
           isIconOnly
           size="sm"
@@ -111,6 +138,21 @@ export function AgentSessionControls({
             <Popover.Heading className="px-2 pt-1 pb-1.5 text-xs text-muted">
               {t("agent.conversations")}
             </Popover.Heading>
+            {mixed ? (
+              <EnumToggle
+                aria-label={t("agent.origin")}
+                options={Object.values(Origin)}
+                value={origin}
+                labelOf={(each) => t(`agent.origins.${each}`)}
+                onChange={setPicked}
+                className="mx-1 mb-1"
+              />
+            ) : null}
+            {listed.length === 0 ? (
+              <p className="px-2 py-2 text-xs text-muted">
+                {t("agent.origin-none")}
+              </p>
+            ) : null}
             <ScrollShadow size={24} className="max-h-80">
               {/* Every scheduled run opens a conversation, so the list grows without end. */}
               <Virtualizer
@@ -118,7 +160,7 @@ export function AgentSessionControls({
                 layoutOptions={{ estimatedRowSize: 48, gap: 2 }}>
                 <GridList
                   aria-label={t("agent.conversations")}
-                  items={sessions}
+                  items={listed}
                   className="outline-none"
                   onAction={(key) => {
                     select(String(key));

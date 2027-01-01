@@ -8,6 +8,7 @@
     "strategies": "策略",
     "tasks": "任務"
   },
+  "section-hint": "怎麼看",
   "workspace": {
     "symbols": "自選與庫存",
     "agent": "Agent",
@@ -215,9 +216,11 @@
     },
     "us-sectors": {
       "title": "S&P 500 類股",
-      "description": "每格是一檔 SPDR 類股 ETF，各持有一個 S&P 500 類股；面積是這檔 ETF 今日的成交值，不是整個類股的。顏色是 ETF 漲跌幅，±3% 為最深。點分類名稱或格子可放大該分類。",
+      "description": "每格是一檔 SPDR 類股 ETF，面積是今日成交值，顏色是漲跌幅，±3% 為最深。",
+      "hint": "每檔 ETF 持有一個 S&P 500 類股；面積是這檔 ETF 的成交值，不是整個類股的。點分類名稱或格子可放大該分類。",
       "unavailable": "到設定登入長橋後，這裡會顯示美股類股。",
-      "rotation-description": "每檔 SPDR 類股 ETF 對 SPY，用還原價計算，依期間標準化：橫軸是兩者比值離自身平均幾個標準差，縱軸是這個位置的最新變化離其平均幾個標準差。線是最近 {{trail}} 個交易日，點是最新一日。橫軸大於零是比值高於自身近期平均，不代表贏過 SPY。"
+      "rotation-description": "各 SPDR 類股 ETF 相對 SPY 的位置與動能，用還原價計算。線是最近 {{trail}} 個交易日，點是最新一日。",
+      "rotation-hint": "依期間標準化：橫軸是兩者比值離自身平均幾個標準差，縱軸是這個位置的最新變化離其平均幾個標準差。橫軸大於零是比值高於自身近期平均，不代表贏過 SPY。"
     },
     "movers": {
       "title": "產業主力",
@@ -233,7 +236,8 @@
     },
     "rotation": {
       "title": "類股輪動",
-      "description": "每個上市類股指數對加權指數，依期間標準化：橫軸是兩者比值離自身平均幾個標準差，縱軸是這個位置的最新變化離其平均幾個標準差。線是最近 {{trail}} 個交易日，點是最新一日。橫軸大於零是比值高於自身近期平均，不代表贏過大盤。",
+      "description": "各類股指數相對加權指數的位置與動能。線是最近 {{trail}} 個交易日，點是最新一日。",
+      "hint": "依期間標準化：橫軸是兩者比值離自身平均幾個標準差，縱軸是這個位置的最新變化離其平均幾個標準差。橫軸大於零是比值高於自身近期平均，不代表贏過大盤。",
       "period": "期間",
       "group": "分組",
       "level": "相對位置",
@@ -250,8 +254,8 @@
         "lagging": "落後",
         "improving": "改善"
       },
-      "followed-title": "持股與追蹤的輪動",
-      "followed-description": "你持有和追蹤的標的對各自市場的指數，用還原價計算，讀法和類股相同；線是最近 {{trail}} 個交易日。又持有又追蹤的算持股。",
+      "followed-title": "庫存與自選的輪動",
+      "followed-description": "庫存與自選相對各自市場指數，用還原價計算，讀法和類股相同；線是最近 {{trail}} 個交易日。",
       "listing-title": "輪動",
       "against": "對{{name}}",
       "sector-index": "{{sector}}類股指數",
@@ -531,14 +535,15 @@
     "headlines": {
       "title": "近期重大消息",
       "description": "近 {{days}} 天關於庫存與自選、份量最重的消息，依來源、關聯度、報導廣度與新舊排序。",
-      "unfollowed": "加入自選或持有股票後，這裡會顯示它們份量最重的消息。",
+      "unfollowed": "加入自選或有庫存後，這裡會顯示它們份量最重的消息。",
       "empty": "近 {{days}} 天還沒有收集到庫存與自選的消息。新聞會依設定頁的頻率自動收集，也可以請 Agent 查詢。"
     }
   },
   "calendar": {
     "title": "接下來",
-    "description": "未來 {{days}} 天庫存與自選的重要日期：除權息與股利發放、股東會、財報截止日、交易限制、Agent 報告記下的日期、總經數據公布與休市日。美股的總經數據來自長橋，約可看到三週內的公布；休市日目前僅支援台股。",
-    "unfollowed": "加入自選或持有股票後，這裡會顯示它們的除權息、財報與報告日期，以及所屬市場的總經數據公布日。",
+    "description": "未來 {{days}} 天庫存與自選的重要日期。",
+    "hint": "包括除權息與股利發放、股東會、財報截止日、交易限制、Agent 報告記下的日期、總經數據公布與休市日。美股的總經數據來自長橋，約可看到三週內的公布；休市日目前僅支援台股。",
+    "unfollowed": "加入自選或有庫存後，這裡會顯示它們的除權息、財報與報告日期，以及所屬市場的總經數據公布日。",
     "empty": "未來 {{days}} 天沒有排定的事件。",
     "listing-gaps": "部分日期讀不到，這裡可能有缺漏。",
     "unread": "無法讀取 {{symbols}} 的基本面資料，它們的日期可能缺漏。",
@@ -654,7 +659,7 @@
   },
   "themes": {
     "title": "主題",
-    "description": "長期可能波及持股的國際時事。每個主題會依排程搜尋，在新聞符合某個觀察訊號之前都保持安靜。",
+    "description": "長期可能波及庫存的國際時事。每個主題會依排程搜尋，在新聞符合某個觀察訊號之前都保持安靜。",
     "empty": "還沒有主題。請 Agent 追蹤一個議題，或自己寫一個。",
     "manage": "管理主題",
     "developments_one": "{{count}} 個訊號可能已發生",
@@ -673,11 +678,17 @@
     "title": "Agent",
     "tabs": {
       "chat": "對話",
-      "proposals": "交易",
-      "ticket": "買賣"
+      "proposals": "提案與委託",
+      "ticket": "下單"
     },
     "new-chat": "新對話",
     "conversations": "對話紀錄",
+    "origin": "誰開始的對話",
+    "origins": {
+      "user": "我的",
+      "schedule": "排程"
+    },
+    "origin-none": "這裡還沒有對話。",
     "untitled": "新對話",
     "scheduled": "排程：{{name}}",
     "delete": "刪除對話",
@@ -734,7 +745,7 @@
       "listings": "標的",
       "skills": "指令與技能",
       "on-screen": "畫面上",
-      "held": "持股",
+      "held": "庫存",
       "watched": "自選"
     },
     "copy": "複製",
@@ -1032,7 +1043,7 @@
     "impact": {
       "notional": "約 {{amount}} {{currency}}（未含手續費與稅）",
       "cash": "現金 {{before}} → {{after}} {{currency}}",
-      "shares": "持股 {{before, number}} → {{after, number}} 股"
+      "shares": "庫存 {{before, number}} → {{after, number}} 股"
     },
     "basis": {
       "report": "依據第 {{revision, number}} 版報告（{{stance}}，{{date}} 修訂）",
@@ -2742,7 +2753,7 @@
       },
       "watchlist": {
         "title": "自選",
-        "description": "你關注的標的，會定時收集它們的新聞。",
+        "description": "你的自選，會定時收集它們的新聞。",
         "count": "自選股",
         "clear": "清空自選",
         "confirm-title": "要清空自選嗎？",

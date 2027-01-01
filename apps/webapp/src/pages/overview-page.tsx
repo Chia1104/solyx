@@ -113,12 +113,14 @@ function FollowedSection({
   market,
   title,
   description,
+  hint,
   unfollowed,
   children,
 }: {
   market: Market | null;
   title: string;
   description: string;
+  hint?: string;
   /** What it shows while the user holds and watches nothing. */
   unfollowed: string;
   /** What it shows of the listings once there are some. */
@@ -137,7 +139,8 @@ function FollowedSection({
   return (
     <Section
       title={title}
-      description={symbols.length ? description : undefined}>
+      description={symbols.length ? description : undefined}
+      hint={symbols.length ? hint : undefined}>
       {body}
     </Section>
   );
@@ -173,7 +176,8 @@ function TaiwanSectors() {
         title={t("heat-map.rotation.title")}
         description={t("heat-map.rotation.description", {
           trail: ROTATION_TRAIL,
-        })}>
+        })}
+        hint={t("heat-map.rotation.hint")}>
         <SectorRotation picked={picked} />
       </Section>
     </>
@@ -213,14 +217,16 @@ function MarketTab({ market }: { market: Market }) {
         </Section>
         <Section
           title={t("heat-map.us-sectors.title")}
-          description={t("heat-map.us-sectors.description")}>
+          description={t("heat-map.us-sectors.description")}
+          hint={t("heat-map.us-sectors.hint")}>
           <SectorHeatMap market={market} />
         </Section>
         <Section
           title={t("heat-map.rotation.title")}
           description={t("heat-map.us-sectors.rotation-description", {
             trail: ROTATION_TRAIL,
-          })}>
+          })}
+          hint={t("heat-map.us-sectors.rotation-hint")}>
           <SectorFundRotation market={market} />
         </Section>
         {followed}
@@ -300,6 +306,7 @@ export function OverviewPage() {
         market={shown}
         title={t("calendar.title")}
         description={t("calendar.description", { days: CALENDAR_DAYS })}
+        hint={t("calendar.hint")}
         unfollowed={t("calendar.unfollowed")}>
         {(symbols) => <UpcomingEvents symbols={symbols} />}
       </FollowedSection>
