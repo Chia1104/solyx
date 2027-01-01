@@ -1,8 +1,8 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "583c5bae-6991-4aa1-8ca4-7725656628c9",
-  "prevIds": ["00000000-0000-0000-0000-000000000000"],
+  "id": "8f49b7ea-4f1b-4f7a-b9dd-363ae1d6ab48",
+  "prevIds": ["e4c777d6-7923-4a62-9e74-56d8496c527c"],
   "ddl": [
     {
       "name": "external_copies",
