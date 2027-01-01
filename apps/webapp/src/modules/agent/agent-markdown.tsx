@@ -2,12 +2,13 @@ import { useState } from "react";
 import type { ComponentProps } from "react";
 
 import { Markdown } from "@deltadown/react";
-import type { Components } from "@deltadown/react";
+import type { Components, DrawToken } from "@deltadown/react";
 import { html } from "@deltadown/react/html";
 import { ScrollShadow, cn } from "@heroui/react";
 import { tableVariants } from "@heroui/styles";
 import { captureException } from "@sentry/electron/renderer";
 import { CatchBoundary, useNavigate } from "@tanstack/react-router";
+import { isFootnote } from "deltadown";
 import type { MarkdownOptions } from "deltadown";
 import type { Token } from "marked";
 
@@ -160,6 +161,14 @@ const drawDeepBlock = (token: Token) =>
     <PlainMarkdown text={token.raw} />
   ) : undefined;
 
+/** The same for a footnote, which is drawn apart from the blocks. */
+const drawDeepFootnote: DrawToken = (token) =>
+  isFootnote(token) && nestsPast(MAX_NESTING, [token]) ? (
+    <li value={token.number}>
+      <PlainMarkdown text={token.raw} />
+    </li>
+  ) : undefined;
+
 export function AgentMarkdown({
   text,
   streaming,
@@ -182,7 +191,8 @@ export function AgentMarkdown({
             html={html}
             languages={languages}
             options={options}
-            parseIncompleteMarkdown={streaming}>
+            parseIncompleteMarkdown={streaming}
+            token={drawDeepFootnote}>
             {text}
           </Markdown>
         </CatchBoundary>

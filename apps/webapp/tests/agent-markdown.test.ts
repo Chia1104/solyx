@@ -99,3 +99,13 @@ test("a block nested too deep shows as plain text beside the rest of the reply",
 
   expect(draw(">>> quoted")).toContain("<blockquote");
 });
+
+test("a footnote nested too deep shows as plain text in the notes", () => {
+  const reply = draw(
+    `see[^1] and[^2]\n\n[^1]: ${">".repeat(300)}x\n\n[^2]: **after**`
+  );
+
+  expect(reply).not.toContain("<blockquote");
+  expect(reply).toContain("<strong>after</strong>");
+  expect(reply.match(/<li/g)).toHaveLength(2);
+});
