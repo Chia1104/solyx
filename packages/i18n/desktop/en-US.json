@@ -1035,7 +1035,9 @@
     "back": "Back",
     "next": "Continue",
     "start": "Get started",
-    "later": "Set up later",
+    "later": "Skip for now",
+    "optional": "Optional",
+    "passed": "Not set up",
     "finish": "Start using Solyx",
     "steps": {
       "welcome": "Welcome",
@@ -1051,13 +1053,17 @@
     },
     "done": {
       "title": "You're set",
+      "title-missing_one": "{{count}} thing left to set up",
+      "title-missing_other": "{{count}} things left to set up",
+      "description-missing": "Solyx runs without it all. Finish here now, or later in Settings.",
+      "set-up": "Set up",
+      "set-up-step": "Set up {{step}}",
       "description": "You can change any of this in Settings.",
       "market-data": "Taiwan market data",
       "agent": "AI agent",
       "web-search": "Web search",
       "decisions": "Decisions model",
       "ready": "Ready",
-      "incomplete": "Not set up yet",
       "trading": "Trading",
       "paper-note": "Orders go to a paper account, so no real money moves. To trade your own account, set up its broker later under Settings → Brokers."
     },
@@ -2075,6 +2081,7 @@
     "language-description": "System follows your computer's language, or English when there's no translation for it.",
     "time-zone": "Time zone",
     "time-zone-description": "For the app's own times, such as messages and memories. Charts and market hours keep each exchange's.",
+    "not-set-up": "Not set up",
     "advanced": "Advanced",
     "provider-use": {
       "in-use": "In use",

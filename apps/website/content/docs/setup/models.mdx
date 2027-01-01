@@ -71,7 +71,7 @@ Others include DeepSeek, Mistral, xAI, Meta, GitHub Copilot, Groq, Cerebras, Fir
 
 ## Your own gateway
 
-**API endpoint** sends a provider's requests to another address, such as your own gateway. Change it only for a gateway that speaks the provider's own API; your key is sent there too. It applies only while you pay with an API key, and is offered only for providers whose models share one address.
+**API endpoint**, under **Advanced**, sends a provider's requests to another address, such as your own gateway. Change it only for a gateway that speaks the provider's own API; your key is sent there too. It applies only while you pay with an API key, and is offered only for providers whose models share one address.
 
 ## Ollama
 
@@ -93,6 +93,6 @@ Solyx asks Ollama for 64K tokens of context per request. The API key is needed o
 
 ## The default model
 
-Below the providers, pick the **Provider**, **Model** and **Thinking** level (Off, Low, Medium or High) new conversations start with, and the **Decision mode**: **The agent alone** or the [MAGI](/docs/research/magi), with a model for each unit. Each conversation can change model and thinking level from its composer.
+The first key you save makes its provider the default; **Make default** on another that is ready changes it. Under **New conversations**, pick the **Model** of that provider and the **Thinking** level (Off, Low, Medium or High) they start with, and the **Decision mode**: **The agent alone** or the [MAGI](/docs/research/magi), with a model for each unit. Each conversation can change model and thinking level from its composer.
 
 **Model that names conversations** picks the model that writes each conversation's name after its first answer. Left at **Same as the conversation**, each is named by its own model; a smaller model costs less.

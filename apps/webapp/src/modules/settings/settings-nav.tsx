@@ -38,6 +38,7 @@ import {
   sectionGroup,
   useSettingsGroupsStore,
 } from "./settings-groups.ts";
+import { useSetupState } from "./setup-state.ts";
 
 const SECTION_ICON: Record<SettingsSection, IconSvgElement> = {
   [SettingsSection.General]: SlidersHorizontalIcon,
@@ -63,13 +64,25 @@ const SECTION_ICON: Record<SettingsSection, IconSvgElement> = {
 const GROUPS = Object.values(SettingsGroup);
 
 /** A section is a choice within the page, so opening one replaces the history entry. */
-function SectionLink({ section }: { section: SettingsSection }) {
+function SectionLink({
+  section,
+  missing = false,
+}: {
+  section: SettingsSection;
+  /** The app lacks what this section sets up. */
+  missing?: boolean;
+}) {
   const { t } = useTranslation();
 
   return (
     <Link to="/settings" search={{ section }} replace className={PANE_LINK}>
       <Icon icon={SECTION_ICON[section]} className={PANE_LINK_ICON} />
       <span className="truncate">{t(`settings.sections.${section}`)}</span>
+      {missing ? (
+        <span className="ml-auto shrink-0 text-xs font-normal text-muted">
+          {t("settings.not-set-up")}
+        </span>
+      ) : null}
     </Link>
   );
 }
@@ -82,6 +95,14 @@ export function SettingsNav() {
   const closed = useSettingsGroupsStore((state) => state.closed);
   const setClosed = useSettingsGroupsStore((state) => state.setClosed);
   const open = useSettingsGroupsStore((state) => state.open);
+  const ready = useSetupState();
+
+  // Only what charts and the agent cannot run without, since the rest is the user's choice.
+  const missing = new Set<SettingsSection>();
+
+  if (ready.marketData === false) missing.add(SettingsSection.MarketData);
+
+  if (ready.agent === false) missing.add(SettingsSection.Models);
 
   // The pane outlives the settings page, which is then not open.
   const section = useMatch({
@@ -129,7 +150,11 @@ export function SettingsNav() {
             </Disclosure.Heading>
             <Disclosure.Content>
               {GROUP_SECTIONS[group].map((each) => (
-                <SectionLink key={each} section={each} />
+                <SectionLink
+                  key={each}
+                  section={each}
+                  missing={missing.has(each)}
+                />
               ))}
             </Disclosure.Content>
           </Disclosure>
