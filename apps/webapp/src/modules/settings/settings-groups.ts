@@ -39,13 +39,12 @@ export const GROUP_SECTIONS: Record<SettingsGroup, SettingsSection[]> = {
     SettingsSection.Skills,
     SettingsSection.Mcp,
     SettingsSection.Memory,
-    SettingsSection.Schedules,
   ],
   [SettingsGroup.Research]: [
     SettingsSection.WebSearch,
     SettingsSection.Decisions,
     SettingsSection.Embeddings,
-    SettingsSection.Themes,
+    SettingsSection.Schedules,
   ],
   [SettingsGroup.Security]: [
     SettingsSection.CodeExecution,

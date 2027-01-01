@@ -25,6 +25,9 @@ export function showDestination(
     case DestinationKind.Conversation:
       showConversation(destination.sessionId);
       break;
+    case DestinationKind.Tasks:
+      void navigate({ to: "/tasks" });
+      break;
     case DestinationKind.Settings:
       void navigate({
         to: "/settings",

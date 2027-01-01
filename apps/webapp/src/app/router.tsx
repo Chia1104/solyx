@@ -10,7 +10,12 @@ import * as z from "zod";
 import { AccountTab, accountTabSchema } from "@solyx/api/account-tab";
 import { ListingTab, listingTabSchema } from "@solyx/api/listing-tab";
 import { OverviewTab, overviewTabSchema } from "@solyx/api/overview-tab";
-import { ResearchScope, researchScopeSchema } from "@solyx/api/research-scope";
+import {
+  ResearchScope,
+  ResearchTab,
+  researchScopeSchema,
+  researchTabSchema,
+} from "@solyx/api/research-scope";
 import { isMarketDataReady } from "@solyx/api/settings";
 import {
   SettingsSection,
@@ -42,6 +47,7 @@ import { SettingsPage } from "../pages/settings-page.tsx";
 import { StrategiesPage } from "../pages/strategies-page.tsx";
 import { StrategyPage } from "../pages/strategy-page.tsx";
 import { SymbolPage } from "../pages/symbol-page.tsx";
+import { TasksPage } from "../pages/tasks-page.tsx";
 
 import { inWindow } from "./device.ts";
 import { queryClient } from "./query-client.ts";
@@ -141,8 +147,11 @@ const accountRoute = createRoute({
 const researchRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "research",
-  // An unknown scope falls back to every report, and an unknown market to every market.
+  // An unknown tab falls back to the reports, a scope to every one, and an unknown market to every market.
   validateSearch: z.object({
+    tab: researchTabSchema
+      .default(ResearchTab.Reports)
+      .catch(ResearchTab.Reports),
     scope: researchScopeSchema
       .default(ResearchScope.All)
       .catch(ResearchScope.All),
@@ -167,6 +176,13 @@ const strategyRoute = createRoute({
       z.object({ name: strategyNameSchema }).safeParse(params).data ?? false,
   },
   component: StrategyPage,
+});
+
+const tasksRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "tasks",
+  beforeLoad: keepToWindows,
+  component: TasksPage,
 });
 
 // An unknown section falls back to the first rather than failing the page.
@@ -197,6 +213,7 @@ export const router = createRouter({
     researchRoute,
     strategiesRoute,
     strategyRoute,
+    tasksRoute,
     settingsRoute,
     onboardingRoute,
   ]),

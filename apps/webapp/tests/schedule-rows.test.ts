@@ -14,11 +14,12 @@ import {
   ScheduleKind,
 } from "@solyx/core/schedule";
 
-import { ScheduleSettings } from "../src/modules/schedules/schedule-settings.tsx";
+import { CollectionList } from "../src/modules/schedules/collection-settings.tsx";
 import {
   collectionsQuery,
   schedulesQuery,
 } from "../src/modules/schedules/schedules-query.ts";
+import { TaskList } from "../src/modules/schedules/task-list.tsx";
 
 // Every action on a row has failed.
 vi.mock("@tanstack/react-query", async (original) => ({
@@ -95,7 +96,8 @@ test("a row says which of its actions failed", () => {
     createElement(
       QueryClientProvider,
       { client: queryClient },
-      createElement(ScheduleSettings)
+      createElement(CollectionList),
+      createElement(TaskList)
     )
   );
 

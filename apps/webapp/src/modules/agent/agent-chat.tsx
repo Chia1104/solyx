@@ -1,7 +1,7 @@
 import type { MotokoSessionView } from "@chia1104/motoko-wire";
 import { Button } from "@heroui/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link, useMatch } from "@tanstack/react-router";
+import { Link, useMatch, useMatches } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { ScreenKind } from "@solyx/api/agent";
@@ -115,39 +115,28 @@ function useListingScreen(): AgentScreen | null {
 /** What the window shows, which the agent is told about with each message. */
 function useScreen(): AgentScreen | null {
   const listing = useListingScreen();
-  const overview = useMatch({ from: "/", shouldThrow: false });
-  const account = useMatch({ from: "/account", shouldThrow: false });
-  const research = useMatch({ from: "/research", shouldThrow: false });
-  const settings = useMatch({ from: "/settings", shouldThrow: false });
-  const strategies = useMatch({ from: "/strategies", shouldThrow: false });
+  const page = useMatches({ select: (matches) => matches.at(-1) });
 
-  const strategy = useMatch({
-    from: "/strategies/$name",
-    shouldThrow: false,
-  });
-
-  if (listing) return listing;
-
-  if (overview) {
-    return {
-      kind: ScreenKind.Overview,
-      tab: overview.search.tab,
-      market: overview.search.market,
-    };
+  switch (page?.routeId) {
+    case "/symbol/$market/$symbol":
+      return listing;
+    case "/":
+      return { kind: ScreenKind.Overview, ...page.search };
+    case "/account":
+      return { kind: ScreenKind.Account, ...page.search };
+    case "/research":
+      return { kind: ScreenKind.Research, ...page.search };
+    case "/strategies":
+      return { kind: ScreenKind.Strategies };
+    case "/strategies/$name":
+      return { kind: ScreenKind.Strategies, name: page.params.name };
+    case "/tasks":
+      return { kind: ScreenKind.Tasks };
+    case "/settings":
+      return { kind: ScreenKind.Settings, section: page.search.section };
+    default:
+      return null;
   }
-
-  if (account) return { kind: ScreenKind.Account, ...account.search };
-
-  if (research) return { kind: ScreenKind.Research, ...research.search };
-
-  if (strategy)
-    return { kind: ScreenKind.Strategies, name: strategy.params.name };
-
-  if (strategies) return { kind: ScreenKind.Strategies };
-
-  return settings
-    ? { kind: ScreenKind.Settings, section: settings.search.section }
-    : null;
 }
 
 function AgentSetup() {

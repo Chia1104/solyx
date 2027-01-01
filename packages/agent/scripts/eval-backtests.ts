@@ -191,6 +191,10 @@ const skills = async () =>
 const LINKS = {
   listing: ({ market, symbol }: SymbolRef, interval: Interval) =>
     `#/symbol/${market}/${symbol}?interval=${interval}`,
+  research: ({ market, symbol }: SymbolRef) =>
+    `#/symbol/${market}/${symbol}?tab=research`,
+  reports: "#/research",
+  account: "#/account",
   overview: (place: string, market?: string) =>
     `#/?tab=${place}${market ? `&market=${market}` : ""}`,
   strategy: (name: string) => `#/strategies/${name}`,

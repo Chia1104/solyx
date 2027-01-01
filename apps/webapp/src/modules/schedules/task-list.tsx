@@ -60,7 +60,6 @@ import {
   changeLine,
   useScopeText,
 } from "./change-scope-fields.tsx";
-import { CollectionList } from "./collection-settings.tsx";
 import { schedulesQuery } from "./schedules-query.ts";
 import {
   NEW_TIMING,
@@ -499,32 +498,16 @@ function TaskRow({ task }: { task: ScheduledTaskView }) {
  * The messages the agent is sent on its own while the app runs: each written, switched on or off,
  * run now and removed here.
  */
-export function ScheduleSettings() {
+export function TaskList() {
   const { t } = useTranslation();
-  const { data, error, refetch } = useQuery(schedulesQuery());
+  const { data: tasks, error, refetch } = useQuery(schedulesQuery());
+  const [adding, setAdding] = useState(false);
 
   if (error) {
     return <SectionLoadError error={error} onRetry={() => void refetch()} />;
   }
 
-  if (!data) return <LoadingState />;
-
-  return (
-    <>
-      <Section
-        title={t("settings.schedules.collections.title")}
-        description={t("settings.schedules.collections.description")}>
-        <CollectionList />
-      </Section>
-      <TaskList tasks={data} />
-    </>
-  );
-}
-
-/** The tasks the agent is sent, with a way to write another. */
-function TaskList({ tasks }: { tasks: ScheduledTaskView[] }) {
-  const { t } = useTranslation();
-  const [adding, setAdding] = useState(false);
+  if (!tasks) return <LoadingState />;
 
   return (
     <Section

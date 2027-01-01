@@ -20,6 +20,7 @@
     "./market": "./src/market.ts",
     "./news": "./src/news.ts",
     "./overview-tab": "./src/overview-tab.ts",
+    "./page-links": "./src/page-links.ts",
     "./palette": "./src/palette.ts",
     "./product": "./src/product.ts",
     "./research-scope": "./src/research-scope.ts",

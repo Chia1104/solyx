@@ -5,7 +5,8 @@
     "account": "帳戶",
     "research": "研究",
     "settings": "設定",
-    "strategies": "策略"
+    "strategies": "策略",
+    "tasks": "任務"
   },
   "workspace": {
     "symbols": "自選與庫存",
@@ -654,7 +655,7 @@
   "themes": {
     "title": "主題",
     "description": "長期可能波及持股的國際時事。每個主題會依排程搜尋，在新聞符合某個觀察訊號之前都保持安靜。",
-    "empty": "還沒有主題。請 Agent 追蹤一個議題，或到設定裡自己寫一個。",
+    "empty": "還沒有主題。請 Agent 追蹤一個議題，或自己寫一個。",
     "manage": "管理主題",
     "developments_one": "{{count}} 個訊號可能已發生",
     "developments_other": "{{count}} 個訊號可能已發生",
@@ -1373,6 +1374,10 @@
       "forecasts": "預測",
       "history": "版本紀錄"
     },
+    "tabs": {
+      "reports": "報告",
+      "themes": "主題"
+    },
     "deep-analysis": "深度分析",
     "deep-analysis-prompt": "幫我深度分析 {{symbol}}",
     "empty": "尚無研究。請 Agent 做一次深度分析，就會有報告和預測。",
@@ -1985,7 +1990,6 @@
       "web-search": "網路搜尋",
       "decisions": "決策模型",
       "embeddings": "新聞合併",
-      "themes": "主題",
       "code-execution": "程式執行",
       "devices": "裝置",
       "storage": "儲存空間",
@@ -2836,6 +2840,7 @@
       "stop": "停止傳送"
     },
     "theme-watch": {
+      "title": "主題",
       "description-text": "App 替你觀察的國際時事，例如疫情、衝突或醞釀中的法規。每個主題會依排程搜尋，在新聞符合某個觀察訊號之前都保持安靜。",
       "empty": "還沒有主題。",
       "add": "新增主題",

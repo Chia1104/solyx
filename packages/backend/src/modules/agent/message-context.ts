@@ -10,7 +10,7 @@ import type { BacktestSetup } from "@solyx/api/backtests";
 import { ChartIndicator } from "@solyx/api/chart-indicator";
 import { ListingTab } from "@solyx/api/listing-tab";
 import { OverviewTab, overviewMarket } from "@solyx/api/overview-tab";
-import { ResearchScope } from "@solyx/api/research-scope";
+import { ResearchScope, ResearchTab } from "@solyx/api/research-scope";
 import { yearsBefore } from "@solyx/core/candles";
 import { REVENUE_MIX_MARKETS } from "@solyx/core/company";
 import { Market, symbolKey } from "@solyx/core/market";
@@ -159,6 +159,10 @@ export function screenContext(
       };
 
     case ScreenKind.Research:
+      if (screen.tab === ResearchTab.Themes) {
+        return { viewing: "the research page, the themes the app watches" };
+      }
+
       return {
         viewing: `the research page, ${SCOPE_WORDS[screen.scope]}${screen.market ? `, kept to ${screen.market}` : ""}`,
       };
@@ -167,6 +171,8 @@ export function screenContext(
       return {
         viewing: `the settings, ${screen.section.replaceAll("-", " ")}`,
       };
+    case ScreenKind.Tasks:
+      return { viewing: "the page of the scheduled tasks" };
     case ScreenKind.Strategies:
       return {
         viewing:

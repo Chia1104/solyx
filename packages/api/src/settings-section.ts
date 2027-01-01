@@ -14,7 +14,6 @@ export const SettingsSection = {
   WebSearch: "web-search",
   Decisions: "decisions",
   Embeddings: "embeddings",
-  Themes: "themes",
   CodeExecution: "code-execution",
   Devices: "devices",
   Storage: "storage",

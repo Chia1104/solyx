@@ -1,5 +1,6 @@
 import {
   Book02Icon,
+  Clock01Icon,
   DashboardSquare01Icon,
   StrategyIcon,
   Wallet01Icon,
@@ -10,11 +11,12 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "../components/icon.tsx";
 import { PANE_LINK, PANE_LINK_ICON } from "../components/pane-link.ts";
 
+import { inWindow } from "./device.ts";
 import { CategoryLists } from "./symbol-categories.tsx";
 import { SymbolsPaneFoot } from "./symbols-pane-foot.tsx";
 
 /**
- * Where the workspace goes, the overview, account, research and strategies pages, over the listings
+ * Where the workspace goes, the overview, account, research, strategies and tasks pages, over the listings
  * the user follows and holds in the category picked, each opening its chart in the main view.
  */
 export function SymbolsPane() {
@@ -51,6 +53,12 @@ export function SymbolsPane() {
           <Icon icon={StrategyIcon} className={PANE_LINK_ICON} />
           {t("nav.strategies")}
         </Link>
+        {inWindow ? (
+          <Link to="/tasks" className={PANE_LINK}>
+            <Icon icon={Clock01Icon} className={PANE_LINK_ICON} />
+            {t("nav.tasks")}
+          </Link>
+        ) : null}
       </nav>
       <CategoryLists />
       <SymbolsPaneFoot />

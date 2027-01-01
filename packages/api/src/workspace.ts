@@ -4,6 +4,8 @@ export const DestinationKind = {
   /** The proposals waiting for the user to confirm them. */
   Proposals: "proposals",
   Conversation: "conversation",
+  /** The tasks the agent is sent on its own. */
+  Tasks: "tasks",
   Settings: "settings",
 } as const;
 
@@ -14,4 +16,5 @@ export type DestinationKind =
 export type Destination =
   | { kind: typeof DestinationKind.Proposals }
   | { kind: typeof DestinationKind.Conversation; sessionId: string }
+  | { kind: typeof DestinationKind.Tasks }
   | { kind: typeof DestinationKind.Settings; section: SettingsSection };

@@ -1,12 +1,20 @@
+import type { ReactNode } from "react";
+
+import { Tabs } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
-import { ResearchScope } from "@solyx/api/research-scope";
+import { ResearchScope, ResearchTab } from "@solyx/api/research-scope";
+import type { Market } from "@solyx/core/market";
+import { isEnumValue } from "@solyx/utils/is";
 
+import { inWindow } from "../app/device.ts";
+import { EnumToggle } from "../components/enum-toggle.tsx";
 import { Loaded } from "../components/loaded.tsx";
 import { MarketFilter } from "../components/market-filter.tsx";
 import { Page } from "../components/page.tsx";
+import { Section } from "../components/section.tsx";
 import { ViewOptions } from "../components/view-options.tsx";
 import {
   CHANGED_DAYS,
@@ -14,55 +22,38 @@ import {
 } from "../modules/research/report-entries.ts";
 import { ReportEntryList } from "../modules/research/report-entry-list.tsx";
 import { researchEntriesQuery } from "../modules/research/research-query.ts";
+import { ThemeList } from "../modules/themes/theme-list.tsx";
+import { ThemeSettings } from "../modules/themes/theme-settings.tsx";
 
 const route = getRouteApi("/research");
 
 /** Every listing's report the agent keeps, by stance: all of them, those that wait for a revision, or those whose view changed lately. */
-export function ResearchPage() {
+function Reports({
+  scope,
+  market,
+  onScope,
+}: {
+  scope: ResearchScope;
+  market: Market | null;
+  onScope: (scope: ResearchScope) => void;
+}) {
   const { t } = useTranslation();
-  const { scope, market } = route.useSearch();
-  const navigate = route.useNavigate();
   const query = useQuery(researchEntriesQuery());
 
   return (
-    <Page
-      title={t("nav.research")}
-      header={
-        <ViewOptions
-          label={t("research.list.scope-label")}
-          options={Object.values(ResearchScope).map((id) => ({
-            id,
-            label: t(`research.list.scopes.${id}`),
-          }))}
+    <>
+      <div className="flex px-5 pt-4 @max-[30rem]/main:px-4">
+        <EnumToggle
+          aria-label={t("research.list.scope-label")}
+          options={Object.values(ResearchScope)}
           value={scope}
-          onChange={(next) =>
-            void navigate({
-              search: (search) => ({ ...search, scope: next }),
-              replace: true,
-            })
-          }
-          className="min-w-0 @max-[36rem]/header:compact-options"
+          labelOf={(each) => t(`research.list.scopes.${each}`)}
+          onChange={onScope}
         />
-      }
-      controls={
-        <MarketFilter
-          value={market ?? null}
-          onChange={(picked) =>
-            void navigate({
-              search: { scope, market: picked ?? undefined },
-              replace: true,
-            })
-          }
-        />
-      }>
+      </div>
       <Loaded query={query}>
         {(entries) => {
-          const shown = scopedEntries(
-            entries,
-            scope,
-            market ?? null,
-            Date.now()
-          );
+          const shown = scopedEntries(entries, scope, market, Date.now());
 
           return shown.length > 0 ? (
             <ReportEntryList entries={shown} />
@@ -78,6 +69,89 @@ export function ResearchPage() {
           );
         }}
       </Loaded>
-    </Page>
+    </>
+  );
+}
+
+/** The themes the app watches; writing and removing one stays with this computer's windows. */
+function Themes() {
+  const { t } = useTranslation();
+
+  return inWindow ? (
+    <ThemeSettings />
+  ) : (
+    <Section title={t("themes.title")} description={t("themes.description")}>
+      <ThemeList />
+    </Section>
+  );
+}
+
+/** What is followed over quarters: the agent's report on each listing, and the themes the app watches in the world. */
+export function ResearchPage() {
+  const { t } = useTranslation();
+  const { tab, scope, market } = route.useSearch();
+  const navigate = route.useNavigate();
+
+  const show = (change: {
+    tab?: ResearchTab;
+    scope?: ResearchScope;
+    market?: Market;
+  }) =>
+    void navigate({
+      search: (search) => ({ ...search, ...change }),
+      replace: true,
+    });
+
+  const panels: Record<ResearchTab, ReactNode> = {
+    [ResearchTab.Reports]: (
+      <Reports
+        scope={scope}
+        market={market ?? null}
+        onScope={(next) => show({ scope: next })}
+      />
+    ),
+    [ResearchTab.Themes]: <Themes />,
+  };
+
+  return (
+    <Tabs
+      selectedKey={tab}
+      onSelectionChange={(key) => {
+        if (isEnumValue(ResearchTab, key)) show({ tab: key });
+      }}
+      className="h-full gap-0">
+      <Page
+        title={t("nav.research")}
+        header={
+          <ViewOptions
+            tabs
+            label={t("nav.research")}
+            options={Object.values(ResearchTab).map((id) => ({
+              id,
+              label: t(`research.tabs.${id}`),
+            }))}
+            value={tab}
+            onChange={(next) => show({ tab: next })}
+            className="min-w-0"
+          />
+        }
+        controls={
+          tab === ResearchTab.Reports ? (
+            <MarketFilter
+              value={market ?? null}
+              onChange={(picked) => show({ market: picked ?? undefined })}
+            />
+          ) : null
+        }>
+        {Object.values(ResearchTab).map((each) => (
+          <Tabs.Panel
+            key={each}
+            id={each}
+            className="mt-0 flex flex-col gap-0 p-0">
+            {panels[each]}
+          </Tabs.Panel>
+        ))}
+      </Page>
+    </Tabs>
   );
 }

@@ -168,10 +168,7 @@ export function createTray({
             select: () =>
               open(
                 sessionId === null
-                  ? {
-                      kind: DestinationKind.Settings,
-                      section: SettingsSection.Schedules,
-                    }
+                  ? { kind: DestinationKind.Tasks }
                   : { kind: DestinationKind.Conversation, sessionId }
               ),
           })),
@@ -180,11 +177,7 @@ export function createTray({
               name: truncate(name, NAME_LENGTH),
               time: time(nextRunAt),
             }),
-            select: () =>
-              open({
-                kind: DestinationKind.Settings,
-                section: SettingsSection.Schedules,
-              }),
+            select: () => open({ kind: DestinationKind.Tasks }),
           })),
         ]);
       }

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
+import { ResearchTab } from "@solyx/api/research-scope";
 import { isWebSearchReady } from "@solyx/api/settings";
 import { SettingsSection } from "@solyx/api/settings-section";
 import { symbolKey } from "@solyx/core/market";
@@ -164,8 +165,8 @@ export function ThemeList() {
         </>
       )}
       <Link
-        to="/settings"
-        search={{ section: SettingsSection.Themes }}
+        to="/research"
+        search={{ tab: ResearchTab.Themes }}
         className="self-start text-xs text-muted underline">
         {t("themes.manage")}
       </Link>
