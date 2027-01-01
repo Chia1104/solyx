@@ -174,7 +174,7 @@ export function DecisionsSettings() {
 
   return (
     <Section
-      title={t("settings.sections.decisions")}
+      aria-label={t("settings.sections.decisions")}
       description={t("settings.decisions.description")}>
       <div className="flex flex-col gap-3">
         {available ? null : <SecretsUnavailable />}

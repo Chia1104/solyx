@@ -2075,19 +2075,25 @@
     "language-description": "「跟隨系統」會使用電腦的語言，沒有對應翻譯時改用英文。",
     "time-zone": "時區",
     "time-zone-description": "用於訊息、記憶等 App 本身的時間；圖表與交易時段仍依各交易所的時區。",
+    "general": {
+      "appearance": "外觀",
+      "regional": "語言與時間"
+    },
     "theme": "主題",
     "theme-description": "「跟隨系統」會依電腦的淺色或深色外觀切換。",
     "background": "背景",
     "background-descriptions": {
       "classic": "使用配色本身的底色。",
       "glass": "左欄會透出模糊的桌面。電腦開啟「減少透明度」時會停用。",
-      "picture": "視窗後面會顯示你的圖片，內容區底下則隱約可見。Solyx 會保存一份，備份也會包含它。"
+      "picture": "視窗後面會顯示你的圖片，內容區底下則隱約可見。"
     },
     "backgrounds": {
       "classic": "經典",
       "glass": "玻璃",
       "picture": "圖片"
     },
+    "picture": "你的圖片",
+    "picture-description": "Solyx 會保存一份，備份也會包含它。",
     "picture-pick": "選擇圖片",
     "picture-replace": "換一張",
     "picture-remove": "移除",
@@ -2115,7 +2121,8 @@
     "palette": "配色",
     "palette-description": "淺色與深色各選一套，主題決定顯示哪一套。",
     "palette-swatch": "{{palette}}，{{scheme}}",
-    "palette-count": "共 {{count}} 套",
+    "palette-unfold": "從 {{count}} 套中選",
+    "palette-fold": "完成",
     "palettes": {
       "blueprint": "Solyx",
       "graphite": "石墨",
@@ -2749,13 +2756,11 @@
       }
     },
     "storage": {
-      "size": "磁碟用量",
       "candles": {
         "title": "K 線快取",
         "description": "已收盤的 K 線存在這台電腦，圖表不必重新下載。清除後需要時會重新下載，並用掉方案的請求額度。",
         "bars": "{{count, number}} 根 K 線",
         "series": "{{count, number}} 組代號與週期",
-        "empty": "目前沒有快取",
         "clear": "清除快取",
         "confirm-title": "清除 K 線快取？",
         "confirm-body": "圖表之後需要時會重新下載已收盤的 K 線。自選、提案與設定都會保留。",
@@ -2786,9 +2791,10 @@
         "title": "新聞",
         "description": "為你的標的收集的新聞與評分。來源只回溯幾天，較舊的新聞無法再收集。",
         "count": "新聞則數",
+        "retention-title": "新聞保留期限",
         "kept": {
-          "press": "新聞保留期限",
-          "crowd": "社群保留期限"
+          "press": "新聞",
+          "crowd": "社群貼文"
         },
         "kept-description": {
           "press": "公司公告與新聞報導",
@@ -2903,6 +2909,7 @@
       }
     },
     "about": {
+      "system": "系統資訊",
       "version": "版本 {{version}}",
       "development": "開發版",
       "electron": "Electron",

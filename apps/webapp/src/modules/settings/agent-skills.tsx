@@ -131,11 +131,16 @@ export function AgentSkills() {
 
   return (
     <Section
-      title={t("settings.sections.skills")}
+      aria-label={t("settings.sections.skills")}
       description={t("settings.skills.description", {
         skills: data.paths.skills,
         shared: data.paths.shared,
-      })}>
+      })}
+      action={
+        <Button size="sm" variant="secondary" onPress={() => reveal.mutate()}>
+          {t("settings.skills.open-folder")}
+        </Button>
+      }>
       <div className="flex flex-col gap-3">
         {data.warnings.length > 0 ? (
           <Alert status="warning">
@@ -200,9 +205,6 @@ export function AgentSkills() {
             {t("settings.skills.no-matches", { query: filter.trim() })}
           </p>
         )}
-        <Button size="sm" variant="secondary" onPress={() => reveal.mutate()}>
-          {t("settings.skills.open-folder")}
-        </Button>
         {reveal.error ? (
           <ErrorAlert
             title={t("common.error-title")}

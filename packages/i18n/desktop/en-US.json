@@ -2075,19 +2075,25 @@
     "language-description": "System follows your computer's language, or English when there's no translation for it.",
     "time-zone": "Time zone",
     "time-zone-description": "For the app's own times, such as messages and memories. Charts and market hours keep each exchange's.",
+    "general": {
+      "appearance": "Appearance",
+      "regional": "Language and time"
+    },
     "theme": "Theme",
     "theme-description": "System follows your computer's light or dark appearance.",
     "background": "Background",
     "background-descriptions": {
       "classic": "The palette's own background, solid.",
       "glass": "Your desktop, blurred, shows behind the left column. Reducing transparency on your computer turns it off.",
-      "picture": "Your picture shows behind the window, faintly under the page. Solyx keeps a copy, which backups hold too."
+      "picture": "Your picture shows behind the window, faintly under the page."
     },
     "backgrounds": {
       "classic": "Classic",
       "glass": "Glass",
       "picture": "Picture"
     },
+    "picture": "Your picture",
+    "picture-description": "Solyx keeps a copy, which backups hold too.",
     "picture-pick": "Choose a picture",
     "picture-replace": "Choose another",
     "picture-remove": "Remove",
@@ -2115,7 +2121,8 @@
     "palette": "Palette",
     "palette-description": "Pick one for light and one for dark; the theme decides which one shows.",
     "palette-swatch": "{{palette}}, {{scheme}}",
-    "palette-count": "{{count}} palettes",
+    "palette-unfold": "Choose from {{count}}",
+    "palette-fold": "Done",
     "palettes": {
       "blueprint": "Solyx",
       "graphite": "Graphite",
@@ -2749,13 +2756,11 @@
       }
     },
     "storage": {
-      "size": "On disk",
       "candles": {
         "title": "Candle cache",
         "description": "Closed sessions kept on this computer so charts don't download them again. Once cleared, charts fetch them as needed, using your plan's requests.",
         "bars": "{{count, number}} bars",
         "series": "{{count, number}} symbol and interval pairs",
-        "empty": "Nothing cached yet",
         "clear": "Clear cache",
         "confirm-title": "Clear the candle cache?",
         "confirm-body": "Charts will download closed sessions again as they need them. Your watchlist, proposals and settings stay.",
@@ -2786,9 +2791,10 @@
         "title": "News",
         "description": "Stories collected for your listings, with their scores. Sources only reach back a few days, so older stories can't be collected again.",
         "count": "Stories",
+        "retention-title": "How long news is kept",
         "kept": {
-          "press": "Keep press news",
-          "crowd": "Keep crowd posts"
+          "press": "News",
+          "crowd": "Social posts"
         },
         "kept-description": {
           "press": "Companies' announcements and news articles",
@@ -2903,6 +2909,7 @@
       }
     },
     "about": {
+      "system": "System",
       "version": "Version {{version}}",
       "development": "Development build",
       "electron": "Electron",

@@ -116,7 +116,17 @@ function BrokerRow({
   return (
     <SettingsRow
       label={label}
-      description={t("settings.trading.broker-description")}>
+      description={t("settings.trading.broker-description")}
+      actions={
+        fubonAccounts.length > 0 ? null : (
+          <Link
+            to="/settings"
+            search={{ section: SettingsSection.Brokers }}
+            className={buttonVariants({ size: "sm", variant: "secondary" })}>
+            {t("settings.trading.set-up-fubon")}
+          </Link>
+        )
+      }>
       <RadioGroup
         aria-label={label}
         value={picked}
@@ -152,14 +162,7 @@ function BrokerRow({
       </RadioGroup>
       {fubonAccounts.length > 0 ? (
         <Description>{t("settings.trading.broker-hints.fubon")}</Description>
-      ) : (
-        <Link
-          to="/settings"
-          search={{ section: SettingsSection.Brokers }}
-          className={buttonVariants({ size: "sm", variant: "secondary" })}>
-          {t("settings.trading.set-up-fubon")}
-        </Link>
-      )}
+      ) : null}
       {gone ? (
         <Alert status="warning">
           <Alert.Indicator />
@@ -205,7 +208,7 @@ export function TradingSettings() {
 
   return (
     <>
-      <Section title={t("settings.sections.orders")}>
+      <Section aria-label={t("settings.sections.orders")}>
         <SettingsList>
           <BrokerRow
             broker={data.broker}

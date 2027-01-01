@@ -17,12 +17,13 @@ import { OnboardingStep } from "../modules/onboarding/onboarding-step.ts";
 import { SetupSummary } from "../modules/onboarding/setup-summary.tsx";
 import { AgentSettings } from "../modules/settings/agent-settings.tsx";
 import { DecisionsSettings } from "../modules/settings/decisions-settings.tsx";
-import { LanguageSelect } from "../modules/settings/language-select.tsx";
+import { LanguageRow } from "../modules/settings/language-select.tsx";
 import { LegalSection } from "../modules/settings/legal-links.tsx";
 import { MarketDataSettings } from "../modules/settings/market-data-settings.tsx";
 import { NewsSettings } from "../modules/settings/news-settings.tsx";
-import { PalettePicker } from "../modules/settings/palette-picker.tsx";
-import { PriceColorsSelect } from "../modules/settings/price-colors-select.tsx";
+import { PaletteRow } from "../modules/settings/palette-picker.tsx";
+import { PriceColorsRow } from "../modules/settings/price-colors-select.tsx";
+import { SettingsList } from "../modules/settings/settings-list.tsx";
 import {
   agentSettingsQuery,
   decisionsSettingsQuery,
@@ -30,8 +31,9 @@ import {
   secretsQuery,
   webSearchSettingsQuery,
 } from "../modules/settings/settings-query.ts";
-import { ThemeSelect } from "../modules/settings/theme-select.tsx";
+import { ThemeRow } from "../modules/settings/theme-select.tsx";
 import { WebSearchSettings } from "../modules/settings/web-search-settings.tsx";
+import { WindowBackgroundRows } from "../modules/settings/window-background-select.tsx";
 
 const route = getRouteApi("/onboarding");
 
@@ -53,14 +55,15 @@ export function OnboardingPage() {
       content: (
         <>
           <Section
-            title={t("onboarding.welcome.title")}
+            aria-label={t("onboarding.welcome.title")}
             description={t("onboarding.welcome.description")}>
-            <div className="flex flex-col gap-6">
-              <ThemeSelect />
-              <PalettePicker editable={false} />
-              <PriceColorsSelect />
-              <LanguageSelect />
-            </div>
+            <SettingsList>
+              <LanguageRow />
+              <ThemeRow />
+              <WindowBackgroundRows />
+              <PaletteRow editable={false} />
+              <PriceColorsRow />
+            </SettingsList>
           </Section>
           <CrashReportSection />
           <LegalSection />
@@ -92,7 +95,7 @@ export function OnboardingPage() {
       complete: true,
       content: (
         <Section
-          title={t("onboarding.done.title")}
+          aria-label={t("onboarding.done.title")}
           description={t("onboarding.done.description")}>
           <SetupSummary />
         </Section>

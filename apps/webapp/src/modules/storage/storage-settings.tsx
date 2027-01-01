@@ -161,31 +161,33 @@ function RetentionRow({
   );
 }
 
-/** One kind of data: what it holds, then clearing it, which waits while it holds nothing. */
-function StorageSection({
+/** One kind of data: what it holds, and clearing it, which waits while it holds nothing. */
+function StorageRow({
   data,
+  holds,
   isEmpty,
   children,
 }: {
   data: StoredData;
+  /** How much it is, such as its size and how many things that is. */
+  holds: string[];
   isEmpty: boolean;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const { t } = useTranslation();
 
   return (
-    <Section
-      title={t(`settings.storage.${data}.title`)}
-      description={t(`settings.storage.${data}.description`)}>
-      <div className="flex flex-col gap-3">
-        <SettingsList>{children}</SettingsList>
-        <ClearButton data={data} isDisabled={isEmpty} />
-      </div>
-    </Section>
+    <SettingsRow
+      label={t(`settings.storage.${data}.title`)}
+      description={t(`settings.storage.${data}.description`)}
+      value={<span className="tabular-nums">{holds.join(" · ")}</span>}
+      actions={<ClearButton data={data} isDisabled={isEmpty} />}>
+      {children}
+    </SettingsRow>
   );
 }
 
-/** What each kind of data the app keeps takes up, each cleared on its own after a confirmation. */
+/** What each kind of data the app keeps takes up, each cleared on its own after a confirmation, then how long news stays. */
 export function StorageSettings() {
   const { t, i18n } = useTranslation();
   const { data, error, refetch } = useQuery(storageUsageQuery());
@@ -199,101 +201,97 @@ export function StorageSettings() {
 
   const { candles, conversations, memory, news, research, watchlist } = data;
   const bytes = (value: number) => formatBytes(value, i18n.language);
-  const count = (value: number) => value.toLocaleString(i18n.language);
+
+  const count = (label: string, value: number) =>
+    `${label} ${value.toLocaleString(i18n.language)}`;
 
   return (
     <>
-      <StorageSection
-        data={StoredData.Candles}
-        isEmpty={candles.sources.length === 0}>
-        <SettingsRow
-          label={t("settings.storage.size")}
-          value={bytes(candles.bytes)}
-        />
-        {candles.sources.length === 0 ? (
-          <SettingsRow label={t("settings.storage.candles.empty")} />
-        ) : (
-          candles.sources.map((usage) => (
-            <SettingsRow
-              key={usage.source}
-              label={
-                isEnumValue(MarketDataSource, usage.source)
-                  ? t(`settings.market-data.sources.${usage.source}`)
-                  : usage.source
-              }
-              description={t("settings.storage.candles.series", {
-                count: usage.series,
-              })}
-              value={t("settings.storage.candles.bars", { count: usage.bars })}
-            />
-          ))
-        )}
-      </StorageSection>
-      <StorageSection
-        data={StoredData.Conversations}
-        isEmpty={conversations.conversations === 0}>
-        <SettingsRow
-          label={t("settings.storage.size")}
-          value={bytes(conversations.bytes)}
-        />
-        <SettingsRow
-          label={t("settings.storage.conversations.count")}
-          value={count(conversations.conversations)}
-        />
-      </StorageSection>
-      <StorageSection data={StoredData.Memory} isEmpty={memory.memories === 0}>
-        <SettingsRow
-          label={t("settings.storage.size")}
-          value={bytes(memory.bytes)}
-        />
-        <SettingsRow
-          label={t("settings.storage.memory.count")}
-          value={count(memory.memories)}
-        />
-      </StorageSection>
-      <StorageSection data={StoredData.News} isEmpty={news.items === 0}>
-        <SettingsRow
-          label={t("settings.storage.size")}
-          value={bytes(news.bytes)}
-        />
-        <SettingsRow
-          label={t("settings.storage.news.count")}
-          value={count(news.items)}
-        />
-        {retention
-          ? Object.values(NewsVoice).map((voice) => (
+      <Section aria-label={t("settings.sections.storage")}>
+        <SettingsList>
+          <StorageRow
+            data={StoredData.Candles}
+            holds={[bytes(candles.bytes)]}
+            isEmpty={candles.sources.length === 0}>
+            {candles.sources.length === 0 ? null : (
+              <ul className="flex flex-col gap-1 text-xs text-muted tabular-nums">
+                {candles.sources.map((usage) => (
+                  <li key={usage.source}>
+                    {[
+                      isEnumValue(MarketDataSource, usage.source)
+                        ? t(`settings.market-data.sources.${usage.source}`)
+                        : usage.source,
+                      t("settings.storage.candles.series", {
+                        count: usage.series,
+                      }),
+                      t("settings.storage.candles.bars", { count: usage.bars }),
+                    ].join(" · ")}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </StorageRow>
+          <StorageRow
+            data={StoredData.Conversations}
+            holds={[
+              count(
+                t("settings.storage.conversations.count"),
+                conversations.conversations
+              ),
+              bytes(conversations.bytes),
+            ]}
+            isEmpty={conversations.conversations === 0}
+          />
+          <StorageRow
+            data={StoredData.Memory}
+            holds={[
+              count(t("settings.storage.memory.count"), memory.memories),
+              bytes(memory.bytes),
+            ]}
+            isEmpty={memory.memories === 0}
+          />
+          <StorageRow
+            data={StoredData.News}
+            holds={[
+              count(t("settings.storage.news.count"), news.items),
+              bytes(news.bytes),
+            ]}
+            isEmpty={news.items === 0}
+          />
+          <StorageRow
+            data={StoredData.Research}
+            holds={[
+              count(t("settings.storage.research.reports"), research.reports),
+              count(
+                t("settings.storage.research.forecasts"),
+                research.forecasts
+              ),
+              bytes(research.bytes),
+            ]}
+            isEmpty={research.reports === 0 && research.forecasts === 0}
+          />
+          <StorageRow
+            data={StoredData.Watchlist}
+            holds={[
+              count(t("settings.storage.watchlist.count"), watchlist.listings),
+            ]}
+            isEmpty={watchlist.listings === 0}
+          />
+        </SettingsList>
+      </Section>
+      {retention ? (
+        <Section title={t("settings.storage.news.retention-title")}>
+          <SettingsList>
+            {Object.values(NewsVoice).map((voice) => (
               <RetentionRow
                 key={voice}
                 voice={voice}
                 retention={retention[voice]}
               />
-            ))
-          : null}
-      </StorageSection>
-      <StorageSection
-        data={StoredData.Research}
-        isEmpty={research.reports === 0 && research.forecasts === 0}>
-        <SettingsRow
-          label={t("settings.storage.size")}
-          value={bytes(research.bytes)}
-        />
-        <SettingsRow
-          label={t("settings.storage.research.reports")}
-          value={count(research.reports)}
-        />
-        <SettingsRow
-          label={t("settings.storage.research.forecasts")}
-          value={count(research.forecasts)}
-        />
-      </StorageSection>
-      <StorageSection
-        data={StoredData.Watchlist}
-        isEmpty={watchlist.listings === 0}>
-        <SettingsRow
-          label={t("settings.storage.watchlist.count")}
-          value={count(watchlist.listings)}
-        />
-      </StorageSection>
+            ))}
+          </SettingsList>
+        </Section>
+      ) : null}
     </>
   );
 }

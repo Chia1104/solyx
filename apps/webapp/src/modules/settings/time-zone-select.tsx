@@ -2,9 +2,7 @@ import { useMemo } from "react";
 
 import {
   ComboBox,
-  Description,
   Input,
-  Label,
   ListBox,
   ListLayout,
   Virtualizer,
@@ -19,7 +17,7 @@ import {
 
 import { orpc } from "../../app/rpc.ts";
 
-import { SaveError } from "./settings-list.tsx";
+import { SaveError, SettingsRow } from "./settings-list.tsx";
 import { appearanceQuery } from "./settings-query.ts";
 
 interface TimeZoneOption {
@@ -39,7 +37,7 @@ function zoneLabel(timeZone: string, now: Date): string {
   return offset ? `${timeZone} (${offset})` : timeZone;
 }
 
-export function TimeZoneSelect() {
+export function TimeZoneRow() {
   const { t } = useTranslation();
   const { timeZone: preference } = useSuspenseQuery(appearanceQuery()).data;
 
@@ -62,40 +60,51 @@ export function TimeZoneSelect() {
     ];
   }, [preference, t]);
 
-  return (
-    <ComboBox
-      className="max-w-xs"
-      // `defaultItems` keeps react-aria's own filtering as the user types; `items` would hand it over.
-      defaultItems={options}
-      value={preference}
-      onChange={(key) => {
-        const next = timeZonePreferenceSchema.safeParse(key);
+  const label = t("settings.time-zone");
 
-        if (next.success && next.data !== preference) save.mutate(next.data);
-      }}>
-      <Label>{t("settings.time-zone")}</Label>
-      <ComboBox.InputGroup>
-        <Input placeholder={t("time-zone.search")} />
-        <ComboBox.Trigger />
-      </ComboBox.InputGroup>
-      <Description>{t("settings.time-zone-description")}</Description>
+  return (
+    <SettingsRow
+      label={label}
+      description={t("settings.time-zone-description")}
+      actions={
+        <ComboBox
+          className="w-64"
+          aria-label={label}
+          // `defaultItems` keeps react-aria's own filtering as the user types; `items` would hand it over.
+          defaultItems={options}
+          value={preference}
+          onChange={(key) => {
+            const next = timeZonePreferenceSchema.safeParse(key);
+
+            if (next.success && next.data !== preference)
+              save.mutate(next.data);
+          }}>
+          <ComboBox.InputGroup className="h-8">
+            <Input
+              className="text-[0.8125rem]"
+              placeholder={t("time-zone.search")}
+            />
+            <ComboBox.Trigger />
+          </ComboBox.InputGroup>
+          {/* The popover takes the input's width: the virtualizer sizes its rows to the list box, so a list box sized to its rows would grow without end. */}
+          <ComboBox.Popover className="w-(--trigger-width)">
+            {/* Some four hundred zones: only the rows in view are rendered, and the list box scrolls rather than the popover. */}
+            <Virtualizer
+              layout={ListLayout}
+              layoutOptions={{ estimatedRowSize: 36, padding: 4 }}>
+              <ListBox className="max-h-72 overflow-y-auto">
+                {(option: TimeZoneOption) => (
+                  <ListBox.Item id={option.id} textValue={option.label}>
+                    {option.label}
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                )}
+              </ListBox>
+            </Virtualizer>
+          </ComboBox.Popover>
+        </ComboBox>
+      }>
       <SaveError error={save.error} />
-      {/* The popover takes the input's width: the virtualizer sizes its rows to the list box, so a list box sized to its rows would grow without end. */}
-      <ComboBox.Popover className="w-(--trigger-width)">
-        {/* Some four hundred zones: only the rows in view are rendered, and the list box scrolls rather than the popover. */}
-        <Virtualizer
-          layout={ListLayout}
-          layoutOptions={{ estimatedRowSize: 36, padding: 4 }}>
-          <ListBox className="max-h-72 overflow-y-auto">
-            {(option: TimeZoneOption) => (
-              <ListBox.Item id={option.id} textValue={option.label}>
-                {option.label}
-                <ListBox.ItemIndicator />
-              </ListBox.Item>
-            )}
-          </ListBox>
-        </Virtualizer>
-      </ComboBox.Popover>
-    </ComboBox>
+    </SettingsRow>
   );
 }

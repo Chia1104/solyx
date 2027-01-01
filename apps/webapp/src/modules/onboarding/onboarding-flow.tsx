@@ -91,6 +91,11 @@ export function OnboardingFlow({
             <div className="px-4 py-3">
               <OnboardingProgress current={step} />
             </div>
+            <h1 className="px-5 pt-3 text-lg font-semibold">
+              {step === OnboardingStep.Welcome || step === OnboardingStep.Done
+                ? t(`onboarding.${step}.title`)
+                : t(`onboarding.steps.${step}`)}
+            </h1>
             {children}
             <div className="flex items-center gap-2 px-4 py-3">
               {previous ? (

@@ -13,12 +13,12 @@ import type { Appearance } from "@solyx/api/settings";
 import { client, orpc } from "../../app/rpc.ts";
 
 import { PICTURE_SOURCES, toPicture } from "./picture-file.ts";
-import { SettingSlider } from "./setting-slider.tsx";
-import { SaveError } from "./settings-list.tsx";
+import { SliderRow } from "./setting-slider.tsx";
+import { SaveError, SettingsRow } from "./settings-list.tsx";
 import { appearanceQuery } from "./settings-query.ts";
 
 /** Picks the picture the window lies on, and how it shows. */
-export function WindowPicture() {
+export function WindowPictureRows() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { data } = useSuspenseQuery(appearanceQuery());
@@ -58,36 +58,43 @@ export function WindowPicture() {
   const busy = pick.isPending || remove.isPending;
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-2">
-        <FileTrigger
-          acceptedFileTypes={PICTURE_SOURCES}
-          onSelect={(list) => {
-            const file = list?.[0];
+    <>
+      <SettingsRow
+        label={t("settings.picture")}
+        description={t("settings.picture-description")}
+        actions={
+          <>
+            <FileTrigger
+              acceptedFileTypes={PICTURE_SOURCES}
+              onSelect={(list) => {
+                const file = list?.[0];
 
-            if (file) pick.mutate(file);
-          }}>
-          <Button size="sm" variant="secondary" isPending={busy}>
-            {t(
-              data.picture
-                ? "settings.picture-replace"
-                : "settings.picture-pick"
-            )}
-          </Button>
-        </FileTrigger>
-        {data.picture ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            isDisabled={busy}
-            onPress={() => remove.mutate()}>
-            {t("settings.picture-remove")}
-          </Button>
-        ) : null}
-      </div>
+                if (file) pick.mutate(file);
+              }}>
+              <Button size="sm" variant="secondary" isPending={busy}>
+                {t(
+                  data.picture
+                    ? "settings.picture-replace"
+                    : "settings.picture-pick"
+                )}
+              </Button>
+            </FileTrigger>
+            {data.picture ? (
+              <Button
+                size="sm"
+                variant="tertiary"
+                isDisabled={busy}
+                onPress={() => remove.mutate()}>
+                {t("settings.picture-remove")}
+              </Button>
+            ) : null}
+          </>
+        }>
+        <SaveError error={pick.error ?? remove.error} />
+      </SettingsRow>
       {data.picture
         ? Object.values(PictureSetting).map((setting) => (
-            <SettingSlider
+            <SliderRow
               key={setting}
               label={t(`settings.picture-look.${setting}`)}
               output={t(`settings.picture-look.${setting}-value`, {
@@ -99,11 +106,14 @@ export function WindowPicture() {
               onPreview={(next) => preview(setting, next)}
               onSave={(next) =>
                 look.mutate({ ...data.pictureLook, [setting]: next })
-              }
-            />
+              }>
+              {look.variables?.[setting] ===
+              data.pictureLook[setting] ? null : (
+                <SaveError error={look.error} />
+              )}
+            </SliderRow>
           ))
         : null}
-      <SaveError error={pick.error ?? remove.error ?? look.error} />
-    </div>
+    </>
   );
 }

@@ -64,7 +64,7 @@ export function WebSearchSettings() {
 
   return (
     <Section
-      title={t("settings.sections.web-search")}
+      aria-label={t("settings.sections.web-search")}
       description={t("settings.web-search.description")}>
       <div className="flex flex-col gap-3">
         {available ? null : <SecretsUnavailable />}

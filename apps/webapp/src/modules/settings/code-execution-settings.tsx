@@ -62,7 +62,7 @@ export function CodeExecutionSettings() {
   if (!data) return <LoadingState />;
 
   return (
-    <Section title={t("settings.sections.code-execution")}>
+    <Section aria-label={t("settings.sections.code-execution")}>
       <SettingsList>
         <SettingsRow
           label={t("settings.code-execution.shell")}

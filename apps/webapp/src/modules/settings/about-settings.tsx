@@ -44,60 +44,66 @@ export function AboutSettings() {
   );
 
   return (
-    <Section
-      title={data.name}
-      description={
-        <span className="flex items-center gap-2">
-          {t("settings.about.version", { version: data.version })}
-          {data.packaged ? null : (
-            <span className="well px-1.5 text-xs text-foreground">
-              {t("settings.about.development")}
-            </span>
-          )}
-        </span>
-      }>
-      <SettingsList>
-        <UpdateRows />
-        <CrashReportRow />
-        <SettingsRow
-          label={t("settings.about.data")}
-          description={t("settings.about.data-hint")}
-          value={
-            <span title={data.locations[AppLocation.Data]}>
-              {data.locations[AppLocation.Data]}
-            </span>
-          }
-          actions={revealButton(AppLocation.Data)}
-        />
-        <SettingsRow
-          label={t("settings.about.config")}
-          description={t("settings.about.config-hint")}
-          value={
-            <span title={data.locations[AppLocation.Config]}>
-              {data.locations[AppLocation.Config]}
-            </span>
-          }
-          actions={revealButton(AppLocation.Config)}
-        />
-        <SettingsRow label={t("settings.about.os")} value={data.os} />
-        <SettingsRow
-          label={t("settings.about.electron")}
-          value={data.electron}
-        />
-        <SettingsRow
-          label={t("settings.about.chromium")}
-          value={data.chromium}
-        />
-        <SettingsRow label={t("settings.about.node")} value={data.node} />
-        <SettingsRow label={t("settings.about.license")} value={LICENSE} />
-        <LegalRow />
-      </SettingsList>
-      {reveal.error ? (
-        <ErrorAlert
-          title={t("common.error-title")}
-          description={reveal.error.message}
-        />
-      ) : null}
-    </Section>
+    <>
+      <Section
+        title={data.name}
+        description={
+          <span className="flex items-center gap-2">
+            {t("settings.about.version", { version: data.version })}
+            {data.packaged ? null : (
+              <span className="well px-1.5 text-xs text-foreground">
+                {t("settings.about.development")}
+              </span>
+            )}
+          </span>
+        }>
+        <SettingsList>
+          <UpdateRows />
+          <CrashReportRow />
+          <SettingsRow
+            label={t("settings.about.data")}
+            description={t("settings.about.data-hint")}
+            value={
+              <span title={data.locations[AppLocation.Data]}>
+                {data.locations[AppLocation.Data]}
+              </span>
+            }
+            actions={revealButton(AppLocation.Data)}
+          />
+          <SettingsRow
+            label={t("settings.about.config")}
+            description={t("settings.about.config-hint")}
+            value={
+              <span title={data.locations[AppLocation.Config]}>
+                {data.locations[AppLocation.Config]}
+              </span>
+            }
+            actions={revealButton(AppLocation.Config)}
+          />
+          <LegalRow />
+        </SettingsList>
+        {reveal.error ? (
+          <ErrorAlert
+            title={t("common.error-title")}
+            description={reveal.error.message}
+          />
+        ) : null}
+      </Section>
+      <Section title={t("settings.about.system")}>
+        <SettingsList>
+          <SettingsRow label={t("settings.about.os")} value={data.os} />
+          <SettingsRow
+            label={t("settings.about.electron")}
+            value={data.electron}
+          />
+          <SettingsRow
+            label={t("settings.about.chromium")}
+            value={data.chromium}
+          />
+          <SettingsRow label={t("settings.about.node")} value={data.node} />
+          <SettingsRow label={t("settings.about.license")} value={LICENSE} />
+        </SettingsList>
+      </Section>
+    </>
   );
 }
