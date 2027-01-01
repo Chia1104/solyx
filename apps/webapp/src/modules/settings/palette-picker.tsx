@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import type { CSSProperties } from "react";
 
-import { Button, cn } from "@heroui/react";
+import { Button } from "@heroui/react";
 import {
   Copy01Icon,
   Moon02Icon,
@@ -53,7 +53,6 @@ function swatchStyle(
 function PaletteCard({
   palette,
   data,
-  editable,
   isEditing,
   isDisabled,
   onPick,
@@ -62,7 +61,6 @@ function PaletteCard({
 }: {
   palette: string;
   data: Appearance;
-  editable: boolean;
   isEditing: boolean;
   isDisabled: boolean;
   onPick: (scheme: ColorScheme) => void;
@@ -73,7 +71,7 @@ function PaletteCard({
   const name = usePaletteName()(palette);
 
   return (
-    <div className={cn("flex flex-col gap-2 well p-4", editable && "pb-2")}>
+    <div className="flex flex-col gap-2 well p-4 pb-2">
       <div className="flex justify-center gap-4">
         {Object.values(ColorScheme).map((scheme) => {
           const icon = SCHEME_ICON[scheme];
@@ -103,14 +101,8 @@ function PaletteCard({
         })}
       </div>
       <div className="flex items-center gap-1">
-        <span
-          className={cn(
-            "min-w-0 grow truncate text-sm",
-            !editable && "text-center"
-          )}>
-          {name}
-        </span>
-        {editable && isCustomPalette(palette, data.palettes) ? (
+        <span className="min-w-0 grow truncate text-sm">{name}</span>
+        {isCustomPalette(palette, data.palettes) ? (
           <Button
             isIconOnly
             size="sm"
@@ -122,18 +114,16 @@ function PaletteCard({
             <Icon icon={PencilEdit02Icon} />
           </Button>
         ) : null}
-        {editable ? (
-          <Button
-            isIconOnly
-            size="sm"
-            variant="ghost"
-            aria-label={t("settings.palette-copy", { name })}
-            className="text-muted"
-            isDisabled={isDisabled}
-            onPress={onCopy}>
-            <Icon icon={Copy01Icon} />
-          </Button>
-        ) : null}
+        <Button
+          isIconOnly
+          size="sm"
+          variant="ghost"
+          aria-label={t("settings.palette-copy", { name })}
+          className="text-muted"
+          isDisabled={isDisabled}
+          onPress={onCopy}>
+          <Icon icon={Copy01Icon} />
+        </Button>
       </div>
     </div>
   );
@@ -141,10 +131,10 @@ function PaletteCard({
 
 /**
  * The palette picked for each scheme, unfolding into a card per palette, built-in ones first, with
- * a swatch per scheme; picking a swatch sets that scheme's palette. While `editable`, any palette
- * can be copied into one of the user's own, which they can edit; first-run setup only picks.
+ * a swatch per scheme; picking a swatch sets that scheme's palette. Any palette can be
+ * copied into one of the user's own, which they can edit.
  */
-export function PaletteRow({ editable = true }: { editable?: boolean }) {
+export function PaletteRow() {
   const { t } = useTranslation();
   const gridId = useId();
   const [unfolded, setUnfolded] = useState(false);
@@ -213,7 +203,6 @@ export function PaletteRow({ editable = true }: { editable?: boolean }) {
               key={palette}
               palette={palette}
               data={data}
-              editable={editable}
               isEditing={editing === palette}
               isDisabled={save.isPending || copy.isPending}
               onPick={(scheme) => save.mutate({ scheme, palette })}

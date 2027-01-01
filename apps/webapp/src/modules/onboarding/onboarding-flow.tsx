@@ -1,57 +1,98 @@
 import type { ReactNode } from "react";
 
 import { Button, cn } from "@heroui/react";
+import { Tick02Icon } from "@hugeicons/core-free-icons";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { ColumnHeader } from "../../components/column-header.tsx";
+import { Icon } from "../../components/icon.tsx";
 import { PageColumn } from "../../components/page.tsx";
 
-import { ONBOARDING_STEPS, OnboardingStep } from "./onboarding-step.ts";
+import {
+  ONBOARDING_STEPS,
+  OPTIONAL_STEPS,
+  OnboardingStep,
+} from "./onboarding-step.ts";
 import { useOnboardingStore } from "./onboarding-store.ts";
 
-function OnboardingProgress({ current }: { current: OnboardingStep }) {
+/** Which steps are set up, told apart from those only passed; each opens its step. */
+function OnboardingProgress({
+  current,
+  complete,
+  onOpen,
+}: {
+  current: OnboardingStep;
+  complete: Record<OnboardingStep, boolean>;
+  onOpen: (step: OnboardingStep) => void;
+}) {
   const { t } = useTranslation();
   const currentIndex = ONBOARDING_STEPS.indexOf(current);
 
   return (
-    <ol className="flex flex-wrap items-center gap-x-6 gap-y-2">
-      {ONBOARDING_STEPS.map((step, index) => (
-        <li
-          key={step}
-          aria-current={index === currentIndex ? "step" : undefined}
-          className={cn(
-            "flex items-center gap-2 text-sm",
-            index > currentIndex ? "text-muted" : "text-foreground"
-          )}>
-          <span
-            aria-hidden
-            className={cn(
-              "flex size-5 items-center justify-center rounded-full text-xs tabular-nums",
-              index < currentIndex && "bg-accent text-accent-foreground",
-              index === currentIndex && "border border-accent text-accent",
-              index > currentIndex && "border border-border text-muted"
-            )}>
-            {index + 1}
-          </span>
-          {t(`onboarding.steps.${step}`)}
-        </li>
-      ))}
+    <ol className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      {ONBOARDING_STEPS.map((step, index) => {
+        const isCurrent = step === current;
+        const passed = index < currentIndex;
+
+        const done =
+          complete[step] && !isCurrent && step !== OnboardingStep.Done;
+
+        return (
+          <li key={step} aria-current={isCurrent ? "step" : undefined}>
+            <Button
+              size="sm"
+              variant="ghost"
+              className={cn(
+                "-mx-2 gap-2 px-2 font-normal",
+                isCurrent ? "font-medium text-foreground" : "text-muted"
+              )}
+              onPress={() => onOpen(step)}>
+              <span
+                aria-hidden
+                className={cn(
+                  "flex size-5 items-center justify-center rounded-full border text-xs tabular-nums",
+                  isCurrent
+                    ? "border-accent text-accent"
+                    : done
+                      ? "border-accent bg-accent text-accent-foreground"
+                      : "border-border",
+                  passed && !done && "border-dashed border-muted"
+                )}>
+                {done ? (
+                  <Icon icon={Tick02Icon} className="size-3" />
+                ) : (
+                  index + 1
+                )}
+              </span>
+              {t(`onboarding.steps.${step}`)}
+              {done || passed ? (
+                <span className="sr-only">
+                  {t(done ? "onboarding.done.ready" : "onboarding.passed")}
+                </span>
+              ) : null}
+            </Button>
+          </li>
+        );
+      })}
     </ol>
   );
 }
 
 /**
- * First-run setup in a window of its own: progress above the step, and the way forward below
- * it. A step that is not `complete` can be put off, except the first, which only has preferences.
+ * First-run setup in a window of its own: progress above the step, and one way forward below it,
+ * which stays in view. A step that is not complete is passed rather than finished.
  */
 export function OnboardingFlow({
   step,
+  title,
   complete,
   children,
 }: {
   step: OnboardingStep;
-  complete: boolean;
+  title: string;
+  /** The steps with nothing left to set up; those of preferences alone always are. */
+  complete: Record<OnboardingStep, boolean>;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -61,6 +102,14 @@ export function OnboardingFlow({
   const index = ONBOARDING_STEPS.indexOf(step);
   const previous = index > 0 ? ONBOARDING_STEPS.at(index - 1) : undefined;
   const next = ONBOARDING_STEPS.at(index + 1);
+
+  const forward = !next
+    ? "onboarding.finish"
+    : !complete[step]
+      ? "onboarding.later"
+      : step === OnboardingStep.Welcome
+        ? "onboarding.start"
+        : "onboarding.next";
 
   // Setup is one entry of the history, which leaving replaces, so Back never returns to it.
   const go = (target: OnboardingStep) =>
@@ -88,46 +137,40 @@ export function OnboardingFlow({
       <div className="flex min-h-0 flex-1">
         <div className="@container/main min-w-0 flex-1 overflow-y-auto p-2">
           <PageColumn className="mx-auto max-w-3xl">
-            <div className="px-4 py-3">
-              <OnboardingProgress current={step} />
+            <div className="px-5 py-3">
+              <OnboardingProgress
+                current={step}
+                complete={complete}
+                onOpen={go}
+              />
             </div>
-            <h1 className="px-5 pt-3 text-lg font-semibold">
-              {step === OnboardingStep.Welcome || step === OnboardingStep.Done
-                ? t(`onboarding.${step}.title`)
-                : t(`onboarding.steps.${step}`)}
+            <h1 className="flex items-baseline gap-2 px-5 pt-3 text-lg font-semibold">
+              {title}
+              {OPTIONAL_STEPS.includes(step) ? (
+                <span className="text-xs font-normal text-muted">
+                  {t("onboarding.optional")}
+                </span>
+              ) : null}
             </h1>
             {children}
-            <div className="flex items-center gap-2 px-4 py-3">
-              {previous ? (
-                <Button variant="tertiary" onPress={() => go(previous)}>
-                  {t("onboarding.back")}
-                </Button>
-              ) : null}
-              <div className="ml-auto flex items-center gap-2">
-                {next && !complete ? (
-                  <Button variant="ghost" onPress={() => go(next)}>
-                    {t("onboarding.later")}
-                  </Button>
-                ) : null}
-                {next ? (
-                  <Button
-                    variant="secondary"
-                    isDisabled={!complete}
-                    onPress={() => go(next)}>
-                    {step === OnboardingStep.Welcome
-                      ? t("onboarding.start")
-                      : t("onboarding.next")}
-                  </Button>
-                ) : (
-                  <Button variant="secondary" onPress={leave}>
-                    {t("onboarding.finish")}
-                  </Button>
-                )}
-              </div>
-            </div>
           </PageColumn>
         </div>
       </div>
+      <footer className="shrink-0 border-t border-separator px-2">
+        <PageColumn className="mx-auto max-w-3xl flex-row items-center gap-2 px-5 py-3">
+          {previous ? (
+            <Button variant="tertiary" onPress={() => go(previous)}>
+              {t("onboarding.back")}
+            </Button>
+          ) : null}
+          <Button
+            className="ml-auto"
+            variant={complete[step] ? "primary" : "secondary"}
+            onPress={() => (next ? go(next) : leave())}>
+            {t(forward)}
+          </Button>
+        </PageColumn>
+      </footer>
     </div>
   );
 }

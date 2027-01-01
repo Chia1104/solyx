@@ -1,11 +1,10 @@
+import type { ReactNode } from "react";
+
+import { buttonVariants } from "@heroui/styles";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
-import {
-  isDecisionsReady,
-  isMarketDataReady,
-  isWebSearchReady,
-} from "@solyx/api/settings";
 import { BrokerMode } from "@solyx/core/broker";
 import { Market } from "@solyx/core/market";
 
@@ -14,25 +13,59 @@ import { SettingsList, SettingsRow } from "../settings/settings-list.tsx";
 import {
   agentSettingsQuery,
   decisionsSettingsQuery,
-  marketDataQuery,
-  secretsQuery,
+  useMarketSources,
   webSearchSettingsQuery,
 } from "../settings/settings-query.ts";
+import { useSetupState } from "../settings/setup-state.ts";
 
-/** What first-run setup left in place, so the last step says what works and what is still to do. */
+import { OnboardingStep } from "./onboarding-step.ts";
+
+/** One step's outcome: that it works, or the way back to it. */
+function StepRow({
+  step,
+  label,
+  description,
+  ready,
+}: {
+  step: OnboardingStep;
+  label: string;
+  description: ReactNode;
+  ready: boolean | undefined;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <SettingsRow
+      label={label}
+      description={description}
+      value={ready ? t("onboarding.done.ready") : null}
+      actions={
+        ready === false ? (
+          <Link
+            to="/onboarding"
+            search={{ step }}
+            replace
+            aria-label={t("onboarding.done.set-up-step", { step: label })}
+            className={buttonVariants({ size: "sm", variant: "secondary" })}>
+            {t("onboarding.done.set-up")}
+          </Link>
+        ) : null
+      }
+    />
+  );
+}
+
+/** What first-run setup left in place, so the last step says what works and leads back to the rest. */
 export function SetupSummary() {
   const { t } = useTranslation();
-  const { data: marketData } = useQuery(marketDataQuery());
+  const ready = useSetupState();
+  const { data: markets } = useMarketSources();
   const { data: agent } = useQuery(agentSettingsQuery());
   const { data: webSearch } = useQuery(webSearchSettingsQuery());
   const { data: decisions } = useQuery(decisionsSettingsQuery());
-  const { data: secrets } = useQuery(secretsQuery());
   const { data: account } = useQuery(orpc.account.summary.queryOptions());
 
-  const readiness = (ready: boolean) =>
-    ready ? t("onboarding.done.ready") : t("onboarding.done.incomplete");
-
-  const source = marketData?.markets[Market.TW];
+  const source = markets?.[Market.TW];
 
   const model = agent?.models.find(
     (option) => option.provider === agent.provider && option.id === agent.model
@@ -40,35 +73,39 @@ export function SetupSummary() {
 
   return (
     <SettingsList>
-      <SettingsRow
+      <StepRow
+        step={OnboardingStep.MarketData}
         label={t("onboarding.done.market-data")}
         description={
           source ? t(`settings.market-data.sources.${source.source}`) : null
         }
-        value={readiness(isMarketDataReady(marketData))}
+        ready={ready.marketData}
       />
-      <SettingsRow
+      <StepRow
+        step={OnboardingStep.Agent}
         label={t("onboarding.done.agent")}
         description={model?.name}
-        value={readiness(agent?.ready === true)}
+        ready={ready.agent}
       />
-      <SettingsRow
+      <StepRow
+        step={OnboardingStep.WebSearch}
         label={t("onboarding.done.web-search")}
         description={
           webSearch
             ? t(`settings.web-search.providers.${webSearch.provider}`)
             : null
         }
-        value={readiness(isWebSearchReady(webSearch))}
+        ready={ready.webSearch}
       />
-      <SettingsRow
+      <StepRow
+        step={OnboardingStep.Decisions}
         label={t("onboarding.done.decisions")}
         description={
           decisions
             ? t(`settings.decisions.providers.${decisions.provider}`)
             : null
         }
-        value={readiness(isDecisionsReady(decisions, secrets))}
+        ready={ready.decisions}
       />
       <SettingsRow
         label={t("onboarding.done.trading")}

@@ -1035,7 +1035,9 @@
     "back": "上一步",
     "next": "繼續",
     "start": "開始設定",
-    "later": "稍後再設定",
+    "later": "先略過",
+    "optional": "選用",
+    "passed": "尚未設定",
     "finish": "開始使用",
     "steps": {
       "welcome": "歡迎",
@@ -1051,13 +1053,17 @@
     },
     "done": {
       "title": "準備好了",
+      "title-missing_one": "還有 {{count}} 項沒設定",
+      "title-missing_other": "還有 {{count}} 項沒設定",
+      "description-missing": "沒設定也能開始使用。現在就補上，或之後到設定頁再處理。",
+      "set-up": "去設定",
+      "set-up-step": "設定{{step}}",
       "description": "這些都可以隨時在設定頁調整。",
       "market-data": "台股行情",
       "agent": "AI Agent",
       "web-search": "網路搜尋",
       "decisions": "決策模型",
       "ready": "已就緒",
-      "incomplete": "尚未完成",
       "trading": "交易模式",
       "paper-note": "下單都送到模擬帳戶，不會動到真實資金。要交易自己的帳戶，之後到「設定 → 券商」設定。"
     },
@@ -2075,6 +2081,7 @@
     "language-description": "「跟隨系統」會使用電腦的語言，沒有對應翻譯時改用英文。",
     "time-zone": "時區",
     "time-zone-description": "用於訊息、記憶等 App 本身的時間；圖表與交易時段仍依各交易所的時區。",
+    "not-set-up": "未設定",
     "advanced": "進階",
     "provider-use": {
       "in-use": "使用中",

@@ -452,7 +452,12 @@ function ProviderPanel({
  * The providers whose models conversations may pick, each opening with how it is paid for (a key,
  * or a subscription where it offers one), then what a new conversation starts on.
  */
-export function AgentSettings() {
+export function AgentSettings({
+  providersOnly = false,
+}: {
+  /** Leaves out what a new conversation starts on, as in first-run setup, where the defaults do. */
+  providersOnly?: boolean;
+}) {
   const { t } = useTranslation();
   // The tile the user opened; until then, or once it leaves the page, the default provider's.
   const [opened, setOpened] = useState<AgentProvider | null>(null);
@@ -547,7 +552,9 @@ export function AgentSettings() {
           <SaveError error={save.error} />
         </div>
       </Section>
-      <NewConversationSettings settings={settings.data} />
+      {providersOnly ? null : (
+        <NewConversationSettings settings={settings.data} />
+      )}
     </>
   );
 }

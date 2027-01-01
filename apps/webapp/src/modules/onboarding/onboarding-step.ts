@@ -17,3 +17,9 @@ export const onboardingStepSchema = z.enum(OnboardingStep);
 
 export const ONBOARDING_STEPS: readonly OnboardingStep[] =
   Object.values(OnboardingStep);
+
+/** Steps whose setup adds to the app rather than making its charts and its agent work. */
+export const OPTIONAL_STEPS: readonly OnboardingStep[] = [
+  OnboardingStep.WebSearch,
+  OnboardingStep.Decisions,
+];
