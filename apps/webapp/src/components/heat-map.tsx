@@ -96,6 +96,12 @@ interface Zoom {
   toggle: () => void;
 }
 
+/** Picking a tile or letting it go, and whether it is picked. */
+interface TilePick {
+  picked: boolean;
+  toggle: () => void;
+}
+
 function TileLabel({
   tile,
   width,
@@ -135,6 +141,7 @@ function Tile({
   style,
   settling,
   zoom,
+  pick,
 }: {
   tile: HeatMapTile;
   width: number;
@@ -143,6 +150,7 @@ function Tile({
   settling: boolean;
   /** Left out where the map has one group, which leaves nothing to zoom into. */
   zoom?: Zoom;
+  pick?: TilePick;
 }) {
   // Leave enough of the palette's surface beneath the text in both schemes.
   const depth = Math.round(9 + 35 * tile.strength);
@@ -179,6 +187,21 @@ function Tile({
           {content}
         </Link>
       </Focusable>
+    );
+  } else if (pick) {
+    trigger = (
+      <Button
+        aria-label={description}
+        aria-pressed={pick.picked}
+        onPress={pick.toggle}
+        className={cn(
+          className,
+          "cursor-pointer",
+          pick.picked && "ring-2 ring-foreground ring-inset"
+        )}
+        style={tileStyle}>
+        {content}
+      </Button>
     );
   } else if (zoom) {
     trigger = (
@@ -231,15 +254,22 @@ function Tile({
 
 /**
  * Tiles coloured by how far each moved, in labelled groups whose area adds up their tiles'
- * weights. Groups keep their order; tiles go largest first. A group's label, or a tile that opens
- * nothing, zooms the map into that group, so tiles too small to read get the whole of it.
+ * weights. Groups keep their order; tiles go largest first. A group's label zooms the map into that
+ * group, so tiles too small to read get the whole of it, as does a tile that opens nothing unless
+ * `onPick` has it picked instead.
  */
 export function HeatMap({
   groups,
   height = 256,
+  picked = null,
+  onPick,
 }: {
   groups: HeatMapGroup[];
   height?: number;
+  /** The tile picked. */
+  picked?: string | null;
+  /** Given the tile pressed, or `null` as the one picked is pressed again. */
+  onPick?: (id: string | null) => void;
 }) {
   const { t } = useTranslation();
   const container = useRef<HTMLDivElement>(null);
@@ -336,6 +366,13 @@ export function HeatMap({
                       key={tile.id}
                       tile={tile}
                       zoom={zoom}
+                      pick={
+                        onPick && {
+                          picked: tile.id === picked,
+                          toggle: () =>
+                            onPick(tile.id === picked ? null : tile.id),
+                        }
+                      }
                       settling={!resizing}
                       width={leaf.x1 - leaf.x0}
                       height={leaf.y1 - leaf.y0}

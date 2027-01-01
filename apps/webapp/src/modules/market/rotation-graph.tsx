@@ -492,6 +492,26 @@ function NoReadings({
   return <p className="text-sm text-muted">{t("heat-map.rotation.none")}</p>;
 }
 
+/** Each of the `dates` from `first` on once, in order, all of them where there is none. */
+const framesFrom = (dates: readonly string[], first: string | undefined) =>
+  uniq(dates.filter((date) => first === undefined || date >= first)).toSorted();
+
+/** `ids` with `id` put in, or taken out where it was in. */
+function toggled(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  const after = new Set(ids);
+
+  if (!after.delete(id)) after.add(id);
+
+  return after;
+}
+
+/** The pinned entries with the one picked elsewhere, which the plot lifts alike. */
+const withPicked = (
+  pinned: ReadonlySet<string>,
+  picked: string | null
+): ReadonlySet<string> =>
+  picked === null ? pinned : new Set([...pinned, picked]);
+
 /**
  * Entries on a relative rotation graph over a period picked here, in their group's colour, each
  * group shown or hidden by its own toggle where there are several; under the plot, the timeline
@@ -504,6 +524,7 @@ export function RotationGraph({
   groups,
   playback,
   controls,
+  picked = null,
   loading = false,
 }: {
   entries: readonly RotationEntry[];
@@ -511,6 +532,8 @@ export function RotationGraph({
   playback: RotationPlayback;
   /** More controls beside the bars and period, such as the benchmark. */
   controls?: ReactNode;
+  /** An entry picked elsewhere on the page, lifted as a pinned one is. */
+  picked?: string | null;
   /** The entries are the last read while another is on its way; while they are incomplete, what comes next only fills them in. */
   loading?: boolean;
 }) {
@@ -526,14 +549,9 @@ export function RotationGraph({
   const [pinned, setPinned] = useState<ReadonlySet<string>>(NONE);
   const [through, setThrough] = useState<string | null>(null);
 
-  const pin = (id: string) =>
-    setPinned((before) => {
-      const after = new Set(before);
+  const pin = (id: string) => setPinned((before) => toggled(before, id));
 
-      if (!after.delete(id)) after.add(id);
-
-      return after;
-    });
+  const lifted = withPicked(pinned, picked);
 
   const colors = new Map(groups.map((each) => [each.id, each.color]));
 
@@ -556,13 +574,11 @@ export function RotationGraph({
   });
 
   const stops = shown.flatMap(({ path }) => path.stops);
-  const first = playback.sessions.at(0);
 
-  const frames = uniq(
-    stops
-      .map(({ date }) => date)
-      .filter((date) => first === undefined || date >= first)
-  ).toSorted();
+  const frames = framesFrom(
+    stops.map(({ date }) => date),
+    playback.sessions.at(0)
+  );
 
   return (
     <div className="flex flex-col gap-3">
@@ -648,7 +664,7 @@ export function RotationGraph({
             placed={placed}
             focused={focused}
             onFocus={setFocused}
-            pinned={pinned}
+            pinned={lifted}
             onPin={pin}
             loading={loading && playback.complete}
             reach={reachOf(stops)}
@@ -669,7 +685,7 @@ export function RotationGraph({
             placed={placed}
             focused={focused}
             onFocus={setFocused}
-            pinned={pinned}
+            pinned={lifted}
             onPin={pin}
           />
         </>

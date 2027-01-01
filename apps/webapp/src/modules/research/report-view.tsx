@@ -346,7 +346,15 @@ function ReportHead({ report, standing, action }: ReportProps) {
       ) : null}
       <p className="max-w-prose text-sm leading-6">{report.thesis}</p>
       {valuation && standing ? (
-        <ValuationRange symbol={symbol} valuation={valuation} />
+        <ValuationRange
+          symbol={symbol}
+          range={valuation}
+          label={t("research.report.valuation", {
+            low: price.format(valuation.low),
+            high: price.format(valuation.high),
+          })}
+          note={valuation.basis}
+        />
       ) : null}
       {valuation && !standing ? (
         <p className="text-sm tabular-nums">

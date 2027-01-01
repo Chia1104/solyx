@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { BENCHMARK, Market } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
 import { SECTOR_GROUPS, SectorGroup } from "@solyx/core/sectors";
+import type { TwSector } from "@solyx/core/sectors";
 
 import { LoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
@@ -61,8 +62,8 @@ function BenchmarkField({
   );
 }
 
-/** Taiwan's listed sectors on a relative rotation graph against the TAIEX, or a TWSE listing picked here. */
-export function SectorRotation() {
+/** Taiwan's listed sectors on a relative rotation graph against the TAIEX, or a TWSE listing picked here, with `picked` lifted over the rest. */
+export function SectorRotation({ picked }: { picked: TwSector | null }) {
   const { t } = useTranslation();
   const [benchmark, setBenchmark] = useState<SymbolRef | null>(null);
 
@@ -87,6 +88,7 @@ export function SectorRotation() {
   } else {
     return (
       <RotationGraph
+        picked={picked}
         loading={isFetching}
         controls={
           <>

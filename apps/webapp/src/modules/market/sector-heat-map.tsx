@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -20,16 +22,20 @@ const FULL_COLOUR_MOVE = 0.03;
 /** Taller than a list's map, since a few sectors trade most of the value and the rest share little room. */
 const HEIGHT = 320;
 
+/** The sector picked on the map, and picking another or none; without `onPick` a tile zooms. */
+type SectorPick = Pick<ComponentProps<typeof HeatMap>, "picked" | "onPick">;
+
 /** One read of a market's sectors, sized by value traded and coloured by their index's or fund's move. */
 export function SectorMap({
   market,
   sectors,
   height = HEIGHT,
+  ...pick
 }: {
   market: Market;
   sectors: readonly SectorQuote[];
   height?: number;
-}) {
+} & SectorPick) {
   const { t, i18n } = useTranslation();
   const direction = useDirectionColors(market);
   const format = numberFormats(i18n.language);
@@ -43,6 +49,7 @@ export function SectorMap({
 
   return (
     <HeatMap
+      {...pick}
       height={height}
       groups={SECTOR_GROUPS[market].map((group) => ({
         id: group,
@@ -93,7 +100,10 @@ export function SectorMap({
 }
 
 /** A market's sectors as they trade today, which `followQuotes` keeps up with the session. */
-export function SectorHeatMap({ market }: { market: Market }) {
+export function SectorHeatMap({
+  market,
+  ...pick
+}: { market: Market } & SectorPick) {
   const { t } = useTranslation();
   const { data, error, refetch } = useQuery(sectorsQuery(market));
 
@@ -119,7 +129,7 @@ export function SectorHeatMap({ market }: { market: Market }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <SectorMap market={market} sectors={data} />
+      <SectorMap {...pick} market={market} sectors={data} />
       {error ? (
         <LoadErrorLine
           message={t("heat-map.sectors.refresh-failed", {
