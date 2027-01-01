@@ -8,6 +8,7 @@
     "strategies": "Strategies",
     "tasks": "Tasks"
   },
+  "section-hint": "How to read this",
   "workspace": {
     "symbols": "Watchlist and positions",
     "agent": "Agent",
@@ -215,9 +216,11 @@
     },
     "us-sectors": {
       "title": "S&P 500 sectors",
-      "description": "Each tile is a Select Sector fund, which holds one S&P 500 sector, sized by what the fund itself traded today, not its sector. The colour is how far the fund moved; it is full at ±3%. Press a group or a tile to zoom into that group.",
+      "description": "Each tile is a Select Sector fund: area is today's value traded and colour the fund's move, deepest at ±3%.",
+      "hint": "Each fund holds one S&P 500 sector; its area is what the fund itself traded, not its sector. Press a group or a tile to zoom into that group.",
       "unavailable": "Sign in to Longbridge in Settings to see the US's sectors.",
-      "rotation-description": "Each Select Sector fund against SPY, on prices adjusted for splits and what went ex, standardized over the period: across, how far the ratio of the two stands from its own mean, in standard deviations; up, how far that level's latest change stands from its mean. The line is the last {{trail}} sessions and the dot the newest. A level above zero is a ratio above its own recent mean, not a gain on SPY."
+      "rotation-description": "Where each Select Sector fund stands against SPY and which way it heads, on adjusted prices. The line is the last {{trail}} sessions and the dot the newest.",
+      "rotation-hint": "Standardized over the period: across, how far the ratio of the two stands from its own mean, in standard deviations; up, how far that level's latest change stands from its mean. A level above zero is a ratio above its own recent mean, not a gain on SPY."
     },
     "movers": {
       "title": "Sector movers",
@@ -233,7 +236,8 @@
     },
     "rotation": {
       "title": "Sector rotation",
-      "description": "Each TWSE sector index against the TAIEX, standardized over the period: across, how far the ratio of the two stands from its own mean, in standard deviations; up, how far that level's latest change stands from its mean. The line is the last {{trail}} sessions and the dot the newest. A level above zero is a ratio above its own recent mean, not a gain on the index.",
+      "description": "Where each sector index stands against the TAIEX and which way it heads. The line is the last {{trail}} sessions and the dot the newest.",
+      "hint": "Standardized over the period: across, how far the ratio of the two stands from its own mean, in standard deviations; up, how far that level's latest change stands from its mean. A level above zero is a ratio above its own recent mean, not a gain on the index.",
       "period": "Period",
       "group": "Group",
       "level": "Level",
@@ -251,7 +255,7 @@
         "improving": "Improving"
       },
       "followed-title": "Your listings' rotation",
-      "followed-description": "What you hold and watch against each market's index, on prices adjusted for splits and what went ex, read as the sectors are; the line is the last {{trail}} sessions. A listing held and watched shows as held.",
+      "followed-description": "Your positions and watchlist against each market's index, on adjusted prices, read as the sectors are; the line is the last {{trail}} sessions.",
       "listing-title": "Rotation",
       "against": "Against {{name}}",
       "sector-index": "the {{sector}} index",
@@ -537,7 +541,8 @@
   },
   "calendar": {
     "title": "Coming up",
-    "description": "Dates over the next {{days}} days for what you hold and watch: dividends, shareholders' meetings, filing deadlines, trading restrictions, dates the agent's reports hold, economic releases and market holidays. US releases come from Longbridge a few weeks ahead; holidays are Taiwan's only for now.",
+    "description": "Dates over the next {{days}} days for your positions and watchlist.",
+    "hint": "Dividends, shareholders' meetings, filing deadlines, trading restrictions, dates the agent's reports hold, economic releases and market holidays. US releases come from Longbridge a few weeks ahead; holidays are Taiwan's only for now.",
     "unfollowed": "Hold or watch listings to see their dividends, filings and report dates here, with their markets' economic releases.",
     "empty": "Nothing on the calendar in the next {{days}} days.",
     "listing-gaps": "Some dates could not be read, so this may be missing some.",
@@ -678,6 +683,12 @@
     },
     "new-chat": "New conversation",
     "conversations": "Conversations",
+    "origin": "Who started the conversation",
+    "origins": {
+      "user": "Mine",
+      "schedule": "Scheduled"
+    },
+    "origin-none": "No conversations here yet.",
     "untitled": "New conversation",
     "scheduled": "Scheduled: {{name}}",
     "delete": "Delete conversation",

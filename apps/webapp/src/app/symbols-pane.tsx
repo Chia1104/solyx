@@ -5,15 +5,35 @@ import {
   StrategyIcon,
   Wallet01Icon,
 } from "@hugeicons/core-free-icons";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { Icon } from "../components/icon.tsx";
 import { PANE_LINK, PANE_LINK_ICON } from "../components/pane-link.ts";
+import { inboxQuery } from "../modules/inbox/inbox-query.ts";
 
 import { inWindow } from "./device.ts";
 import { CategoryLists } from "./symbol-categories.tsx";
 import { SymbolsPaneFoot } from "./symbols-pane-foot.tsx";
+
+/** How many things wait for the user, which the overview lists; nothing while none does. */
+function WaitingCount() {
+  const { t } = useTranslation();
+
+  const { data: waiting } = useQuery({
+    ...inboxQuery(),
+    select: ({ proposals, approvals, reports }) =>
+      proposals.length + approvals.length + reports.length,
+  });
+
+  return waiting ? (
+    <span className="ml-auto text-xs text-muted tabular-nums">
+      <span className="sr-only">{t("inbox.title")} </span>
+      {waiting}
+    </span>
+  ) : null;
+}
 
 /**
  * Where the workspace goes, the overview, account, research, strategies and tasks pages, over the listings
@@ -31,6 +51,7 @@ export function SymbolsPane() {
           className={PANE_LINK}>
           <Icon icon={DashboardSquare01Icon} className={PANE_LINK_ICON} />
           {t("nav.overview")}
+          <WaitingCount />
         </Link>
         <Link
           to="/account"
