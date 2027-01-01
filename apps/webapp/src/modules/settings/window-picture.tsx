@@ -7,7 +7,7 @@ import {
 import { FileTrigger } from "react-aria-components";
 import { useTranslation } from "react-i18next";
 
-import { MAX_PICTURE_COVER, MIN_PICTURE_COVER } from "@solyx/api/settings";
+import { PICTURE_RANGES, PictureSetting } from "@solyx/api/settings";
 import type { Appearance } from "@solyx/api/settings";
 
 import { client, orpc } from "../../app/rpc.ts";
@@ -17,7 +17,7 @@ import { SettingSlider } from "./setting-slider.tsx";
 import { SaveError } from "./settings-list.tsx";
 import { appearanceQuery } from "./settings-query.ts";
 
-/** Picks the picture the window lies on, and how much of it shows. */
+/** Picks the picture the window lies on, and how it shows. */
 export function WindowPicture() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -35,8 +35,8 @@ export function WindowPicture() {
 
   const remove = useMutation(orpc.settings.deletePicture.mutationOptions());
 
-  const cover = useMutation(
-    orpc.settings.setPictureCover.mutationOptions({
+  const look = useMutation(
+    orpc.settings.setPictureLook.mutationOptions({
       onError: () =>
         queryClient.invalidateQueries({
           queryKey: orpc.settings.appearance.key(),
@@ -44,10 +44,14 @@ export function WindowPicture() {
     })
   );
 
-  const preview = (next: number) => {
+  const preview = (setting: PictureSetting, value: number) => {
     queryClient.setQueryData<Appearance>(
       orpc.settings.appearance.queryKey(),
-      (current) => current && { ...current, pictureCover: next }
+      (current) =>
+        current && {
+          ...current,
+          pictureLook: { ...current.pictureLook, [setting]: value },
+        }
     );
   };
 
@@ -81,20 +85,25 @@ export function WindowPicture() {
           </Button>
         ) : null}
       </div>
-      {data.picture ? (
-        <SettingSlider
-          label={t("settings.picture-cover")}
-          output={t("settings.picture-cover-value", {
-            cover: data.pictureCover,
-          })}
-          min={MIN_PICTURE_COVER}
-          max={MAX_PICTURE_COVER}
-          value={data.pictureCover}
-          onPreview={preview}
-          onSave={(next) => cover.mutate(next)}
-        />
-      ) : null}
-      <SaveError error={pick.error ?? remove.error ?? cover.error} />
+      {data.picture
+        ? Object.values(PictureSetting).map((setting) => (
+            <SettingSlider
+              key={setting}
+              label={t(`settings.picture-look.${setting}`)}
+              output={t(`settings.picture-look.${setting}-value`, {
+                value: data.pictureLook[setting],
+              })}
+              min={PICTURE_RANGES[setting].min}
+              max={PICTURE_RANGES[setting].max}
+              value={data.pictureLook[setting]}
+              onPreview={(next) => preview(setting, next)}
+              onSave={(next) =>
+                look.mutate({ ...data.pictureLook, [setting]: next })
+              }
+            />
+          ))
+        : null}
+      <SaveError error={pick.error ?? remove.error ?? look.error} />
     </div>
   );
 }

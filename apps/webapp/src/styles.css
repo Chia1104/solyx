@@ -94,6 +94,40 @@ html:not([data-palette]) body {
   @apply rounded-panel border border-separator bg-surface;
 }
 
+/*
+ * The user's picture on the page's sheet, in the place the window's own shows it, so the two read
+ * as one picture under two covers. It is drawn again, since the sheet over the window's would show
+ * it through both covers, and its fixed layer keeps still and blurred once while the sheet resizes.
+ */
+@utility page-picture {
+  display: none;
+
+  @media not (prefers-reduced-transparency: reduce) {
+    html[data-picture] & {
+      position: absolute;
+      inset: 0;
+      display: block;
+      clip-path: inset(0 round var(--radius-tray));
+    }
+
+    &::before {
+      --cover: color-mix(
+        in oklab,
+        var(--surface) var(--page-cover),
+        transparent
+      );
+
+      content: "";
+      position: fixed;
+      inset: 0;
+      background:
+        linear-gradient(var(--cover), var(--cover)),
+        var(--window-picture) center / cover;
+      filter: blur(var(--page-blur));
+    }
+  }
+}
+
 @utility well {
   @apply rounded-sm bg-surface-secondary;
 }

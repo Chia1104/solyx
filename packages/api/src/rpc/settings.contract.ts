@@ -35,7 +35,7 @@ import {
   fubonFileSchema,
   languagePreferenceSchema,
   localeSchema,
-  pictureCoverSchema,
+  pictureLookSchema,
   pictureSchema,
   priceColorsSchema,
   secretSchema,
@@ -98,7 +98,7 @@ export const settingsContract = {
   setPicture: oc.input(pictureSchema).output(type<void>()),
   /** Windows that lay on it go back to classic. */
   deletePicture: oc.output(type<void>()),
-  setPictureCover: oc.input(pictureCoverSchema).output(type<void>()),
+  setPictureLook: oc.input(pictureLookSchema).output(type<void>()),
   setCornerRadius: oc
     .input(
       z.object({

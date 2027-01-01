@@ -16,11 +16,13 @@ let url: string | undefined;
 export async function followPicture({
   background,
   picture,
-  pictureCover,
-}: Pick<Appearance, "background" | "picture" | "pictureCover">) {
+  pictureLook,
+}: Pick<Appearance, "background" | "picture" | "pictureLook">) {
   const root = document.documentElement;
 
-  root.style.setProperty("--picture-cover", `${pictureCover}%`);
+  root.style.setProperty("--picture-cover", `${pictureLook.cover}%`);
+  root.style.setProperty("--page-cover", `${pictureLook.pageCover}%`);
+  root.style.setProperty("--page-blur", `${pictureLook.pageBlur}px`);
 
   const version =
     inWindow && background === WindowBackground.Picture ? picture : null;

@@ -194,19 +194,42 @@ export const pictureSchema = z
   .mime(PICTURE_TYPE)
   .max(20 * 1024 * 1024);
 
-// Any picture leaves text at 3.7:1 or more in the default palette.
-export const MIN_PICTURE_COVER = 60;
+/** What the user sets of how a picture shows. */
+export const PictureSetting = {
+  /** How much of it the palette's background covers, in percent. */
+  Cover: "cover",
+  /** How much of it the page's surface covers, in percent; at 100 the page shows none. */
+  PageCover: "pageCover",
+  /** How far it is blurred under the page, in pixels. */
+  PageBlur: "pageBlur",
+} as const;
 
-export const MAX_PICTURE_COVER = 95;
+export type PictureSetting =
+  (typeof PictureSetting)[keyof typeof PictureSetting];
 
-// And muted text at 4.5:1 or more.
-export const DEFAULT_PICTURE_COVER = 80;
+/**
+ * At the initial covers a black or white picture leaves the default palette's muted text and
+ * prices at about 4.5:1; at the least only its plain text stays above 3.7:1.
+ */
+export const PICTURE_RANGES: Record<
+  PictureSetting,
+  { min: number; max: number; initial: number }
+> = {
+  [PictureSetting.Cover]: { min: 60, max: 95, initial: 80 },
+  [PictureSetting.PageCover]: { min: 75, max: 100, initial: 94 },
+  [PictureSetting.PageBlur]: { min: 0, max: 40, initial: 16 },
+};
 
-/** How much of the picture the palette's background covers, in percent. */
-export const pictureCoverSchema = z
-  .int()
-  .min(MIN_PICTURE_COVER)
-  .max(MAX_PICTURE_COVER);
+const pictureSettingSchema = (setting: PictureSetting) =>
+  z.int().min(PICTURE_RANGES[setting].min).max(PICTURE_RANGES[setting].max);
+
+export const pictureLookSchema = z.object({
+  [PictureSetting.Cover]: pictureSettingSchema(PictureSetting.Cover),
+  [PictureSetting.PageCover]: pictureSettingSchema(PictureSetting.PageCover),
+  [PictureSetting.PageBlur]: pictureSettingSchema(PictureSetting.PageBlur),
+});
+
+export type PictureLook = z.infer<typeof pictureLookSchema>;
 
 /** Which colour marks a rising price: each market's own convention, or the same one for every market. */
 export const PriceColors = {
@@ -227,7 +250,7 @@ export interface Appearance {
   hasGlass: boolean;
   /** Another for each picture the user picks; `null` while there is none, where picture shows as classic. */
   picture: string | null;
-  pictureCover: number;
+  pictureLook: PictureLook;
   cornerRadius: number;
   /**
    * The palette each scheme shows, a built-in one or a key of `palettes`; the theme or the

@@ -16,6 +16,7 @@ import { WindowBackground } from "@solyx/api/settings";
 import type {
   Appearance,
   LanguagePreference,
+  PictureLook,
   PriceColors,
   Theme,
   TimeZonePreference,
@@ -106,8 +107,8 @@ export function createAppearance({
       announce();
     },
 
-    setPictureCover(cover: number) {
-      config.set(["appearance", "pictureCover"], cover);
+    setPictureLook(look: PictureLook) {
+      config.set(["appearance", "pictureLook"], look);
     },
 
     /** Clearing a palette override restores inheritance. Clearing the global value restores the default. */

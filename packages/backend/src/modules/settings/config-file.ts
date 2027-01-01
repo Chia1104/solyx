@@ -32,7 +32,8 @@ import {
 } from "@solyx/api/palette";
 import type { CustomPalette, PaletteToken } from "@solyx/api/palette";
 import {
-  DEFAULT_PICTURE_COVER,
+  PICTURE_RANGES,
+  PictureSetting,
   endpointSchema,
   LanguagePreference,
   MarketDataSource,
@@ -43,14 +44,14 @@ import {
   WindowBackground,
   languagePreferenceSchema,
   taiwanMarketDataSourceSchema,
-  pictureCoverSchema,
+  pictureLookSchema,
   priceColorsSchema,
   themeSchema,
   tradingBrokerSchema,
   timeZonePreferenceSchema,
   windowBackgroundSchema,
 } from "@solyx/api/settings";
-import type { FubonFile } from "@solyx/api/settings";
+import type { FubonFile, PictureLook } from "@solyx/api/settings";
 import { DEFAULT_REGION } from "@solyx/backup/s3";
 import {
   DecisionMode,
@@ -167,6 +168,9 @@ function section<T extends z.ZodType>(schema: T) {
   return schema.catch(() => schema.parse({}));
 }
 
+const pictureEntry = (setting: PictureSetting) =>
+  pictureLookSchema.shape[setting].catch(PICTURE_RANGES[setting].initial);
+
 // Any other entry that no longer parses reads as its default, so one bad edit leaves the rest of the
 // file in force. Loose objects keep keys this build does not know, so saving never drops someone's edits.
 // Descriptions document each entry in the JSON Schema an editor checks the file against.
@@ -184,9 +188,17 @@ const configSchema = section(
               description:
                 'What the side panes lie on: "classic" is the palette\'s background, "glass" the desktop blurred under it, on macOS and Windows 11 22H2 or later, and "picture" the one picked on the settings page.',
             }),
-          pictureCover: pictureCoverSchema.catch(DEFAULT_PICTURE_COVER).meta({
+          pictureLook: section(
+            z.looseObject({
+              [PictureSetting.Cover]: pictureEntry(PictureSetting.Cover),
+              [PictureSetting.PageCover]: pictureEntry(
+                PictureSetting.PageCover
+              ),
+              [PictureSetting.PageBlur]: pictureEntry(PictureSetting.PageBlur),
+            })
+          ).meta({
             description:
-              "How much of the picture the palette's background covers, in percent.",
+              'How the picture shows: "cover" is how much of it the palette\'s background covers in percent, "pageCover" how much the page\'s surface does, and "pageBlur" how far it is blurred under the page in pixels.',
           }),
           cornerRadius: cornerRadiusSchema.catch(DEFAULT_CORNER_RADIUS).meta({
             description:
@@ -589,7 +601,7 @@ export type ConfigPath =
       "appearance",
       (
         | "background"
-        | "pictureCover"
+        | "pictureLook"
         | "cornerRadius"
         | "theme"
         | "priceColors"
@@ -648,6 +660,7 @@ type ConfigValue =
   | CustomPalette
   | AgentModelRef
   | CollectionPlan
+  | PictureLook
   | null
   | undefined;
 
