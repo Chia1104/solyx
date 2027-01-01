@@ -75,6 +75,11 @@ html:not([data-palette]) body {
   @apply rounded-sm bg-surface-secondary;
 }
 
+/* The figure a section leads with, twice the size of its text. */
+@utility key-figure {
+  @apply text-[1.75rem] leading-9 font-semibold tracking-tight tabular-nums;
+}
+
 @utility floating {
   @apply rounded-tray border border-separator bg-overlay;
   box-shadow: var(--floating-shadow);
@@ -249,6 +254,26 @@ html[data-pane-resizing="horizontal"] {
   /* A header stays on one line and a column keeps its width; a table wider than its pane scrolls sideways. */
   .table__column {
     @apply min-w-24 whitespace-nowrap;
+  }
+
+  /* A header is words over the rows' lines, not a bar of its own. */
+  .table-root--secondary .table__column {
+    @apply bg-transparent;
+
+    &::after {
+      content: none;
+    }
+  }
+
+  /* The text of a table starts and ends where the section's does. */
+  .table-root--secondary :is(.table__column, .table__cell) {
+    &:first-child {
+      @apply ps-0;
+    }
+
+    &:last-child {
+      @apply pe-0;
+    }
   }
 
   /* Keep radio controls circular across themes. */

@@ -94,10 +94,10 @@ export function ListingDatesPanel({
     <section
       aria-label={t("calendar.title")}
       className="flex h-full flex-col overflow-hidden">
-      <div className="flex h-10 shrink-0 items-center gap-3 px-4">
+      <div className="flex h-10 shrink-0 items-center gap-3 px-5">
         {heading}
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 py-2">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-5 py-2">
         {filed.error ? (
           <LoadError error={filed.error} onRetry={() => void filed.refetch()} />
         ) : null}

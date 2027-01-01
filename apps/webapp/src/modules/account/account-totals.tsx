@@ -1,12 +1,12 @@
-import { cn } from "@heroui/react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { Currency, Market, currencyOf } from "@solyx/core/market";
 import { positionValue } from "@solyx/core/order";
-import type { Position } from "@solyx/core/order";
+import type { AccountSnapshot, Position } from "@solyx/core/order";
 
 import { orpc } from "../../app/rpc.ts";
+import { Figure } from "../../components/figure.tsx";
 import { Loaded } from "../../components/loaded.tsx";
 import { numberFormats } from "../market/number-formats.ts";
 import { useDirectionColors } from "../market/price-colors.ts";
@@ -47,87 +47,84 @@ function useMarked(positions: Position[]) {
   return { value, cost, gain: cost === null ? null : value - cost };
 }
 
-/** A currency's unrealized gain, in all and as a share of the cost; a dash until both are known. */
-function TotalGain({
-  currency,
-  marked,
-}: {
-  currency: Currency;
-  marked: ReturnType<typeof useMarked>;
-}) {
-  const { i18n } = useTranslation();
-  const format = numberFormats(i18n.language);
-  const direction = useDirectionColors(marketOf(currency));
-
-  if (!marked || marked.gain === null) {
-    return <span className="text-xl font-semibold text-muted">–</span>;
-  }
-
-  const { gain, cost } = marked;
-  const tone = directionOf(direction, gain)?.text;
-
-  return (
-    <>
-      <span className={cn("text-xl font-semibold tabular-nums", tone)}>
-        {format.signedAmount.format(gain)}
-      </span>
-      {cost ? (
-        <span className={cn("text-sm tabular-nums", tone)}>
-          {format.quotePercentChange.format(gain / cost)}
-        </span>
-      ) : null}
-    </>
-  );
-}
-
-/** One currency's unrealized gain over its holdings, with what they are worth and cost and the cash beside them. */
-function CurrencyTotals({
+/** One currency's unrealized gain over its holdings, in all and as a share of the cost, over what they are worth and cost; a dash until each is known. */
+function UnrealizedGain({
   currency,
   positions,
-  cash,
 }: {
   currency: Currency;
   positions: Position[];
-  cash: number | null | undefined;
 }) {
   const { t, i18n } = useTranslation();
   const format = numberFormats(i18n.language);
+  const direction = useDirectionColors(marketOf(currency));
   const marked = useMarked(positions);
-
-  const details = [
-    ...(positions.length > 0 && marked
-      ? [
-          `${t("account.market-value")} ${format.amount.format(marked.value)}`,
-          `${t("account.cost")} ${
-            marked.cost === null
-              ? t("account.cost-unknown")
-              : format.amount.format(marked.cost)
-          }`,
-        ]
-      : []),
-    `${t("account.cash")} ${
-      cash === null
-        ? t("account.cash-unknown")
-        : format.amount.format(cash ?? 0)
-    }`,
-  ];
+  const gain = marked?.gain ?? null;
 
   return (
-    <div className="flex flex-col gap-0.5">
-      <div className="flex items-baseline gap-2">
-        <span className="text-xs text-muted">{currency}</span>
-        {positions.length === 0 ? null : (
-          <TotalGain currency={currency} marked={marked} />
-        )}
-      </div>
-      <p className="text-xs text-muted tabular-nums">{details.join(" · ")}</p>
-    </div>
+    <Figure
+      label={t("account.gain-in", { currency })}
+      className={
+        gain === null ? "text-muted" : directionOf(direction, gain)?.text
+      }
+      detail={
+        marked
+          ? [
+              `${t("account.market-value")} ${format.amount.format(marked.value)}`,
+              `${t("account.cost")} ${
+                marked.cost === null
+                  ? t("account.cost-unknown")
+                  : format.amount.format(marked.cost)
+              }`,
+            ].join(" · ")
+          : null
+      }>
+      {gain === null ? "–" : format.signedAmount.format(gain)}
+      {gain !== null && marked?.cost ? (
+        <span className="ml-1.5 text-sm font-medium tracking-normal">
+          {format.quotePercentChange.format(gain / marked.cost)}
+        </span>
+      ) : null}
+    </Figure>
+  );
+}
+
+/** The cash in each of `currencies`, the first one's leading. */
+function Cash({
+  cash,
+  currencies: [first, ...others],
+}: {
+  cash: AccountSnapshot["cash"];
+  currencies: Currency[];
+}) {
+  const { t, i18n } = useTranslation();
+  const format = numberFormats(i18n.language);
+
+  const amount = (currency: Currency) => {
+    const held = cash[currency];
+
+    return held === null
+      ? t("account.cash-unknown")
+      : format.amount.format(held ?? 0);
+  };
+
+  return (
+    <Figure
+      label={t("account.cash")}
+      detail={others
+        .map((currency) => `${amount(currency)} ${currency}`)
+        .join(" · ")}>
+      {amount(first)}
+      <span className="ml-1.5 text-sm font-medium tracking-normal text-muted">
+        {first}
+      </span>
+    </Figure>
   );
 }
 
 /**
- * What the account is worth and has gained on what it holds: each currency's unrealized gain over
- * its cash, and their total in Taiwan dollars, or only `market`'s currency where one is picked.
+ * What the account is worth in Taiwan dollars, each currency's unrealized gain and its cash, or
+ * only `market`'s currency where one is picked.
  */
 export function AccountTotals({ market }: { market: Market | null }) {
   const query = useQuery(orpc.account.summary.queryOptions());
@@ -135,31 +132,36 @@ export function AccountTotals({ market }: { market: Market | null }) {
   return (
     <Loaded query={query}>
       {({ cash, positions }) => {
-        const currencies = Object.values(Currency).filter((currency) =>
+        const heldIn = (currency: Currency) =>
+          positions.filter(
+            ({ instrument }) => currencyOf(instrument.market) === currency
+          );
+
+        const currencies =
           market === null
-            ? currency in cash ||
-              positions.some(
-                ({ instrument }) => currencyOf(instrument.market) === currency
+            ? Object.values(Currency).filter(
+                (currency) => currency in cash || heldIn(currency).length > 0
               )
-            : currency === currencyOf(market)
-        );
+            : [currencyOf(market)];
 
         return (
-          <div className="flex flex-wrap items-start gap-x-8 gap-y-4 [&>div]:flex-[1_1_14rem]">
+          <dl className="flex flex-wrap items-start gap-x-8 gap-y-5 [&>div]:flex-[1_1_13rem]">
             {market === null ? (
               <TwdTotal cash={cash} positions={positions} />
             ) : null}
-            {currencies.map((currency) => (
-              <CurrencyTotals
-                key={currency}
-                currency={currency}
-                positions={positions.filter(
-                  ({ instrument }) => currencyOf(instrument.market) === currency
-                )}
-                cash={cash[currency]}
-              />
-            ))}
-          </div>
+            {currencies.map((currency) =>
+              heldIn(currency).length > 0 ? (
+                <UnrealizedGain
+                  key={currency}
+                  currency={currency}
+                  positions={heldIn(currency)}
+                />
+              ) : null
+            )}
+            {currencies.length > 0 ? (
+              <Cash cash={cash} currencies={currencies} />
+            ) : null}
+          </dl>
         );
       }}
     </Loaded>

@@ -139,7 +139,7 @@ export function Distributions({
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-1 tabular-nums">
         <p className="flex flex-wrap items-baseline gap-x-3">
-          <span className="text-2xl font-semibold">
+          <span className="key-figure">
             {price.format(trailingCash)} {currency}
           </span>
           {paid ? (

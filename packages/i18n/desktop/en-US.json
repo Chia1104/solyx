@@ -76,7 +76,8 @@
   },
   "market-filter": {
     "label": "Markets",
-    "every": "All"
+    "every": "All",
+    "every-market": "All markets"
   },
   "session": {
     "pre": "Pre-market",
@@ -110,7 +111,8 @@
   },
   "account": {
     "title": "Account",
-    "open": "See holdings, orders and realized profit",
+    "open": "See the account",
+    "totals": "Worth and gain",
     "tabs": {
       "holdings": "Holdings",
       "orders": "Orders",
@@ -125,8 +127,9 @@
     "cash": "Cash",
     "cash-unknown": "Unknown",
     "unrealized-gain": "Unrealized gain",
-    "twd-total": "In TWD",
-    "twd-total-rate": "Cash and market value at the central bank's USD close of {{date}}, {{rate}}",
+    "gain-in": "Unrealized gain ({{currency}})",
+    "twd-total": "Total (TWD)",
+    "twd-total-rate": "USD {{rate}}, central bank {{date}}",
     "twd-total-unrated": "The exchange rate could not be read",
     "working": "Working orders",
     "order": "Order",
@@ -1426,7 +1429,9 @@
     },
     "report": {
       "revision": "Revision {{revision, number}} · revised {{date}}",
-      "stance-since": "Since {{date}}, {{count, number}} sessions: {{change}}, the {{index}} {{benchmark}}",
+      "stance": "View",
+      "since": "{{count, number}} sessions since {{date}}",
+      "meanwhile": "{{index}} meanwhile",
       "arguments": "Drivers and risks",
       "sources": "Show sources",
       "drivers": "What carries the view",

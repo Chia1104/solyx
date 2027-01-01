@@ -157,7 +157,13 @@ export function InboxSection() {
   }
 
   return (
-    <Section title={t("inbox.title")} description={t("inbox.description")}>
+    <Section
+      title={t("inbox.title")}
+      count={
+        data &&
+        data.proposals.length + data.approvals.length + data.reports.length
+      }
+      hint={t("inbox.description")}>
       {body}
     </Section>
   );

@@ -70,10 +70,7 @@ export function IndustrySession({
       <p className="flex flex-wrap items-baseline gap-x-3 tabular-nums">
         {percent === null ? null : (
           <span
-            className={cn(
-              "text-2xl font-semibold",
-              directionOf(direction, percent)?.text
-            )}>
+            className={cn("key-figure", directionOf(direction, percent)?.text)}>
             {format.quotePercentChange.format(percent)}
           </span>
         )}

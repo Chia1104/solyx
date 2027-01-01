@@ -166,7 +166,7 @@ export function FinancialsView({ symbol }: { symbol: SymbolRef }) {
         <CashFlowSection symbol={symbol} />
         <Section
           title={t("fundamentals.distributions.title")}
-          description={t("fundamentals.distributions.description")}>
+          hint={t("fundamentals.distributions.description")}>
           <Loaded query={distributions}>
             {(data) => (
               <Distributions market={symbol.market} distributions={data} />

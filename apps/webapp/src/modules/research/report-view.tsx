@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 
-import { Chip, ToggleButton } from "@heroui/react";
+import { ToggleButton } from "@heroui/react";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
@@ -24,9 +24,12 @@ import type {
 } from "@solyx/core/research";
 
 import { useClock } from "../../app/clock.ts";
+import { Figure } from "../../components/figure.tsx";
 import { Section } from "../../components/section.tsx";
 import { timedDay } from "../calendar/upcoming-events.tsx";
 import { numberFormats } from "../market/number-formats.ts";
+import { useDirectionColors } from "../market/price-colors.ts";
+import { directionOf } from "../market/quote-figures.tsx";
 import { PublishedTime } from "../news/news-list.tsx";
 import { useDecisionsReady } from "../settings/settings-query.ts";
 
@@ -293,52 +296,65 @@ function StanceSince({
 }) {
   const { t, i18n } = useTranslation();
   const { percentChange } = numberFormats(i18n.language);
+  const direction = useDirectionColors(market);
   const standing = stances.findLast(({ until }) => until === null);
 
   return standing ? (
-    <p className="text-xs text-muted tabular-nums">
-      {t("research.report.stance-since", {
-        date: standing.from,
-        count: standing.sessions,
-        change: percentChange.format(standing.change),
-        benchmark: percentChange.format(standing.benchmark),
-        index: BENCHMARK[market].totalReturn,
-      })}
-    </p>
+    <>
+      <Figure
+        label={t("research.report.since", {
+          date: standing.from,
+          count: standing.sessions,
+        })}
+        className={directionOf(direction, standing.change)?.text}>
+        {percentChange.format(standing.change)}
+      </Figure>
+      <Figure
+        label={t("research.report.meanwhile", {
+          index: BENCHMARK[market].totalReturn,
+        })}
+        className="text-muted">
+        {percentChange.format(standing.benchmark)}
+      </Figure>
+    </>
   ) : null;
 }
 
 interface ReportProps {
   report: Report;
   standing?: Standing;
-  /** What the report's first row ends with. */
+  /** What the user can do about the report, at the end of its first row. */
   action?: ReactNode;
 }
 
-/** Where a report stands: its stance, thesis and fair range, and whether a newer quarter has overtaken it. */
-function ReportHead({ report, standing, action }: ReportProps) {
+/** Where a report stands: its stance and what came of it, its thesis and fair range, and whether a newer quarter has overtaken it. */
+function ReportHead({
+  report,
+  standing,
+  action,
+  sources,
+}: ReportProps & {
+  /** The switch that shows what its claims rest on. */
+  sources: ReactNode;
+}) {
   const { t, i18n } = useTranslation();
   const { price } = numberFormats(i18n.language);
   const { symbol, valuation } = report;
   const { market } = symbol;
 
   return (
-    <Section
-      title={
-        <span className="flex flex-wrap items-center gap-2">
-          <Chip size="sm">{t(`research.stance.${report.stance}`)}</Chip>
-          <span className="text-xs font-normal text-muted tabular-nums">
-            {t("research.report.revision", {
-              revision: report.revision,
-              date: exchangeDate(market, new Date(report.revisedAt)),
-            })}
-          </span>
-          {action}
-        </span>
-      }>
-      {standing ? (
-        <StanceSince market={market} stances={standing.stances} />
-      ) : null}
+    <Section aria-label={t("research.report.stance")}>
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+        <dl className="flex flex-wrap gap-x-8 gap-y-3">
+          <Figure label={t("research.report.stance")}>
+            {t(`research.stance.${report.stance}`)}
+          </Figure>
+          {standing ? (
+            <StanceSince market={market} stances={standing.stances} />
+          ) : null}
+        </dl>
+        {action}
+      </div>
       {standing?.newerFinancials ? (
         <p className="rounded-sm border border-separator px-3 py-2 text-xs text-muted">
           {t("research.report.stale", { date: standing.newerFinancials })}
@@ -365,6 +381,13 @@ function ReportHead({ report, standing, action }: ReportProps) {
           <span className="text-muted"> · {valuation.basis}</span>
         </p>
       ) : null}
+      <div className="flex flex-wrap items-center gap-x-3 text-xs text-muted tabular-nums">
+        {t("research.report.revision", {
+          revision: report.revision,
+          date: exchangeDate(market, new Date(report.revisedAt)),
+        })}
+        {sources}
+      </div>
     </Section>
   );
 }
@@ -386,18 +409,17 @@ export function ReportView({ report, standing, action }: ReportProps) {
       <ReportHead
         report={report}
         standing={standing}
-        action={
-          <>
-            {drivers.length + risks.length + events.length > 0 ? (
-              <ToggleButton
-                size="sm"
-                isSelected={sourced}
-                onChange={setSourced}>
-                {t("research.report.sources")}
-              </ToggleButton>
-            ) : null}
-            {action}
-          </>
+        action={action}
+        sources={
+          drivers.length + risks.length + events.length > 0 ? (
+            <ToggleButton
+              size="sm"
+              variant="ghost"
+              isSelected={sourced}
+              onChange={setSourced}>
+              {t("research.report.sources")}
+            </ToggleButton>
+          ) : null
         }
       />
       {drivers.length + risks.length > 0 ? (

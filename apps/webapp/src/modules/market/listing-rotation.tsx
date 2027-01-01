@@ -157,8 +157,9 @@ export function ListingRotation({ symbol }: { symbol: SymbolRef }) {
     <section className="flex flex-col gap-2">
       <h3 className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium">
         {t("heat-map.rotation.listing-title")}
-        <span className="flex flex-wrap gap-2">
+        <span className="flex flex-wrap gap-5">
           <EnumToggle
+            words
             aria-label={t("heat-map.rotation.bars")}
             options={Object.values(RotationInterval)}
             value={interval}
@@ -169,6 +170,7 @@ export function ListingRotation({ symbol }: { symbol: SymbolRef }) {
             }}
           />
           <EnumToggle
+            words
             aria-label={t("heat-map.rotation.period")}
             options={ROTATION_PERIODS[interval].map(String)}
             value={String(period)}

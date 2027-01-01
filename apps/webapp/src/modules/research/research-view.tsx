@@ -4,9 +4,9 @@ import { useTranslation } from "react-i18next";
 import type { SymbolRef } from "@solyx/core/market";
 import type { Coverage } from "@solyx/core/research";
 
-import { EnumToggle } from "../../components/enum-toggle.tsx";
 import { Loaded } from "../../components/loaded.tsx";
 import { PageColumn } from "../../components/page.tsx";
+import { ViewOptions } from "../../components/view-options.tsx";
 import { DraftButton } from "../agent/draft-button.tsx";
 
 import { ForecastList } from "./forecast-list.tsx";
@@ -38,16 +38,31 @@ function CoveragePart({
   const showRevision = (next: number | undefined) =>
     onShow({ part: ResearchPart.History, revision: next });
 
+  const analyze = (
+    <DraftButton
+      variant="primary"
+      label={t("research.deep-analysis")}
+      prompt={t("research.deep-analysis-prompt", { symbol: symbol.symbol })}
+    />
+  );
+
+  const unreported = (message: string) => (
+    <div className="flex flex-wrap items-center justify-between gap-3 p-5 @max-[30rem]/main:p-4">
+      <p className="text-sm text-muted">{message}</p>
+      {analyze}
+    </div>
+  );
+
   if (!report && forecasts.length === 0) {
-    return <p className="p-5 text-sm text-muted">{t("research.empty")}</p>;
+    return unreported(t("research.empty"));
   }
 
   switch (part) {
     case ResearchPart.View:
       return report ? (
-        <ReportView report={report} standing={coverage} />
+        <ReportView report={report} standing={coverage} action={analyze} />
       ) : (
-        <p className="p-5 text-sm text-muted">{t("research.report.none")}</p>
+        unreported(t("research.report.none"))
       );
     case ResearchPart.Forecasts:
       return (
@@ -69,6 +84,30 @@ function CoveragePart({
   }
 }
 
+/** The parts of a listing's research, beside the listing's tabs. */
+export function ResearchParts({
+  part,
+  onShow,
+}: {
+  part: ResearchPart;
+  onShow: (shown: Shown) => void;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <ViewOptions
+      label={t("research.parts-label")}
+      options={Object.values(ResearchPart).map((id) => ({
+        id,
+        label: t(`research.parts.${id}`),
+      }))}
+      value={part}
+      onChange={(next) => onShow({ part: next })}
+      className="ml-auto shrink-0 @max-[46rem]/header:compact-options"
+    />
+  );
+}
+
 /** What the agent holds of a listing: its report in force, its forecasts and the report's revisions. */
 export function ResearchView({
   symbol,
@@ -79,27 +118,11 @@ export function ResearchView({
   shown: Shown;
   onShow: (shown: Shown) => void;
 }) {
-  const { t } = useTranslation();
   const query = useQuery(researchCoverageQuery(symbol));
 
   return (
     <div data-page-body className="min-h-0 flex-1 overflow-y-auto">
       <PageColumn>
-        <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-4 @max-[30rem]/main:px-4">
-          <EnumToggle
-            aria-label={t("research.parts-label")}
-            options={Object.values(ResearchPart)}
-            value={shown.part}
-            labelOf={(part) => t(`research.parts.${part}`)}
-            onChange={(part) => onShow({ part })}
-          />
-          <DraftButton
-            label={t("research.deep-analysis")}
-            prompt={t("research.deep-analysis-prompt", {
-              symbol: symbol.symbol,
-            })}
-          />
-        </div>
         <Loaded query={query}>
           {(coverage) => (
             <CoveragePart

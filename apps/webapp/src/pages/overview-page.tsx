@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { Button, Tabs } from "@heroui/react";
+import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { useQuery } from "@tanstack/react-query";
 import { Link, getRouteApi } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -14,8 +15,9 @@ import { TwSector } from "@solyx/core/sectors";
 import { isEnumValue } from "@solyx/utils/is";
 
 import { orpc } from "../app/rpc.ts";
+import { Icon } from "../components/icon.tsx";
 import { LoadingState } from "../components/loading-state.tsx";
-import { MarketFilter } from "../components/market-filter.tsx";
+import { MarketMenu } from "../components/market-filter.tsx";
 import { Page } from "../components/page.tsx";
 import { Section } from "../components/section.tsx";
 import { ViewOptions } from "../components/view-options.tsx";
@@ -98,7 +100,7 @@ function TodaysMoves({ market }: { market: Market | null }) {
   return (
     <Section
       title={t("heat-map.title")}
-      description={empty ? undefined : t("heat-map.description")}>
+      hint={empty ? undefined : t("heat-map.description")}>
       {loaded && empty ? (
         <FindListing message={t("heat-map.empty")} />
       ) : (
@@ -119,7 +121,7 @@ function FollowedSection({
 }: {
   market: Market | null;
   title: string;
-  description: string;
+  description?: string;
   hint?: string;
   /** What it shows while the user holds and watches nothing. */
   unfollowed: string;
@@ -155,7 +157,7 @@ function TaiwanSectors() {
     <>
       <Section
         title={t("heat-map.sectors.title")}
-        description={t("heat-map.sectors.description")}>
+        hint={t("heat-map.sectors.description")}>
         <SectorHeatMap
           market={Market.TW}
           picked={picked}
@@ -166,7 +168,7 @@ function TaiwanSectors() {
       </Section>
       <Section
         title={t("heat-map.movers.title")}
-        description={t("heat-map.movers.description")}>
+        hint={t("heat-map.movers.description")}>
         <SectorMovers
           sector={picked ?? TwSector.Semiconductors}
           onPick={setPicked}
@@ -240,7 +242,7 @@ function MarketTab({ market }: { market: Market }) {
       {followed}
       <Section
         title={t("flows.market-title")}
-        description={t("flows.market-description")}>
+        hint={t("flows.market-description")}>
         <MarketFlows market={market} />
       </Section>
     </>
@@ -268,19 +270,20 @@ export function OverviewPage() {
     [OverviewTab.Today]: (
       <>
         <InboxSection />
-        <TodaysMoves market={shown} />
         <Section
           title={t("account.title")}
-          description={
+          action={
             <Link
               to="/account"
               search={{ market: shown ?? undefined }}
-              className="underline">
+              className="flex items-center gap-1 text-[0.8125rem] text-muted hover:text-foreground">
               {t("account.open")}
+              <Icon icon={ArrowRight01Icon} className="size-3.5" />
             </Link>
           }>
           <AccountTotals market={shown} />
         </Section>
+        <TodaysMoves market={shown} />
       </>
     ),
     [OverviewTab.News]: (
@@ -288,7 +291,7 @@ export function OverviewPage() {
         <FollowedSection
           market={shown}
           title={t("news.headlines.title")}
-          description={t("news.headlines.description", {
+          hint={t("news.headlines.description", {
             days: HEADLINE_DAYS,
           })}
           unfollowed={t("news.headlines.unfollowed")}>
@@ -337,7 +340,7 @@ export function OverviewPage() {
           />
         }
         controls={
-          <MarketFilter
+          <MarketMenu
             value={shown}
             every={tab !== OverviewTab.Market}
             onChange={(picked) =>
