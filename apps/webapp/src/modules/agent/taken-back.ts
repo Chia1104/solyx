@@ -30,6 +30,13 @@ export interface TakenBack {
   missing: readonly string[];
 }
 
+/** Messages taken back while others still wait for the composer, as one with them, which come first. */
+export const joinTakenBack = (held: TakenBack, next: TakenBack): TakenBack => ({
+  text: `${held.text}\n\n${next.text}`,
+  files: [...held.files, ...next.files],
+  missing: [...held.missing, ...next.missing],
+});
+
 /** Messages taken back, oldest first, as one for the composer; `null` for none. */
 export function takeBack(
   messages: readonly TakenBackMessage[]

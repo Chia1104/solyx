@@ -680,6 +680,7 @@
     "send": "Send",
     "stop": "Stop",
     "send-failed": "Couldn't send the message",
+    "stop-failed": "Couldn't stop the agent",
     "store-failed": {
       "title": "Solyx can't reach your conversations",
       "description": "Reading or saving them failed, so the agent has stopped. Restart Solyx to carry on: what was saved is kept, and a run that was cut off continues.",
@@ -734,6 +735,7 @@
     "compacting": "Summarizing earlier messages…",
     "retrying": "The request failed, trying again: {{error}}",
     "take-back": "Take back to edit",
+    "take-back-failed": "Couldn't take the message back",
     "waiting": {
       "next-step": "The agent reads it after its current step.",
       "after-run": "Sends once the agent is done.",
@@ -772,7 +774,7 @@
       "interrupted": "Solyx closed before the agent finished.",
       "nothing-to-answer": "The agent had already answered, so there was nothing to carry on.",
       "summary-failed": "Couldn't summarize earlier messages: {{error}}",
-      "turn-limit": "The agent reached this task's limit of steps and stopped here."
+      "turn-limit": "The agent kept calling tools past this task's limit, so it was stopped here."
     },
     "tools": {
       "get_market_status": "Check market status",

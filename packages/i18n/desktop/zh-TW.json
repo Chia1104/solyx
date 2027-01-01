@@ -680,6 +680,7 @@
     "send": "送出",
     "stop": "停止",
     "send-failed": "無法送出訊息",
+    "stop-failed": "無法停止 Agent",
     "store-failed": {
       "title": "Solyx 無法存取對話",
       "description": "讀取或儲存對話時發生錯誤，Agent 已停止。請重新啟動 Solyx：已儲存的內容都還在，被中斷的執行會接著進行。",
@@ -734,6 +735,7 @@
     "compacting": "正在整理較早的訊息…",
     "retrying": "請求失敗，正在重試：{{error}}",
     "take-back": "收回到輸入框",
+    "take-back-failed": "無法收回訊息",
     "waiting": {
       "next-step": "Agent 做完目前這一步就會讀到。",
       "after-run": "Agent 完成後送出。",
@@ -772,7 +774,7 @@
       "interrupted": "Agent 完成前 Solyx 就關閉了。",
       "nothing-to-answer": "Agent 已經回答過，沒有可以接著做的。",
       "summary-failed": "無法整理較早的訊息：{{error}}",
-      "turn-limit": "Agent 已達到這個任務的步數上限，先停在這裡。"
+      "turn-limit": "Agent 超過這個任務的上限後仍繼續呼叫工具，所以停在這裡。"
     },
     "tools": {
       "get_market_status": "查看市場狀態",

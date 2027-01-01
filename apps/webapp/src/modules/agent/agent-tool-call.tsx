@@ -241,17 +241,17 @@ function taskText(
 /** What a task the agent writes is held to, and whether it starts switched off. */
 function saveTaskNotes(
   t: TFunction,
-  { maxToolCalls, maxRunCost, enabled }: SaveTaskArguments
+  { maxToolCalls, maxRunCost, enabled }: SaveTaskArguments,
+  limited: boolean
 ) {
   return [
     t("agent.approval.save-task-calls", { most: maxToolCalls }),
-    ...(maxRunCost === undefined
+    ...(maxRunCost == null
       ? []
-      : [
-          maxRunCost === null
-            ? t("agent.approval.save-task-no-cost")
-            : t("agent.approval.save-task-cost", { cost: maxRunCost }),
-        ]),
+      : [t("agent.approval.save-task-cost", { cost: maxRunCost })]),
+    ...(maxRunCost === null && limited
+      ? [t("agent.approval.save-task-no-cost")]
+      : []),
     ...(enabled ? [] : [t("agent.approval.save-task-off")]),
   ];
 }
@@ -328,10 +328,13 @@ function useApprovalRequest(tool: CallRequest): ApprovalRequest {
     enabled: tool.toolName === AgentToolName.Forget,
   });
 
-  // The call names a task by its id, which the card shows as the user wrote it.
+  // The call names a task by its id, which the card shows as the user wrote it, or tells what
+  // writing it again takes off.
   const tasks = useQuery({
     ...schedulesQuery(),
-    enabled: tool.toolName === AgentToolName.RunTask,
+    enabled:
+      tool.toolName === AgentToolName.RunTask ||
+      tool.toolName === AgentToolName.SaveTask,
   });
 
   const shellDescription = useShellDescription(
@@ -383,6 +386,11 @@ function useApprovalRequest(tool: CallRequest): ApprovalRequest {
         // A part the kind needs may be missing, which the call is refused for before it asks.
         const schedule = scheduleSchema.safeParse(taskSchedule(task)).data;
 
+        // A task written again counts as limited until the tasks read say it is not.
+        const limited =
+          task.id !== undefined &&
+          tasks.data?.find((each) => each.id === task.id)?.maxRunCost !== null;
+
         return (
           schedule && {
             description: t("agent.approval.save-task-description"),
@@ -390,7 +398,7 @@ function useApprovalRequest(tool: CallRequest): ApprovalRequest {
               t,
               scopeText,
               { ...task, schedule, timeZone },
-              saveTaskNotes(t, task)
+              saveTaskNotes(t, task, limited)
             ),
           }
         );

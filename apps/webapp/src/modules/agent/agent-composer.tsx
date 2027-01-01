@@ -14,6 +14,7 @@ import {
   DropZone,
 } from "react-aria-components";
 import { Controller, useForm, useWatch } from "react-hook-form";
+import type { UseFormReturn } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import * as z from "zod";
 
@@ -448,6 +449,33 @@ function useConversationSetup(sessionId: string | null) {
 }
 
 /**
+ * Puts messages taken back before what is being written, which came after them. They wait while a
+ * message is on its way, since the composer empties once the backend has it.
+ */
+function useTakenBack(
+  form: UseFormReturn<z.infer<typeof composerSchema>>,
+  files: ReturnType<typeof useComposerFiles>,
+  sending: boolean
+) {
+  const takenBack = useAgentStore((state) => state.takenBack);
+  const clearTakenBack = useAgentStore((state) => state.clearTakenBack);
+
+  useEffect(() => {
+    if (takenBack === null || sending) return;
+
+    const written = form.getValues("text");
+
+    form.setValue(
+      "text",
+      [takenBack.text, written].filter((part) => part.trim()).join("\n\n")
+    );
+    form.setFocus("text");
+    files.takeBack(takenBack.files, takenBack.missing);
+    clearTakenBack();
+  }, [takenBack, form, files, sending, clearTakenBack]);
+}
+
+/**
  * Writes to the conversation on screen, starting one when there is none, on a model that can run. A message sent
  * while the agent works joins what it is doing, and one it has not read yet comes back as the run stops. Enter sends and
  * Shift+Enter breaks the line; Enter that confirms an input method's composition does neither. `@` suggests a
@@ -471,8 +499,7 @@ export function AgentComposer({
   const detachedFocus = useAgentStore((state) => state.detachedFocus);
   const draft = useAgentStore((state) => state.draft);
   const setDraft = useAgentStore((state) => state.setDraft);
-  const takenBack = useAgentStore((state) => state.takenBack);
-  const setTakenBack = useAgentStore((state) => state.setTakenBack);
+  const addTakenBack = useAgentStore((state) => state.addTakenBack);
 
   const {
     settings,
@@ -539,21 +566,6 @@ export function AgentComposer({
     setDraft(null);
   }, [draft, form, setDraft]);
 
-  // Messages taken back go before what is being written, which came after them.
-  useEffect(() => {
-    if (takenBack === null) return;
-
-    const written = form.getValues("text");
-
-    form.setValue(
-      "text",
-      [takenBack.text, written].filter((part) => part.trim()).join("\n\n")
-    );
-    form.setFocus("text");
-    files.takeBack(takenBack.files, takenBack.missing);
-    setTakenBack(null);
-  }, [takenBack, form, files, setTakenBack]);
-
   const compaction = useCompaction(sessionId);
   const { compact, compacting } = compaction;
   const busy = running || compacting;
@@ -563,9 +575,18 @@ export function AgentComposer({
   // cannot carry yet.
   const held = unavailable !== null || !files.ready;
 
+  const abort = useMutation(
+    orpc.agent.abort.mutationOptions({
+      onSuccess: (messages) => addTakenBack(takeBack(messages)),
+    })
+  );
+
   const send = useMutation({
     mutationKey: SEND_KEY,
-    onMutate: () => compact.reset(),
+    onMutate: () => {
+      compact.reset();
+      abort.reset();
+    },
     mutationFn: async ({
       message,
       attachments,
@@ -601,11 +622,9 @@ export function AgentComposer({
       queryClient.invalidateQueries({ queryKey: orpc.agent.sessions.key() }),
   });
 
-  const abort = useMutation(
-    orpc.agent.abort.mutationOptions({
-      onSuccess: (messages) => setTakenBack(takeBack(messages)),
-    })
-  );
+  const sending = send.isPending;
+
+  useTakenBack(form, files, sending);
 
   function stop() {
     if (sessionId === null) return;
@@ -759,7 +778,7 @@ export function AgentComposer({
               onStop={stop}
               // A message joins a run going on, but waits for a summary.
               canWrite={!compacting && (!running || written)}
-              sending={send.isPending}
+              sending={sending}
               canSend={written && !held}
             />
           </div>
@@ -772,6 +791,7 @@ export function AgentComposer({
         refused={files.refused}
         nothingOld={compaction.nothingOld}
         errors={[
+          { title: t("agent.stop-failed"), error: abort.error },
           { title: t("agent.model-picker.failed"), error: setModel.error },
           {
             title: t("agent.approval-mode.failed"),

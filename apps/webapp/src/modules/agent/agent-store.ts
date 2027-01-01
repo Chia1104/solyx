@@ -3,6 +3,7 @@ import { create } from "zustand";
 import type { AgentModelPick } from "@solyx/agent/providers";
 import { ApprovalMode } from "@solyx/agent/wire";
 
+import { joinTakenBack } from "./taken-back.ts";
 import type { TakenBack } from "./taken-back.ts";
 
 export const AgentTab = {
@@ -43,7 +44,9 @@ interface AgentState {
   setDraft: (text: string | null) => void;
   /** Messages taken back before the agent read them, which the composer takes once. */
   takenBack: TakenBack | null;
-  setTakenBack: (message: TakenBack | null) => void;
+  /** Adds what was taken back to what the composer has not taken yet. */
+  addTakenBack: (message: TakenBack | null) => void;
+  clearTakenBack: () => void;
   unstarted: UnstartedSetup;
   setUnstarted: (change: Partial<UnstartedSetup>) => void;
 }
@@ -58,7 +61,14 @@ export const useAgentStore = create<AgentState>()((set) => ({
   draft: null,
   setDraft: (text) => set({ draft: text }),
   takenBack: null,
-  setTakenBack: (message) => set({ takenBack: message }),
+  addTakenBack: (message) =>
+    set(({ takenBack }) => ({
+      takenBack:
+        takenBack && message
+          ? joinTakenBack(takenBack, message)
+          : (message ?? takenBack),
+    })),
+  clearTakenBack: () => set({ takenBack: null }),
   unstarted: {
     pick: { model: null, thinking: null },
     approvalMode: ApprovalMode.Ask,
