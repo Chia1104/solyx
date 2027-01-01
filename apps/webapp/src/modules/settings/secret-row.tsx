@@ -196,11 +196,14 @@ export function AppSecretRow({
   state,
   available,
   optional = false,
+  onSaved,
 }: {
   secret: Secret;
   state: SecretState;
   available: boolean;
   optional?: boolean;
+  /** What follows a saved value, before the row closes its field. */
+  onSaved?: () => Promise<void>;
 }) {
   const { t } = useTranslation();
   const label = t(`settings.secrets.${secret}.label`);
@@ -223,7 +226,10 @@ export function AppSecretRow({
       description={t(`settings.secrets.${secret}.hint`)}
       state={state}
       available={available}
-      onSave={(value) => client.settings.saveSecret({ secret, value })}
+      onSave={async (value) => {
+        await client.settings.saveSecret({ secret, value });
+        await onSaved?.();
+      }}
       onRemove={() => client.settings.deleteSecret(secret)}
     />
   );

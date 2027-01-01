@@ -2075,6 +2075,13 @@
     "language-description": "「跟隨系統」會使用電腦的語言，沒有對應翻譯時改用英文。",
     "time-zone": "時區",
     "time-zone-description": "用於訊息、記憶等 App 本身的時間；圖表與交易時段仍依各交易所的時區。",
+    "advanced": "進階",
+    "provider-use": {
+      "in-use": "使用中",
+      "use": "改用這個",
+      "ready": "已可使用，可以換成它。",
+      "not-ready": "完成設定後才能使用。"
+    },
     "general": {
       "appearance": "外觀",
       "regional": "語言與時間"
@@ -2359,8 +2366,6 @@
       "add-provider": "新增供應商",
       "search-providers": "搜尋供應商",
       "no-provider-found": "沒有符合的供應商",
-      "default-description": "預設模型：對話未另外選擇時使用的模型",
-      "default-provider": "供應商",
       "provider-is-default": "預設模型的供應商，所以維持啟用",
       "provider-default": "預設",
       "provider-states": {
@@ -2406,7 +2411,9 @@
         "sign-in-failed": "無法使用 {{provider}} 登入"
       },
       "model": "模型",
-      "model-description": "較大的模型推理較好，每則訊息的費用也較高。",
+      "model-description": "{{provider}} 的模型。較大的推理較好，每則訊息的費用也較高。",
+      "make-default": "設為預設",
+      "default-title": "新對話",
       "thinking": "思考",
       "thinking-description": "模型回答前思考多久。不支援推理的模型會忽略這項設定。",
       "thinkings": {
@@ -2444,9 +2451,7 @@
         "ready": "可以使用",
         "needs-key": "需要 API 金鑰"
       },
-      "provider-in-use": "使用中",
-      "in-use-description": "使用中：新聞與 Agent 透過這個供應商搜尋",
-      "provider": "供應商",
+      "in-use-description": "新聞與 Agent 透過它搜尋。",
       "providers": {
         "firecrawl": "Firecrawl",
         "exa": "Exa",
@@ -2471,9 +2476,7 @@
         "needs-key": "需要 API 金鑰",
         "needs-account": "需要帳號 ID"
       },
-      "provider-in-use": "使用中",
-      "in-use-description": "使用中：由這個供應商的模型評分新聞、查核引文與判斷指令",
-      "provider": "供應商",
+      "in-use-description": "由它的模型評分新聞、查核引文與判斷指令。",
       "providers": {
         "typesafe": "TypeSafe",
         "cloudflare": "Cloudflare Workers AI",

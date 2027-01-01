@@ -2075,6 +2075,13 @@
     "language-description": "System follows your computer's language, or English when there's no translation for it.",
     "time-zone": "Time zone",
     "time-zone-description": "For the app's own times, such as messages and memories. Charts and market hours keep each exchange's.",
+    "advanced": "Advanced",
+    "provider-use": {
+      "in-use": "In use",
+      "use": "Use this",
+      "ready": "Ready to use in place of the current one.",
+      "not-ready": "Finish setting it up to use it."
+    },
     "general": {
       "appearance": "Appearance",
       "regional": "Language and time"
@@ -2359,8 +2366,6 @@
       "add-provider": "Add provider",
       "search-providers": "Search providers",
       "no-provider-found": "No provider matches",
-      "default-description": "Default model: what a conversation runs on until you pick another",
-      "default-provider": "Provider",
       "provider-is-default": "The default model's provider, so it stays on",
       "provider-default": "Default",
       "provider-states": {
@@ -2406,7 +2411,9 @@
         "sign-in-failed": "Couldn't sign in with {{provider}}"
       },
       "model": "Model",
-      "model-description": "Larger models reason better and cost more per message.",
+      "model-description": "One of {{provider}}'s. Larger models reason better and cost more per message.",
+      "make-default": "Make default",
+      "default-title": "New conversations",
       "thinking": "Thinking",
       "thinking-description": "How long the model thinks before it answers. Models that don't reason ignore it.",
       "thinkings": {
@@ -2444,9 +2451,7 @@
         "ready": "Ready",
         "needs-key": "Needs an API key"
       },
-      "provider-in-use": "In use",
-      "in-use-description": "In use: the vendor news and the agent search through",
-      "provider": "Vendor",
+      "in-use-description": "News and the agent search through it.",
       "providers": {
         "firecrawl": "Firecrawl",
         "exa": "Exa",
@@ -2471,9 +2476,7 @@
         "needs-key": "Needs an API key",
         "needs-account": "Needs an account ID"
       },
-      "provider-in-use": "In use",
-      "in-use-description": "In use: the provider whose model scores news, checks quotes and judges commands",
-      "provider": "Provider",
+      "in-use-description": "Its model scores news, checks quotes and judges commands.",
       "providers": {
         "typesafe": "TypeSafe",
         "cloudflare": "Cloudflare Workers AI",
