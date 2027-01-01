@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 
-import { Switch } from "@heroui/react";
+import { Disclosure, Switch } from "@heroui/react";
 import { useTranslation } from "react-i18next";
 
 import { EnumToggle } from "../../components/enum-toggle.tsx";
@@ -128,6 +128,36 @@ export function ToggleRow<T extends string>({
       actions={<EnumToggle aria-label={label} {...toggle} />}>
       {children}
     </SettingsRow>
+  );
+}
+
+/**
+ * Rows few people change, folded away below the ones everyone sets. They start unfolded where one
+ * was `changed`, so what makes this computer differ is in view.
+ */
+export function AdvancedRows({
+  changed = false,
+  children,
+}: {
+  changed?: boolean;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <li>
+      <Disclosure defaultExpanded={changed}>
+        <Disclosure.Heading>
+          <Disclosure.Trigger className="flex items-center gap-1 rounded-sm py-3 text-xs font-medium text-muted outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-focus">
+            {t("settings.advanced")}
+            <Disclosure.Indicator />
+          </Disclosure.Trigger>
+        </Disclosure.Heading>
+        <Disclosure.Content>
+          <SettingsList>{children}</SettingsList>
+        </Disclosure.Content>
+      </Disclosure>
+    </li>
   );
 }
 

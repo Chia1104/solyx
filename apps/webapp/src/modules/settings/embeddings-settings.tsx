@@ -2,11 +2,11 @@ import { useMemo } from "react";
 
 import ollama from "@lobehub/icons-static-svg/icons/ollama.svg?no-inline";
 import openai from "@lobehub/icons-static-svg/icons/openai.svg?no-inline";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { onThisComputer } from "@solyx/api/embeddings";
-import { Secret, endpointSchema } from "@solyx/api/settings";
+import { Secret, SecretState, endpointSchema } from "@solyx/api/settings";
 import {
   EMBEDDINGS_DEFAULTS,
   EmbeddingsProvider,
@@ -23,6 +23,7 @@ import { LocalModelRow } from "../embeddings/local-model-row.tsx";
 import { matching } from "./matching.ts";
 import { AppSecretRow, SecretsUnavailable } from "./secret-row.tsx";
 import {
+  AdvancedRows,
   RowSwitch,
   SaveError,
   SelectRow,
@@ -31,6 +32,7 @@ import {
 } from "./settings-list.tsx";
 import { embeddingsSettingsQuery, secretsQuery } from "./settings-query.ts";
 import { TextSettingRow } from "./text-setting-row.tsx";
+import { useChange } from "./use-change.ts";
 
 const LOGOS: Record<EmbeddingsProvider, Logo> = {
   [EmbeddingsProvider.Local]: { src: ollama, colored: false },
@@ -43,9 +45,7 @@ export function EmbeddingsSettings() {
   const settings = useQuery(embeddingsSettingsQuery());
   const secrets = useQuery(secretsQuery());
 
-  const save = useMutation({
-    mutationFn: (change: () => Promise<void>) => change(),
-  });
+  const save = useChange();
 
   // Rebuilt per language so the field's error comes out localized.
   const baseURLSchema = useMemo(
@@ -120,26 +120,33 @@ export function EmbeddingsSettings() {
           />
           {provider === EmbeddingsProvider.Local ? (
             <>
-              <TextSettingRow
-                label={t("settings.embeddings.base-url")}
-                description={t("settings.embeddings.base-url-description")}
-                value={ollamaBaseURL}
-                isDefault={
-                  ollamaBaseURL ===
-                  EMBEDDINGS_DEFAULTS[EmbeddingsProvider.Local].baseURL
-                }
-                schema={baseURLSchema}
-                onSave={(next) => client.settings.setOllamaBaseURL(next)}
-              />
-              {available ? (
-                <AppSecretRow
-                  secret={Secret.OllamaEmbeddingsApiKey}
-                  state={states[Secret.OllamaEmbeddingsApiKey]}
-                  available={available}
-                  optional
-                />
-              ) : null}
               <LocalModelRow />
+              <AdvancedRows
+                changed={
+                  ollamaBaseURL !==
+                    EMBEDDINGS_DEFAULTS[EmbeddingsProvider.Local].baseURL ||
+                  states[Secret.OllamaEmbeddingsApiKey] !== SecretState.Missing
+                }>
+                <TextSettingRow
+                  label={t("settings.embeddings.base-url")}
+                  description={t("settings.embeddings.base-url-description")}
+                  value={ollamaBaseURL}
+                  isDefault={
+                    ollamaBaseURL ===
+                    EMBEDDINGS_DEFAULTS[EmbeddingsProvider.Local].baseURL
+                  }
+                  schema={baseURLSchema}
+                  onSave={(next) => client.settings.setOllamaBaseURL(next)}
+                />
+                {available ? (
+                  <AppSecretRow
+                    secret={Secret.OllamaEmbeddingsApiKey}
+                    state={states[Secret.OllamaEmbeddingsApiKey]}
+                    available={available}
+                    optional
+                  />
+                ) : null}
+              </AdvancedRows>
             </>
           ) : null}
           {provider === EmbeddingsProvider.OpenAI ? (

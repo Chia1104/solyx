@@ -1,14 +1,12 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import exa from "@lobehub/icons-static-svg/icons/exa.svg?no-inline";
 import firecrawl from "@lobehub/icons-static-svg/icons/firecrawl-color.svg?no-inline";
 import tavily from "@lobehub/icons-static-svg/icons/tavily-color.svg?no-inline";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { TabList, TabPanel, Tabs } from "react-aria-components";
 import { useTranslation } from "react-i18next";
 
 import { SecretState } from "@solyx/api/settings";
-import { isEnumValue } from "@solyx/utils/is";
 import { WebSearchProvider } from "@solyx/web-search/provider";
 
 import { client, orpc } from "../../app/rpc.ts";
@@ -18,14 +16,9 @@ import { LogoMark } from "../../components/logo-mark.tsx";
 import type { Logo } from "../../components/logo-mark.tsx";
 import { Section } from "../../components/section.tsx";
 
-import {
-  PROVIDER_GRID,
-  PROVIDER_PANEL,
-  ProviderTile,
-  TileTone,
-} from "./provider-tile.tsx";
+import { ProviderTabs, ProviderUseRow, TileTone } from "./provider-tile.tsx";
 import { SecretRow, SecretsUnavailable } from "./secret-row.tsx";
-import { SaveError, SelectRow, SettingsList } from "./settings-list.tsx";
+import { SaveError, SettingsList } from "./settings-list.tsx";
 import { secretsQuery, webSearchSettingsQuery } from "./settings-query.ts";
 
 const LOGOS: Record<WebSearchProvider, Logo> = {
@@ -35,12 +28,11 @@ const LOGOS: Record<WebSearchProvider, Logo> = {
 };
 
 /**
- * The web search vendors, as a grid of tiles that each open below it with the vendor's key, then
- * the vendor news and the agent search through.
+ * The web search vendors, each opening with its key and whether the news and the agent search
+ * through it. A key saved while the vendor in use has none puts its own vendor in use.
  */
 export function WebSearchSettings() {
   const { t } = useTranslation();
-  const providersLabelId = useId();
   // The tile the user opened; until then, the vendor in use.
   const [opened, setOpened] = useState<WebSearchProvider | null>(null);
   const settings = useQuery(webSearchSettingsQuery());
@@ -58,9 +50,17 @@ export function WebSearchSettings() {
 
   const { provider, keys } = settings.data;
   const { available } = secrets.data;
-  const providers = Object.values(WebSearchProvider);
-  const selected = opened ?? provider;
   const keyLabel = t("settings.web-search.key");
+
+  const isReady = (each: WebSearchProvider) => keys[each] === SecretState.Saved;
+
+  const mark = (each: WebSearchProvider, className?: string) => (
+    <LogoMark
+      logo={LOGOS[each]}
+      name={t(`settings.web-search.providers.${each}`)}
+      className={className}
+    />
+  );
 
   return (
     <Section
@@ -68,95 +68,54 @@ export function WebSearchSettings() {
       description={t("settings.web-search.description")}>
       <div className="flex flex-col gap-3">
         {available ? null : <SecretsUnavailable />}
-        <div className="flex flex-col gap-2">
-          <p id={providersLabelId} className="text-xs text-muted">
-            {t("settings.web-search.providers-description")}
-          </p>
-          <Tabs
-            selectedKey={selected}
-            onSelectionChange={(key) => {
-              if (isEnumValue(WebSearchProvider, key)) setOpened(key);
-            }}
-            className="flex flex-col gap-3">
-            <TabList
-              aria-labelledby={providersLabelId}
-              className={PROVIDER_GRID}>
-              {providers.map((each) => {
-                const name = t(`settings.web-search.providers.${each}`);
-                const ready = keys[each] === SecretState.Saved;
+        <ProviderTabs
+          label={t("settings.web-search.providers-description")}
+          selected={opened ?? provider}
+          onOpen={setOpened}
+          tiles={Object.values(WebSearchProvider).map((each) => ({
+            id: each,
+            mark: mark(each, "size-5"),
+            name: t(`settings.web-search.providers.${each}`),
+            state: t(
+              isReady(each)
+                ? "settings.web-search.provider-states.ready"
+                : "settings.web-search.provider-states.needs-key"
+            ),
+            tone: isReady(each) ? TileTone.Ready : TileTone.Incomplete,
+            badge:
+              each === provider ? t("settings.provider-use.in-use") : undefined,
+          }))}
+          panel={(each) => (
+            <SettingsList>
+              <ProviderUseRow
+                mark={mark(each)}
+                name={t(`settings.web-search.providers.${each}`)}
+                description={t("settings.web-search.in-use-description")}
+                inUse={each === provider}
+                ready={isReady(each)}
+                isPending={setProvider.isPending}
+                onUse={() => setProvider.mutate(each)}
+              />
+              <SecretRow
+                label={keyLabel}
+                fieldLabel={keyLabel}
+                description={t(`settings.web-search.key-hints.${each}`)}
+                state={keys[each]}
+                available={available}
+                onSave={async (value) => {
+                  await client.settings.saveWebSearchKey({
+                    provider: each,
+                    value,
+                  });
 
-                return (
-                  <ProviderTile
-                    key={each}
-                    id={each}
-                    mark={
-                      <LogoMark
-                        logo={LOGOS[each]}
-                        name={name}
-                        className="size-5"
-                      />
-                    }
-                    name={name}
-                    state={t(
-                      ready
-                        ? "settings.web-search.provider-states.ready"
-                        : "settings.web-search.provider-states.needs-key"
-                    )}
-                    tone={ready ? TileTone.Ready : TileTone.Incomplete}
-                    badge={
-                      each === provider
-                        ? t("settings.web-search.provider-in-use")
-                        : undefined
-                    }
-                  />
-                );
-              })}
-            </TabList>
-            {providers.map((each) => (
-              <TabPanel key={each} id={each} className={PROVIDER_PANEL}>
-                <SettingsList>
-                  <SecretRow
-                    label={keyLabel}
-                    fieldLabel={keyLabel}
-                    description={t(`settings.web-search.key-hints.${each}`)}
-                    state={keys[each]}
-                    available={available}
-                    onSave={(value) =>
-                      client.settings.saveWebSearchKey({
-                        provider: each,
-                        value,
-                      })
-                    }
-                    onRemove={() => client.settings.deleteWebSearchKey(each)}
-                  />
-                </SettingsList>
-              </TabPanel>
-            ))}
-          </Tabs>
-        </div>
-        <div className="flex flex-col gap-2 pt-2">
-          <p className="text-xs text-muted">
-            {t("settings.web-search.in-use-description")}
-          </p>
-          <SettingsList>
-            <SelectRow
-              label={t("settings.web-search.provider")}
-              className="w-56"
-              value={provider}
-              isDisabled={setProvider.isPending}
-              options={providers.map((each) => {
-                const label = t(`settings.web-search.providers.${each}`);
-
-                return {
-                  id: each,
-                  label,
-                  icon: <LogoMark logo={LOGOS[each]} name={label} />,
-                };
-              })}
-              onChange={(next) => setProvider.mutate(next)}
-            />
-          </SettingsList>
-        </div>
+                  if (each !== provider && !isReady(provider))
+                    await setProvider.mutateAsync(each);
+                }}
+                onRemove={() => client.settings.deleteWebSearchKey(each)}
+              />
+            </SettingsList>
+          )}
+        />
         <SaveError error={setProvider.error} />
       </div>
     </Section>

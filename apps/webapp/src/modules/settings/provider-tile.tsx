@@ -1,7 +1,11 @@
-import type { ReactNode } from "react";
+import { useId } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
-import { cn } from "@heroui/react";
-import { Tab } from "react-aria-components";
+import { Button, cn } from "@heroui/react";
+import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
+import { useTranslation } from "react-i18next";
+
+import { SettingsRow } from "./settings-list.tsx";
 
 export const TileTone = {
   /** Switched off. */
@@ -24,7 +28,7 @@ const TONES: Record<TileTone, string> = {
  * A provider's tile in a grid of tabs, which opens the provider's settings below the grid. It is
  * named for the provider, then says what state it is in.
  */
-export function ProviderTile({
+function ProviderTile({
   id,
   mark,
   name,
@@ -63,9 +67,112 @@ export function ProviderTile({
   );
 }
 
-/** The grid the tiles sit in; HeroUI's Tabs draw a segmented control, so it composes react-aria's. */
-export const PROVIDER_GRID =
-  "grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3";
+/**
+ * Providers as a row of tiles, each opening below it with what it takes to run. It composes
+ * react-aria's tabs, since HeroUI's draw a segmented control.
+ */
+export function ProviderTabs<Id extends string>({
+  label,
+  action,
+  tiles,
+  selected,
+  onOpen,
+  panel,
+}: {
+  label: string;
+  /** What ends the label's row, such as adding a provider. */
+  action?: ReactNode;
+  tiles: (ComponentProps<typeof ProviderTile> & { id: Id })[];
+  selected: Id;
+  onOpen: (id: Id) => void;
+  panel: (id: Id) => ReactNode;
+}) {
+  const labelId = useId();
 
-export const PROVIDER_PANEL =
-  "outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus";
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex min-h-7 items-center justify-between gap-2">
+        <span id={labelId} className="text-xs text-muted">
+          {label}
+        </span>
+        {action}
+      </div>
+      <Tabs
+        selectedKey={selected}
+        onSelectionChange={(key) => {
+          const tile = tiles.find(({ id }) => id === key);
+
+          if (tile) onOpen(tile.id);
+        }}
+        className="flex flex-col gap-3">
+        <TabList
+          aria-labelledby={labelId}
+          className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3">
+          {tiles.map((tile) => (
+            <ProviderTile key={tile.id} {...tile} />
+          ))}
+        </TabList>
+        {tiles.map(({ id }) => (
+          <TabPanel
+            key={id}
+            id={id}
+            className="outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus">
+            {panel(id)}
+          </TabPanel>
+        ))}
+      </Tabs>
+    </div>
+  );
+}
+
+/** Whether the app runs on the provider opened, and putting it in use once it can run. */
+export function ProviderUseRow({
+  mark,
+  name,
+  description,
+  inUse,
+  ready,
+  isPending,
+  onUse,
+}: {
+  mark: ReactNode;
+  name: string;
+  /** What the provider in use does. */
+  description: string;
+  inUse: boolean;
+  ready: boolean;
+  isPending: boolean;
+  onUse: () => void;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <SettingsRow
+      label={
+        <span className="flex items-center gap-2">
+          {mark}
+          {name}
+        </span>
+      }
+      description={
+        inUse
+          ? description
+          : ready
+            ? t("settings.provider-use.ready")
+            : t("settings.provider-use.not-ready")
+      }
+      actions={
+        inUse ? null : (
+          <Button
+            size="sm"
+            variant="secondary"
+            isDisabled={!ready}
+            isPending={isPending}
+            onPress={onUse}>
+            {t("settings.provider-use.use")}
+          </Button>
+        )
+      }
+    />
+  );
+}
