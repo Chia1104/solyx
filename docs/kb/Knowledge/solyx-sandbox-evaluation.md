@@ -5,7 +5,7 @@ status: active
 author: agent:import
 confidence: medium
 created: 2026-11-10
-updated: 2026-11-11
+updated: 2027-01-02
 tags:
   - imported/claude-code
 approved_at: 2026-11-10
@@ -73,7 +73,7 @@ Integration path: in `packages/agent/src/shell.ts`, set `execution.command = awa
 - Using `spawnSync` in a probe blocks srt's in-process proxy, so blocked requests seem to hang. Use an async spawn.
 - `vp run` unsets TMPDIR, so tests use /tmp there.
 
-**Windows probe, 2026-10-25.** Branch `probe/windows-sandbox` on origin holds a workflow and `probe/windows-sandbox.mjs`. It ran seven times on windows-2025 with srt 0.0.81, x64, as an elevated runner.
+**Windows probe, 2026-10-25.** Branch `probe/windows-sandbox` holds a workflow and `probe/windows-sandbox.mjs`. It was deleted from origin on 2027-01-02 and is kept in `~/Documents/solyx-branches-2027-01-02.bundle` on the maintainer's computer. It ran seven times on windows-2025 with srt 0.0.81, x64, as an elevated runner.
 
 - **API differences from macOS:**
   - `windows.srtWin.path` is required: `resolveSrtWin({ path: VENDORED_SRT_WIN_EXE })`. srt advises shipping it outside any write grant.
