@@ -14,17 +14,17 @@ A scheduled task sends the agent a message on its own, each run in a conversatio
 
 On the **Tasks** page in the left column, or by asking the agent, give a task a **Name**, **What to send** and **When**.
 
-<Tabs items={["Every so often", "At a time of day", "When something changed"]}>
-  <Tab value="Every so often">
+<Tabs items={["At an interval", "At a fixed time", "When something changes"]}>
+  <Tab value="At an interval">
     Every 30 minutes, hour, 2, 4, 6 or 12 hours, or day. A run counts from the
     later of when the task was saved and when it last ran.
   </Tab>
-  <Tab value="At a time of day">
+  <Tab value="At a fixed time">
     At a time on your clock, every day, on the days Taiwan trades or on the days
     the US trades. A time missed while Solyx was closed still runs within 12
     hours; an older one is skipped.
   </Tab>
-  <Tab value="When something changed">
+  <Tab value="When something changes">
     When a report's falsifier is met, a report's date has gone by, or a theme's
     signpost is met, across everything you hold and watch or the listings and
     themes you pick. Solyx looks every half hour and runs the task at most once
@@ -32,19 +32,19 @@ On the **Tasks** page in the left column, or by asking the agent, give a task a 
   </Tab>
 </Tabs>
 
-**Calls that must ask** picks **Wait for me**, the default, or **Allow what is judged harmless**. A scheduled run never runs in **Don't ask**.
+**Actions that need approval** picks **Wait for me**, the default, or **Allow what is judged harmless**. A scheduled run never runs in **Don't ask**.
 
-**Most tool calls a run makes** is 150 unless you change it. A run that reaches it answers with what it has and says what it could not finish. Lower it for a model that keeps repeating its calls.
+**Tool call limit per run** is 150 unless you change it. A run that reaches it answers with what it has and says what it could not finish. Lower it for a model that keeps repeating its calls.
 
-**Most a run may cost** is off unless you set it, in US dollars at the prices listed for the model. A run that reaches it also answers with what it has, so it may go slightly over. A model without listed prices, such as one on Ollama, never reaches it.
+**Cost limit per run** is off unless you set it, in US dollars at the prices listed for the model. A run that reaches it also answers with what it has, so it may go slightly over. A model without listed prices, such as one on Ollama, never reaches it.
 
-A task's runs are marked **Scheduled** among your conversations, and **Open its conversation** shows the latest. **Run now** runs one at once.
+A task's runs are marked **Scheduled** among your conversations, and **Open conversation** shows the latest. **Run now** runs one at once.
 
 The `watchlist-upkeep` skill makes a good task: a round over the watchlist ending in a briefing.
 
-## What the app collects
+## What Solyx collects [#what-the-app-collects]
 
-Above the tasks, **What the app collects** sets how often Solyx collects on its own, with no model:
+Above the tasks, **What Solyx collects** sets how often Solyx collects on its own, with no model:
 
 | What                            | Default        |
 | ------------------------------- | -------------- |

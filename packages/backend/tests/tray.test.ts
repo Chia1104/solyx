@@ -143,8 +143,8 @@ test("what waits for the user is listed and counted, and each row opens the wind
     undefined,
     "Waiting for you",
     "2 proposals to confirm",
-    "Morning brief: a call to allow",
-    "New conversation: a call to allow",
+    "Morning brief: needs your approval",
+    "New conversation: needs your approval",
     undefined,
     "Open Solyx",
     undefined,
@@ -160,7 +160,7 @@ test("what waits for the user is listed and counted, and each row opens the wind
 
   expect(open).toHaveBeenLastCalledWith({ kind: DestinationKind.Proposals });
 
-  select("New conversation: a call to allow");
+  select("New conversation: needs your approval");
 
   expect(open).toHaveBeenLastCalledWith({
     kind: DestinationKind.Conversation,

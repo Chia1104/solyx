@@ -28,7 +28,7 @@ A personal desktop app for trading Taiwan and US stocks. An agent analyzes the m
 - **Cites figures instead of working them out.** Its tools read candles, indicators, fundamentals, investor flows, economic figures, the calendar, news and your account, and the app computes growth, margins and multiples so the model quotes them.
 - **Runs its own analysis.** Scripts it writes run in a sandbox that reads market data and the account and reaches nothing else.
 - **Searches and reads the web** through Firecrawl, Exa or Tavily.
-- **Remembers across conversations** what it learns of how you trade, in memories you can read, edit and forget.
+- **Remembers across conversations** what it learns of how you trade, in memories you can read, edit and delete.
 - **Works on a schedule.** A task sends it a message every so often, at a time of day on the days a market trades, or once something the app watches has changed, and runs go on while the app sits in the menu bar.
 - **Takes your extensions.** Add playbooks as skills, standing instructions in `AGENTS.md` and tools from MCP servers in `mcp.json`, each tool set to off, ask or auto.
 - **Asks before it acts.** Each conversation is set to ask, auto or bypass. In auto, a call runs unasked only when its own check passes, as when a decisions model scores every risk of a shell command unlikely. No mode lets the agent confirm an order.

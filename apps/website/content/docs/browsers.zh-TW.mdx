@@ -7,12 +7,12 @@ Solyx 可以把工作區提供給你配對過的瀏覽器，讓你從另一個�
 
 <Screenshot
   file="settings/security/devices.png"
-  alt="設定 → 裝置：提供給已配對的瀏覽器，附配對代碼與一個已配對的瀏覽器"
+  alt="設定 → 裝置：允許已配對的瀏覽器連線，附配對代碼與一個已配對的瀏覽器"
 />
 
 ## 打開這個功能 [#switching-it-on]
 
-在 **設定 → 裝置** 打開 **提供給已配對的瀏覽器**。Solyx 會在 `http://localhost:18321/` 提供工作區；要換連接埠，請在 [config.json](/zh-TW/docs/files#what-configjson-holds) 設定 `remote.port`。
+在 **設定 → 裝置** 打開 **允許已配對的瀏覽器連線**。Solyx 會在 `http://localhost:18321/` 提供工作區；要換連接埠，請在 [config.json](/zh-TW/docs/files#what-configjson-holds) 設定 `remote.port`。
 
 它只在 `127.0.0.1` 上監聽，也只回應指名這台電腦的請求，所以同一個網路上的其他裝置都連不到。要從另一台電腦使用，請用 SSH 轉送連接埠，再在那台電腦開啟同一個位址：
 
