@@ -171,7 +171,7 @@ export function PriceChart({
 
   const daily = interval === Interval.OneDay;
 
-  const levels = useLevels({ candles, times, closes, market, interval });
+  const levels = useLevels({ candles, times, market, interval });
 
   const showVwap =
     isIntraday(interval) && enabled.includes(ChartIndicator.Vwap);
@@ -202,10 +202,13 @@ export function PriceChart({
       [
         ...(showShort ? MOVING_AVERAGES.short : []),
         ...(showLong ? MOVING_AVERAGES.long : []),
-      ].map((average) => {
+      ].flatMap((average) => {
         const values = sma(closes, average.period);
 
-        return { ...average, values, data: toLine(times, values) };
+        // Too few bars for the line, as a young listing's or a US one's weeks are for the longest.
+        return values.at(-1) === null
+          ? []
+          : [{ ...average, values, data: toLine(times, values) }];
       }),
     [showShort, showLong, closes, times]
   );
@@ -302,6 +305,7 @@ export function PriceChart({
       {panes?.(2 + oscillators.length)}
       <ChartLegend
         candles={candles}
+        notes={levels.notes}
         lines={[
           ...movingAverages.map((average) => ({
             label: `MA${average.period}`,

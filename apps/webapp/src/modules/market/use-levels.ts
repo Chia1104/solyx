@@ -13,11 +13,12 @@ import { Interval, isIntraday } from "@solyx/core/candles";
 import type { Candle } from "@solyx/core/candles";
 import { MOVING_AVERAGE_PERIODS, sma } from "@solyx/core/indicators";
 import {
+  LineSide,
   ZoneKind,
-  breaksBelow,
   openingRange,
   pointOfControl,
   previousSession,
+  readLine,
   supportZones,
   volumeProfile,
   yearRange,
@@ -30,10 +31,17 @@ import { usePaletteColors } from "../../app/theme.ts";
 import { LINE_COLORS, MOVING_AVERAGE_COLORS, faded } from "./chart-palette.ts";
 import { useIndicatorStore } from "./indicator-store.ts";
 import { numberFormats } from "./number-formats.ts";
+import { useFinishedBars } from "./use-finished-bars.ts";
 
 const [QUARTER_LINE, , YEAR_LINE] = MOVING_AVERAGE_PERIODS.long;
 
 const [QUARTER_COLOR, HALF_YEAR_COLOR, YEAR_COLOR] = MOVING_AVERAGE_COLORS.long;
+
+// The lines whose crosses a daily chart marks.
+const CROSSED_LINES = [
+  { id: "quarter-line", period: QUARTER_LINE, color: QUARTER_COLOR },
+  { id: "year-line", period: YEAR_LINE, color: YEAR_COLOR },
+] as const;
 
 // A zone takes the colour of the line it rings; the densest trading takes the profile's.
 const ZONE_COLORS: Record<ZoneKind, string> = {
@@ -48,21 +56,19 @@ const ZONE_OPACITY = 0.12;
 const PROFILE_WIDTH = 0.2;
 
 /**
- * What a chart marks on its bars as the user switched it on. Daily bars mark closes breaking
- * below the quarter and year lines, which come with the long moving averages, the 52-week
- * range, the support zones and the volume profile; intraday bars mark the session before's
+ * What a chart marks on its bars as the user switched it on. Daily bars mark where closes
+ * crossed the quarter and year lines and held, which comes with the long moving averages and
+ * says in `notes` of a cross that has yet to hold, the 52-week range, the support zones and the volume profile; intraday bars mark the session before's
  * high, low and close and the opening range. Every part is `undefined` while it is off.
  */
 export function useLevels({
   candles,
   times,
-  closes,
   market,
   interval,
 }: {
   candles: Candle[];
   times: UTCTimestamp[];
-  closes: number[];
   market: Market;
   interval: Interval;
 }) {
@@ -74,35 +80,54 @@ export function useLevels({
   const shown = (indicator: ChartIndicator) =>
     daily && enabled.includes(indicator);
 
-  const showBreaks = shown(ChartIndicator.LongMovingAverage);
+  const showCrosses = shown(ChartIndicator.LongMovingAverage);
   const showRange = shown(ChartIndicator.YearRange);
   const showZones = shown(ChartIndicator.Zones);
   const showProfile = shown(ChartIndicator.VolumeProfile);
 
-  const markers = useMemo(() => {
-    if (!showBreaks) return undefined;
+  const finished = useFinishedBars(market, candles, showCrosses);
 
-    const breaks = (period: number, color: string, text: string) =>
-      breaksBelow(closes, sma(closes, period)).map(
-        (index): SeriesMarker<UTCTimestamp> => ({
-          time: times[index],
-          position: "aboveBar",
-          // Lightweight Charts' own field; a computed key keeps it apart from the names we choose.
-          ["shape"]: "arrowDown",
-          color,
-          text,
-        })
-      );
+  const readings = useMemo(() => {
+    if (!showCrosses) return undefined;
 
-    return [
-      ...breaks(
-        QUARTER_LINE,
-        QUARTER_COLOR,
-        t("chart.levels.quarter-line-break")
-      ),
-      ...breaks(YEAR_LINE, YEAR_COLOR, t("chart.levels.year-line-break")),
-    ].toSorted((a, b) => a.time - b.time);
-  }, [showBreaks, closes, times, t]);
+    const closes = finished.map((candle) => candle.close);
+
+    return CROSSED_LINES.map((line) => ({
+      ...line,
+      ...readLine(closes, sma(closes, line.period)),
+    }));
+  }, [showCrosses, finished]);
+
+  const markers = useMemo(
+    () =>
+      readings
+        ?.flatMap(({ id, color, crosses }) =>
+          crosses.map(({ index, side }): SeriesMarker<UTCTimestamp> => ({
+            time: times[index],
+            position: side === LineSide.Below ? "aboveBar" : "belowBar",
+            // Lightweight Charts' own field; a computed key keeps it apart from the names we choose.
+            ["shape"]: side === LineSide.Below ? "arrowDown" : "arrowUp",
+            color,
+            text: t(`chart.levels.crosses.${id}.${side}`),
+          }))
+        )
+        .toSorted((a, b) => a.time - b.time),
+    [readings, times, t]
+  );
+
+  const notes = readings?.flatMap(({ id, color, run }) =>
+    run && !run.held
+      ? [
+          {
+            id,
+            color,
+            text: t(`chart.levels.crossing.${id}.${run.side}`, {
+              closes: run.closes,
+            }),
+          },
+        ]
+      : []
+  );
 
   const sessionInterval =
     isIntraday(interval) && enabled.includes(ChartIndicator.SessionLevels)
@@ -112,7 +137,7 @@ export function useLevels({
   // Read apart from the price lines, which then change only when a price does.
   const prices = useMemo(
     () => ({
-      year: showRange ? yearRange(candles) : null,
+      year: showRange ? yearRange(market, candles) : null,
       previous: sessionInterval ? previousSession(market, candles) : null,
       opening: sessionInterval
         ? openingRange(market, sessionInterval, candles)
@@ -207,5 +232,5 @@ export function useLevels({
     return [...slices, ...zones];
   }, [showZones, showProfile, candles, colors.muted, i18n.language, t]);
 
-  return { markers, priceLines, bands };
+  return { markers, notes, priceLines, bands };
 }

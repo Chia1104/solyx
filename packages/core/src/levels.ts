@@ -1,13 +1,16 @@
 import { maxBy, sumBy } from "es-toolkit";
 
+import { shiftDate } from "@solyx/utils/date";
+
 import { barSeconds, candleDate } from "./candles.ts";
 import type { Candle, IntradayInterval } from "./candles.ts";
 import { MOVING_AVERAGE_PERIODS, sma } from "./indicators.ts";
 import type { IndicatorLine } from "./indicators.ts";
+import { exchangeMidnight } from "./market.ts";
 import type { Market } from "./market.ts";
 import { regularHours } from "./session.ts";
 
-const [QUARTER_LINE, HALF_YEAR_LINE, YEAR_LINE] = MOVING_AVERAGE_PERIODS.long;
+const [QUARTER_LINE, HALF_YEAR_LINE] = MOVING_AVERAGE_PERIODS.long;
 
 // Shares of a line's value a zone reaches either side of it.
 const QUARTER_LINE_REACH = 0.02;
@@ -52,11 +55,23 @@ export interface VolumeSlice extends PriceRange {
   volume: number;
 }
 
-/** The highest high and lowest low of the last year of daily bars, Taiwan's year line long; `null` without bars. */
-export function yearRange(daily: readonly Candle[]): PriceRange | null {
-  const year = daily.slice(-YEAR_LINE);
+const YEAR_DAYS = 52 * 7;
 
-  return year.length === 0 ? null : rangeOf(year);
+/** The highest high and lowest low of the 52 weeks to the newest daily bar, by the calendar; `null` without bars. */
+export function yearRange(
+  market: Market,
+  daily: readonly Candle[]
+): PriceRange | null {
+  const last = daily.at(-1);
+
+  if (!last) return null;
+
+  const from = exchangeMidnight(
+    market,
+    shiftDate(candleDate(market, last.time), -YEAR_DAYS)
+  );
+
+  return rangeOf(daily.filter((bar) => bar.time >= from));
 }
 
 /**
@@ -166,28 +181,70 @@ export function supportZones(daily: readonly Candle[]): Zone[] {
   return zones.toSorted((a, b) => b.high - a.high);
 }
 
-/** Indices of the bars whose close fell below `line` from at or above it on the bar before. */
-export function breaksBelow(
+/** Which side of a line a close is on; one on the line counts as above it. */
+export const LineSide = {
+  Above: "above",
+  Below: "below",
+} as const;
+
+export type LineSide = (typeof LineSide)[keyof typeof LineSide];
+
+/** Closes in a row past a line before they count as having crossed it, as Taiwan's traders wait three sessions. */
+export const HELD_CLOSES = 3;
+
+export interface LineCross {
+  /** The bar whose close crossed, known to have only once the closes after it held. */
+  index: number;
+  side: LineSide;
+}
+
+export interface LineReading {
+  crosses: LineCross[];
+  /** The closes in a row on one side that the last one ends; `null` before the line starts. */
+  run: {
+    side: LineSide;
+    closes: number;
+    /** Whether that side has held, rather than being a cross that still may not. */
+    held: boolean;
+  } | null;
+}
+
+/**
+ * Where `closes` crossed `line` and stayed past it for `HELD_CLOSES`, so a price moving about a
+ * line crosses it once rather than on every close, and where the last close stands.
+ */
+export function readLine(
   closes: readonly number[],
   line: IndicatorLine
-): number[] {
-  const breaks: number[] = [];
+): LineReading {
+  const crosses: LineCross[] = [];
+  let held: LineSide | null = null;
+  let last: LineSide | null = null;
+  let run = 0;
 
-  for (let i = 1; i < closes.length; i++) {
-    const before = line[i - 1];
-    const now = line[i];
+  for (let index = 0; index < closes.length; index++) {
+    const value = line[index];
 
-    if (
-      before !== null &&
-      now !== null &&
-      closes[i - 1] >= before &&
-      closes[i] < now
-    ) {
-      breaks.push(i);
+    if (value === null) continue;
+
+    const side = closes[index] >= value ? LineSide.Above : LineSide.Below;
+
+    run = side === last ? run + 1 : 1;
+    last = side;
+
+    // The side the line starts on was crossed to from nowhere.
+    held ??= side;
+
+    if (side !== held && run === HELD_CLOSES) {
+      crosses.push({ index: index - HELD_CLOSES + 1, side });
+      held = side;
     }
   }
 
-  return breaks;
+  return {
+    crosses,
+    run: last && { side: last, closes: run, held: last === held },
+  };
 }
 
 export interface SessionRange extends PriceRange {

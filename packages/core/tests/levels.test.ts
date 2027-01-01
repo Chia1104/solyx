@@ -5,12 +5,13 @@ import { Interval } from "../src/candles.ts";
 import type { Candle } from "../src/candles.ts";
 import { sma } from "../src/indicators.ts";
 import {
+  LineSide,
   PROFILE_SESSIONS,
   ZoneKind,
-  breaksBelow,
   openingRange,
   pointOfControl,
   previousSession,
+  readLine,
   supportZones,
   volumeProfile,
   yearRange,
@@ -30,11 +31,30 @@ function trend(sessions: number, from: number, step: number): Candle[] {
   });
 }
 
-test("yearRange reads only the last 240 bars", () => {
-  const daily = [bar(1, 1000, 500), ...trend(240, 100, 1)];
+describe("yearRange", () => {
+  const on = (date: string, low: number, high: number): Candle => ({
+    ...bar(low, high, low),
+    time: Date.parse(`${date}T00:00:00+08:00`) / 1000,
+  });
 
-  expect(yearRange(daily)).toEqual({ low: 99, high: 340 });
-  expect(yearRange([])).toBeNull();
+  test("reads the 52 weeks to the newest bar, however many sessions they hold", () => {
+    const daily = [
+      on("2025-03-02", 1, 1000),
+      on("2025-03-03", 90, 110),
+      // More sessions than a year line averages still fall within the year.
+      ...trend(250, 100, 1).map((candle) => ({
+        ...candle,
+        time: on("2025-06-02", 0, 0).time,
+      })),
+      on("2026-03-02", 200, 210),
+    ];
+
+    expect(yearRange(Market.TW, daily)).toEqual({ low: 90, high: 350 });
+  });
+
+  test("has none without bars", () => {
+    expect(yearRange(Market.TW, [])).toBeNull();
+  });
 });
 
 describe("volumeProfile", () => {
@@ -94,10 +114,41 @@ describe("supportZones", () => {
   });
 });
 
-test("breaksBelow marks a close falling under the line from at or above it", () => {
-  expect(
-    breaksBelow([10, 11, 9, 8, 12, 9], [null, 10, 10, 10, 10, 10])
-  ).toEqual([2, 5]);
+describe("readLine", () => {
+  const read = (closes: number[]) =>
+    readLine(
+      closes,
+      closes.map(() => 10)
+    );
+
+  test("marks a cross on the bar that made it once three closes held", () => {
+    expect(read([11, 9, 8, 9, 12, 10, 13]).crosses).toEqual([
+      { index: 1, side: LineSide.Below },
+      { index: 4, side: LineSide.Above },
+    ]);
+  });
+
+  test("passes over closes that go back before they held", () => {
+    expect(read([11, 9, 9, 11, 9, 12])).toEqual({
+      crosses: [],
+      run: { side: LineSide.Above, closes: 1, held: true },
+    });
+  });
+
+  test("tells a cross that has yet to hold by the closes past the line so far", () => {
+    expect(read([11, 12, 9, 9])).toEqual({
+      crosses: [],
+      run: { side: LineSide.Below, closes: 2, held: false },
+    });
+  });
+
+  test("starts on the side of the first close the line has a value for", () => {
+    expect(readLine([20, 9, 9, 9], [null, 10, 10, 10])).toEqual({
+      crosses: [],
+      run: { side: LineSide.Below, closes: 3, held: true },
+    });
+    expect(readLine([20], [null])).toEqual({ crosses: [], run: null });
+  });
 });
 
 /** A five-minute bar opening at `time` on a Taipei date, a point either side of its close. */

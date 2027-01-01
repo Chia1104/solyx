@@ -405,8 +405,26 @@
       "foreign-holding": "外資持股"
     },
     "levels": {
-      "quarter-line-break": "跌破季線",
-      "year-line-break": "跌破年線",
+      "crosses": {
+        "quarter-line": {
+          "above": "站回季線",
+          "below": "跌破季線"
+        },
+        "year-line": {
+          "above": "站回年線",
+          "below": "跌破年線"
+        }
+      },
+      "crossing": {
+        "quarter-line": {
+          "above": "季線上第 {{closes}} 天",
+          "below": "季線下第 {{closes}} 天"
+        },
+        "year-line": {
+          "above": "年線上第 {{closes}} 天",
+          "below": "年線下第 {{closes}} 天"
+        }
+      },
       "year-high": "52 週高",
       "year-low": "52 週低",
       "previous-high": "昨高",

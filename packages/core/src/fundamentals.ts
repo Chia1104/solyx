@@ -11,7 +11,7 @@ import {
 
 import { dateEpochDay, shiftDate, shiftMonth } from "@solyx/utils/date";
 
-import { candleDate } from "./candles.ts";
+import { candleDate, yearsBefore } from "./candles.ts";
 import type { Candle } from "./candles.ts";
 import type {
   CompanyProfile,
@@ -1179,6 +1179,9 @@ export function priceToEarnings(
   });
 }
 
+/** Years of weekly closes a multiple is set against, however far back the bars handed in reach. */
+const MULTIPLE_YEARS = 3;
+
 /** Where a listing's multiple has stood over the weeks that had one. */
 export interface MultipleRange {
   weeks: number;
@@ -1191,7 +1194,7 @@ export interface MultipleRange {
   above: number | null;
 }
 
-/** What a listing trades at against its trailing earnings, now and over the weeks its bars reach. */
+/** What a listing trades at against its trailing earnings, now and over the last three years' weeks. */
 export interface EarningsValuation {
   /** The last day of the newest quarter on file, whose trailing EPS the multiple now is over. */
   periodEnd: string;
@@ -1202,7 +1205,7 @@ export interface EarningsValuation {
   trailingEps: number | null;
   /** `null` where the trailing EPS is no profit or is not known. */
   priceToEarnings: number | null;
-  /** Each week its bars reach through `asOf`, a past one over the results public by it and the newest at `priceToEarnings`. */
+  /** Each week of them its bars reach through `asOf`, a past one over the results public by it and the newest at `priceToEarnings`. */
   weeks: WeeklyMultiple[];
   /** `null` where no week had a multiple. */
   range: MultipleRange | null;
@@ -1261,8 +1264,19 @@ export function earningsValuation(
   // Before a session opens, or while a listing is halted, the newest close is of an earlier day's shares.
   const asOf = candleDate(market, session.time);
 
+  const since = yearsBefore(
+    market,
+    MULTIPLE_YEARS,
+    new Date(session.time * 1000)
+  );
+
   // A week whose first session is still under way has no close yet.
-  const bars = weekly.filter(({ time }) => candleDate(market, time) <= asOf);
+  const bars = weekly.filter(({ time }) => {
+    const date = candleDate(market, time);
+
+    return date >= since && date <= asOf;
+  });
+
   const latest = bars.at(-1);
 
   if (!latest) return null;
