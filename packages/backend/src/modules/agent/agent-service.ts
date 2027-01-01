@@ -51,9 +51,10 @@ import type {
 import { AgentUpdateType, ScreenKind, previewText } from "@solyx/api/agent";
 import type { AgentScreen, AgentUpdate } from "@solyx/api/agent";
 import { OverviewTab, overviewLink } from "@solyx/api/overview-tab";
+import { ACCOUNT_LINK, RESEARCH_LINK } from "@solyx/api/page-links";
 import type { ConversationsUsage } from "@solyx/api/storage";
 import { strategiesLink } from "@solyx/api/strategies";
-import { symbolLink } from "@solyx/api/symbol-link";
+import { researchLink, symbolLink } from "@solyx/api/symbol-link";
 import type { BacktestKernel } from "@solyx/core/backtest";
 import { BrokerMode } from "@solyx/core/broker";
 import type { Change } from "@solyx/core/changes";
@@ -335,6 +336,9 @@ export function createAgentService(options: AgentServiceOptions) {
     desk: options.desk,
     links: {
       listing: symbolLink,
+      research: researchLink,
+      reports: RESEARCH_LINK,
+      account: ACCOUNT_LINK,
       overview: (place, market) => overviewLink(TAB_OF_PLACE[place], market),
       strategy: strategiesLink,
     },

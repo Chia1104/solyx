@@ -234,10 +234,7 @@ test("scheduled tasks list those running, then the next few on the user's clock"
 
   select(`First · ${time(now + HOUR_MS)}`);
 
-  expect(open).toHaveBeenLastCalledWith({
-    kind: DestinationKind.Settings,
-    section: SettingsSection.Schedules,
-  });
+  expect(open).toHaveBeenLastCalledWith({ kind: DestinationKind.Tasks });
 });
 
 test("a name too long for the menu is cut short", async () => {

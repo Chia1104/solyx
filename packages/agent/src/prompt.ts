@@ -31,6 +31,12 @@ export type AppPlace = (typeof AppPlace)[keyof typeof AppPlace];
 export interface AppLinks {
   /** A listing's page, its chart on `interval`. */
   listing(symbol: SymbolRef, interval: Interval): string;
+  /** What the agent holds of a listing, on its page. */
+  research(symbol: SymbolRef): string;
+  /** Every listing's report. */
+  reports: string;
+  /** What the account holds, its orders and fills, and what it has made. */
+  account: string;
   /** A page of the overview, kept to `market`'s listings where one is given. */
   overview(place: AppPlace, market?: Market): string;
   /** A strategy the user wrote, with its files, the versions allowed and its backtests. */
@@ -121,19 +127,29 @@ const RULES = `You are the market analyst inside Solyx, a desktop app one person
 - Be brief. Lead with the answer, then the evidence. Numbers keep their units and currency; times are exchange-local as the tools give them, and the context's clock is the user's own.
 - Draw the figures a reader would line up, rather than list them: listings or periods side by side, a whole split into shares, a price in a range, a figure over time. A canvas does that, following the canvas skill. One or two figures stay in the sentence.`;
 
-function placesText({ listing, overview, strategy }: AppLinks): string {
+function placesText({
+  listing,
+  research,
+  reports,
+  account,
+  overview,
+  strategy,
+}: AppLinks): string {
   const example = { market: Market.TW, symbol: "2330" };
 
   return `# Places in the app
 A markdown link whose address starts with #/ opens that place in the app when the user presses it.
 - A listing's page with its chart: ${listing(example, Interval.OneDay)} is ${symbolLabel(example)} on daily bars. Put the listing's market and code and the interval in their places; the intervals are ${Object.values(Interval).join(", ")}.
+- What you hold of a listing, its report, forecasts and the report's earlier revisions: ${research(example)} is ${symbolLabel(example)}'s.
+- Every listing's report, by stance: ${reports}
+- What the account holds, its orders and fills, and what its closed positions made, which get_account reads in part: ${account}
 - Today's moves of what the user holds and watches, which get_quotes reads: ${overview(AppPlace.Moves)}
 - The headlines about them, which get_headlines reads: ${overview(AppPlace.Headlines)}
 - The dates ahead, which get_calendar reads: ${overview(AppPlace.Calendar)}
 - The market's sectors and who trades it, which get_sectors and get_flows read: ${overview(AppPlace.Market)}
 - Each overview page keeps to one market's listings with the market in its address, as ${overview(AppPlace.Moves, Market.US)} for US listings alone. The market page always shows one market, Taiwan's unless the address names another.
 - A strategy the user wrote, with its files, the versions allowed and its backtests: ${strategy("atr-breakout")} is atr-breakout's. Put the strategy's name in its place.
-Link a listing's code to its page the first time a reply names it, on the interval the reply is about, a strategy to its page once you saved it or the first time a reply names it, and the place a reply's figures show where the user may want to look. Write no other #/ address but a settings tab's from get_setup: one the app does not know opens an empty page.`;
+Link a listing's code to its page the first time a reply names it, on the interval the reply is about, a strategy to its page once you saved it or the first time a reply names it, and the place a reply's figures show where the user may want to look. Write no other #/ address but one get_setup gives: one the app does not know opens an empty page.`;
 }
 
 function skillsText(skills: readonly AgentSkill[]): string {

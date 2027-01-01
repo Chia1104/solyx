@@ -15,6 +15,7 @@ import { whenText } from "@solyx/agent/tasks";
 import type { SettingChange } from "@solyx/agent/wire";
 import type { BackupSettings, BackupStatus } from "@solyx/api/backup";
 import { RETENTION_DAYS } from "@solyx/api/news";
+import { TASKS_LINK, THEMES_LINK } from "@solyx/api/page-links";
 import { ColorScheme, Palette } from "@solyx/api/palette";
 import {
   DECISIONS_SECRETS,
@@ -648,31 +649,39 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
   }
 
   function schedules(): SetupArea {
-    const tasks = options.schedules.list();
     const plans = config.read().collection;
 
     return {
       name: "Schedules",
       link: settingsLink(SettingsSection.Schedules),
       missing: [],
-      settings: [
-        ...Object.values(CollectionJob).map((job) =>
-          entry(
-            ["collection", job],
-            `${whenText(plans[job].schedule, plans[job].timeZone)}, ${onOff(plans[job].enabled)}`
-          )
-        ),
-        ...(tasks.length === 0
+      settings: Object.values(CollectionJob).map((job) =>
+        entry(
+          ["collection", job],
+          `${whenText(plans[job].schedule, plans[job].timeZone)}, ${onOff(plans[job].enabled)}`
+        )
+      ),
+    };
+  }
+
+  function tasks(): SetupArea {
+    const written = options.schedules.list();
+
+    return {
+      name: "Scheduled tasks",
+      link: TASKS_LINK,
+      missing: [],
+      settings:
+        written.length === 0
           ? [{ name: "tasks for the agent", value: "none written" }]
-          : tasks.map(({ name, schedule, timeZone, approval, enabled }) => ({
+          : written.map(({ name, schedule, timeZone, approval, enabled }) => ({
               name: `task "${name}"`,
               value: [
                 whenText(schedule, timeZone),
                 onOff(enabled),
                 `calls that must ask: ${approval}`,
               ].join(", "),
-            }))),
-      ],
+            })),
     };
   }
 
@@ -681,7 +690,7 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
 
     return {
       name: "Themes",
-      link: settingsLink(SettingsSection.Themes),
+      link: THEMES_LINK,
       missing: [],
       settings: [
         {
@@ -1108,6 +1117,7 @@ export function createAgentSetup(options: AgentSetupOptions): SetupPort {
         ...agentAreas,
         skillsArea,
         schedules(),
+        tasks(),
         themes(),
         memory(),
         mcpArea,

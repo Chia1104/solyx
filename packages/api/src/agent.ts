@@ -10,7 +10,7 @@ import { backtestSetupSchema } from "./backtests.ts";
 import { chartIndicatorSchema } from "./chart-indicator.ts";
 import { listingTabSchema } from "./listing-tab.ts";
 import { overviewTabSchema } from "./overview-tab.ts";
-import { researchScopeSchema } from "./research-scope.ts";
+import { researchScopeSchema, researchTabSchema } from "./research-scope.ts";
 import { settingsSectionSchema } from "./settings-section.ts";
 
 export const ScreenKind = {
@@ -20,6 +20,7 @@ export const ScreenKind = {
   Research: "research",
   Settings: "settings",
   Strategies: "strategies",
+  Tasks: "tasks",
 } as const;
 
 export type ScreenKind = (typeof ScreenKind)[keyof typeof ScreenKind];
@@ -55,6 +56,8 @@ export const agentScreenSchema = z.discriminatedUnion("kind", [
   }),
   z.object({
     kind: z.literal(ScreenKind.Research),
+    tab: researchTabSchema,
+    /** Which reports its list keeps to. */
     scope: researchScopeSchema,
     /** The market the list keeps to, every one without it. */
     market: marketSchema.optional(),
@@ -68,6 +71,7 @@ export const agentScreenSchema = z.discriminatedUnion("kind", [
     /** The strategy whose page is open, where one is. */
     name: strategyNameSchema.optional(),
   }),
+  z.object({ kind: z.literal(ScreenKind.Tasks) }),
 ]);
 
 export type AgentScreen = z.infer<typeof agentScreenSchema>;

@@ -233,7 +233,8 @@ test("a fresh install reads as missing what first-time setup asks for, each on i
     ["News grouping", "#/settings?section=embeddings"],
     ["Skills", "#/settings?section=skills"],
     ["Schedules", "#/settings?section=schedules"],
-    ["Themes", "#/settings?section=themes"],
+    ["Scheduled tasks", "#/tasks"],
+    ["Themes", "#/research?tab=themes"],
     ["Memory", "#/settings?section=memory"],
     ["MCP servers", "#/settings?section=mcp"],
     ["Code execution", "#/settings?section=code-execution"],
@@ -244,9 +245,12 @@ test("a fresh install reads as missing what first-time setup asks for, each on i
     ["About", "#/settings?section=about"],
   ]);
   // Every tab of the settings page, so there is none the agent can neither explain nor link.
-  expect(areas.map((each) => each.link).toSorted()).toEqual(
-    Object.values(SettingsSection).map(settingsLink).toSorted()
-  );
+  expect(
+    areas
+      .map((each) => each.link)
+      .filter((link) => link.startsWith("#/settings"))
+      .toSorted()
+  ).toEqual(Object.values(SettingsSection).map(settingsLink).toSorted());
 
   expect(area(areas, "Market data").missing).toEqual([
     "Taiwan's charts, quotes and news have no source: fugle still needs a Fugle API key.",
@@ -660,15 +664,20 @@ test("the scheduled tasks the user wrote read with when each runs and how its ca
     enabled: false,
   };
 
-  const none = area(await setup().port.read(), "Schedules").settings;
+  const fresh = await setup().port.read();
+  const collections = area(fresh, "Schedules").settings;
 
-  // The app's own collections come first, each with what change_setting takes for it.
-  expect(none.map(({ name, value }) => [name, value])).toEqual([
+  // The app's own collections, each with what change_setting takes for it.
+  expect(collections.map(({ name, value }) => [name, value])).toEqual([
     ["collection.news", "every 4320 minutes, on"],
     ["collection.themes", "every 1440 minutes, on"],
-    ["tasks for the agent", "none written"],
   ]);
-  expect(none[0].accepts).toContain("off, on, or a whole number of hours");
+  expect(area(fresh, "Scheduled tasks").settings).toEqual([
+    { name: "tasks for the agent", value: "none written" },
+  ]);
+  expect(collections[0].accepts).toContain(
+    "off, on, or a whole number of hours"
+  );
 
   const onChange: ScheduledTask = {
     ...hourly,
@@ -682,9 +691,10 @@ test("the scheduled tasks the user wrote read with when each runs and how its ca
   };
 
   expect(
-    area(await setup([brief, hourly, onChange]).port.read(), "Schedules")
-      .settings.slice(2)
-      .map(({ name, value }) => ({ name, value }))
+    area(
+      await setup([brief, hourly, onChange]).port.read(),
+      "Scheduled tasks"
+    ).settings.map(({ name, value }) => ({ name, value }))
   ).toEqual([
     {
       name: 'task "Morning brief"',

@@ -1,5 +1,17 @@
 import * as z from "zod";
 
+/** The research page's tabs, kept in the URL so a link can open one. */
+export const ResearchTab = {
+  /** Every listing's report. */
+  Reports: "reports",
+  /** What the app watches in the world for the user. */
+  Themes: "themes",
+} as const;
+
+export type ResearchTab = (typeof ResearchTab)[keyof typeof ResearchTab];
+
+export const researchTabSchema = z.enum(ResearchTab);
+
 /** Which reports the research page lists, kept in the URL so going back to it lists the same. */
 export const ResearchScope = {
   All: "all",

@@ -38,6 +38,9 @@ import {
   ApprovalMode,
   scriptArgumentsSchema,
 } from "@solyx/agent/wire";
+import { ACCOUNT_LINK, RESEARCH_LINK } from "@solyx/api/page-links";
+import { strategiesLink } from "@solyx/api/strategies";
+import { researchLink, symbolLink } from "@solyx/api/symbol-link";
 import { backtest } from "@solyx/core/backtest";
 import type { RuleSeries, RuleStrategy } from "@solyx/core/backtest";
 import { BrokerMode } from "@solyx/core/broker";
@@ -298,11 +301,13 @@ async function runRequest(request: StrategyRequest) {
     figures: async () => [],
     desk,
     links: {
-      listing: ({ market, symbol }, interval) =>
-        `#/symbol/${market}/${symbol}?interval=${interval}`,
+      listing: symbolLink,
+      research: researchLink,
+      reports: RESEARCH_LINK,
+      account: ACCOUNT_LINK,
       overview: (place, market) =>
         `#/?tab=${place}${market ? `&market=${market}` : ""}`,
-      strategy: (name) => `#/strategies/${name}`,
+      strategy: strategiesLink,
     },
     skills,
     instructions: async () => undefined,

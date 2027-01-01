@@ -6,7 +6,7 @@ import type { AgentScreen } from "@solyx/api/agent";
 import { ChartIndicator } from "@solyx/api/chart-indicator";
 import { ListingTab } from "@solyx/api/listing-tab";
 import { OverviewTab } from "@solyx/api/overview-tab";
-import { ResearchScope } from "@solyx/api/research-scope";
+import { ResearchScope, ResearchTab } from "@solyx/api/research-scope";
 import { SettingsSection } from "@solyx/api/settings-section";
 import { Interval } from "@solyx/core/candles";
 import { Market } from "@solyx/core/market";
@@ -183,6 +183,7 @@ test("the screen reaches the context in words: a listing's chart, or a page of t
   expect(
     viewing({
       kind: ScreenKind.Research,
+      tab: ResearchTab.Reports,
       scope: ResearchScope.Waiting,
       market: Market.US,
     })

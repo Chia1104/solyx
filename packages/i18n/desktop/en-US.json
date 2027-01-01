@@ -5,7 +5,8 @@
     "account": "Account",
     "research": "Research",
     "settings": "Settings",
-    "strategies": "Strategies"
+    "strategies": "Strategies",
+    "tasks": "Tasks"
   },
   "workspace": {
     "symbols": "Watchlist and positions",
@@ -654,7 +655,7 @@
   "themes": {
     "title": "Themes",
     "description": "Events in the world that could reach what you hold over time. Each is searched on a schedule and stays quiet until news matches one of its signposts.",
-    "empty": "No themes yet. Ask the agent to follow a topic, or write one in Settings.",
+    "empty": "No themes yet. Ask the agent to watch a topic, or write one yourself.",
     "manage": "Manage themes",
     "developments_one": "{{count}} signpost may have been met",
     "developments_other": "{{count}} signposts may have been met",
@@ -1373,6 +1374,10 @@
       "forecasts": "Forecasts",
       "history": "Revisions"
     },
+    "tabs": {
+      "reports": "Reports",
+      "themes": "Themes"
+    },
     "deep-analysis": "Deep analysis",
     "deep-analysis-prompt": "Run a deep analysis of {{symbol}}",
     "empty": "No research yet. Ask the agent for a deep analysis to get a report and a forecast.",
@@ -1985,7 +1990,6 @@
       "web-search": "Web search",
       "decisions": "Decisions model",
       "embeddings": "News grouping",
-      "themes": "Themes",
       "code-execution": "Code execution",
       "devices": "Devices",
       "storage": "Storage",
@@ -2836,6 +2840,7 @@
       "stop": "Stop sending"
     },
     "theme-watch": {
+      "title": "Themes",
       "description-text": "Events in the world the app watches for you, such as an outbreak, a conflict or a rule in the making. Each is searched on a schedule and stays quiet until news matches one of its signposts.",
       "empty": "No themes yet.",
       "add": "Add a theme",

@@ -363,7 +363,7 @@ export function ThemeSettings() {
 
   return (
     <Section
-      title={t("settings.sections.themes")}
+      title={t("settings.theme-watch.title")}
       description={t("settings.theme-watch.description-text")}>
       <div className="flex flex-col gap-3">
         {data.length === 0 ? (

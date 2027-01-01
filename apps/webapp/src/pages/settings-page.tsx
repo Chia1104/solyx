@@ -11,7 +11,7 @@ import { BackupSettings } from "../modules/backup/backup-settings.tsx";
 import { DevicesSettings } from "../modules/devices/devices-settings.tsx";
 import { MemorySettings } from "../modules/memory/memory-settings.tsx";
 import { SetupGuideLink } from "../modules/onboarding/setup-guide-link.tsx";
-import { ScheduleSettings } from "../modules/schedules/schedule-settings.tsx";
+import { CollectionList } from "../modules/schedules/collection-settings.tsx";
 import { AboutSettings } from "../modules/settings/about-settings.tsx";
 import { AgentSettings } from "../modules/settings/agent-settings.tsx";
 import { AgentSkills } from "../modules/settings/agent-skills.tsx";
@@ -30,7 +30,6 @@ import { TradingSettings } from "../modules/settings/trading-settings.tsx";
 import { WebSearchSettings } from "../modules/settings/web-search-settings.tsx";
 import { StorageSettings } from "../modules/storage/storage-settings.tsx";
 import { TelemetrySettings } from "../modules/telemetry/telemetry-settings.tsx";
-import { ThemeSettings } from "../modules/themes/theme-settings.tsx";
 import { TraySettings } from "../modules/tray/tray-settings.tsx";
 
 const route = getRouteApi("/settings");
@@ -62,11 +61,16 @@ export function SettingsPage() {
     [SettingsSection.Skills]: <AgentSkills />,
     [SettingsSection.Mcp]: <McpSettings server={server} />,
     [SettingsSection.Memory]: <MemorySettings />,
-    [SettingsSection.Schedules]: <ScheduleSettings />,
+    [SettingsSection.Schedules]: (
+      <Section
+        title={t("settings.schedules.collections.title")}
+        description={t("settings.schedules.collections.description")}>
+        <CollectionList />
+      </Section>
+    ),
     [SettingsSection.WebSearch]: <WebSearchSettings />,
     [SettingsSection.Decisions]: <DecisionsSettings />,
     [SettingsSection.Embeddings]: <EmbeddingsSettings />,
-    [SettingsSection.Themes]: <ThemeSettings />,
     [SettingsSection.CodeExecution]: <CodeExecutionSettings />,
     [SettingsSection.Devices]: <DevicesSettings />,
     [SettingsSection.Storage]: <StorageSettings />,
