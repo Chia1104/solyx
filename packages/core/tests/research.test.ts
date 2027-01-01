@@ -859,6 +859,41 @@ test("a report's backlog holds the news read as stating a falsifier and the even
   });
 });
 
+test("every listing's report is listed with the revision that took its view and its open forecasts, newest revised first", async () => {
+  const { desk, clock } = setup();
+  const UMC = { market: Market.TW, symbol: "2303" };
+
+  expect(desk.entries()).toEqual([]);
+
+  await desk.revise({
+    symbol: TSMC,
+    stance: ReportStance.Bullish,
+    thesis: "Advanced nodes stay sold out.",
+  });
+  await forecast(desk, draft);
+  await desk.revise({
+    symbol: UMC,
+    stance: ReportStance.Neutral,
+    thesis: "Mature nodes hold.",
+  });
+
+  clock.now += MINUTE_MS;
+
+  // A routine update, which keeps the view the first revision took.
+  await desk.revise({ symbol: TSMC, sections: { catalysts: "A call." } });
+
+  expect(desk.entries()).toMatchObject([
+    {
+      report: { symbol: TSMC, revision: 2 },
+      view: { revision: 1 },
+      signals: [],
+      passedEvents: [],
+      openForecasts: 1,
+    },
+    { report: { symbol: UMC, revision: 1 }, openForecasts: 0 },
+  ]);
+});
+
 const votes = (...cast: (MagiVote | null)[]) =>
   resolveCouncil(
     Object.values(MagiUnit).map((unit, index) => ({

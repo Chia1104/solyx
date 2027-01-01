@@ -3,7 +3,7 @@ import * as z from "zod";
 
 import { symbolRefSchema } from "@solyx/core/market";
 import type { Report, RevisionSummary } from "@solyx/core/report";
-import type { Coverage } from "@solyx/core/research";
+import type { Coverage, ReportEntry } from "@solyx/core/research";
 
 import { deviceOc } from "./access.ts";
 import { changesContract } from "./changes.ts";
@@ -11,6 +11,8 @@ import { changesContract } from "./changes.ts";
 export const researchContract = {
   /** A listing's report and forecasts; reading settles the forecasts whose horizon has closed. */
   coverage: deviceOc.input(symbolRefSchema).output(type<Coverage>()),
+  /** Every listing's report in force, the newest revised first. */
+  entries: deviceOc.output(type<ReportEntry[]>()),
   /** Every revision of a listing's report, oldest first, each with what it changed. */
   revisions: deviceOc.input(symbolRefSchema).output(type<RevisionSummary[]>()),
   /** A listing's report as one revision kept it; `null` where it has none of that number. */

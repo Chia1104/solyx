@@ -9,11 +9,13 @@ import { backtestSetupSchema } from "./backtests.ts";
 import { chartIndicatorSchema } from "./chart-indicator.ts";
 import { listingTabSchema } from "./listing-tab.ts";
 import { overviewTabSchema } from "./overview-tab.ts";
+import { researchScopeSchema } from "./research-scope.ts";
 import { settingsSectionSchema } from "./settings-section.ts";
 
 export const ScreenKind = {
   Listing: "listing",
   Overview: "overview",
+  Research: "research",
   Settings: "settings",
   Strategies: "strategies",
 } as const;
@@ -41,6 +43,12 @@ export const agentScreenSchema = z.discriminatedUnion("kind", [
     kind: z.literal(ScreenKind.Overview),
     tab: overviewTabSchema,
     /** The market the tab keeps to, as its address names it. */
+    market: marketSchema.optional(),
+  }),
+  z.object({
+    kind: z.literal(ScreenKind.Research),
+    scope: researchScopeSchema,
+    /** The market the list keeps to, every one without it. */
     market: marketSchema.optional(),
   }),
   z.object({

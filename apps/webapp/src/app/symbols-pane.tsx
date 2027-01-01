@@ -1,4 +1,5 @@
 import {
+  Book02Icon,
   DashboardSquare01Icon,
   StrategyIcon,
 } from "@hugeicons/core-free-icons";
@@ -12,7 +13,7 @@ import { CategoryLists } from "./symbol-categories.tsx";
 import { SymbolsPaneFoot } from "./symbols-pane-foot.tsx";
 
 /**
- * Where the workspace goes, the overview and strategies pages, over the listings
+ * Where the workspace goes, the overview, research and strategies pages, over the listings
  * the user follows and holds in the category picked, each opening its chart in the main view.
  */
 export function SymbolsPane() {
@@ -27,6 +28,13 @@ export function SymbolsPane() {
           className={PANE_LINK}>
           <Icon icon={DashboardSquare01Icon} className={PANE_LINK_ICON} />
           {t("nav.overview")}
+        </Link>
+        <Link
+          to="/research"
+          activeOptions={{ includeSearch: false }}
+          className={PANE_LINK}>
+          <Icon icon={Book02Icon} className={PANE_LINK_ICON} />
+          {t("nav.research")}
         </Link>
         <Link
           to="/strategies"

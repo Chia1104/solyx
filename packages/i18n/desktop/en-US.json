@@ -2,6 +2,7 @@
   "nav": {
     "back": "Back",
     "overview": "Overview",
+    "research": "Research",
     "settings": "Settings",
     "strategies": "Strategies"
   },
@@ -1365,6 +1366,28 @@
     "deep-analysis": "Deep analysis",
     "deep-analysis-prompt": "Run a deep analysis of {{symbol}}",
     "empty": "No research yet. Ask the agent for a deep analysis to get a report and a forecast.",
+    "list": {
+      "scope-label": "Which reports to list",
+      "scopes": {
+        "all": "All",
+        "waiting": "To update",
+        "changed": "View changed"
+      },
+      "revised": "Revised {{date}}",
+      "view-since": "View since {{date}}",
+      "open-forecasts_one": "{{count, number}} open forecast",
+      "open-forecasts_other": "{{count, number}} open forecasts",
+      "signals_one": "{{count, number}} story may change the view",
+      "signals_other": "{{count, number}} stories may change the view",
+      "passed-events_one": "{{count, number}} date has passed",
+      "passed-events_other": "{{count, number}} dates have passed",
+      "none": "No research yet. Ask the agent for a deep analysis in a listing's research tab and it shows here.",
+      "empty": {
+        "all": "No research in this market yet.",
+        "waiting": "No report waits for an update.",
+        "changed": "No view changed in the last {{count, number}} days."
+      }
+    },
     "stance": {
       "bullish": "Bullish",
       "neutral": "Neutral",

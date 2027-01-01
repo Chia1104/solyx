@@ -5,6 +5,9 @@ export const researchRouter = contractOS.research.router({
   coverage: contractOS.research.coverage.handler(({ context, input }) =>
     context.research.desk.coverage(input)
   ),
+  entries: contractOS.research.entries.handler(({ context }) =>
+    context.research.desk.entries()
+  ),
   revisions: contractOS.research.revisions.handler(({ context, input }) =>
     context.research.desk.revisions(input)
   ),

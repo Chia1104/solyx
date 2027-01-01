@@ -9,6 +9,7 @@ import * as z from "zod";
 
 import { ListingTab, listingTabSchema } from "@solyx/api/listing-tab";
 import { OverviewTab, overviewTabSchema } from "@solyx/api/overview-tab";
+import { ResearchScope, researchScopeSchema } from "@solyx/api/research-scope";
 import { isMarketDataReady } from "@solyx/api/settings";
 import {
   SettingsSection,
@@ -34,6 +35,7 @@ import {
 import { marketDataQuery } from "../modules/settings/settings-query.ts";
 import { OnboardingPage } from "../pages/onboarding-page.tsx";
 import { OverviewPage } from "../pages/overview-page.tsx";
+import { ResearchPage } from "../pages/research-page.tsx";
 import { SettingsPage } from "../pages/settings-page.tsx";
 import { StrategiesPage } from "../pages/strategies-page.tsx";
 import { StrategyPage } from "../pages/strategy-page.tsx";
@@ -121,6 +123,19 @@ const symbolRoute = createRoute({
   component: SymbolPage,
 });
 
+const researchRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "research",
+  // An unknown scope falls back to every report, and an unknown market to every market.
+  validateSearch: z.object({
+    scope: researchScopeSchema
+      .default(ResearchScope.All)
+      .catch(ResearchScope.All),
+    market: marketSchema.optional().catch(undefined),
+  }),
+  component: ResearchPage,
+});
+
 // The strategies read only what the workspace keeps, so a paired browser opens them too.
 const strategiesRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -163,6 +178,7 @@ export const router = createRouter({
   routeTree: rootRoute.addChildren([
     overviewRoute,
     symbolRoute,
+    researchRoute,
     strategiesRoute,
     strategyRoute,
     settingsRoute,

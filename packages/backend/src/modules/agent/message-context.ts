@@ -9,6 +9,7 @@ import type { BacktestSetup } from "@solyx/api/backtests";
 import { ChartIndicator } from "@solyx/api/chart-indicator";
 import { ListingTab } from "@solyx/api/listing-tab";
 import { OverviewTab, overviewMarket } from "@solyx/api/overview-tab";
+import { ResearchScope } from "@solyx/api/research-scope";
 import { yearsBefore } from "@solyx/core/candles";
 import { REVENUE_MIX_MARKETS } from "@solyx/core/company";
 import { Market, symbolKey } from "@solyx/core/market";
@@ -44,6 +45,13 @@ const TAB_WORDS: Record<OverviewTab, string> = {
   [OverviewTab.News]: "the headlines",
   [OverviewTab.Calendar]: "the dates ahead",
   [OverviewTab.Market]: "the market's sectors and flows",
+};
+
+/** What the research page lists in the words the context uses for it. */
+const SCOPE_WORDS: Record<ResearchScope, string> = {
+  [ResearchScope.All]: "every report you keep",
+  [ResearchScope.Waiting]: "the reports that wait for a revision",
+  [ResearchScope.Changed]: "the reports whose view changed lately",
 };
 
 /**
@@ -136,6 +144,11 @@ export function screenContext(
         viewing: `the overview, ${TAB_WORDS[screen.tab]}${market ? `, kept to ${market}` : ""}`,
       };
     }
+
+    case ScreenKind.Research:
+      return {
+        viewing: `the research page, ${SCOPE_WORDS[screen.scope]}${screen.market ? `, kept to ${screen.market}` : ""}`,
+      };
 
     case ScreenKind.Settings:
       return {

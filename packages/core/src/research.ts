@@ -1,4 +1,4 @@
-import { Mutex, groupBy, keyBy, pick, uniqBy } from "es-toolkit";
+import { Mutex, countBy, groupBy, keyBy, pick, uniqBy } from "es-toolkit";
 
 import { errorMessage } from "@solyx/utils/error";
 import { fuseRankings } from "@solyx/utils/search";
@@ -234,6 +234,14 @@ export interface ReportBacklog {
   passedEvents: Audited<ReportEvent>[];
 }
 
+/** A listing's report in force as a list of every listing's shows it. */
+export interface ReportEntry extends ReportBacklog {
+  /** The revision that took the view it holds. */
+  view: RevisionSummary;
+  /** Its forecasts whose horizon is still open. */
+  openForecasts: number;
+}
+
 /** A report revision a search found. */
 export interface ReportMatch {
   report: Report;
@@ -299,6 +307,32 @@ export class ResearchDesk {
   /** A listing's report in force; `undefined` while it has none. */
   report(symbol: SymbolRef): Report | undefined {
     return this.#options.store.report(symbol);
+  }
+
+  /** Every listing's report in force, the newest revised first, read from the store alone, so listing them costs no request. */
+  entries(): ReportEntry[] {
+    const { store } = this.#options;
+
+    const open = countBy(
+      store.forecasts().filter(({ outcome }) => outcome === null),
+      ({ instrument }) => symbolKey(instrument)
+    );
+
+    return Object.entries(
+      groupBy(store.reports(), ({ symbol }) => symbolKey(symbol))
+    )
+      .flatMap(([key, revisions]) => {
+        const backlog = this.backlog(revisions[0].symbol);
+
+        const view = revisionSummaries(revisions).findLast(
+          (summary) => summary.view
+        );
+
+        return backlog && view
+          ? [{ ...backlog, view, openForecasts: open[key] ?? 0 }]
+          : [];
+      })
+      .toSorted((a, b) => b.report.revisedAt - a.report.revisedAt);
   }
 
   /** Every revision of a listing's report, oldest first, each with what it changed. */
