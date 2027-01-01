@@ -1,3 +1,4 @@
+import { runInputs } from "@chia1104/motoko-pi";
 import {
   LiveDoc,
   ToolResultEntry,
@@ -23,7 +24,7 @@ const resultSchema = z.object({
 });
 
 /**
- * Whether a run's entries, whose last reply made the call `callId`, hold another call before it that
+ * Whether entries of a run, whose last reply made the call `callId`, hold another call before it that
  * took the reply's one proposal. A call refused before its tool ran took none; one that failed or
  * was cut off may have proposed, so it did.
  */
@@ -62,18 +63,22 @@ function proposedBefore(
 }
 
 /**
- * Holds a reply to one proposal, whichever tool makes it, before the call runs: of calls the model
- * makes at once, the first in its reply is the one.
+ * Holds the agent to one proposal for each message of the user's, whichever tool makes it, before
+ * the call runs: of calls the model makes at once, the first in its reply is the one. A message that
+ * joined the run asks anew, so what was proposed before it does not count.
  */
 export const oneProposal = hook(ToolTask, {
   async beforeTool(call, api, context) {
     if (!PROPOSING.has(call.name)) return undefined;
 
     const live = await api.snapshot(LiveDoc, api.conversationId, context);
-
     const entries = await conversationEntries(api, context, live?.run?.first);
+    const asked = (await runInputs(api, context)).at(-1)?.entryId ?? 0;
 
-    return proposedBefore(entries, call.id)
+    return proposedBefore(
+      entries.filter(({ id }) => id >= asked),
+      call.id
+    )
       ? {
           block:
             "Only one proposal per reply; ask the user before proposing another",

@@ -779,6 +779,46 @@ test("proposing goes through the desk as the agent, once per run", async () => {
   await runtime.close();
 });
 
+test("a message that joins the run may be answered with a proposal of its own, and only one", async () => {
+  const { desk, ports } = setup();
+  const { faux, runtime, ended, calls } = agentOn(ports);
+  const { id } = await runtime.create();
+
+  const propose = (callId: string) =>
+    fauxAssistantMessage(
+      fauxToolCall(
+        AgentToolName.ProposeOrder,
+        { order, rationale: "breakout above 1000" },
+        { id: callId }
+      ),
+      { stopReason: "toolUse" }
+    );
+
+  faux.setResponses([
+    async () => {
+      // It waits behind the call this reply makes, and joins the run once that call ends.
+      await runtime.send(id, { text: "And another", context: "" });
+
+      return propose("a");
+    },
+    propose("b"),
+    propose("c"),
+    fauxAssistantMessage("Two wait for you."),
+  ]);
+
+  await runtime.send(id, { text: "Buy 2330", context: "" });
+  await ended(1);
+
+  expect(calls(id)).toMatchObject([
+    { status: "ok" },
+    { status: "ok" },
+    { error: expect.stringContaining("Only one proposal") },
+  ]);
+  expect(desk.propose).toHaveBeenCalledTimes(2);
+
+  await runtime.close();
+});
+
 test("an exit goes through the desk as the agent's proposal, and shares the reply's one proposal with an order", async () => {
   const { desk, ports } = setup();
   const { faux, runtime, ended, calls } = agentOn(ports);

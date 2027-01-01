@@ -22,6 +22,7 @@ import type {
 } from "@chia1104/motoko-wire";
 import { clampThinkingLevel } from "@earendil-works/pi-ai";
 import type { Api, Model, Models } from "@earendil-works/pi-ai";
+import { defineExtension } from "@earendil-works/pi-durable";
 import type {
   HarnessOptions,
   HarnessSettings,
@@ -44,6 +45,7 @@ import type {
   AgentModelRef,
   AgentThinking,
 } from "./providers.ts";
+import { runHooks } from "./run-hooks.ts";
 import { createTitles } from "./title.ts";
 import { attachmentsText } from "./transcript.ts";
 import type { MessageAttachment } from "./transcript.ts";
@@ -190,8 +192,11 @@ const PLACEHOLDER_MODEL: ModelRef = {
   modelId: "claude-fable-5-1",
 };
 
-// The rounds a run that used up its calls has to answer in, being told so at each call past them.
+// The rounds a run that reached a bound has to answer in, being told so at each call past it.
 const ANSWERING_TURNS = 3;
+
+/** Every round within the bound makes a call, so only a run that calls on past it is ended. */
+const turnsFor = (maxToolCalls: number) => maxToolCalls + ANSWERING_TURNS;
 
 const BUSY = "The agent is still answering in this conversation";
 
@@ -327,6 +332,23 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     };
   }
 
+  const runEnds = defineExtension({
+    name: "solyx-run-ends",
+    hooks: [
+      runHooks({
+        answeringTurns: ANSWERING_TURNS,
+        async prepareNext(sessionId) {
+          // While the pick cannot run, a message waiting behind the run goes on what this one did.
+          const next = await resolved(sessionId).catch(() => null);
+
+          if (next) await instance.session(sessionId).configure(next.change);
+        },
+        endBy: (sessionId, maxTurns) =>
+          instance.session(sessionId).configure({ maxTurns }),
+      }),
+    ],
+  });
+
   const runtime = createPiRuntime({
     agents: [solyx],
     host: options.host,
@@ -350,7 +372,10 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     },
     autoApprove: autoApproveBy(options.autoChecks ?? {}),
     ...(options.env && { envFor: () => options.env! }),
-    extensionsFor: async () => (await options.extensions()).map(modelOnly),
+    extensionsFor: async () => [
+      ...(await options.extensions()).map(modelOnly),
+      { extension: runEnds },
+    ],
   });
 
   const instance: PiInstance = runtime.get(solyx, INSTANCE);
@@ -485,18 +510,13 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
   }
 
   /**
-   * What the conversation's next run goes on: the tools of the moment, and its own model pick or
-   * the default, as the host resolves it now, with the change that puts both on it.
+   * The conversation's own model pick or the default, as the host resolves it now, with the change
+   * that puts it on the conversation, without the tools withheld and with its own bound on rounds.
    */
-  async function nextRun(sessionId: string) {
-    // The host's tools of the moment, as a run that starts now goes on: servers, policies, switches.
-    await instance.refreshExtensions();
-
-    const pick = metadataOf(await instance.session(sessionId).settings());
-    const { model, thinking } = await options.model(pick);
+  async function resolved(sessionId: string) {
+    const kept = await instance.session(sessionId).settings();
+    const { model, thinking } = await options.model(metadataOf(kept));
     const withheld = (await options.withheld?.()) ?? [];
-
-    fitSmallWindows();
 
     return {
       model,
@@ -504,7 +524,52 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
         tools: withheld.length > 0 ? { remove: withheld } : null,
         model: { provider: model.provider, modelId: model.id },
         thinkingLevel: clampThinkingLevel(model, thinking),
+        // A run that reached its cost limit ended on a tighter bound than the conversation's.
+        ...(kept.maxRunCost !== undefined && {
+          maxTurns:
+            kept.maxToolCalls === undefined
+              ? null
+              : turnsFor(kept.maxToolCalls),
+        }),
       },
+    };
+  }
+
+  /** What the conversation's next run goes on, with the host's tools of the moment. */
+  async function nextRun(sessionId: string) {
+    // Servers, policies and switches, as a run that starts now sees them.
+    await instance.refreshExtensions();
+
+    const next = await resolved(sessionId);
+
+    fitSmallWindows();
+
+    return next;
+  }
+
+  /**
+   * A message's files, as the model that will read them takes them, and whether the message joins
+   * the run going on. Scaling images takes a while, so a run that ended meanwhile is not joined.
+   */
+  async function placed(
+    sessionId: string,
+    attachments: readonly AgentAttachment[],
+    next: Model<Api>
+  ) {
+    if (!(await isIdle(sessionId))) {
+      const carried = await messageAttachments(
+        attachments,
+        (await runningModel(sessionId)) ?? next
+      );
+
+      if (!(await isIdle(sessionId))) {
+        return { joins: true, attachments: carried };
+      }
+    }
+
+    return {
+      joins: false,
+      attachments: await messageAttachments(attachments, next),
     };
   }
 
@@ -551,8 +616,7 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
         metadata: kept,
         ...(maxToolCalls !== undefined && {
           maxToolCalls,
-          // Every round within the bound makes a call, so only a run that calls on past it is ended.
-          maxTurns: maxToolCalls + ANSWERING_TURNS,
+          maxTurns: turnsFor(maxToolCalls),
         }),
         ...(maxRunCost !== undefined && { maxRunCost }),
         ...(rule && { requiresApproval: rule }),
@@ -643,11 +707,11 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
      */
     async send(sessionId: string, turn: AgentTurn): Promise<string> {
       const { model, change } = await nextRun(sessionId);
-      const joins = !(await isIdle(sessionId));
 
-      const attachments = await messageAttachments(
+      const { joins, attachments } = await placed(
+        sessionId,
         turn.attachments ?? [],
-        (joins ? await runningModel(sessionId) : undefined) ?? model
+        model
       );
 
       const details: MessageDetails = {
@@ -678,7 +742,8 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
           attachments: attachmentsText(attachments),
         }),
         requestId: crypto.randomUUID(),
-        // A run going on keeps the model it started on, so a message that joins it changes nothing.
+        // A run going on keeps the model it started on, so a message that joins it changes nothing;
+        // one that finds no round left to join starts the next run, which `runHooks` prepares.
         ...(joins ? { whenBusy: "steer" } : { configure: change }),
         details,
         ...(images.length > 0 && { images }),

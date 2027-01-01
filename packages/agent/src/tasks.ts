@@ -83,7 +83,7 @@ const STOPPED = new Map([
   ["reset", "stopped before it finished"],
   ["interrupted", "cut off as the app quit"],
   ["restart_limit", "cut off as the app quit"],
-  ["turn_limit", "stopped at its limit of tool rounds"],
+  ["turn_limit", "stopped as it kept calling tools past its limit"],
 ]);
 
 // An `html` fence, closed or cut off, with the blank lines after it: a canvas the reply drew for the user.
