@@ -30,9 +30,9 @@ import { useColorScheme } from "../../app/theme.ts";
 import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
 import { EnumToggle } from "../../components/enum-toggle.tsx";
 
-import { CornerRadius } from "./corner-radius.tsx";
+import { CornerRadiusRow } from "./corner-radius.tsx";
 import { usePaletteName } from "./palette-name.ts";
-import { SaveError } from "./settings-list.tsx";
+import { SaveError, SettingsList } from "./settings-list.tsx";
 
 const TokenGroup = {
   Surfaces: "surfaces",
@@ -376,7 +376,9 @@ export function PaletteEditor({
           name: paletteName(palette.extends),
         })}
       </p>
-      <CornerRadius palette={id} />
+      <SettingsList>
+        <CornerRadiusRow palette={id} />
+      </SettingsList>
       <div className="flex flex-col gap-2">
         <span id={schemeLabelId} className="text-sm font-medium">
           {t("settings.palette-editor.scheme")}

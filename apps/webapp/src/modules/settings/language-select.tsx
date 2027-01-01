@@ -4,29 +4,29 @@ import { useTranslation } from "react-i18next";
 import { LanguagePreference } from "@solyx/api/settings";
 
 import { orpc } from "../../app/rpc.ts";
-import { OptionSelect } from "../../components/option-select.tsx";
 
+import { SaveError, SelectRow } from "./settings-list.tsx";
 import { appearanceQuery } from "./settings-query.ts";
 
-export function LanguageSelect() {
+export function LanguageRow() {
   const { t } = useTranslation();
   const { data } = useSuspenseQuery(appearanceQuery());
 
   const save = useMutation(orpc.settings.setLanguage.mutationOptions());
 
   return (
-    <OptionSelect
-      className="max-w-xs"
+    <SelectRow
       label={t("settings.language")}
       description={t("settings.language-description")}
-      errorMessage={save.error?.message}
+      className="w-56"
       value={data.language}
       isDisabled={save.isPending}
       options={Object.values(LanguagePreference).map((option) => ({
         id: option,
         label: t(`locale.${option}`),
       }))}
-      onChange={(next) => save.mutate(next)}
-    />
+      onChange={(next) => save.mutate(next)}>
+      <SaveError error={save.error} />
+    </SelectRow>
   );
 }

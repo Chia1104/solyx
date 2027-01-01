@@ -99,8 +99,13 @@ export function McpSettings({ server }: { server?: string }) {
 
   return (
     <Section
-      title={t("settings.mcp.title")}
-      description={t("settings.mcp.description", { path: data.path })}>
+      aria-label={t("settings.mcp.title")}
+      description={t("settings.mcp.description", { path: data.path })}
+      action={
+        <Button size="sm" variant="secondary" onPress={() => open.mutate()}>
+          {t("settings.mcp.open-file")}
+        </Button>
+      }>
       <div className="flex flex-col gap-4">
         {data.error ? (
           <ErrorAlert
@@ -120,9 +125,6 @@ export function McpSettings({ server }: { server?: string }) {
             <PolicyLegend />
           </>
         )}
-        <Button size="sm" variant="secondary" onPress={() => open.mutate()}>
-          {t("settings.mcp.open-file")}
-        </Button>
         {open.error ? (
           <ErrorAlert
             title={t("common.error-title")}

@@ -30,7 +30,36 @@ function SectionHint({ children }: { children: ReactNode }) {
   );
 }
 
-/** A page section with an optional description, and a hint for how to read it. Without a `title` it needs an `aria-label`. */
+function SectionTitle({
+  id,
+  count,
+  hint,
+  children,
+}: {
+  id: string;
+  count: number | undefined;
+  hint: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-1">
+      <h2 id={id} className="text-sm font-semibold">
+        {children}
+        {count ? (
+          <span className="ml-1.5 font-normal text-muted tabular-nums">
+            {count}
+          </span>
+        ) : null}
+      </h2>
+      {hint ? <SectionHint>{hint}</SectionHint> : null}
+    </div>
+  );
+}
+
+/**
+ * A page section with an optional description, and a hint for how to read it. Without a `title`,
+ * as where the page's own says it, it needs an `aria-label`.
+ */
 export function Section({
   title,
   count,
@@ -57,28 +86,24 @@ export function Section({
       aria-label={ariaLabel}
       aria-labelledby={title ? titleId : undefined}
       className="flex flex-col gap-3 border-b border-separator p-5 last:border-b-0 @max-[30rem]/main:p-4">
-      {title ? (
-        <header className="flex flex-col gap-1">
-          <div className="flex items-center gap-1">
-            <h2 id={titleId} className="text-sm font-semibold">
-              {title}
-              {count ? (
-                <span className="ml-1.5 font-normal text-muted tabular-nums">
-                  {count}
-                </span>
-              ) : null}
-            </h2>
-            {hint ? <SectionHint>{hint}</SectionHint> : null}
-            {action ? <div className="ml-auto shrink-0">{action}</div> : null}
-          </div>
-          {description ? (
-            // The measure is of the page's text, which this is smaller than.
-            <div className="max-w-prose">
-              <div className="text-[0.8125rem] leading-5 text-pretty text-muted">
-                {description}
+      {title || description ? (
+        <header className="flex items-start gap-4">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            {title ? (
+              <SectionTitle id={titleId} count={count} hint={hint}>
+                {title}
+              </SectionTitle>
+            ) : null}
+            {description ? (
+              // The measure is of the page's text, which this is smaller than.
+              <div className="max-w-prose">
+                <div className="text-[0.8125rem] leading-5 text-pretty text-muted">
+                  {description}
+                </div>
               </div>
-            </div>
-          ) : null}
+            ) : null}
+          </div>
+          {action ? <div className="flex shrink-0 gap-2">{action}</div> : null}
         </header>
       ) : null}
       {children}

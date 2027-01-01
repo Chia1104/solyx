@@ -374,28 +374,18 @@ export function MandateSettings({ trading }: { trading: string }) {
   if (mandate === undefined) return null;
 
   return (
-    <Section title={t("mandate.title")} description={t("mandate.description")}>
-      <EditorModal
-        title={t("mandate.title")}
-        description={t("mandate.description")}
-        isOpen={editing}
-        onClose={() => setEditing(false)}>
-        <MandateForm mandate={mandate} onDone={() => setEditing(false)} />
-      </EditorModal>
-      {mandate === null ? (
-        <Button size="sm" variant="secondary" onPress={() => setEditing(true)}>
-          {t("mandate.set")}
-        </Button>
-      ) : (
-        <div className="flex flex-col gap-3">
-          <MandateSummary mandate={mandate} trading={trading} />
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              variant="secondary"
-              onPress={() => setEditing(true)}>
-              {t("mandate.edit")}
-            </Button>
+    <Section
+      title={t("mandate.title")}
+      description={t("mandate.description")}
+      action={
+        <>
+          <Button
+            size="sm"
+            variant="secondary"
+            onPress={() => setEditing(true)}>
+            {t(mandate === null ? "mandate.set" : "mandate.edit")}
+          </Button>
+          {mandate === null ? null : (
             <Button
               size="sm"
               variant="tertiary"
@@ -403,10 +393,20 @@ export function MandateSettings({ trading }: { trading: string }) {
               onPress={() => revoke.mutate(undefined)}>
               {t("mandate.revoke")}
             </Button>
-          </div>
-          <SaveError error={revoke.error} />
-        </div>
+          )}
+        </>
+      }>
+      <EditorModal
+        title={t("mandate.title")}
+        description={t("mandate.description")}
+        isOpen={editing}
+        onClose={() => setEditing(false)}>
+        <MandateForm mandate={mandate} onDone={() => setEditing(false)} />
+      </EditorModal>
+      {mandate === null ? null : (
+        <MandateSummary mandate={mandate} trading={trading} />
       )}
+      <SaveError error={revoke.error} />
     </Section>
   );
 }

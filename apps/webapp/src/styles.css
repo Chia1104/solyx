@@ -362,6 +362,11 @@ html[data-pane-resizing="horizontal"] {
     @apply rounded-full;
   }
 
+  /* A field's white on the page's white, so an unpicked one needs an edge to be seen. */
+  .radio:not([data-selected="true"]) .radio__control {
+    box-shadow: 0 0 0 1px var(--muted);
+  }
+
   .select__popover,
   .dropdown__popover,
   .popover {

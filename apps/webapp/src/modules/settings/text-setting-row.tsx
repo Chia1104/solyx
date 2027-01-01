@@ -11,9 +11,8 @@ import * as z from "zod";
 import { SaveError, SettingsRow } from "./settings-list.tsx";
 
 /**
- * A setting typed as text, such as a model id or a URL. The value sits below the row, since a long
- * one would crowd the description beside it, and editing turns it into a field there; a value
- * other than the default can go back to it.
+ * A setting typed as text, such as a model id or a URL, which editing turns into a field below the
+ * row; a value other than the default can go back to it.
  */
 export function TextSettingRow({
   label,
@@ -63,6 +62,9 @@ export function TextSettingRow({
     <SettingsRow
       label={label}
       description={description}
+      value={
+        editing || value === "" ? null : <span title={value}>{value}</span>
+      }
       actions={
         editing ? null : (
           <>
@@ -115,11 +117,7 @@ export function TextSettingRow({
             {t("common.cancel")}
           </Button>
         </Form>
-      ) : value === "" ? null : (
-        <p className="truncate text-sm text-muted" title={value}>
-          {value}
-        </p>
-      )}
+      ) : null}
       <SaveError error={save.error} />
     </SettingsRow>
   );

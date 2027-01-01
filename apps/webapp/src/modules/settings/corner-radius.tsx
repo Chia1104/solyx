@@ -1,4 +1,4 @@
-import { Button, Description } from "@heroui/react";
+import { Button } from "@heroui/react";
 import {
   useMutation,
   useQueryClient,
@@ -11,11 +11,11 @@ import type { Appearance } from "@solyx/api/settings";
 
 import { orpc } from "../../app/rpc.ts";
 
-import { SettingSlider } from "./setting-slider.tsx";
+import { SliderRow } from "./setting-slider.tsx";
 import { SaveError } from "./settings-list.tsx";
 import { appearanceQuery } from "./settings-query.ts";
 
-export function CornerRadius({ palette }: { palette?: string }) {
+export function CornerRadiusRow({ palette }: { palette?: string }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { data } = useSuspenseQuery(appearanceQuery());
@@ -55,35 +55,31 @@ export function CornerRadius({ palette }: { palette?: string }) {
   };
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-4">
-        <SettingSlider
-          label={t(
-            custom ? "settings.palette-radius" : "settings.corner-radius"
-          )}
-          output={t("settings.radius-value", { radius })}
-          min={0}
-          max={MAX_CORNER_RADIUS}
-          value={radius}
-          onPreview={preview}
-          onSave={(next) => save.mutate({ palette, radius: next })}
-        />
-        <Button
-          size="sm"
-          variant="ghost"
-          isDisabled={inherited || save.isPending}
-          onPress={() => save.mutate({ palette, radius: null })}>
-          {t(custom ? "settings.radius-inherit" : "settings.radius-reset")}
-        </Button>
-      </div>
-      <Description>
-        {t(
-          custom
-            ? "settings.palette-radius-description"
-            : "settings.corner-radius-description"
-        )}
-      </Description>
+    <SliderRow
+      label={t(custom ? "settings.palette-radius" : "settings.corner-radius")}
+      description={t(
+        custom
+          ? "settings.palette-radius-description"
+          : "settings.corner-radius-description"
+      )}
+      output={t("settings.radius-value", { radius })}
+      min={0}
+      max={MAX_CORNER_RADIUS}
+      value={radius}
+      onPreview={preview}
+      onSave={(next) => save.mutate({ palette, radius: next })}
+      action={
+        inherited ? null : (
+          <Button
+            size="sm"
+            variant="tertiary"
+            isDisabled={save.isPending}
+            onPress={() => save.mutate({ palette, radius: null })}>
+            {t(custom ? "settings.radius-inherit" : "settings.radius-reset")}
+          </Button>
+        )
+      }>
       <SaveError error={save.error} />
-    </div>
+    </SliderRow>
   );
 }

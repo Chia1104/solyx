@@ -163,22 +163,64 @@ function BackupDestination() {
   );
 }
 
-/** When backups are made on their own, what the bucket holds of them, and making one now. */
-function BackupNow({ status }: { status: BackupStatus }) {
+/** When the last backup was made, and making one now. */
+function LastBackupRow({ status }: { status: BackupStatus }) {
   const { t, i18n } = useTranslation();
   const clock = useClock();
   const queryClient = useQueryClient();
-  const settings = useQuery(backupSettingsQuery());
-
-  const automatic = useMutation(orpc.backup.setAutomatic.mutationOptions());
-
-  const every = useMutation(orpc.backup.setEvery.mutationOptions());
 
   const backUp = useMutation({
     mutationFn: () => client.backup.backUp(),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: orpc.backup.list.key() }),
   });
+
+  const made = backUp.data
+    ? t("settings.backup.now.done", {
+        size: formatBytes(backUp.data.bytes, i18n.language),
+        time: clock.time(backUp.data.createdAt),
+      })
+    : null;
+
+  return (
+    <SettingsRow
+      label={t("settings.backup.now.last")}
+      description={status.ready ? made : t("settings.backup.now.not-ready")}
+      value={
+        status.lastBackupAt === null
+          ? t("settings.backup.now.never")
+          : clock.time(status.lastBackupAt)
+      }
+      actions={
+        <Button
+          size="sm"
+          variant="secondary"
+          isDisabled={
+            !status.ready || (status.activity !== null && !backUp.isPending)
+          }
+          isPending={backUp.isPending}
+          onPress={() => backUp.mutate()}>
+          {t("settings.backup.now.action")}
+        </Button>
+      }>
+      {backUp.error ? (
+        <ErrorAlert
+          title={t("settings.backup.now.failed")}
+          description={backUp.error.message}
+        />
+      ) : null}
+    </SettingsRow>
+  );
+}
+
+/** When backups are made on their own, what the bucket holds of them, and making one now. */
+function BackupNow({ status }: { status: BackupStatus }) {
+  const { t, i18n } = useTranslation();
+  const settings = useQuery(backupSettingsQuery());
+
+  const automatic = useMutation(orpc.backup.setAutomatic.mutationOptions());
+
+  const every = useMutation(orpc.backup.setEvery.mutationOptions());
 
   const saveFailed = automatic.error ?? every.error;
 
@@ -216,14 +258,7 @@ function BackupNow({ status }: { status: BackupStatus }) {
               />
             </>
           ) : null}
-          <SettingsRow
-            label={t("settings.backup.now.last")}
-            value={
-              status.lastBackupAt === null
-                ? t("settings.backup.now.never")
-                : clock.time(status.lastBackupAt)
-            }
-          />
+          <LastBackupRow status={status} />
           {status.stored ? (
             <SettingsRow
               label={t("settings.backup.now.stored")}
@@ -241,37 +276,6 @@ function BackupNow({ status }: { status: BackupStatus }) {
             description={status.failure}
           />
         )}
-        {status.ready ? null : (
-          <p className="text-sm text-muted">
-            {t("settings.backup.now.not-ready")}
-          </p>
-        )}
-        <div className="flex items-center gap-3">
-          <Button
-            size="sm"
-            variant="secondary"
-            isDisabled={
-              !status.ready || (status.activity !== null && !backUp.isPending)
-            }
-            isPending={backUp.isPending}
-            onPress={() => backUp.mutate()}>
-            {t("settings.backup.now.action")}
-          </Button>
-          {backUp.data ? (
-            <span className="text-sm text-muted">
-              {t("settings.backup.now.done", {
-                size: formatBytes(backUp.data.bytes, i18n.language),
-                time: clock.time(backUp.data.createdAt),
-              })}
-            </span>
-          ) : null}
-        </div>
-        {backUp.error ? (
-          <ErrorAlert
-            title={t("settings.backup.now.failed")}
-            description={backUp.error.message}
-          />
-        ) : null}
       </div>
     </Section>
   );
@@ -329,8 +333,8 @@ function BackupRestore({
   return (
     <Section
       title={t("settings.backup.restore.title")}
-      description={t("settings.backup.restore.description")}>
-      <div className="flex flex-col gap-3">
+      description={t("settings.backup.restore.description")}
+      action={
         <Button
           size="sm"
           variant="secondary"
@@ -342,6 +346,8 @@ function BackupRestore({
           }}>
           {t("settings.backup.restore.show")}
         </Button>
+      }>
+      <div className="flex flex-col gap-3">
         {backups.error ? (
           <LoadError
             error={backups.error}

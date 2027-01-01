@@ -95,11 +95,14 @@ export function SecretRow({
     <SettingsRow
       label={label}
       description={description}
+      // A missing one needs no word, since its button offers to set it.
       value={
-        <span
-          className={cn(state === SecretState.Unreadable && "text-warning")}>
-          {t(`settings.secrets.states.${state}`)}
-        </span>
+        state === SecretState.Missing ? null : (
+          <span
+            className={cn(state === SecretState.Unreadable && "text-warning")}>
+            {t(`settings.secrets.states.${state}`)}
+          </span>
+        )
       }
       actions={
         editing ? null : (

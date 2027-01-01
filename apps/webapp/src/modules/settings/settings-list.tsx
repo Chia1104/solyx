@@ -3,6 +3,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { Switch } from "@heroui/react";
 import { useTranslation } from "react-i18next";
 
+import { EnumToggle } from "../../components/enum-toggle.tsx";
 import { ErrorAlert } from "../../components/error-alert.tsx";
 import { OptionSelect } from "../../components/option-select.tsx";
 
@@ -29,20 +30,27 @@ export function SettingsRow({
 }) {
   return (
     <li className="flex flex-col gap-3 py-3">
-      <div className="flex items-center gap-4">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      {/* The value and the actions move under the words together where they would crowd them. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
           <span className="text-sm font-medium">{label}</span>
           {description ? (
-            <span className="text-xs text-muted">{description}</span>
+            <span className="max-w-2xl text-xs text-pretty text-muted">
+              {description}
+            </span>
           ) : null}
         </div>
-        {value ? (
-          <div className="max-w-1/2 min-w-0 truncate text-right text-sm text-muted">
-            {value}
+        {value || actions ? (
+          <div className="ml-auto flex max-w-full min-w-0 items-center gap-4">
+            {value ? (
+              <div className="min-w-0 truncate text-right text-sm text-muted">
+                {value}
+              </div>
+            ) : null}
+            {actions ? (
+              <div className="flex shrink-0 items-center gap-2">{actions}</div>
+            ) : null}
           </div>
-        ) : null}
-        {actions ? (
-          <div className="flex shrink-0 items-center gap-2">{actions}</div>
         ) : null}
       </div>
       {children}
@@ -94,6 +102,30 @@ export function SelectRow<Id extends string>({
       label={label}
       description={description}
       actions={<OptionSelect aria-label={label} {...select} />}>
+      {children}
+    </SettingsRow>
+  );
+}
+
+/** A setting of a few values, each in view; `children` opens below it. */
+export function ToggleRow<T extends string>({
+  label,
+  description,
+  children,
+  ...toggle
+}: Omit<
+  ComponentProps<typeof EnumToggle<T>>,
+  "aria-label" | "aria-labelledby" | "aria-describedby" | "words"
+> & {
+  label: string;
+  description?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <SettingsRow
+      label={label}
+      description={description}
+      actions={<EnumToggle aria-label={label} {...toggle} />}>
       {children}
     </SettingsRow>
   );

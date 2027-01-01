@@ -1,16 +1,24 @@
-import { Label, Slider } from "@heroui/react";
+import type { ReactNode } from "react";
+
+import { Slider } from "@heroui/react";
+
+import { SettingsRow } from "./settings-list.tsx";
 
 /** A whole number the user drags to: each step previews it, and letting go saves it. */
-export function SettingSlider({
+export function SliderRow({
   label,
+  description,
   output,
   min,
   max,
   value,
   onPreview,
   onSave,
+  action,
+  children,
 }: {
   label: string;
+  description?: ReactNode;
   /** The value as it is read, with its unit. */
   output: string;
   min: number;
@@ -18,26 +26,39 @@ export function SettingSlider({
   value: number;
   onPreview: (next: number) => void;
   onSave: (next: number) => void;
+  /** What ends the row, such as going back to the default. */
+  action?: ReactNode;
+  children?: ReactNode;
 }) {
   return (
-    <Slider
-      className="max-w-xs min-w-0 gap-2"
-      minValue={min}
-      maxValue={max}
-      step={1}
-      value={value}
-      onChange={(next) => {
-        if (!Array.isArray(next)) onPreview(next);
-      }}
-      onChangeEnd={(next) => {
-        if (!Array.isArray(next)) onSave(next);
-      }}>
-      <Label>{label}</Label>
-      <Slider.Output>{output}</Slider.Output>
-      <Slider.Track className="h-3 border-x-2">
-        <Slider.Fill />
-        <Slider.Thumb className="size-4 rounded-full after:size-3 after:rounded-full" />
-      </Slider.Track>
-    </Slider>
+    <SettingsRow
+      label={label}
+      description={description}
+      value={<span className="tabular-nums">{output}</span>}
+      actions={
+        <>
+          <Slider
+            aria-label={label}
+            className="w-44"
+            minValue={min}
+            maxValue={max}
+            step={1}
+            value={value}
+            onChange={(next) => {
+              if (!Array.isArray(next)) onPreview(next);
+            }}
+            onChangeEnd={(next) => {
+              if (!Array.isArray(next)) onSave(next);
+            }}>
+            <Slider.Track className="h-3 border-x-2">
+              <Slider.Fill />
+              <Slider.Thumb className="size-4 rounded-full after:size-3 after:rounded-full" />
+            </Slider.Track>
+          </Slider>
+          {action}
+        </>
+      }>
+      {children}
+    </SettingsRow>
   );
 }
