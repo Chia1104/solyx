@@ -10,11 +10,15 @@ export interface RunHooksOptions {
   answeringTurns: number;
   /** Puts what its next run goes on onto a conversation whose run asks its model no more. */
   prepareNext(sessionId: string): Promise<void>;
-  /** Ends the conversation's run at its tool round `turns` at the latest. */
+  /** Ends the run of a conversation held to a cost limit at its tool round `turns` at the latest. */
   endBy(sessionId: string, turns: number): Promise<void>;
 }
 
-/** Whether the run's cost limit refused one of a round's calls. */
+/**
+ * Whether one of a round's calls reads as refused by the run's cost limit. Motoko marks such a
+ * result only as an error with these words alone, so output that quotes them, as a page may, is not
+ * one; a tool that fails with them can at most end a run that has a limit early.
+ */
 async function refusedForCost(
   results: readonly EntryId[],
   api: HookApi,
@@ -29,7 +33,8 @@ async function refusedForCost(
     .some(
       (message) =>
         message.role === "toolResult" &&
-        contentText(message.content).includes(RUN_COST_LIMIT_TEXT)
+        message.isError &&
+        contentText(message.content) === RUN_COST_LIMIT_TEXT
     );
 }
 

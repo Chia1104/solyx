@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { defineTool } from "@chia1104/motoko-core";
+import { RUN_COST_LIMIT_TEXT, defineTool } from "@chia1104/motoko-core";
 import {
   createModels,
   fauxAssistantMessage,
@@ -865,6 +865,37 @@ test("a run that calls on past its cost limit is ended a few rounds later, and t
 
   await runtime.close();
 });
+
+test.each([
+  ["with a cost limit, its output", { maxRunCost: 5 }, false],
+  ["without one, its error", {}, true],
+])(
+  "a tool that says what a cost limit's refusal says ends no run: %s",
+  async (_case, bounds, fails) => {
+    const page = tool("page", RUN_COST_LIMIT_TEXT);
+
+    if (fails) page.execute.mockRejectedValue(new Error(RUN_COST_LIMIT_TEXT));
+
+    const { runtime, faux, view, ended } = agentFixture({
+      extensions: async () => [extensionOf(page, ToolTier.Read)],
+    });
+
+    const { id } = await runtime.create(undefined, null, bounds);
+
+    faux.setResponses([
+      ...Array.from({ length: 6 }, () => callThen("page")[0]),
+      fauxAssistantMessage("Read all six."),
+    ]);
+
+    await runtime.send(id, { text: "Read them", context: "" });
+    await ended();
+
+    expect(page.execute).toHaveBeenCalledTimes(6);
+    expect(view(id).items.at(-1)).toMatchObject({ text: "Read all six." });
+
+    await runtime.close();
+  }
+);
 
 test("a run that cost what it may answers with what it has", async () => {
   const quote = dollarTool();

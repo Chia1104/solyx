@@ -343,8 +343,14 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
 
           if (next) await instance.session(sessionId).configure(next.change);
         },
-        endBy: (sessionId, maxTurns) =>
-          instance.session(sessionId).configure({ maxTurns }),
+        async endBy(sessionId, maxTurns) {
+          const session = instance.session(sessionId);
+
+          // Only a conversation with a cost limit has its own bound put back for its next run.
+          if ((await session.settings()).maxRunCost !== undefined) {
+            await session.configure({ maxTurns });
+          }
+        },
       }),
     ],
   });
