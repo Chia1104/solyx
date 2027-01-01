@@ -114,6 +114,8 @@ Copyright (C) 2026 Chia1104
 
 Solyx is free software under the [GNU Affero General Public License, version 3 or later](./LICENSE).
 
+The installers also carry [`claude-agent-acp`](https://github.com/agentclientprotocol/claude-agent-acp), a program of its own that drives the Claude Code you installed. It is under the Apache License 2.0, and the Claude Agent SDK inside it under [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance). Both licenses ship beside it.
+
 ## Disclaimer
 
 This software is not investment advice. You alone are responsible for any gains or losses from trades made with it. It is provided as is, without warranty of any kind.

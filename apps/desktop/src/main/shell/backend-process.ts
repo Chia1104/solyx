@@ -56,7 +56,7 @@ interface BackendEnding {
  * Starts the backend in a utility process of its own, a process of this same binary, so the fuses
  * and the code signature that guard the secrets guard it too, and serves it what only the main
  * process can do: the secret store's key, the windows, the tray, dialogs and the processes it asks
- * for, Fubon's and the kernel's.
+ * for.
  */
 export function startBackend(windows: Windows, configFile: string) {
   clearFatalError(app.getPath("userData"));
@@ -169,17 +169,19 @@ export function startBackend(windows: Windows, configFile: string) {
         app.quit();
       }),
       processes: {
-        open: hosted.processes.open.handler(({ input: { kind, id } }) => {
-          const { child, port } = forkUtility(kind);
+        open: hosted.processes.open.handler(
+          ({ input: { kind, id, place } }) => {
+            const { child, port } = forkUtility(kind, place);
 
-          processes.set(id, child);
-          child.on("exit", (code) => {
-            processes.delete(id);
-            send("process-exited", control.processExited({ id, code }));
-          });
+            processes.set(id, child);
+            child.on("exit", (code) => {
+              processes.delete(id);
+              send("process-exited", control.processExited({ id, code }));
+            });
 
-          post({ kind: BackendMessageKind.Process, id }, [port]);
-        }),
+            post({ kind: BackendMessageKind.Process, id }, [port]);
+          }
+        ),
         kill: hosted.processes.kill.handler(({ input: id }) => {
           processes.get(id)?.kill();
         }),

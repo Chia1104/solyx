@@ -9,8 +9,8 @@ import {
 } from "@solyx/agent/external-process";
 import type {
   ExternalAgentReading,
-  ExternalPrograms,
-  StartProcess,
+  ExternalInstall,
+  StartAdapter,
 } from "@solyx/agent/external-process";
 import { ExternalAgentState } from "@solyx/api/settings";
 import type { ExternalAgentSettings } from "@solyx/api/settings";
@@ -19,7 +19,7 @@ import { errorMessage } from "@solyx/utils/error";
 
 import type { ConfigFile } from "../settings/config-file.ts";
 
-// What Windows runs by a name without an extension, a program before npm's shim for one.
+// What Windows runs by a name without an extension, a program before a shim for one.
 const EXTENSIONS =
   process.platform === "win32" ? [".exe", ".cmd", ".bat"] : [""];
 
@@ -53,18 +53,19 @@ export interface ExternalAgentsOptions {
   path: () => Promise<string | undefined>;
   /** What the app knows of an agent changed, which windows read again. */
   onChange: () => void;
-  start?: StartProcess;
+  /** Starts the app's copy of an agent's adapter. */
+  start: StartAdapter;
 }
 
 type Known =
   | { state: typeof ExternalAgentState.Checking }
-  | { state: typeof ExternalAgentState.Missing; missing: string[] }
+  | { state: typeof ExternalAgentState.Missing }
   | { state: typeof ExternalAgentState.Failed; failure: string }
   | ({ state: typeof ExternalAgentState.Read } & ExternalAgentReading);
 
 /**
  * The external agents a conversation may run on, each only once the user switched it on. What they
- * are is the user's own install and sign-in: the app finds their programs on the PATH, asks each
+ * are is the user's own install and sign-in: the app finds its program on the PATH, asks each
  * what it offers, and never installs one, signs in to it or reads its credentials.
  */
 export function createExternalAgents(options: ExternalAgentsOptions) {
@@ -80,28 +81,18 @@ export function createExternalAgents(options: ExternalAgentsOptions) {
     options.onChange();
   }
 
-  /** The agent's programs, and the names of those not found. */
-  async function find(agent: ExternalAgent) {
+  /** Where the agent is installed; `undefined` where the user's shell finds none. */
+  async function find(
+    agent: ExternalAgent
+  ): Promise<ExternalInstall | undefined> {
     const path = await options.path();
-    const { adapter, cli } = AGENT_PROFILES[agent].programs;
 
-    const [foundAdapter, foundCli] = await Promise.all([
-      findProgram(adapter, path ?? ""),
-      findProgram(cli, path ?? ""),
-    ]);
+    const program = await findProgram(
+      AGENT_PROFILES[agent].command,
+      path ?? ""
+    );
 
-    const programs: ExternalPrograms | undefined =
-      foundAdapter !== undefined && foundCli !== undefined
-        ? { adapter: foundAdapter, cli: foundCli, path }
-        : undefined;
-
-    return {
-      programs,
-      missing: [
-        ...(foundCli === undefined ? [cli] : []),
-        ...(foundAdapter === undefined ? [adapter] : []),
-      ],
-    };
+    return program === undefined ? undefined : { program, path };
   }
 
   /** Asks the agent for its sign-in and models again. One switched off is never started. */
@@ -111,10 +102,10 @@ export function createExternalAgents(options: ExternalAgentsOptions) {
     if (!known.has(agent)) know(agent, { state: ExternalAgentState.Checking });
 
     try {
-      const { programs, missing } = await find(agent);
+      const install = await find(agent);
 
-      if (!programs) {
-        know(agent, { state: ExternalAgentState.Missing, missing });
+      if (!install) {
+        know(agent, { state: ExternalAgentState.Missing });
 
         return;
       }
@@ -125,7 +116,7 @@ export function createExternalAgents(options: ExternalAgentsOptions) {
         state: ExternalAgentState.Read,
         ...(await readExternalAgent({
           agent,
-          programs,
+          install,
           cwd: options.folder,
           version: options.version,
           start: options.start,
@@ -139,18 +130,19 @@ export function createExternalAgents(options: ExternalAgentsOptions) {
     }
   }
 
-  /** The agent's programs; rejects, saying how to install them, where one is not found. */
-  async function installed(agent: ExternalAgent): Promise<ExternalPrograms> {
-    const { name, programs: needed } = AGENT_PROFILES[agent];
-    const { programs, missing } = await find(agent);
+  /** Where the agent is installed; rejects where it is not. */
+  async function installed(agent: ExternalAgent): Promise<ExternalInstall> {
+    const install = await find(agent);
 
-    if (!programs) {
+    if (!install) {
+      const { name, command } = AGENT_PROFILES[agent];
+
       throw new Error(
-        `${name} needs ${missing.join(" and ")} installed, which Solyx finds on your shell's PATH; the adapter installs with \`${needed.install}\``
+        `${name} is not installed: no \`${command}\` is on your shell's PATH`
       );
     }
 
-    return programs;
+    return install;
   }
 
   return {
@@ -158,7 +150,7 @@ export function createExternalAgents(options: ExternalAgentsOptions) {
     enabled,
 
     /** For having the agent erase what it keeps of a deleted conversation, which it does even switched off. */
-    erasingPrograms: installed,
+    erasingInstall: installed,
 
     /** Asks every agent switched on what it offers, as the app starts. */
     async checkAll() {
@@ -167,7 +159,7 @@ export function createExternalAgents(options: ExternalAgentsOptions) {
 
     settings: (): ExternalAgentSettings[] =>
       Object.values(ExternalAgent).map((agent) => {
-        const { name, programs } = AGENT_PROFILES[agent];
+        const { name, command, installPage } = AGENT_PROFILES[agent];
         const on = enabled(agent);
         const found = on ? known.get(agent) : undefined;
         const read = found?.state === ExternalAgentState.Read ? found : null;
@@ -183,12 +175,10 @@ export function createExternalAgents(options: ExternalAgentsOptions) {
               : read && !read.signedIn
                 ? ExternalAgentState.SignedOut
                 : found.state,
-          missing:
-            found?.state === ExternalAgentState.Missing ? found.missing : [],
           failure:
             found?.state === ExternalAgentState.Failed ? found.failure : null,
-          install: programs.install,
-          signIn: programs.cli,
+          installPage,
+          command,
           models: (read?.models ?? []).map(({ id, name: model }) => ({
             provider: agent,
             id,
@@ -214,8 +204,8 @@ export function createExternalAgents(options: ExternalAgentsOptions) {
       if (on) await check(agent);
     },
 
-    /** The agent's programs; rejects, saying what to do, while it is switched off or not installed. */
-    async programs(agent: ExternalAgent): Promise<ExternalPrograms> {
+    /** Where the agent is installed; rejects, saying what to do, while it is switched off or not. */
+    async install(agent: ExternalAgent): Promise<ExternalInstall> {
       if (!enabled(agent)) {
         throw new Error(
           `${AGENT_PROFILES[agent].name} is switched off in Settings; switch it on to go on with this conversation`

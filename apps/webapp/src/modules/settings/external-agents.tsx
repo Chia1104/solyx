@@ -29,7 +29,7 @@ const Command = ({ children }: { children: string }) => (
 
 /** What keeps the agent from running, and what the user does about it. */
 function AgentProblem({
-  settings: { name, state, missing, install, signIn, failure },
+  settings: { name, state, installPage, command, failure },
 }: {
   settings: ExternalAgentSettings;
 }) {
@@ -38,20 +38,22 @@ function AgentProblem({
   switch (state) {
     case ExternalAgentState.Missing:
       return (
-        <div className="flex flex-col gap-2 text-xs text-muted">
-          <p>
-            {t("settings.external-agents.missing", {
-              programs: missing.join(", "),
-            })}
-          </p>
-          {missing.includes(signIn) ? null : <Command>{install}</Command>}
-        </div>
+        <p className="text-xs text-muted">
+          {t("settings.external-agents.missing", { agent: name })}{" "}
+          <a
+            href={installPage}
+            target="_blank"
+            rel="noreferrer"
+            className="text-accent underline underline-offset-2">
+            {t("settings.external-agents.install", { agent: name })}
+          </a>
+        </p>
       );
     case ExternalAgentState.SignedOut:
       return (
         <div className="flex flex-col gap-2 text-xs text-muted">
           <p>{t("settings.external-agents.sign-in", { agent: name })}</p>
-          <Command>{signIn}</Command>
+          <Command>{command}</Command>
         </div>
       );
     case ExternalAgentState.Failed:

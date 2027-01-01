@@ -1,6 +1,3 @@
-import type { spawn as spawnChild } from "node:child_process";
-import { Readable, Writable } from "node:stream";
-
 import {
   PROTOCOL_VERSION,
   RequestError,
@@ -13,7 +10,6 @@ import type {
   NewSessionRequest,
   SessionUpdate,
 } from "@agentclientprotocol/sdk";
-import crossSpawn from "cross-spawn";
 import { noop } from "es-toolkit";
 import * as z from "zod";
 
@@ -23,22 +19,23 @@ import { TOOL_SERVER_NAME } from "./external-tools.ts";
 import type { ToolServing } from "./external-tools.ts";
 import { inheritedEnv } from "./process-env.ts";
 
-/** The programs an external agent runs on, as the user installed them. */
-export interface ExternalPrograms {
-  /** What speaks the Agent Client Protocol. */
-  adapter: string;
-  /** The agent itself, where the adapter drives one the user installed apart from it. */
-  cli: string;
-  /** The PATH the user's shell sets up, which the adapter finds its own runtime on. */
+/** An external agent as the user installed it, which the app's own copy of its adapter drives. */
+export interface ExternalInstall {
+  /** The agent's program. */
+  program: string;
+  /** The PATH the user's shell sets up. */
   path: string | undefined;
 }
 
-/** What tells one external agent from another: its programs, and how it is held to the app's tools. */
+/** What tells one external agent from another: its program, and how it is held to the app's tools. */
 interface AgentProfile {
   name: string;
-  /** The names of the programs to find, and what the user runs to install the adapter. */
-  programs: { adapter: string; cli: string; install: string };
-  env(programs: ExternalPrograms): Record<string, string>;
+  /** The name its program is found by and its user signs in with in a terminal. */
+  command: string;
+  /** The page that says how to install it. */
+  installPage: string;
+  /** What its adapter reads from the environment. */
+  env(program: string): Record<string, string>;
   /** What a session starts with so the agent has the app's tools and no other. */
   session(model: string): NonNullable<NewSessionRequest["_meta"]>;
   /** The notification by which the agent says which tools it offers its model. */
@@ -54,13 +51,10 @@ const CLAUDE_TOOL_SERVER = `mcp__${TOOL_SERVER_NAME}`;
 export const AGENT_PROFILES: Record<ExternalAgent, AgentProfile> = {
   [ExternalAgent.ClaudeCode]: {
     name: "Claude Code",
-    programs: {
-      adapter: "claude-agent-acp",
-      cli: "claude",
-      install: "npm install -g @agentclientprotocol/claude-agent-acp",
-    },
-    env: ({ cli }) => ({
-      CLAUDE_CODE_EXECUTABLE: cli,
+    command: "claude",
+    installPage: "https://code.claude.com/docs/en/setup",
+    env: (program) => ({
+      CLAUDE_CODE_EXECUTABLE: program,
       // Past its own limit Claude Code puts a result in a file, which it has no tool to read here.
       MAX_MCP_OUTPUT_TOKENS: "100000",
     }),
@@ -100,11 +94,11 @@ export const isNotFound = (cause: unknown) =>
 
 /** What an agent's failure means to its user, whose sign-in is the agent's own. */
 export function agentError(agent: ExternalAgent, cause: unknown): Error {
-  const { name, programs } = AGENT_PROFILES[agent];
+  const { name, command } = AGENT_PROFILES[agent];
 
   if (cause instanceof RequestError && cause.code === AUTH_REQUIRED) {
     return new Error(
-      `${name} is not signed in; run \`${programs.cli}\` in a terminal and sign in there`
+      `${name} is not signed in; run \`${command}\` in a terminal and sign in there`
     );
   }
 
@@ -125,20 +119,22 @@ const NO_LISTENER: AgentListener = { update: noop, tools: noop, closed: noop };
 /** How long a process has to end by itself before it is killed. */
 const EXIT_GRACE_MS = 2000;
 
-/** Starts the agent's adapter; tests start one of their own. */
-export type StartProcess = (
-  programs: ExternalPrograms,
-  options: { cwd: string; env: Record<string, string> }
-) => ReturnType<typeof spawnChild>;
+/** An adapter's process, which speaks the Agent Client Protocol on its input and output. */
+export interface AdapterProcess {
+  input: WritableStream<Uint8Array>;
+  output: ReadableStream<Uint8Array>;
+  /** Asks it to end, which ends the agent it started first. */
+  end(): void;
+  kill(): void;
+  /** Calls `listener` once it has ended, soon where it has already. */
+  onExit(listener: () => void): void;
+}
 
-const startAdapter: StartProcess = ({ adapter }, { cwd, env }) =>
-  crossSpawn(adapter, [], {
-    cwd,
-    env,
-    // Its log holds what the conversation says, so it is never kept.
-    stdio: ["pipe", "pipe", "ignore"],
-    windowsHide: true,
-  });
+/** Starts the app's copy of an agent's adapter in a process that has `env` and nothing else of the app's. */
+export type StartAdapter = (
+  agent: ExternalAgent,
+  options: { cwd: string; env: Record<string, string> }
+) => Promise<AdapterProcess>;
 
 /**
  * Runs an external agent's adapter and speaks the Agent Client Protocol to it. The app offers it no
@@ -147,37 +143,30 @@ const startAdapter: StartProcess = ({ adapter }, { cwd, env }) =>
  */
 export async function startExternalAgent({
   agent,
-  programs,
+  install: { program, path },
   cwd,
   version,
   listener = NO_LISTENER,
-  start = startAdapter,
+  start,
 }: {
   agent: ExternalAgent;
-  programs: ExternalPrograms;
+  install: ExternalInstall;
   cwd: string;
   /** The app's version, which the agent is told. */
   version: string;
   listener?: AgentListener;
-  start?: StartProcess;
+  start: StartAdapter;
 }) {
   const profile = AGENT_PROFILES[agent];
 
-  const child = start(programs, {
+  const adapter = await start(agent, {
     cwd,
     env: {
       ...inheritedEnv(),
-      ...(programs.path !== undefined && { PATH: programs.path }),
-      ...profile.env(programs),
+      ...(path !== undefined && { PATH: path }),
+      ...profile.env(program),
     },
   });
-
-  const { stdin, stdout } = child;
-
-  if (!stdin || !stdout) throw new Error(`${profile.name} has no pipes`);
-
-  // A process that ends while it is written to fails the write; its end is heard below.
-  stdin.on("error", noop);
 
   const connection = client({ name: "solyx" })
     .onRequest(methods.client.session.requestPermission, () => ({
@@ -191,31 +180,19 @@ export async function startExternalAgent({
       (params) => profile.toolsReport.tools.parse(params),
       ({ params }) => listener.tools(params)
     )
-    .connect(
-      ndJsonStream(
-        Writable.toWeb(stdin),
-        // SAFETY: Node types its web streams apart from the global ones it implements.
-        Readable.toWeb(stdout) as ReadableStream<Uint8Array>
-      )
-    );
+    .connect(ndJsonStream(adapter.input, adapter.output));
 
-  let failure = new Error(`${profile.name} ended`);
+  const failure = new Error(`${profile.name} ended`);
 
-  child.once("error", (error) => {
-    failure = new Error(`${profile.name} could not start: ${error.message}`);
-    connection.close(failure);
-  });
-  child.once("exit", () => connection.close(failure));
+  adapter.onExit(() => connection.close(failure));
 
   function close() {
     connection.close(failure);
 
-    // Ending its input is how it is asked to end, which lets it end what it started first.
-    const kill = setTimeout(() => child.kill("SIGKILL"), EXIT_GRACE_MS);
+    const kill = setTimeout(() => adapter.kill(), EXIT_GRACE_MS);
 
-    child.once("exit", () => clearTimeout(kill));
-    stdin?.end();
-    child.kill();
+    adapter.onExit(() => clearTimeout(kill));
+    adapter.end();
   }
 
   // Its output may end a moment before it does, and nothing can be asked of it from then on.

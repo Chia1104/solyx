@@ -484,7 +484,7 @@ export const ExternalAgentState = {
   Off: "off",
   /** The app is asking it, or has yet to. */
   Checking: "checking",
-  /** One of its programs is not on the user's PATH. */
+  /** Its program is not on the user's PATH. */
   Missing: "missing",
   SignedOut: "signed-out",
   Failed: "failed",
@@ -502,14 +502,12 @@ export interface ExternalAgentSettings {
   name: string;
   enabled: boolean;
   state: ExternalAgentState;
-  /** The programs of its that were not found, by name. */
-  missing: string[];
   /** Why it could not be asked; `null` while nothing failed. */
   failure: string | null;
-  /** The command that installs what connects it to the app. */
-  install: string;
-  /** The command it is signed in to with, in a terminal. */
-  signIn: string;
+  /** The page that says how to install it. */
+  installPage: string;
+  /** The command its user signs in with, in a terminal. */
+  command: string;
   models: AgentModelOption[];
 }
 

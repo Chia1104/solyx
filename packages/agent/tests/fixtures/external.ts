@@ -2,15 +2,17 @@ import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Readable, Writable } from "node:stream";
 
 import { foldEvents } from "@chia1104/motoko-wire";
 import type { MotokoEvent } from "@chia1104/motoko-wire";
+import { noop } from "es-toolkit";
 import { onTestFinished, vi } from "vite-plus/test";
 
 import { ExternalAgent } from "@solyx/core/external-agent";
 
 import type { KeptEvent } from "../../src/external-log.ts";
-import type { StartProcess } from "../../src/external-process.ts";
+import type { StartAdapter } from "../../src/external-process.ts";
 import { createExternalRuntime } from "../../src/external-runtime.ts";
 import type {
   AgentCopy,
@@ -74,13 +76,30 @@ export function memoryStore(): ExternalSessionStore {
 
 const SCRIPT = join(import.meta.dirname, "acp-agent.ts");
 
-/** Starts the scripted agent in place of the one the user would have installed. */
-export const startScripted: StartProcess = (_programs, { cwd, env }) =>
-  spawn(process.execPath, [SCRIPT], {
+/** Starts the scripted agent in place of the app's copy of the adapter. */
+export const startScripted: StartAdapter = async (_agent, { cwd, env }) => {
+  const child = spawn(process.execPath, [SCRIPT], {
     cwd,
     env,
     stdio: ["pipe", "pipe", "inherit"],
   });
+
+  const exited = new Promise<void>((resolve) => {
+    child.once("exit", () => resolve());
+  });
+
+  // One that ended may still be written to.
+  child.stdin.on("error", noop);
+
+  return {
+    input: Writable.toWeb(child.stdin),
+    // SAFETY: Node types its web streams apart from the global ones it implements.
+    output: Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>,
+    end: () => child.stdin.end(),
+    kill: () => child.kill("SIGKILL"),
+    onExit: (listener) => void exited.then(listener),
+  };
+};
 
 const SETUP = {
   model: { provider: ExternalAgent.ClaudeCode, id: "default" },
@@ -98,17 +117,16 @@ export async function externalFixture({
   const started = vi.fn(startScripted);
   const named = vi.fn();
 
-  const programs = async () => ({
-    adapter: "adapter",
-    cli: "cli",
+  const install = async () => ({
+    program: "claude",
     path: process.env.PATH,
   });
 
   const runtime = createExternalRuntime({
     store,
     version: "1.0.0",
-    programs,
-    erasingPrograms: programs,
+    install,
+    erasingInstall: install,
     workspace: (id) => join(folder, id),
     prompt: async () => "You are the market analyst inside Solyx.",
     tools: [],

@@ -8,6 +8,7 @@ The Electron app: the main process starts the backend in a utility process and d
 
 - `utility/<name>.ts` is a utility process's entry, which serves its oRPC contract on the port the main process hands it. The backend's is beside it, in `utility/backend.contract.ts`; Fubon's and the kernel's are in `@solyx/backend`, which calls them. `utility/backend-host.ts` implements the backend's `Host` by asking the main process over `utility/host.contract.ts`.
 - Native code runs only in a utility process of its own, which the main process starts when the backend asks and hands no port but the backend's: Fubon's SDK, since its calls block and it could crash, and the kernel, since it could crash and loads from outside the `app.asar` the fuses check.
+- `utility/claude-code.ts` runs Claude Code's adapter, which takes over its process's input and output, so it is a process of its own, given only the environment it hands to the user's Claude Code. It is a program apart from Solyx under licenses of its own: it is bundled by itself into `dist/adapter` with those licenses, shares no code with the app and is reached only through the Agent Client Protocol.
 
 ## Build and release
 

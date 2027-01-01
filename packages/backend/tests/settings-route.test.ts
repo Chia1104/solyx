@@ -139,6 +139,7 @@ function setup() {
         folder: join(home, "data", "external-agents"),
         path: async () => "",
         onChange: vi.fn(),
+        start: vi.fn(),
       }),
       skills: async () => ({ skills: [], warnings: [] }),
       instructions: async () => undefined,

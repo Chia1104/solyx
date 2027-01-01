@@ -612,7 +612,9 @@ export function createServices(config: ConfigFile, host: Host) {
       folder: join(userDataDir, "external-agents"),
       path: loginShellPath,
       onChange: () => void windowEvents.publish("settings:changed", {}),
+      start: host.openAdapterProcess,
     }),
+    startAdapter: host.openAdapterProcess,
     version: host.version,
     oldConversations: {
       file: databasePlace(folders, OLD_AGENT_DATABASE).path,

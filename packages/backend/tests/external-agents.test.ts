@@ -48,7 +48,7 @@ async function setup(
 }
 
 test("an agent is off until the user switches it on, and is never started before", async () => {
-  const { agents, start } = await setup(["claude", "claude-agent-acp"]);
+  const { agents, start } = await setup(["claude"]);
 
   await agents.checkAll();
   await agents.check(ClaudeCode);
@@ -57,14 +57,11 @@ test("an agent is off until the user switches it on, and is never started before
     { agent: ClaudeCode, enabled: false, state: ExternalAgentState.Off },
   ]);
   expect(start).not.toHaveBeenCalled();
-  await expect(agents.programs(ClaudeCode)).rejects.toThrow("switched off");
+  await expect(agents.install(ClaudeCode)).rejects.toThrow("switched off");
 });
 
-test("switched on, it is asked what it offers, and its programs are named by where they are", async () => {
-  const { agents, bin, config, onChange } = await setup([
-    "claude",
-    "claude-agent-acp",
-  ]);
+test("switched on, it is asked what it offers, and its program is named by where it is", async () => {
+  const { agents, bin, config, onChange } = await setup(["claude"]);
 
   await agents.setEnabled(ClaudeCode, true);
 
@@ -80,9 +77,8 @@ test("switched on, it is asked what it offers, and its programs are named by whe
     },
   ]);
   expect(onChange).toHaveBeenCalled();
-  expect(await agents.programs(ClaudeCode)).toEqual({
-    adapter: join(bin, "claude-agent-acp"),
-    cli: join(bin, "claude"),
+  expect(await agents.install(ClaudeCode)).toEqual({
+    program: join(bin, "claude"),
     path: bin,
   });
 
@@ -97,32 +93,24 @@ test("switched on, it is asked what it offers, and its programs are named by whe
   ]);
 
   // It may still be asked to erase what it keeps of a deleted conversation.
-  expect(await agents.erasingPrograms(ClaudeCode)).toMatchObject({ path: bin });
+  expect(await agents.erasingInstall(ClaudeCode)).toMatchObject({ path: bin });
 });
 
-test("a program that is not installed is named, with how to install the adapter", async () => {
-  const { agents, start } = await setup(["claude"]);
+test("an agent that is not installed is said to be missing, and never started", async () => {
+  const { agents, start } = await setup([]);
 
   await agents.setEnabled(ClaudeCode, true);
 
   expect(agents.settings()).toMatchObject([
-    {
-      state: ExternalAgentState.Missing,
-      missing: ["claude-agent-acp"],
-      install: expect.stringContaining("claude-agent-acp"),
-    },
+    { state: ExternalAgentState.Missing },
   ]);
   expect(start).not.toHaveBeenCalled();
-  await expect(agents.programs(ClaudeCode)).rejects.toThrow(
-    "needs claude-agent-acp installed"
-  );
+  await expect(agents.install(ClaudeCode)).rejects.toThrow("not installed");
 });
 
 test("an agent that cannot be asked says why", async () => {
-  const { agents } = await setup(["claude", "claude-agent-acp"], {
-    start() {
-      throw new Error("Not allowed");
-    },
+  const { agents } = await setup(["claude"], {
+    start: () => Promise.reject(new Error("Not allowed")),
   });
 
   await agents.setEnabled(ClaudeCode, true);

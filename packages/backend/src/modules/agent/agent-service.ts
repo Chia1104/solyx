@@ -9,6 +9,7 @@ import { noop, omit, orderBy, sum } from "es-toolkit";
 import { createAnalysis } from "@solyx/agent/analysis";
 import { createCompanyTools } from "@solyx/agent/company";
 import { createEstimateTools } from "@solyx/agent/estimates";
+import type { StartAdapter } from "@solyx/agent/external-process";
 import { createExternalRuntime } from "@solyx/agent/external-runtime";
 import { createFlowTools } from "@solyx/agent/flows";
 import { createHeadlineTools } from "@solyx/agent/headlines";
@@ -135,6 +136,8 @@ interface AgentServiceOptions extends AgentModelsOptions {
   /** Where the conversations external agents run persist. */
   externalConversations: ReturnType<typeof openExternal>;
   externalAgents: ExternalAgents;
+  /** Starts the app's copy of an external agent's adapter. */
+  startAdapter: StartAdapter;
   /** The app's version, which an external agent is told. */
   version: string;
   /** The conversations the app kept before it ran on Motoko, which become sessions as it opens. */
@@ -533,9 +536,10 @@ export function createAgentService(options: AgentServiceOptions) {
   const external = createExternalRuntime({
     store: options.externalConversations.store,
     version: options.version,
-    programs: (agent) => options.externalAgents.programs(agent),
+    install: (agent) => options.externalAgents.install(agent),
+    start: options.startAdapter,
     workspace,
-    erasingPrograms: (agent) => options.externalAgents.erasingPrograms(agent),
+    erasingInstall: (agent) => options.externalAgents.erasingInstall(agent),
     prompt: async () =>
       externalPrompt(tradingPorts, [
         ...((await webOn()) ? [web.rules] : []),

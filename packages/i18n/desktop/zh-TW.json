@@ -2473,7 +2473,8 @@
       "title": "外部 Agent",
       "description": "讓對話改由安裝在這台電腦上的 Agent 執行，使用它自己的登入與方案。對話內容會送到它的供應商，包括讀到的持股。它只能使用 Solyx 的工具，提出的每筆下單都要你確認。",
       "enable": "讓對話使用 {{agent}}",
-      "missing": "這台電腦上找不到 {{programs}}。請安裝後重新整理。",
+      "missing": "這台電腦還沒安裝 {{agent}}。請安裝後重新整理。",
+      "install": "{{agent}} 的安裝說明",
       "sign-in": "請在終端機登入 {{agent}}，再重新整理。",
       "states": {
         "off": "未啟用",

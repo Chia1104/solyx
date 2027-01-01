@@ -58,6 +58,7 @@ const hostIn = (dataDir: string): Host => ({
   chromiumFetch: unexpected,
   openFubonProcess: unexpected,
   openKernelProcess: unexpected,
+  openAdapterProcess: unexpected,
   openExternal: unexpected,
   showWindow: unexpected,
   paintWindows: noop,

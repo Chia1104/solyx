@@ -43,10 +43,9 @@ const claudeCode = (
   name: "Claude Code",
   enabled: state !== ExternalAgentState.Off,
   state,
-  missing: [],
   failure: null,
-  install: "",
-  signIn: "claude",
+  installPage: "",
+  command: "claude",
   models:
     state === ExternalAgentState.Read
       ? [model(CLAUDE.provider, CLAUDE.id)]

@@ -1,3 +1,4 @@
+import type { StartAdapter } from "@solyx/agent/external-process";
 import type { AppChannel } from "@solyx/api/app-channel";
 import type { ColorScheme, PaletteColors } from "@solyx/api/palette";
 import type { Theme, WindowBackground } from "@solyx/api/settings";
@@ -49,6 +50,8 @@ export interface Host {
   openFubonProcess(options: FubonSessionOptions): Promise<FubonProcess>;
   /** Starts the kernel in a utility process of its own, which holds nothing of the backend's. */
   openKernelProcess(): Promise<KernelProcess>;
+  /** Starts the app's copy of an external agent's adapter in a utility process of its own. */
+  openAdapterProcess: StartAdapter;
   /** Opens `url` in the user's browser. */
   openExternal(url: string): void;
   /** Brings the app's window to the front, opening one when none is. */

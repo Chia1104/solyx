@@ -23,9 +23,8 @@ import {
   startScripted,
 } from "./fixtures/external.ts";
 
-const PROGRAMS = async () => ({
-  adapter: "adapter",
-  cli: "cli",
+const INSTALL = async () => ({
+  program: "claude",
   path: process.env.PATH,
 });
 
@@ -422,7 +421,7 @@ test("an agent that is not signed in says where to, and one that ends says so", 
 
 test("a message the agent cannot start for is refused before it is taken", async () => {
   const { runtime, events, create, send } = await externalFixture({
-    programs: () => Promise.reject(new Error("Claude Code is switched off")),
+    install: () => Promise.reject(new Error("Claude Code is switched off")),
   });
 
   const id = await create();
@@ -593,8 +592,8 @@ test("deleting a conversation has the agent erase its own copy", async () => {
   const { runtime, store, create, send, ended, folder } = await externalFixture(
     {
       // Switched off, it still erases.
-      programs: () =>
-        off ? Promise.reject(new Error("Switched off")) : PROGRAMS(),
+      install: () =>
+        off ? Promise.reject(new Error("Switched off")) : INSTALL(),
       onReport: erased,
     }
   );
@@ -617,7 +616,7 @@ test("a copy that could not be erased is erased at a later start", async () => {
 
   const first = await externalFixture({
     store,
-    erasingPrograms: () => Promise.reject(new Error("Not installed")),
+    erasingInstall: () => Promise.reject(new Error("Not installed")),
     onReport: noop,
   });
 
@@ -644,8 +643,8 @@ test("an agent switched off ends the run under way, and takes no message after i
 
   const { runtime, view, create, send, ended, started } = await externalFixture(
     {
-      programs: () =>
-        off ? Promise.reject(new Error("Switched off")) : PROGRAMS(),
+      install: () =>
+        off ? Promise.reject(new Error("Switched off")) : INSTALL(),
     }
   );
 
@@ -670,8 +669,8 @@ test("an agent still running is refused once it is switched off", async () => {
   let off = false;
 
   const { create, send, ended } = await externalFixture({
-    programs: () =>
-      off ? Promise.reject(new Error("Switched off")) : PROGRAMS(),
+    install: () =>
+      off ? Promise.reject(new Error("Switched off")) : INSTALL(),
   });
 
   const id = await create();
@@ -737,7 +736,7 @@ test("an agent's sign-in and models are read without a session", async () => {
   expect(
     await readExternalAgent({
       agent: ExternalAgent.ClaudeCode,
-      programs: { adapter: "adapter", cli: "cli", path: process.env.PATH },
+      install: { program: "claude", path: process.env.PATH },
       cwd: import.meta.dirname,
       version: "1.0.0",
       start: startScripted,

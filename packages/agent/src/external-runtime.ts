@@ -53,8 +53,8 @@ import {
 } from "./external-process.ts";
 import type {
   AgentProcess,
-  ExternalPrograms,
-  StartProcess,
+  ExternalInstall,
+  StartAdapter,
 } from "./external-process.ts";
 import { createToolServer } from "./external-tools.ts";
 import type { ServedCall, ToolServing } from "./external-tools.ts";
@@ -117,10 +117,10 @@ export interface ExternalRuntimeOptions {
   store: ExternalSessionStore;
   /** The app's version, which the agent is told. */
   version: string;
-  /** Where the agent's programs are. Rejects, saying what to do, while it may not or cannot run. */
-  programs(agent: ExternalAgent): Promise<ExternalPrograms>;
+  /** Where the agent is installed. Rejects, saying what to do, while it may not or cannot run. */
+  install(agent: ExternalAgent): Promise<ExternalInstall>;
   /** The same for having it erase what it keeps, which it may be asked while it may run nothing. */
-  erasingPrograms(agent: ExternalAgent): Promise<ExternalPrograms>;
+  erasingInstall(agent: ExternalAgent): Promise<ExternalInstall>;
   /** The folder the agent works in, which the host erases with the conversation. */
   workspace(sessionId: string): string;
   /** The system prompt, read as the agent's process starts. */
@@ -139,7 +139,8 @@ export interface ExternalRuntimeOptions {
   onNamed?: (sessionId: string) => void;
   /** What went wrong without failing a call of the app's. */
   onReport?: (cause: unknown) => void;
-  start?: StartProcess;
+  /** Starts the app's copy of an agent's adapter. */
+  start: StartAdapter;
 }
 
 /** How long an agent's process stays after its conversation's last run, ready for the next message. */
@@ -579,7 +580,7 @@ export function createExternalRuntime(options: ExternalRuntimeOptions) {
       const cwd = options.workspace(id);
       const mine = (started += 1);
       const withheld = new Set(await options.withheld?.());
-      const programs = await options.programs(agent);
+      const install = await options.install(agent);
 
       await mkdir(cwd, { recursive: true });
 
@@ -599,7 +600,7 @@ export function createExternalRuntime(options: ExternalRuntimeOptions) {
       try {
         process = await startExternalAgent({
           agent,
-          programs,
+          install,
           cwd,
           version: options.version,
           start: options.start,
@@ -689,7 +690,7 @@ export function createExternalRuntime(options: ExternalRuntimeOptions) {
       clearTimeout(idle);
 
       // Asked every time, since the user may have switched the agent off since it started.
-      await options.programs(agent);
+      await options.install(agent);
 
       attached ??= open().catch((error) => {
         attached = undefined;
@@ -981,7 +982,7 @@ export function createExternalRuntime(options: ExternalRuntimeOptions) {
 
   /** Has the agent erase its own copy of a conversation removed here, which holds all its model read. */
   async function eraseCopy({ id, agent, agentSessionId }: AgentCopy) {
-    const programs = await options.erasingPrograms(agent);
+    const install = await options.erasingInstall(agent);
     const cwd = options.workspace(id);
 
     // The agent files a session under the folder it ran in.
@@ -989,7 +990,7 @@ export function createExternalRuntime(options: ExternalRuntimeOptions) {
 
     const { agent: peer, close } = await startExternalAgent({
       agent,
-      programs,
+      install,
       cwd,
       version: options.version,
       start: options.start,
