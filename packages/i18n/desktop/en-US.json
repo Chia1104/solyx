@@ -405,8 +405,26 @@
       "foreign-holding": "Foreign %"
     },
     "levels": {
-      "quarter-line-break": "MA60 break",
-      "year-line-break": "MA240 break",
+      "crosses": {
+        "quarter-line": {
+          "above": "Above MA60",
+          "below": "Below MA60"
+        },
+        "year-line": {
+          "above": "Above MA240",
+          "below": "Below MA240"
+        }
+      },
+      "crossing": {
+        "quarter-line": {
+          "above": "Day {{closes}} above MA60",
+          "below": "Day {{closes}} below MA60"
+        },
+        "year-line": {
+          "above": "Day {{closes}} above MA240",
+          "below": "Day {{closes}} below MA240"
+        }
+      },
       "year-high": "52W high",
       "year-low": "52W low",
       "previous-high": "Prev high",

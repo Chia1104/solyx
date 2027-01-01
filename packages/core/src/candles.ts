@@ -26,7 +26,10 @@ export type Interval = (typeof Interval)[keyof typeof Interval];
 
 export const intervalSchema = z.enum(Interval);
 
-/** Calendar days of history to read per interval: enough bars for the slowest indicator to warm up, within Fugle's free-tier rate limit. */
+/**
+ * Calendar days of history to read per interval: enough bars for the slowest indicator to warm up,
+ * within Fugle's free-tier rate limit, except on monthly bars, whose longest averages take decades.
+ */
 const LOOKBACK_DAYS: Record<Interval, number> = {
   [Interval.OneMinute]: 5,
   [Interval.FiveMinutes]: 30,
@@ -34,8 +37,8 @@ const LOOKBACK_DAYS: Record<Interval, number> = {
   [Interval.ThirtyMinutes]: 120,
   [Interval.OneHour]: 180,
   [Interval.OneDay]: 2 * 365,
-  [Interval.OneWeek]: 3 * 365,
-  [Interval.OneMonth]: 5 * 365,
+  [Interval.OneWeek]: 7 * 365,
+  [Interval.OneMonth]: 10 * 365,
 };
 
 /** The exchange-local dates, `YYYY-MM-DD`, of the history charts and the agent read for `interval`. */

@@ -781,6 +781,22 @@ test("a multiple stands against the weeks it has had, their median and their mid
   });
 });
 
+test("a multiple stands against the last three years of weeks, however far back its bars reach", () => {
+  const valued = earningsValuation(Market.TW, {
+    weekly: ["2020-01-06", "2023-04-03", "2023-04-10", "2026-04-06"].map(
+      (date) => bar(date, 1040)
+    ),
+    daily: [bar("2026-04-06", 1040)],
+    statements: QUARTERS,
+    changes: [],
+  });
+
+  expect(valued?.weeks.map(({ date }) => date)).toEqual([
+    "2023-04-10",
+    "2026-04-06",
+  ]);
+});
+
 test("a loss and an EPS not on file both leave no multiple, told apart by the trailing EPS", () => {
   expect(valuedAt([1040], -60)).toMatchObject({
     trailingEps: -24,

@@ -15,13 +15,21 @@ interface LegendLine {
   values: (number | null)[];
 }
 
-/** OHLCV and overlay values for the bar under the crosshair, or the latest bar. */
+interface LegendNote {
+  id: string;
+  color: string;
+  text: string;
+}
+
+/** OHLCV and overlay values for the bar under the crosshair, or the latest bar, over `notes` on the latest. */
 export function ChartLegend({
   candles,
   lines,
+  notes = [],
 }: {
   candles: Candle[];
   lines: LegendLine[];
+  notes?: LegendNote[];
 }) {
   const { t, i18n } = useTranslation();
   const chart = useChart();
@@ -90,6 +98,15 @@ export function ChartLegend({
               </span>
             );
           })}
+        </div>
+      )}
+      {notes.length > 0 && (
+        <div className="flex flex-wrap gap-x-3">
+          {notes.map((note) => (
+            <span key={note.id} style={{ color: note.color }}>
+              {note.text}
+            </span>
+          ))}
         </div>
       )}
     </div>

@@ -356,6 +356,36 @@ test("indicators report the latest and previous values", async () => {
   expect(text).toMatch(/support zones: .*MA60 1028\.51-1070\.49/);
 });
 
+test("indicators count closed sessions on one side of a long line, and a cross once it holds", async () => {
+  /** Bars whose last `sessions` before today closed under MA60, and today's so far. */
+  const fell = (sessions: number) => {
+    const days = dailyBars(80).map((bar, index) =>
+      index < 80 - sessions ? bar : { ...bar, close: 900, low: 890 }
+    );
+
+    return [...days, { ...days[79], time: days[79].time + 24 * 60 * 60 }];
+  };
+
+  const read = async (sessions: number) =>
+    (
+      await setup(fell(sessions)).run(AgentToolName.GetIndicators, {
+        symbol: TSMC,
+        interval: Interval.OneDay,
+      })
+    ).text;
+
+  expect(await read(2)).toContain(
+    "closes against MA60: the last 2 below, not yet the 3 in a row that mark a cross; last cross none in these bars"
+  );
+
+  const held = await read(3);
+
+  expect(held).toContain(
+    "closes against MA60: the last 3 below; last cross below on 2026-09-27"
+  );
+  expect(held).toContain("closes against MA240: n/a");
+});
+
 /** Eighty days that split one to four on the newest, a share worth the same before and after. */
 const splitBars = () =>
   dailyBars(80).map((bar, index) =>

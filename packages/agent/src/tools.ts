@@ -24,6 +24,7 @@ import {
   Interval,
   alignedCloses,
   barTime,
+  candleDate,
   carriedCandles,
   intervalSchema,
   isCalendarInterval,
@@ -52,11 +53,13 @@ import {
 } from "@solyx/core/indicators";
 import type { IndicatorLine } from "@solyx/core/indicators";
 import {
+  HELD_CLOSES,
   PROFILE_SESSIONS,
   ZoneKind,
   openingRange,
   pointOfControl,
   previousSession,
+  readLine,
   supportZones,
   volumeProfile,
   yearRange,
@@ -122,7 +125,12 @@ import type { TradeRecord } from "@solyx/core/review";
 import { MAX_EXIT_DAYS } from "@solyx/core/risk";
 import type { RiskViolation } from "@solyx/core/risk";
 import { stanceValue } from "@solyx/core/sentiment";
-import { getSession, sessionsBetween, weekdays } from "@solyx/core/session";
+import {
+  finishedBars,
+  getSession,
+  sessionsBetween,
+  weekdays,
+} from "@solyx/core/session";
 import type { MarketClosure, TradingDays } from "@solyx/core/session";
 import { shiftDate, wallTime, HOUR_MS, DAY_MS } from "@solyx/utils/date";
 import { errorMessage } from "@solyx/utils/error";
@@ -226,13 +234,39 @@ function sessionLevels(
   ];
 }
 
+const [QUARTER_LINE, , YEAR_LINE] = MOVING_AVERAGE_PERIODS.long;
+
+/** Where the last close of a session that is over stands to each long line a daily chart marks crosses of. */
+function lineStandings(market: Market, finished: Candle[]): string[] {
+  const closes = finished.map((candle) => candle.close);
+
+  return [QUARTER_LINE, YEAR_LINE].map((period) => {
+    const { crosses, run } = readLine(closes, sma(closes, period));
+    const name = `closes against MA${period}`;
+
+    if (!run) return `${name}: n/a`;
+
+    const cross = crosses.at(-1);
+
+    return `${name}: the last ${run.closes} ${run.side}${
+      run.held ? "" : `, not yet the ${HELD_CLOSES} in a row that mark a cross`
+    }; last cross ${
+      cross
+        ? `${cross.side} on ${candleDate(market, finished[cross.index].time)}`
+        : "none in these bars"
+    }`;
+  });
+}
+
 /** The levels a daily chart marks and its strength against the market's index, as `get_indicators` reports them. */
 function dailyLevels(
+  market: Market,
   daily: Candle[],
+  finished: Candle[],
   benchmark: Benchmark,
   benchmarkBars: Candle[]
 ): string[] {
-  const year = yearRange(daily);
+  const year = yearRange(market, daily);
   const zones = supportZones(daily);
   const control = pointOfControl(volumeProfile(daily));
   const closes = daily.map((candle) => candle.close);
@@ -247,6 +281,7 @@ function dailyLevels(
   });
 
   return [
+    ...lineStandings(market, finished),
     `52-week range: ${year ? priceRange(year) : "n/a"}`,
     `support zones: ${
       zones.length === 0
@@ -842,7 +877,7 @@ function createTradingTools(
       name: AgentToolName.GetIndicators,
       tier: ToolTier.Read,
       replay: "safe",
-      description: `The latest and previous bar's MA(${MOVING_AVERAGES.join(", ")}), EMA(12, 26), RSI(14), MACD(12, 26, 9) as DIF/MACD/OSC, KD(9), Bollinger Bands(20, 2) and volume over its 20-bar average for a listing. All of it reads prices with splits and what went ex made up for, on the newest bar's terms, so a level from before one stands beside the close; get_candles gives them as traded. On daily bars also the levels its chart marks: the 52-week range, the support zones (within 2% of MA60 and 3% of MA120 while the close is above each, and the densest trading under the close) and the volume profile's point of control over the last ${PROFILE_SESSIONS} sessions; and relative strength against the market's index (${BENCHMARK[Market.TW].name} in Taiwan, ${BENCHMARK[Market.US].name} in the US), the percentage points by which the listing's return beat the index's over the last ${RELATIVE_STRENGTH_PERIODS.join(", ")} sessions. On intraday bars also the newest session's VWAP, the high, low and close of the session before it, and its opening range, the high and low of its first 30 minutes of regular trading, on bars of 30 minutes or less once those minutes have passed.`,
+      description: `The latest and previous bar's MA(${MOVING_AVERAGES.join(", ")}), EMA(12, 26), RSI(14), MACD(12, 26, 9) as DIF/MACD/OSC, KD(9), Bollinger Bands(20, 2) and volume over its 20-bar average for a listing. All of it reads prices with splits and what went ex made up for, on the newest bar's terms, so a level from before one stands beside the close; get_candles gives them as traded. On daily bars also how many closes in a row stand on one side of MA${QUARTER_LINE} and of MA${YEAR_LINE}, with the last time it crossed each, which takes ${HELD_CLOSES} closes in a row past the line and is dated by the first of them, a session still open left out; and the levels its chart marks: the 52-week range, the support zones (within 2% of MA60 and 3% of MA120 while the close is above each, and the densest trading under the close) and the volume profile's point of control over the last ${PROFILE_SESSIONS} sessions; and relative strength against the market's index (${BENCHMARK[Market.TW].name} in Taiwan, ${BENCHMARK[Market.US].name} in the US), the percentage points by which the listing's return beat the index's over the last ${RELATIVE_STRENGTH_PERIODS.join(", ")} sessions. On intraday bars also the newest session's VWAP, the high, low and close of the session before it, and its opening range, the high and low of its first 30 minutes of regular trading, on bars of 30 minutes or less once those minutes have passed.`,
       parameters: z.object({
         symbol: symbolRefSchema,
         interval: intervalSchema,
@@ -896,7 +931,18 @@ function createTradingTools(
               volumeRatio(candles.map((candle) => candle.volume))
             ),
             ...(daily
-              ? dailyLevels(candles, benchmark, carriedCandles(benchmarkBars))
+              ? dailyLevels(
+                  symbol.market,
+                  candles,
+                  finishedBars(
+                    symbol.market,
+                    candles,
+                    now(),
+                    (await readTradingDays(ports, symbol.market)).trades
+                  ),
+                  benchmark,
+                  carriedCandles(benchmarkBars)
+                )
               : []),
             ...(isIntraday(interval)
               ? sessionLevels(symbol.market, interval, candles)
