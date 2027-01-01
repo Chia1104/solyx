@@ -3,9 +3,11 @@ import type { ReactNode } from "react";
 
 import { Button, Popover } from "@heroui/react";
 import { InformationCircleIcon } from "@hugeicons/core-free-icons";
+import { isString } from "es-toolkit";
 import { useTranslation } from "react-i18next";
 
 import { Icon } from "./icon.tsx";
+import { useSought } from "./sought.ts";
 
 /** How to read a section, behind a mark beside its title, for what a description would say at length. */
 function SectionHint({ children }: { children: ReactNode }) {
@@ -81,11 +83,15 @@ export function Section({
 }) {
   const titleId = useId();
 
+  const section = useSought<HTMLElement>(isString(title) ? title : undefined);
+
   return (
     <section
+      ref={section}
+      tabIndex={-1}
       aria-label={ariaLabel}
       aria-labelledby={title ? titleId : undefined}
-      className="flex flex-col gap-3 border-b border-separator p-5 last:border-b-0 @max-[30rem]/main:p-4">
+      className="flex flex-col gap-3 border-b border-separator p-5 outline-none last:border-b-0 @max-[30rem]/main:p-4">
       {title || description ? (
         <header className="flex items-start gap-4">
           <div className="flex min-w-0 flex-1 flex-col gap-1">

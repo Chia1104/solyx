@@ -94,6 +94,7 @@ export function SecretRow({
   return (
     <SettingsRow
       label={label}
+      name={fieldLabel}
       description={description}
       // A missing one needs no word, since its button offers to set it.
       value={

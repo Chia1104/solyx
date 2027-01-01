@@ -7,6 +7,7 @@ import { SettingsSection } from "@solyx/api/settings-section";
 
 import { Page } from "../components/page.tsx";
 import { Section } from "../components/section.tsx";
+import { SoughtPlaceContext } from "../components/sought.ts";
 import { BackupSettings } from "../modules/backup/backup-settings.tsx";
 import { DevicesSettings } from "../modules/devices/devices-settings.tsx";
 import { MemorySettings } from "../modules/memory/memory-settings.tsx";
@@ -93,6 +94,8 @@ export function SettingsPage() {
   };
 
   return (
-    <Page title={t(`settings.sections.${section}`)}>{content[section]}</Page>
+    <SoughtPlaceContext value={section}>
+      <Page title={t(`settings.sections.${section}`)}>{content[section]}</Page>
+    </SoughtPlaceContext>
   );
 }
