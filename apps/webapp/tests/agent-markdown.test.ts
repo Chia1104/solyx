@@ -1,0 +1,82 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import { createIncrementalLexer } from "deltadown";
+import { expect, test, vi } from "vite-plus/test";
+
+import { AgentMarkdown } from "../src/modules/agent/agent-markdown.tsx";
+
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
+
+vi.mock("../src/modules/agent/agent-link-dialog.tsx", () => ({
+  AgentLinkDialog: ({ href }: { href: string }) => `(asks for ${href})`,
+}));
+
+vi.mock("../src/app/theme.ts", () => ({
+  useColorScheme: () => "light",
+  usePaletteColors: () => ({}),
+}));
+
+vi.mock("../src/modules/market/price-colors.ts", () => ({
+  useDirectionColors: () => ({ rise: {}, fall: {} }),
+}));
+
+vi.stubGlobal("document", { documentElement: {}, body: {} });
+
+vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => "" }));
+
+const draw = (text: string, streaming = false) =>
+  renderToStaticMarkup(createElement(AgentMarkdown, { text, streaming }));
+
+/** What a reply reads as, without its elements. */
+const words = (text: string, streaming = false) =>
+  draw(text, streaming).replaceAll(/<[^>]*>/g, "");
+
+test("marked is a release deltadown reads piece by piece", () => {
+  expect(createIncrementalLexer().incremental).toBe(true);
+});
+
+test("Chinese text keeps its emphasis, its ranges and the end of its addresses", () => {
+  expect(draw("**「重點」**是這個")).toContain(
+    "<strong>「重點」</strong>是這個"
+  );
+  expect(words("今天 5~8 元，明天 6~9 元")).toBe("今天 5~8 元，明天 6~9 元");
+
+  expect(words("見 https://example.com/a，然後繼續")).toBe(
+    "見 https://example.com/a(asks for https://example.com/a)，然後繼續"
+  );
+});
+
+test("a reply never loads an image or links past https and the app", () => {
+  const image = draw("![chart](https://example.com/p.png)");
+
+  expect(image).not.toContain("<img");
+  expect(image).toContain("(asks for https://example.com/p.png)");
+
+  for (const href of [
+    "javascript:alert(1)",
+    "http://example.com",
+    "//example.com",
+  ]) {
+    const link = draw(`[here](${href})`);
+
+    expect(link).toContain("here");
+    expect(link).not.toMatch(/<a |<button|asks for/);
+  }
+});
+
+test("a table shows no pipes while its rows are written", () => {
+  const text = "| 代號 | 收盤 |\n| --- | ---: |\n| 2330 | **1,045** |";
+
+  for (let end = 1; end < text.length; end++) {
+    expect(words(text.slice(0, end), true)).not.toMatch(/[|*]/);
+  }
+});
+
+test("a canvas waits for its fence to close, or for the reply to end", () => {
+  const open = "```html\n<p>1</p>";
+
+  expect(draw(open, true)).not.toContain("<iframe");
+  expect(draw(`${open}\n\`\`\``, true)).toContain("<iframe");
+  expect(draw(open)).toContain("<iframe");
+});

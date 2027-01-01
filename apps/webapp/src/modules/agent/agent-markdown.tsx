@@ -1,31 +1,22 @@
-import { Children, isValidElement, useState } from "react";
-import type { ReactNode } from "react";
+import { useState } from "react";
+import type { ComponentProps } from "react";
 
+import { Markdown } from "@deltadown/react";
+import type { Components } from "@deltadown/react";
+import { html } from "@deltadown/react/html";
 import { ScrollShadow, cn } from "@heroui/react";
 import { tableVariants } from "@heroui/styles";
-import { cjk } from "@streamdown/cjk";
 import { useNavigate } from "@tanstack/react-router";
-import { Streamdown } from "streamdown";
-import type { AnimateOptions, Components } from "streamdown";
+import type { MarkdownOptions } from "deltadown";
 
 import { AgentCanvas } from "./agent-canvas.tsx";
 import { AgentLinkDialog } from "./agent-link-dialog.tsx";
+import { ReplyStreaming, ReplyText } from "./reply-text.tsx";
 
-/** Streamdown hands a fence's body as a string, or as a `<code>` element wrapping one. */
-function codeText(children: ReactNode): string {
-  return Children.toArray(children)
-    .map((child) =>
-      isValidElement<{ children?: ReactNode }>(child)
-        ? child.props.children
-        : child
-    )
-    .join("");
-}
-
-const MarkdownLink: Components["a"] = ({ children, className, href }) => {
+function MarkdownLink({ children, href }: ComponentProps<"a">) {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
-  const linkClass = cn("text-accent underline underline-offset-2", className);
+  const linkClass = "text-accent underline underline-offset-2";
 
   // A link into the app, such as a settings tab get_setup names, opens its page in place.
   if (href?.startsWith("#/")) {
@@ -54,63 +45,36 @@ const MarkdownLink: Components["a"] = ({ children, className, href }) => {
       <AgentLinkDialog href={href} isOpen={open} onOpenChange={setOpen} />
     </>
   );
+}
+
+// Chinese puts no spaces around emphasis or after an address, and a tilde there marks a range.
+const options: MarkdownOptions = {
+  cjkEmphasis: true,
+  cjkUrlBoundary: true,
+  singleTilde: false,
+  footnotes: true,
 };
 
-// Streamdown memoizes on these by identity, so they live outside the component.
-const controls = { table: false, mermaid: false };
-
-// Keeps emphasis working next to Chinese punctuation.
-const plugins = { cjk };
-
-// Chinese puts no spaces between words, so a reply fades in by the character.
-const animated: AnimateOptions = {
-  animation: "fadeIn",
-  sep: "char",
-  duration: 240,
-  stagger: 10,
-  easing: "var(--ease-out-quint)",
-};
+const PROSE = cn(
+  "space-y-4 text-sm leading-6 whitespace-normal [&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
+  "[&_:is(h1,h2)]:text-base [&_:is(h1,h2,h3,h4,h5,h6)]:mt-6 [&_:is(h1,h2,h3,h4,h5,h6)]:mb-2 [&_:is(h1,h2,h3,h4,h5,h6)]:font-semibold",
+  "[&_:is(ol,ul)]:list-inside [&_li_:is(ol,ul)]:ps-6 [&_ol]:list-decimal [&_ul]:list-disc",
+  "[&_li]:py-1 [&_li>p:first-of-type]:inline [&_strong]:font-semibold"
+);
 
 const table = tableVariants({ variant: "secondary" });
 
-/**
- * Holds back a table until its delimiter row is complete, and each row until it ends. A header
- * would otherwise flash as a line of pipes, and a half-written row makes Streamdown fade in the
- * cells already shown again.
- */
-function holdTableRows(text: string): string {
-  const lines = text.split("\n");
-  const last = lines.length - 1;
-  const tail = lines.at(-1) ?? "";
-  const open = tail.trimStart().startsWith("|");
-  let start = last;
+const languages = { html: AgentCanvas };
 
-  while (lines[start - 1]?.trimStart().startsWith("|")) start--;
-
-  if (!open && (tail !== "" || start === last)) return text;
-
-  // Every line before the last ended in a newline.
-  const keep = last - start < 2 ? start : open ? last : lines.length;
-
-  return lines.slice(0, keep).join("\n");
-}
-
-// Streamdown's defaults use shadcn tokens, which HeroUI's palette does not define.
 const components: Components = {
-  code: ({ children, className }) =>
-    className === "language-html" ? (
-      <AgentCanvas html={codeText(children)} />
-    ) : (
-      <pre className="my-3 overflow-x-auto rounded-sm bg-surface-secondary p-3 font-mono text-xs leading-relaxed">
-        {codeText(children).replace(/\n$/, "")}
-      </pre>
-    ),
-  inlineCode: ({ className, children }) => (
-    <code
-      className={cn(
-        "rounded-sm bg-surface-secondary px-1 py-0.5 font-mono text-[0.875em]",
-        className
-      )}>
+  text: ReplyText,
+  codeBlock: ({ code }) => (
+    <pre className="my-3 overflow-x-auto rounded-sm bg-surface-secondary p-3 font-mono text-xs leading-relaxed">
+      {code}
+    </pre>
+  ),
+  code: ({ children }) => (
+    <code className="rounded-sm bg-surface-secondary px-1 py-0.5 font-mono text-[0.875em]">
       {children}
     </code>
   ),
@@ -121,7 +85,6 @@ const components: Components = {
   ),
   hr: () => <hr className="my-4 border-separator" />,
   // HeroUI's Table is a React Aria grid; a reply's table is prose, so it borrows only the styles.
-  // Replacing Streamdown's wrapper also drops its nested scroller that follows a streaming table.
   table: ({ children }) => (
     <div className={cn(table.base(), "my-3")}>
       <ScrollShadow orientation="horizontal">
@@ -162,19 +125,21 @@ export function AgentMarkdown({
   streaming,
 }: {
   text: string;
-  /** Repairs half-written blocks while the reply streams. */
+  /** Closes half-written marks and fades in what arrives while the reply streams. */
   streaming: boolean;
 }) {
   return (
-    <Streamdown
-      className="text-sm leading-6 [&_h1]:text-base [&_h1]:font-semibold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:text-sm [&_h3]:font-semibold"
-      components={components}
-      controls={controls}
-      animated={animated}
-      isAnimating={streaming}
-      mode={streaming ? "streaming" : "static"}
-      plugins={plugins}>
-      {streaming ? holdTableRows(text) : text}
-    </Streamdown>
+    <ReplyStreaming value={streaming}>
+      <div className={PROSE}>
+        <Markdown
+          components={components}
+          html={html}
+          languages={languages}
+          options={options}
+          parseIncompleteMarkdown={streaming}>
+          {text}
+        </Markdown>
+      </div>
+    </ReplyStreaming>
   );
 }
