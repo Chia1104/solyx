@@ -1,12 +1,16 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import type * as TanstackRouter from "@tanstack/react-router";
 import { createIncrementalLexer } from "deltadown";
 import { expect, test, vi } from "vite-plus/test";
 
 import { AgentMarkdown } from "../src/modules/agent/agent-markdown.tsx";
 
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof TanstackRouter>()),
+  useNavigate: () => vi.fn(),
+}));
 
 vi.mock("../src/modules/agent/agent-link-dialog.tsx", () => ({
   AgentLinkDialog: ({ href }: { href: string }) => `(asks for ${href})`,
@@ -79,4 +83,19 @@ test("a canvas waits for its fence to close, or for the reply to end", () => {
   expect(draw(open, true)).not.toContain("<iframe");
   expect(draw(`${open}\n\`\`\``, true)).toContain("<iframe");
   expect(draw(open)).toContain("<iframe");
+});
+
+test("a block nested too deep shows as plain text beside the rest of the reply", () => {
+  for (const deep of [
+    `${">".repeat(300)}x`,
+    `${"- ".repeat(300)}x`,
+    `${"<b>".repeat(300)}x`,
+  ]) {
+    const reply = draw(`${deep}\n\n**after**`);
+
+    expect(reply).not.toMatch(/<(blockquote|ul|b)\b/);
+    expect(reply).toContain("<strong>after</strong>");
+  }
+
+  expect(draw(">>> quoted")).toContain("<blockquote");
 });

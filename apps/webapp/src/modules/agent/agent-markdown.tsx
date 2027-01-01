@@ -6,8 +6,10 @@ import type { Components } from "@deltadown/react";
 import { html } from "@deltadown/react/html";
 import { ScrollShadow, cn } from "@heroui/react";
 import { tableVariants } from "@heroui/styles";
-import { useNavigate } from "@tanstack/react-router";
+import { captureException } from "@sentry/electron/renderer";
+import { CatchBoundary, useNavigate } from "@tanstack/react-router";
 import type { MarkdownOptions } from "deltadown";
+import type { Token } from "marked";
 
 import { AgentCanvas } from "./agent-canvas.tsx";
 import { AgentLinkDialog } from "./agent-link-dialog.tsx";
@@ -120,6 +122,44 @@ const components: Components = {
   },
 };
 
+/** Markdown that cannot be drawn, as the agent wrote it. */
+function PlainMarkdown({ text }: { text: string }) {
+  return <p className="wrap-anywhere whitespace-pre-wrap">{text}</p>;
+}
+
+// Far past what a reply needs, and far short of where React runs out of stack.
+const MAX_NESTING = 100;
+
+/** The lists of tokens directly inside one. */
+function insideOf(token: Token): Token[][] {
+  if (token.type === "list") return [token.items];
+
+  if (token.type === "table") {
+    return [token.header, ...token.rows].flat().map(({ tokens }) => tokens);
+  }
+
+  return "tokens" in token && token.tokens ? [token.tokens] : [];
+}
+
+function nestsPast(levels: number, tokens: Token[]): boolean {
+  return (
+    levels === 0 ||
+    // Tags are flat until `html` nests them.
+    html(tokens).some((token) =>
+      insideOf(token).some((inside) => nestsPast(levels - 1, inside))
+    )
+  );
+}
+
+/**
+ * Shows a block nested too deep as plain text. React runs out of stack as it finishes drawing one,
+ * where no boundary catches the error, and the window never updates again.
+ */
+const drawDeepBlock = (token: Token) =>
+  nestsPast(MAX_NESTING, [token]) ? (
+    <PlainMarkdown text={token.raw} />
+  ) : undefined;
+
 export function AgentMarkdown({
   text,
   streaming,
@@ -131,14 +171,21 @@ export function AgentMarkdown({
   return (
     <ReplyStreaming value={streaming}>
       <div className={PROSE}>
-        <Markdown
-          components={components}
-          html={html}
-          languages={languages}
-          options={options}
-          parseIncompleteMarkdown={streaming}>
-          {text}
-        </Markdown>
+        {/* Parsing text nested deeper still throws, and a conversation keeps its replies. */}
+        <CatchBoundary
+          getResetKey={() => streaming}
+          errorComponent={() => <PlainMarkdown text={text} />}
+          onCatch={(error) => captureException(error)}>
+          <Markdown
+            block={drawDeepBlock}
+            components={components}
+            html={html}
+            languages={languages}
+            options={options}
+            parseIncompleteMarkdown={streaming}>
+            {text}
+          </Markdown>
+        </CatchBoundary>
       </div>
     </ReplyStreaming>
   );
