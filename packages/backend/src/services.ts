@@ -13,6 +13,7 @@ import {
   TradingBroker,
   resolveLocale,
   resolveTimeZone,
+  showsGlass,
 } from "@solyx/api/settings";
 import { createFubonBroker } from "@solyx/brokers/fubon";
 import { createPaperBroker } from "@solyx/brokers/paper";
@@ -531,6 +532,7 @@ export function createServices(config: ConfigFile, host: Host) {
   // renderer, so a hand edit applies as the settings page's does.
   const appearance = createAppearance({
     config,
+    hasGlass: host.hasGlass,
     onChange(next) {
       paintWindows();
       void windowEvents.publish("settings:appearance", next);
@@ -540,6 +542,7 @@ export function createServices(config: ConfigFile, host: Host) {
   function paintWindows() {
     host.paintWindows({
       theme: appearance.read().theme,
+      glass: showsGlass(appearance.read()),
       colors: {
         [ColorScheme.Light]: appearance.colors(ColorScheme.Light),
         [ColorScheme.Dark]: appearance.colors(ColorScheme.Dark),

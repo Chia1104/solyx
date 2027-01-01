@@ -51,6 +51,7 @@ const hostIn = (dataDir: string): Host => ({
   dataDir,
   webRoot: dataDir,
   homeDir: dataDir,
+  hasGlass: false,
   cipher: fakeCipher().cipher,
   updater: null,
   reportError: noop,

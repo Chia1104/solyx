@@ -163,7 +163,11 @@ function setup(scheduled: ScheduledTask[] = []) {
   const port = createAgentSetup({
     config,
     secrets,
-    appearance: createAppearance({ config, onChange: vi.fn() }),
+    appearance: createAppearance({
+      config,
+      hasGlass: true,
+      onChange: vi.fn(),
+    }),
     marketData,
     models,
     webSearch: createWebSearch({ config, secrets }),

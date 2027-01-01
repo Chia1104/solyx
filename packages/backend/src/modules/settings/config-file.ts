@@ -39,12 +39,14 @@ import {
   Theme,
   TimeZonePreference,
   TradingBroker,
+  WindowBackground,
   languagePreferenceSchema,
   taiwanMarketDataSourceSchema,
   priceColorsSchema,
   themeSchema,
   tradingBrokerSchema,
   timeZonePreferenceSchema,
+  windowBackgroundSchema,
 } from "@solyx/api/settings";
 import type { FubonFile } from "@solyx/api/settings";
 import { DEFAULT_REGION } from "@solyx/backup/s3";
@@ -174,6 +176,12 @@ const configSchema = section(
           theme: themeSchema
             .catch(Theme.System)
             .meta({ description: "Light or dark, or follow the computer." }),
+          background: windowBackgroundSchema
+            .catch(WindowBackground.Classic)
+            .meta({
+              description:
+                'What the side panes lie on: "classic" is the palette\'s background, "glass" the desktop blurred under it, on macOS and Windows 11 22H2 or later.',
+            }),
           cornerRadius: cornerRadiusSchema.catch(DEFAULT_CORNER_RADIUS).meta({
             description:
               "Base corner radius in pixels. A custom palette can override it with cornerRadius.",
@@ -573,7 +581,14 @@ const DEFAULTS: Config = configSchema.parse({});
 export type ConfigPath =
   | [
       "appearance",
-      "cornerRadius" | "theme" | "priceColors" | "language" | "timeZone",
+      (
+        | "background"
+        | "cornerRadius"
+        | "theme"
+        | "priceColors"
+        | "language"
+        | "timeZone"
+      ),
     ]
   | ["appearance", "palette", ColorScheme]
   | ["appearance", "palettes", string]

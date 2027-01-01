@@ -41,6 +41,7 @@ import {
   themeSchema,
   mandateDraftSchema,
   timeZonePreferenceSchema,
+  windowBackgroundSchema,
   tradingAccountSchema,
 } from "../settings.ts";
 import type {
@@ -87,6 +88,8 @@ export const settingsContract = {
   appearance: deviceOc.output(type<Appearance>()),
   /** Saves the theme; every window switches at once. */
   setTheme: oc.input(themeSchema).output(type<void>()),
+  /** Saves what the windows lie on; every window switches at once. */
+  setBackground: oc.input(windowBackgroundSchema).output(type<void>()),
   setCornerRadius: oc
     .input(
       z.object({

@@ -12,6 +12,7 @@ import { EnumToggle } from "../../components/enum-toggle.tsx";
 import { CornerRadius } from "./corner-radius.tsx";
 import { SaveError } from "./settings-list.tsx";
 import { appearanceQuery } from "./settings-query.ts";
+import { WindowBackgroundSelect } from "./window-background-select.tsx";
 
 export function ThemeSelect() {
   const { t } = useTranslation();
@@ -41,6 +42,7 @@ export function ThemeSelect() {
         </Description>
         <SaveError error={save.error} />
       </div>
+      <WindowBackgroundSelect />
       <CornerRadius />
     </>
   );

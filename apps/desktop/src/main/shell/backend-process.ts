@@ -28,6 +28,7 @@ import type { Windows } from "./main-window.ts";
 import { about, chooseFubonFile } from "./settings-shell.ts";
 import { createTrayIcon } from "./tray-icon.ts";
 import { forkUtility } from "./utility-process.ts";
+import { hasGlass } from "./window-glass.ts";
 
 // Main is bundled into dist/main, next to dist/utility.
 const BACKEND_ENTRY = join(import.meta.dirname, "../utility/backend.mjs");
@@ -204,6 +205,7 @@ export function startBackend(windows: Windows, configFile: string) {
     about: about(),
     canReportCrashes,
     hasDock: process.platform === "darwin",
+    hasGlass: hasGlass(process.platform, process.getSystemVersion()),
   };
 
   post({ kind: BackendMessageKind.Start, start }, [host.port2, own.port2]);

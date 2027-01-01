@@ -2077,6 +2077,12 @@
     "time-zone-description": "For the app's own times, such as messages and memories. Charts and market hours keep each exchange's.",
     "theme": "Theme",
     "theme-description": "System follows your computer's light or dark appearance.",
+    "background": "Background",
+    "background-description": "Glass shows your desktop, blurred, behind the left column. Reducing transparency on your computer turns it off.",
+    "backgrounds": {
+      "classic": "Classic",
+      "glass": "Glass"
+    },
     "corner-radius": "Corner radius",
     "corner-radius-description": "Applies to buttons, fields and panels unless a custom palette sets its own radius.",
     "palette-radius": "Palette corner radius",

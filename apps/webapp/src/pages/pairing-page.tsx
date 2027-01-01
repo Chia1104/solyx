@@ -20,6 +20,7 @@ import * as z from "zod";
 
 import { DEVICE_NAME_LENGTH, PAIRING_CODE_LENGTH } from "@solyx/api/devices";
 import { DEFAULT_CORNER_RADIUS, Palette } from "@solyx/api/palette";
+import { WindowBackground } from "@solyx/api/settings";
 import { errorMessage } from "@solyx/utils/error";
 
 import { pairDevice } from "../app/device.ts";
@@ -202,6 +203,8 @@ function PairingPage() {
 /** Renders the pairing page in place of the workspace. */
 export function showPairing() {
   applyPalettes({
+    background: WindowBackground.Classic,
+    hasGlass: false,
     palette: { light: Palette.Blueprint, dark: Palette.Blueprint },
     palettes: {},
     cornerRadius: DEFAULT_CORNER_RADIUS,

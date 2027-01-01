@@ -7,6 +7,8 @@ import { ColorScheme } from "@solyx/api/palette";
 import { PRODUCT_NAME } from "@solyx/api/product";
 import type { WindowPaint } from "@solyx/backend/host";
 
+import { GLASS_VIBRANCY, setGlass } from "./window-glass.ts";
+
 // Main is bundled into dist/main, next to dist/preload and dist/renderer.
 const bundleDir = fileURLToPath(new URL(".", import.meta.url));
 
@@ -18,15 +20,20 @@ export const APP_ICON = join(bundleDir, "icon.png");
 /** The height of the renderer's top row, its columns' headers, which keep clear of the controls through `env(titlebar-area-*)`. */
 const TITLE_BAR_HEIGHT = 44;
 
+// Shows what the window lies on, the system's blur or the page, through its background.
+const CLEAR = "#00000000";
+
 /** What a window draws itself: the ground the page lies on, and its controls' symbols. */
 interface WindowChrome {
   background: string;
+  /** The system blurs the desktop under the page, which lays the background over it itself. */
+  glass: boolean;
   symbols: string;
 }
 
 function titleBarOverlay(chrome: WindowChrome) {
   return {
-    color: chrome.background,
+    color: chrome.glass ? CLEAR : chrome.background,
     symbolColor: chrome.symbols,
     height: TITLE_BAR_HEIGHT,
   };
@@ -37,7 +44,9 @@ function titleBarOverlay(chrome: WindowChrome) {
  * and the window controls Windows and Linux draw on it.
  */
 function paintWindow(win: BrowserWindow, chrome: WindowChrome) {
-  win.setBackgroundColor(chrome.background);
+  // First, since a material sets the window's background too.
+  setGlass(win, chrome.glass);
+  win.setBackgroundColor(chrome.glass ? CLEAR : chrome.background);
 
   if (process.platform !== "darwin")
     win.setTitleBarOverlay(titleBarOverlay(chrome));
@@ -58,7 +67,11 @@ export function createWindows() {
 
     const colors = painted.colors[scheme];
 
-    return { background: colors.background, symbols: colors.foreground };
+    return {
+      background: colors.background,
+      glass: painted.glass,
+      symbols: colors.foreground,
+    };
   }
 
   /** The renderer is sandboxed and can only reach the main process through the preload bridge. */
@@ -77,6 +90,9 @@ export function createWindows() {
       backgroundColor: initial.background,
       titleBarStyle: "hidden",
       titleBarOverlay: titleBarOverlay(initial),
+      vibrancy: GLASS_VIBRANCY,
+      // Keeps the glass clear while another window has the focus, as prices are watched from beside one.
+      visualEffectState: "active",
       // Centers the traffic lights in the title bar.
       trafficLightPosition: { x: 14, y: 15 },
       webPreferences: {
@@ -86,6 +102,8 @@ export function createWindows() {
         nodeIntegration: false,
       },
     });
+
+    paintWindow(win, initial);
 
     // The theme can change from settings as well as from the OS.
     const followTheme = () => paintWindow(win, chrome());
