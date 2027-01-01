@@ -11,10 +11,15 @@ import * as z from "zod";
 import { conversationEntries } from "./transcript.ts";
 import { AgentToolName } from "./wire.ts";
 
-const PROPOSING = new Set<string>([
+/** The tools a message's one proposal is made with. */
+export const PROPOSING: ReadonlySet<string> = new Set<string>([
   AgentToolName.ProposeOrder,
   AgentToolName.ProposeExit,
 ]);
+
+/** What the model reads of a proposal past a message's first. */
+export const PROPOSAL_TAKEN =
+  "Only one proposal per reply; ask the user before proposing another";
 
 // How pi-durable marks the result of a call that was refused before its tool ran.
 const NEVER_RAN = new Set(["blocked", "invalid_arguments", "tool_unavailable"]);
@@ -79,10 +84,7 @@ export const oneProposal = hook(ToolTask, {
       entries.filter(({ id }) => id >= asked),
       call.id
     )
-      ? {
-          block:
-            "Only one proposal per reply; ask the user before proposing another",
-        }
+      ? { block: PROPOSAL_TAKEN }
       : undefined;
   },
 });

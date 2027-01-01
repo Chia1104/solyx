@@ -10,6 +10,7 @@ The app's SQLite databases: drizzle-orm schemas on the runtime's built-in `node:
   - `./news`: what news sources found for each listing, with its scores and vectors. Sources reach back only days, so its history cannot be fetched again; it is kept until its owner prunes a channel's items past the day it names.
   - `./memory`: what the agent keeps across conversations, which the user reads and edits.
   - `./research`: reports' revisions, forecasts as made with their outcomes, each written once, falsifier readings and passage vectors.
+  - `./external`: the threads of the conversations external agents run, as Motoko's events; what their models read, each agent keeps itself. Deleted rows are overwritten.
   - `./agent`: the agent's conversations, one file Motoko's SQLite store keeps in pi-durable's own schema, which pi-durable migrates as it opens it. Motoko erases a deleted conversation on the file's own connection, with `secure_delete` on, so the module only names the file and what it takes up on disk.
 - `./database-file` tells what a database's files take up on disk and deletes a database with the files SQLite keeps beside it.
 - Vectors kept by text share one table shape and cache, `./vectors.ts`. A database keeps one space at a time, so keeping another space's vectors drops the ones it held.

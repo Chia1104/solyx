@@ -2,13 +2,14 @@ import { lstat, readdir, rm } from "node:fs/promises";
 import { basename, join, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import type { MotokoEventType } from "@chia1104/motoko-wire";
+import type { MotokoEvent, MotokoEventType } from "@chia1104/motoko-wire";
 import type { Tracer } from "@opentelemetry/api";
-import { noop, omit, sum } from "es-toolkit";
+import { noop, omit, orderBy, sum } from "es-toolkit";
 
 import { createAnalysis } from "@solyx/agent/analysis";
 import { createCompanyTools } from "@solyx/agent/company";
 import { createEstimateTools } from "@solyx/agent/estimates";
+import { createExternalRuntime } from "@solyx/agent/external-runtime";
 import { createFlowTools } from "@solyx/agent/flows";
 import { createHeadlineTools } from "@solyx/agent/headlines";
 import { createHistory } from "@solyx/agent/history";
@@ -16,13 +17,12 @@ import { createMacroTools } from "@solyx/agent/macro";
 import type { MagiPort } from "@solyx/agent/magi";
 import { mcpScriptExtension } from "@solyx/agent/mcp-script";
 import { createMemory } from "@solyx/agent/memory";
-import { AppPlace, formatContext } from "@solyx/agent/prompt";
+import { AppPlace, externalPrompt, formatContext } from "@solyx/agent/prompt";
 import type { AgentModelPick } from "@solyx/agent/providers";
 import { createQuoteTools } from "@solyx/agent/quotes";
 import { createAttachmentTools } from "@solyx/agent/read-attachment";
 import { createResearch, createSubmitForecast } from "@solyx/agent/research";
 import { createAgentRuntime } from "@solyx/agent/runtime";
-import type { AgentRuntimeOptions } from "@solyx/agent/runtime";
 import type { Sandbox } from "@solyx/agent/sandbox";
 import { createScriptRunner } from "@solyx/agent/script-runner";
 import { createSectorTools } from "@solyx/agent/sectors";
@@ -37,12 +37,13 @@ import { createTaskTools } from "@solyx/agent/tasks";
 import type { TaskPort } from "@solyx/agent/tasks";
 import { createThemeTools } from "@solyx/agent/themes";
 import { createProposeOrder, createTrading } from "@solyx/agent/tools";
+import type { TradingToolPorts } from "@solyx/agent/tools";
 import { createRunTraces } from "@solyx/agent/traces";
 import { conversationTexts } from "@solyx/agent/transcript";
 import { createWatchlistTools } from "@solyx/agent/watchlist";
 import type { WatchlistPort } from "@solyx/agent/watchlist";
 import { createWebTools } from "@solyx/agent/web";
-import { ApprovalMode } from "@solyx/agent/wire";
+import { AgentToolName, ApprovalMode } from "@solyx/agent/wire";
 import type {
   AgentSession,
   AgentSessionSetup,
@@ -60,12 +61,14 @@ import { BrokerMode } from "@solyx/core/broker";
 import type { Change } from "@solyx/core/changes";
 import { DecisionMode } from "@solyx/core/council";
 import type { Embedder } from "@solyx/core/embedding";
+import { isExternalSession, pickedAgent } from "@solyx/core/external-agent";
 import type { Flows } from "@solyx/core/flows";
 import type { Fundamentals } from "@solyx/core/fundamentals";
 import type { Market } from "@solyx/core/market";
 import type { ListingSearch, MarketData } from "@solyx/core/market-data";
 import type { MemoryStore } from "@solyx/core/memory";
 import type { NewsDesk } from "@solyx/core/news";
+import { externalAgentDesk } from "@solyx/core/order-desk";
 import type { ProposingDesk } from "@solyx/core/order-desk";
 import type { ResearchDesk } from "@solyx/core/research";
 import { ScheduleApproval } from "@solyx/core/schedule";
@@ -73,6 +76,7 @@ import type { ScheduledTask } from "@solyx/core/schedule";
 import type { ThemeDesk } from "@solyx/core/theme";
 import type { WebReader, WebSearch } from "@solyx/core/web-search";
 import type { AgentStore } from "@solyx/db/agent";
+import type { openExternal } from "@solyx/db/external";
 import { isErrnoError } from "@solyx/utils/error";
 import { isEnumValue } from "@solyx/utils/is";
 
@@ -102,6 +106,7 @@ import {
 } from "./attachments.ts";
 import { startConversion } from "./conversion.ts";
 import type { ConversionOptions } from "./conversion.ts";
+import type { ExternalAgents } from "./external-agents.ts";
 import { createImageThreads } from "./image-threads.ts";
 import type { McpServers } from "./mcp-servers.ts";
 import { messageContext, screenContext } from "./message-context.ts";
@@ -123,6 +128,11 @@ interface AgentServiceOptions extends AgentModelsOptions {
   strategies: StrategiesPort;
   /** Where conversations persist. */
   conversations: AgentStore;
+  /** Where the conversations external agents run persist. */
+  externalConversations: ReturnType<typeof openExternal>;
+  externalAgents: ExternalAgents;
+  /** The app's version, which an external agent is told. */
+  version: string;
   /** The conversations the app kept before it ran on Motoko, which become sessions as it opens. */
   oldConversations: Pick<ConversionOptions, "file" | "progress" | "schedules">;
   diagnostics: Diagnostics;
@@ -251,14 +261,7 @@ export function createAgentService(options: AgentServiceOptions) {
   let storeFailed = false;
 
   // Every window hears every run, so lists and the tray follow conversations they do not show.
-  const onEvent: NonNullable<AgentRuntimeOptions["onEvent"]> = (
-    sessionId,
-    event
-  ) => {
-    const { type } = event;
-
-    traces.event(sessionId, event);
-
+  const onEvent = (sessionId: string, { type }: MotokoEvent) => {
     if (isEnumValue(AgentUpdateType, type)) {
       options.onUpdate({ sessionId, type });
     }
@@ -323,7 +326,7 @@ export function createAgentService(options: AgentServiceOptions) {
     };
   };
 
-  const trading = createTrading({
+  const tradingPorts: TradingToolPorts = {
     marketData: options.marketData,
     watchlist: options.watchlist.list,
     news: options.news,
@@ -348,7 +351,9 @@ export function createAgentService(options: AgentServiceOptions) {
         .filter((skill) => skill.offered)
         .map((skill) => (shellOn() ? skill : omit(skill, ["folder"]))),
     instructions,
-  });
+  };
+
+  const trading = createTrading(tradingPorts);
 
   const scripts = createScriptRunner(SCRIPT_FILES);
 
@@ -471,11 +476,10 @@ export function createAgentService(options: AgentServiceOptions) {
     })
   );
 
-  const tools = [
-    ...trading.tools,
+  // What neither reaches the order desk nor needs the app's own agent's hooks or sub-agents.
+  const shared = [
     analysis,
     ...quotes,
-    ...research.tools,
     ...estimates,
     ...company,
     ...flows,
@@ -491,9 +495,77 @@ export function createAgentService(options: AgentServiceOptions) {
     ...watched,
     ...setupTools,
     ...attachmentTools,
+  ];
+
+  const tools = [
+    ...trading.tools,
+    ...shared,
+    ...research.tools,
     createProposeOrder({ desk: options.desk, magi }),
     createSubmitForecast({ desk: options.research, magi }),
   ];
+
+  // What needs something the user has not set up, or switched off, is no part of the next run.
+  const withheld = async () =>
+    [
+      ...((await webOn()) ? [] : web.tools),
+      ...(memoryOn() ? [] : memory.tools),
+      ...((await options.strategies.catalog()).strategies.length > 0
+        ? []
+        : strategyTools.ofWritten),
+    ].map(({ name }) => name);
+
+  const images = createImageThreads(IMAGE_FILES);
+
+  const onNamed = (sessionId: string) => {
+    options.onUpdate({ sessionId, type: AgentUpdateType.Named });
+    // What lists the conversations that wait for the user shows their names.
+    options.onActivity();
+  };
+
+  const externalDesk = externalAgentDesk(options.desk);
+
+  const external = createExternalRuntime({
+    store: options.externalConversations.store,
+    version: options.version,
+    programs: (agent) => options.externalAgents.programs(agent),
+    workspace,
+    prompt: () => externalPrompt(tradingPorts),
+    tools: [
+      ...createTrading({ ...tradingPorts, desk: externalDesk }).tools,
+      ...shared,
+      // A report's and a forecast's quotes are checked by hooks of the app's own agent's.
+      ...research.tools.filter(
+        ({ name }) => name !== AgentToolName.ReviseReport
+      ),
+      createProposeOrder({
+        desk: externalDesk,
+        async magi() {
+          if (decisionMode() !== DecisionMode.Magi) return undefined;
+
+          throw new Error(
+            "The user has the MAGI vote on every order, which only the app's own agent can put before them; nothing was proposed"
+          );
+        },
+      }),
+    ],
+    withheld,
+    images,
+    onEvent,
+    onNamed,
+    onReport: (error) => options.diagnostics.report(error, "agent.external"),
+  });
+
+  /** What runs the conversation, which its id tells. */
+  const runtimeOf = (sessionId: string) =>
+    isExternalSession(sessionId) ? external : runtime;
+
+  const allSessions = async () =>
+    orderBy(
+      [...(await runtime.sessions()), ...external.sessions()],
+      [({ updatedAt }) => updatedAt],
+      ["desc"]
+    );
 
   const runtime = createAgentRuntime({
     host: options.conversations.host,
@@ -521,15 +593,7 @@ export function createAgentService(options: AgentServiceOptions) {
       ];
     },
     tools,
-    // What needs something the user has not set up, or switched off, is no part of the next run.
-    withheld: async () =>
-      [
-        ...((await webOn()) ? [] : web.tools),
-        ...(memoryOn() ? [] : memory.tools),
-        ...((await options.strategies.catalog()).strategies.length > 0
-          ? []
-          : strategyTools.ofWritten),
-      ].map(({ name }) => name),
+    withheld,
     autoChecks: {
       ...web.autoChecks,
       ...memory.autoChecks,
@@ -537,14 +601,13 @@ export function createAgentService(options: AgentServiceOptions) {
       ...shell.autoChecks,
     },
     env: shell.env,
-    images: createImageThreads(IMAGE_FILES),
+    images,
     names: () => options.config.read().agent.titleModel,
-    onNamed(sessionId) {
-      options.onUpdate({ sessionId, type: AgentUpdateType.Named });
-      // What lists the conversations that wait for the user shows their names.
-      options.onActivity();
+    onNamed,
+    onEvent(sessionId, event) {
+      traces.event(sessionId, event);
+      onEvent(sessionId, event);
     },
-    onEvent,
     onReport(instanceReport) {
       if (instanceReport.source === "runtime") {
         const { kind } = instanceReport;
@@ -601,15 +664,14 @@ export function createAgentService(options: AgentServiceOptions) {
   });
 
   /** The conversations something may go on in: none before the app carried them on or once their store failed. */
-  const underWay = async () =>
-    resumed && !storeFailed ? runtime.sessions() : [];
+  const underWay = async () => (resumed && !storeFailed ? allSessions() : []);
 
   const onChanged = (sessionId: string) =>
     options.onUpdate({ sessionId, type: AgentUpdateType.Changed });
 
   /** Erases the conversation, then the folder its shell commands worked in. */
   async function deleteSession(id: string) {
-    await runtime.delete(id);
+    await runtimeOf(id).delete(id);
     onChanged(id);
     // Deleting it may stop a run whose end the runtime never tells.
     traces.event(id, { type: "run:end", reason: "aborted" });
@@ -689,7 +751,7 @@ export function createAgentService(options: AgentServiceOptions) {
     );
 
     try {
-      return await runtime.send(id, {
+      return await runtimeOf(id).send(id, {
         text,
         context: formatContext({
           now,
@@ -731,14 +793,20 @@ export function createAgentService(options: AgentServiceOptions) {
       await converted.catch(noop);
       await models.restoreServerModels();
       void models.listServerModels();
+      external.resume();
+      void options.externalAgents.checkAll();
       await runtime.resume();
       resumed = true;
       options.onActivity();
     },
 
-    sessions: () => runtime.sessions(),
+    externalAgents: options.externalAgents,
+
+    sessions: allSessions,
 
     async createSession(setup: AgentSessionSetup) {
+      if (pickedAgent(setup.model)) return external.create(setup);
+
       await converted;
 
       return runtime.create(setup);
@@ -749,32 +817,35 @@ export function createAgentService(options: AgentServiceOptions) {
     /** How many conversations there are, and what they and their folders take up on disk. */
     async sessionsUsage(): Promise<ConversationsUsage> {
       const [sessions, folders] = await Promise.all([
-        runtime.sessions(),
+        allSessions(),
         diskBytes(options.workspaces),
       ]);
 
       return {
         conversations: sessions.length,
-        bytes: options.conversations.bytes() + folders,
+        bytes:
+          options.conversations.bytes() +
+          options.externalConversations.bytes() +
+          folders,
       };
     },
 
     /** Erases every conversation and its folder. */
     async deleteAllSessions() {
-      for (const session of await runtime.sessions()) {
+      for (const session of await allSessions()) {
         await deleteSession(session.id);
       }
     },
 
     /** The conversation's events after `from`, or from its start, then as they happen. */
     follow: (id: string, from: string | null, signal?: AbortSignal) =>
-      runtime.events(id, from ?? undefined, signal),
+      runtimeOf(id).events(id, from ?? undefined, signal),
 
     /** How many tokens the conversation's next request holds. */
-    contextTokens: (id: string) => runtime.contextTokens(id),
+    contextTokens: (id: string) => runtimeOf(id).contextTokens(id),
 
     async withdraw(id: string, submissionId: string) {
-      const message = await runtime.withdraw(id, submissionId);
+      const message = await runtimeOf(id).withdraw(id, submissionId);
 
       if (message) await dropFiles(id, [message]);
 
@@ -782,7 +853,7 @@ export function createAgentService(options: AgentServiceOptions) {
     },
 
     async abort(id: string) {
-      const messages = await runtime.abort(id);
+      const messages = await runtimeOf(id).abort(id);
 
       await dropFiles(id, messages);
 
@@ -790,25 +861,31 @@ export function createAgentService(options: AgentServiceOptions) {
     },
 
     continue: (id: string, asksEveryCall: boolean) =>
-      runtime.continue(id, asksEveryCall),
+      runtimeOf(id).continue(id, asksEveryCall),
 
     compact: (id: string, instructions: string | null) =>
-      runtime.compact(id, instructions ?? undefined),
+      runtimeOf(id).compact(id, instructions ?? undefined),
 
     approve: (
       id: string,
       toolCallId: string,
       approved: boolean,
       comment?: string
-    ) => runtime.approve(id, toolCallId, approved, comment),
+    ) => runtimeOf(id).approve(id, toolCallId, approved, comment),
 
     async setApprovalMode(id: string, mode: ApprovalMode) {
-      await runtime.setApprovalMode(id, mode);
+      await runtimeOf(id).setApprovalMode(id, mode);
       onChanged(id);
     },
 
     async setModel(id: string, pick: AgentModelPick) {
-      await runtime.setModel(id, pick);
+      if (!isExternalSession(id) && pickedAgent(pick.model)) {
+        throw new Error(
+          "A conversation stays on the agent it started on; start another to change it"
+        );
+      }
+
+      await runtimeOf(id).setModel(id, pick);
       onChanged(id);
     },
 
@@ -817,7 +894,9 @@ export function createAgentService(options: AgentServiceOptions) {
 
     /** Closes the conversations, then the scripts and MCP servers their runs used, as the app quits. */
     async close() {
+      await external.close();
       await runtime.close();
+      options.externalConversations.close();
       await scripts.close();
       await options.mcp.close();
     },

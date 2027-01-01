@@ -41,6 +41,7 @@ import type {
 import {
   AGENT_DATABASE,
   DRIZZLE_DATABASES,
+  EXTERNAL_DATABASE,
   OLD_AGENT_DATABASE,
   databasePlace,
   filePlaces,
@@ -303,7 +304,11 @@ export function createBackupJobs(
     for (const name of DRIZZLE_DATABASES) {
       const file = held(name);
 
-      if (!file) throw new Error(`The backup holds no ${name} database`);
+      if (!file) {
+        if (name === EXTERNAL_DATABASE) continue;
+
+        throw new Error(`The backup holds no ${name} database`);
+      }
 
       verifySnapshot(file, join(migrations, name));
     }

@@ -14,6 +14,7 @@
     "./embedding": "./src/embedding.ts",
     "./estimates": "./src/estimates.ts",
     "./exchange-rate": "./src/exchange-rate.ts",
+    "./external-agent": "./src/external-agent.ts",
     "./flows": "./src/flows.ts",
     "./forecast": "./src/forecast.ts",
     "./fundamentals": "./src/fundamentals.ts",

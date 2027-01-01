@@ -46,6 +46,8 @@ import type { TradingDays } from "./session.ts";
 
 export const ProposalSource = {
   Agent: "agent",
+  /** An external agent, whose proposals the mandate never covers: each waits for the user. */
+  ExternalAgent: "external-agent",
   User: "user",
 } as const;
 
@@ -227,6 +229,23 @@ export type ProposingDesk = Pick<
   OrderDesk,
   "check" | "propose" | "list" | "account" | "fills" | "working" | "mode"
 >;
+
+/**
+ * The desk as an external agent's tools reach it, which marks every proposal as such an agent's
+ * whatever its caller says, so none is ever sent without the user.
+ */
+export const externalAgentDesk = (desk: ProposingDesk): ProposingDesk => ({
+  get mode() {
+    return desk.mode;
+  },
+  check: (order) => desk.check(order),
+  propose: (input) =>
+    desk.propose({ ...input, source: ProposalSource.ExternalAgent }),
+  list: () => desk.list(),
+  account: () => desk.account(),
+  fills: (...range) => desk.fills(...range),
+  working: () => desk.working(),
+});
 
 /** The mandate covered it outside shadow, so the desk sends it without the user. */
 function sentByMandate({ mandate }: TradeProposal): boolean {

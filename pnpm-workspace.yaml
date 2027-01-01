@@ -16,6 +16,10 @@ catalog:
   zod: 4.6.7
 
 catalogs:
+  acp:
+    "@agentclientprotocol/sdk": 2.16.1
+    "@types/cross-spawn": 6.0.6
+    cross-spawn: 7.0.6
   ai:
     "@typesafe-ai/sdk": 0.7.0
     openai: 7.82.1
@@ -65,6 +69,8 @@ catalogs:
   lint:
     "@chiastack/oxlint": ^1.1.0
     fallow: 3.59.1
+  mcp:
+    "@modelcontextprotocol/server": 2.4.0
   markdown:
     "@deltadown/react": 1.2.0
     deltadown: 1.1.0

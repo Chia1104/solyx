@@ -13,6 +13,7 @@ import type {
 import type { AgentModelRef } from "@solyx/agent/providers";
 import type { SkillSource } from "@solyx/agent/skill-source";
 import type { DecisionMode, MagiUnit } from "@solyx/core/council";
+import type { ExternalAgent } from "@solyx/core/external-agent";
 import { mandateSchema } from "@solyx/core/mandate";
 import { Market } from "@solyx/core/market";
 import type { Currency } from "@solyx/core/market";
@@ -429,8 +430,8 @@ export interface AgentModelOption {
   name: string;
   /** Whether the thinking setting applies to it. */
   reasoning: boolean;
-  /** Tokens a request may hold, prompt and answer together. */
-  contextWindow: number;
+  /** Tokens a request may hold, prompt and answer together; `null` where its agent keeps that to itself. */
+  contextWindow: number | null;
   /** Whether it reads the images a message carries, without which none may be attached. */
   images: boolean;
 }
@@ -476,6 +477,40 @@ export interface AgentServerModels {
   models: number;
   /** Why it failed to list them when last asked; `null` once it answered. */
   failure: string | null;
+}
+
+/** How far an external agent is from running a conversation. */
+export const ExternalAgentState = {
+  Off: "off",
+  /** The app is asking it, or has yet to. */
+  Checking: "checking",
+  /** One of its programs is not on the user's PATH. */
+  Missing: "missing",
+  SignedOut: "signed-out",
+  Failed: "failed",
+  /** It said what it offers, so it runs. */
+  Read: "read",
+} as const;
+
+export type ExternalAgentState =
+  (typeof ExternalAgentState)[keyof typeof ExternalAgentState];
+
+/** An agent of its own the user installed, which a conversation may run on in the app's agent's place. */
+export interface ExternalAgentSettings {
+  agent: ExternalAgent;
+  /** Its brand name, which the page shows as it is. */
+  name: string;
+  enabled: boolean;
+  state: ExternalAgentState;
+  /** The programs of its that were not found, by name. */
+  missing: string[];
+  /** Why it could not be asked; `null` while nothing failed. */
+  failure: string | null;
+  /** The command that installs what connects it to the app. */
+  install: string;
+  /** The command it is signed in to with, in a terminal. */
+  signIn: string;
+  models: AgentModelOption[];
 }
 
 /** The code a sign-in waits for the user to enter on the provider's page. */

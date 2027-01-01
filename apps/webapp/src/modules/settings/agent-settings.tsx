@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { Button, cn } from "@heroui/react";
 import { BotIcon, Key01Icon, UserCircleIcon } from "@hugeicons/core-free-icons";
@@ -27,6 +27,7 @@ import { AgentModelPicker } from "../agent/agent-model-picker.tsx";
 import { ProviderMark } from "../agent/agent-provider-mark.tsx";
 
 import { AddAgentProvider } from "./add-agent-provider.tsx";
+import { ExternalAgents } from "./external-agents.tsx";
 import { KeySignIn } from "./key-sign-in.tsx";
 import { matching } from "./matching.ts";
 import nerv from "./nerv.svg?no-inline";
@@ -81,16 +82,14 @@ function providerState(
 const providerTone = ({ enabled, usable }: AgentProviderSettings) =>
   enabled ? (usable ? TileTone.Ready : TileTone.Incomplete) : TileTone.Quiet;
 
-type PickerSettings = ComponentProps<typeof AgentModelPicker>["settings"];
-
 /** The model that names conversations: one the user picks, or each conversation's own. */
-function TitleModelRow({ settings }: { settings: PickerSettings }) {
+function TitleModelRow({ settings }: { settings: Settings }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const label = t("settings.agent.title-model");
 
   const save = useMutation({
-    mutationFn: async (model: PickerSettings["titleModel"]) => {
+    mutationFn: async (model: Settings["titleModel"]) => {
       await client.settings.setTitleModel(model);
       // Settles on the refetched settings, so the picker never shows the old model.
       await queryClient.invalidateQueries(
@@ -553,7 +552,10 @@ export function AgentSettings({
         </div>
       </Section>
       {providersOnly ? null : (
-        <NewConversationSettings settings={settings.data} />
+        <>
+          <NewConversationSettings settings={settings.data} />
+          <ExternalAgents />
+        </>
       )}
     </>
   );

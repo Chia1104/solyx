@@ -92,6 +92,29 @@ Solyx 提供它的 Agent 執行環境 pi 能用金鑰連上的供應商，包括
 
 Solyx 每次請求會向 Ollama 要求 64K tokens 的上下文。只有 Ollama 前面架了會檢查 bearer token 的代理時，才需要 API 金鑰。
 
+## Claude Code [#claude-code]
+
+對話可以改由 [Claude Code](https://code.claude.com/docs) 執行，不用 Solyx 自己的 Agent，用的是你原本的 Claude 方案。
+
+<Steps>
+  <Step>
+    **安裝 Claude Code**，並在終端機執行 `claude` 登入。Solyx
+    不會向你要這份登入，也不會讀取它。
+  </Step>
+  <Step>
+    **安裝轉接程式**：執行 `npm install -g
+    @agentclientprotocol/claude-agent-acp`。
+  </Step>
+  <Step>
+    **啟用它**：在 **設定 → 模型 → 外部 Agent**
+    打開，開始新對話時在輸入框選它的模型。
+  </Step>
+</Steps>
+
+Claude Code 只拿得到 Solyx 的工具：在這些對話裡，它自己的工具，以及你的 Claude 設定、外掛與 MCP server 都是關閉的；它若回報有其他工具，Solyx 會停止它。它提出的每筆下單都要你確認，即使[交易授權](/zh-TW/docs/orders/mandate)涵蓋也一樣。
+
+它可以讀行情、你的帳戶與研究，執行回測，並提出下單與停損停利。它不能寫報告或預測、執行 shell 指令、使用你的 MCP server、更改設定，也不能在 [MAGI](/zh-TW/docs/research/magi) 決策時提出下單。對話會一直使用開始時的 Agent，排程任務則一律由 Solyx 自己的 Agent 執行。
+
 ## 預設模型 [#the-default-model]
 
 存下的第一把金鑰會讓它的供應商成為預設；要換成另一個已設定好的，點開它並按 **設為預設**。在 **新對話** 中，選擇一開始使用這個供應商的哪個 **模型** 與 **思考** 程度（關閉、低、中或高），以及 **決策模式**：**Agent 自行決定** 或 [MAGI](/zh-TW/docs/research/magi)，後者要為每個單元各選一個模型。每段對話都可以在輸入框改用其他模型與思考程度。

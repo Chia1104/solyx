@@ -63,7 +63,10 @@ export interface SettingsContext {
   appearance: AppearanceSettings;
   marketData: Pick<MarketDataModule, "status" | "signInFubon">;
   longbridge: Pick<LongbridgeAccess, "signIn" | "cancelSignIn" | "signOut">;
-  agent: Pick<AgentService, "models" | "skills" | "instructions">;
+  agent: Pick<
+    AgentService,
+    "models" | "externalAgents" | "skills" | "instructions"
+  >;
   mcp: Pick<
     McpServers,
     | "file"
@@ -210,6 +213,16 @@ export const settingsRouter = settings.router({
 
   agent: settings.agent.handler(({ context }) =>
     context.agent.models.settings()
+  ),
+  externalAgents: settings.externalAgents.handler(({ context }) =>
+    context.agent.externalAgents.settings()
+  ),
+  setExternalAgentEnabled: settings.setExternalAgentEnabled.handler(
+    ({ context, input }) =>
+      context.agent.externalAgents.setEnabled(input.agent, input.enabled)
+  ),
+  checkExternalAgent: settings.checkExternalAgent.handler(
+    ({ context, input }) => context.agent.externalAgents.check(input)
   ),
   setAgentProviderEnabled: settings.setAgentProviderEnabled.handler(
     ({ context, input }) =>

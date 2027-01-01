@@ -7,6 +7,7 @@
     "./agent": "./src/agent.ts",
     "./cache": "./src/cache.ts",
     "./database-file": "./src/database-file.ts",
+    "./external": "./src/external.ts",
     "./memory": "./src/memory.ts",
     "./news": "./src/news.ts",
     "./research": "./src/research.ts",
@@ -14,12 +15,13 @@
     "./user": "./src/user.ts"
   },
   "scripts": {
-    "db:generate": "drizzle-kit generate --config drizzle.cache.config.ts && drizzle-kit generate --config drizzle.memory.config.ts && drizzle-kit generate --config drizzle.news.config.ts && drizzle-kit generate --config drizzle.research.config.ts && drizzle-kit generate --config drizzle.user.config.ts",
+    "db:generate": "drizzle-kit generate --config drizzle.cache.config.ts && drizzle-kit generate --config drizzle.external.config.ts && drizzle-kit generate --config drizzle.memory.config.ts && drizzle-kit generate --config drizzle.news.config.ts && drizzle-kit generate --config drizzle.research.config.ts && drizzle-kit generate --config drizzle.user.config.ts",
     "test": "vp test"
   },
   "dependencies": {
     "@chia1104/motoko-node": "catalog:motoko",
     "@chia1104/motoko-pi": "catalog:motoko",
+    "@chia1104/motoko-wire": "catalog:motoko",
     "@earendil-works/pi-durable": "catalog:pi",
     "@solyx/core": "workspace:*",
     "@solyx/utils": "workspace:*",

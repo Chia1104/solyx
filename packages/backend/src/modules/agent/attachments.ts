@@ -13,7 +13,7 @@ import {
   readAttachment,
 } from "@solyx/agent/attachment";
 import type { ReadAttachment } from "@solyx/agent/attachment";
-import type { AgentAttachment } from "@solyx/agent/runtime";
+import type { AgentAttachment } from "@solyx/agent/message-attachments";
 import { isErrnoError } from "@solyx/utils/error";
 
 import type { PdfReader } from "./pdf-threads.ts";

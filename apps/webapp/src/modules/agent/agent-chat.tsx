@@ -9,6 +9,7 @@ import type { AgentScreen } from "@solyx/api/agent";
 import type { BacktestSetup } from "@solyx/api/backtests";
 import { ChartIndicator, offeredIndicators } from "@solyx/api/chart-indicator";
 import { ListingTab, shownListingTab } from "@solyx/api/listing-tab";
+import { ExternalAgentState } from "@solyx/api/settings";
 import { SettingsSection } from "@solyx/api/settings-section";
 import { Interval } from "@solyx/core/candles";
 import { symbolKey } from "@solyx/core/market";
@@ -21,7 +22,10 @@ import { PanelView, useBacktestStore } from "../backtests/backtest-store.ts";
 import { ChartKind } from "../market/chart-kind.ts";
 import { useIndicatorStore } from "../market/indicator-store.ts";
 import { LowerView } from "../market/lower-view.ts";
-import { agentSettingsQuery } from "../settings/settings-query.ts";
+import {
+  agentSettingsQuery,
+  externalAgentsQuery,
+} from "../settings/settings-query.ts";
 
 import { AgentComposer } from "./agent-composer.tsx";
 import { agentSessionsQuery, agentStoreFailedQuery } from "./agent-query.ts";
@@ -214,6 +218,7 @@ export function AgentChat({
   sessionId: string | null | undefined;
 }) {
   const settings = useQuery(agentSettingsQuery());
+  const externalAgents = useQuery(externalAgentsQuery());
   const storeFailed = useQuery(agentStoreFailedQuery());
 
   const running = useSessionView(sessionId ?? null, isRunning);
@@ -221,7 +226,11 @@ export function AgentChat({
   const screen = useScreen();
 
   // Until the settings load, assume they are ready rather than flash the setup notice.
-  const ready = settings.data?.ready ?? true;
+  const ready =
+    (settings.data?.ready ?? true) ||
+    externalAgents.data?.some(
+      ({ state }) => state === ExternalAgentState.Read
+    ) === true;
 
   return (
     <div className="flex h-full min-h-0 flex-col">

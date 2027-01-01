@@ -38,6 +38,8 @@ Solyx sends data only to the services you set up, directly from your computer, a
 | Your OTLP endpoint            | Traces and logs of what the app did: models, tool names, token counts, costs, events and error types, never what a conversation says                                                                                                                                                                                                                                                                                                  |
 | MCP servers you add           | The arguments of the tool calls they serve                                                                                                                                                                                                                                                                                                                                                                                            |
 
+A conversation you run on an external agent, such as Claude Code, goes to that agent on your computer, and the agent sends it to its own provider under its own sign-in and terms. It receives what a model provider does, less the index of the agent's memories. The agent also keeps its own copy of the conversation on your computer, which Solyx has it delete when you delete the conversation.
+
 Your model provider sees what the agent reads, so it can see your account's balances and holdings when the agent looks at them. Keys and passwords are never sent to it. A trace never carries the content of a conversation.
 
 ### Public sources

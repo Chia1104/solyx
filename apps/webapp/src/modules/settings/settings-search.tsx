@@ -25,13 +25,14 @@ import { useSoughtStore } from "../../components/sought.ts";
 import { SECTION_ICON } from "./section-icon.ts";
 import { createSettingsSearch } from "./settings-index.ts";
 import type { SettingMatch } from "./settings-index.ts";
-import { agentSettingsQuery } from "./settings-query.ts";
+import { agentSettingsQuery, externalAgentsQuery } from "./settings-query.ts";
 
 const SETTINGS_SEARCH_HOTKEY: Hotkey = "Mod+F";
 
 function useSettingsSearch() {
   const { i18n } = useTranslation();
   const { data: agent } = useQuery(agentSettingsQuery());
+  const { data: externalAgents } = useQuery(externalAgentsQuery());
   const { language } = i18n;
 
   return useMemo(() => {
@@ -47,9 +48,10 @@ function useSettingsSearch() {
       ].map((locale) => i18n.getFixedT(locale)),
       agentProviders: listed.map(({ name }) => name),
       otherAgentProviders: others.map(({ name }) => name),
+      externalAgents: (externalAgents ?? []).map(({ name }) => name),
       isMac: detectPlatform() === "mac",
     });
-  }, [i18n, language, agent]);
+  }, [i18n, language, agent, externalAgents]);
 }
 
 function Matches({

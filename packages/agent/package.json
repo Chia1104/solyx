@@ -9,6 +9,8 @@
     "./company": "./src/company.ts",
     "./conversion": "./src/conversion.ts",
     "./estimates": "./src/estimates.ts",
+    "./external-process": "./src/external-process.ts",
+    "./external-runtime": "./src/external-runtime.ts",
     "./flows": "./src/flows.ts",
     "./macro": "./src/macro.ts",
     "./headlines": "./src/headlines.ts",
@@ -18,6 +20,7 @@
     "./magi": "./src/magi.ts",
     "./mcp-script": "./src/mcp-script.ts",
     "./memory": "./src/memory.ts",
+    "./message-attachments": "./src/message-attachments.ts",
     "./models": "./src/models.ts",
     "./process-env": "./src/process-env.ts",
     "./prompt": "./src/prompt.ts",
@@ -46,6 +49,7 @@
     "./wire": "./src/wire.ts"
   },
   "dependencies": {
+    "@agentclientprotocol/sdk": "catalog:acp",
     "@anthropic-ai/sandbox-runtime": "catalog:sandbox",
     "@chia1104/motoko-core": "catalog:motoko",
     "@chia1104/motoko-pi": "catalog:motoko",
@@ -56,9 +60,12 @@
     "@earendil-works/pi-durable": "catalog:pi",
     "@earendil-works/pi-mcp": "catalog:pi",
     "@earendil-works/pi-schema": "catalog:pi",
+    "@hono/node-server": "catalog:server",
+    "@modelcontextprotocol/server": "catalog:mcp",
     "@opentelemetry/api": "catalog:otel",
     "@solyx/core": "workspace:*",
     "@solyx/utils": "workspace:*",
+    "cross-spawn": "catalog:acp",
     "es-toolkit": "catalog:",
     "yaml": "catalog:utils",
     "zod": "catalog:"
@@ -67,6 +74,7 @@
     "@opentelemetry/sdk-trace": "catalog:otel",
     "@solyx/kernel": "workspace:*",
     "@solyx/market-data": "workspace:*",
+    "@types/cross-spawn": "catalog:acp",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:"

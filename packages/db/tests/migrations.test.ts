@@ -6,13 +6,14 @@ import { expect, test } from "vite-plus/test";
 
 import * as cache from "../src/cache-schema.ts";
 import { connect } from "../src/connection.ts";
+import * as external from "../src/external-schema.ts";
 import * as memory from "../src/memory-schema.ts";
 import * as news from "../src/news-schema.ts";
 import * as research from "../src/research-schema.ts";
 import * as user from "../src/user-schema.ts";
 
 // A schema change committed without `db:generate` fails here.
-test.each(Object.entries({ cache, memory, news, research, user }))(
+test.each(Object.entries({ cache, external, memory, news, research, user }))(
   "the %s migrations build the tables the schema describes",
   (name, schema) => {
     const { client } = connect(

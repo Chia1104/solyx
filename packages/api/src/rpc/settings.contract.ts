@@ -12,6 +12,7 @@ import {
   agentThinkingSchema,
 } from "@solyx/agent/providers";
 import { MagiUnit, decisionModeSchema } from "@solyx/core/council";
+import { ExternalAgent } from "@solyx/core/external-agent";
 import type { Mandate } from "@solyx/core/mandate";
 import { Currency } from "@solyx/core/market";
 import { NewsVoice } from "@solyx/core/news";
@@ -49,6 +50,7 @@ import {
 import type {
   AgentServerModels,
   AgentSettings,
+  ExternalAgentSettings,
   AgentSkills,
   AppInfo,
   Appearance,
@@ -162,6 +164,14 @@ export const settingsContract = {
   /** Forgets the sign-in and takes it off the user's Longbridge account. */
   signOutLongbridge: oc.output(type<void>()),
   agent: deviceOc.output(type<AgentSettings>()),
+  /** The external agents a conversation may run on, and how far each is from running one. */
+  externalAgents: deviceOc.output(type<ExternalAgentSettings[]>()),
+  /** Lets conversations run on the agent, or stops them; switched on, it is asked what it offers. */
+  setExternalAgentEnabled: oc
+    .input(z.object({ agent: z.enum(ExternalAgent), enabled: z.boolean() }))
+    .output(type<void>()),
+  /** Asks an agent switched on for its sign-in and models again. */
+  checkExternalAgent: oc.input(z.enum(ExternalAgent)).output(type<void>()),
   /** Lets conversations pick the provider's models, or stops offering them. */
   setAgentProviderEnabled: oc
     .input(z.object({ provider: agentProviderSchema, enabled: z.boolean() }))

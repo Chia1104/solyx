@@ -326,7 +326,7 @@ test("a restore puts a backup in place as the app next starts, and keeps what wa
   expect(takeRestore(laptop.folders)).toBeNull();
 });
 
-/** Makes the backup at `key` one from before Motoko, which held the conversations in `agent.sqlite`. */
+/** Makes the backup at `key` one from before Motoko, which held the conversations in `agent.sqlite` and no external agent's. */
 async function fromBeforeMotoko(
   shared: ReturnType<typeof memoryBucket>,
   key: string
@@ -343,6 +343,7 @@ async function fromBeforeMotoko(
     join(content, "databases", "conversations.sqlite"),
     join(content, "databases", "agent.sqlite")
   );
+  await rm(join(content, "databases", "external.sqlite"));
   await writeBundle({ folder: content, file, passphrase, origin });
   shared.objects.set(key, await readFile(file));
 }
@@ -368,6 +369,8 @@ test("a backup from before Motoko is restored as its old conversations, for the 
 
   expect(existsSync(join(dataDir, "agent.sqlite"))).toBe(true);
   expect(existsSync(join(dataDir, "conversations.sqlite"))).toBe(false);
+  // The laptop's own, which the backup has none to take the place of.
+  expect(existsSync(join(dataDir, "external.sqlite"))).toBe(false);
   expect(existsSync(join(dataDir, "agent-conversion.json"))).toBe(false);
   expect(existsSync(join(previous, "databases", "conversations.sqlite"))).toBe(
     true

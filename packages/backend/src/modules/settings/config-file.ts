@@ -346,6 +346,11 @@ const configSchema = section(
             description:
               "Where a provider's requests go in place of its own endpoint, by provider, such as a gateway that speaks its API; your key is sent there. OpenAI's applies only on an API key, and OpenRouter, whose models use several, takes none.",
           }),
+        // An id the app does not offer is ignored where it is read.
+        externalAgents: z.array(z.string()).catch([]).meta({
+          description:
+            "The agents of their own, installed on this computer, that a conversation may run on in place of the app's agent, by id, such as claude-code. Each is given only the app's tools.",
+        }),
         sharedSkills: z.array(z.string()).catch([]).meta({
           description:
             "Skills from ~/.agents/skills the agent may read, by name. The skills folder beside this file is always read.",
@@ -628,6 +633,7 @@ export type ConfigPath =
         | "model"
         | "thinking"
         | "sharedSkills"
+        | "externalAgents"
         | "shell"
         | "shellSandbox"
         | "decisionMode"

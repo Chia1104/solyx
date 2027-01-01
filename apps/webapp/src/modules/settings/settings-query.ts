@@ -4,7 +4,11 @@ import type { QueryClient } from "@tanstack/react-query";
 import { McpServerState } from "@solyx/agent/mcp-config";
 import type { AgentModelRef, AgentProvider } from "@solyx/agent/providers";
 import { isDecisionsReady } from "@solyx/api/settings";
-import type { AgentSettings, MarketDataStatus } from "@solyx/api/settings";
+import type {
+  AgentProviderSettings,
+  AgentSettings,
+  MarketDataStatus,
+} from "@solyx/api/settings";
 
 import { client, forEachEvent, orpc } from "../../app/rpc.ts";
 
@@ -35,14 +39,25 @@ export function useMarketSources() {
   });
 }
 
-/** What the settings say of `model`; `undefined` where no provider switched on offers it. */
-export const modelOption = (settings: AgentSettings, model: AgentModelRef) =>
+/** What a conversation may run on: the models offered, whose they are, and the default one. */
+export type OfferedModels = Pick<
+  AgentSettings,
+  "provider" | "model" | "thinking" | "models"
+> & {
+  providers: readonly Pick<
+    AgentProviderSettings,
+    "provider" | "name" | "usable"
+  >[];
+};
+
+/** What is offered as `model`; `undefined` where no provider switched on offers it. */
+export const modelOption = (settings: OfferedModels, model: AgentModelRef) =>
   settings.models.find(
     (each) => each.provider === model.provider && each.id === model.id
   );
 
 /** Whether the model's provider is switched on with its key saved or subscription signed in, so it can run. */
-export function isModelReady(settings: AgentSettings, model: AgentModelRef) {
+export function isModelReady(settings: OfferedModels, model: AgentModelRef) {
   return (
     modelOption(settings, model) !== undefined &&
     settings.providers.some(
@@ -66,6 +81,12 @@ export const aboutQuery = () =>
 /** Never stale, as below. */
 export const agentSettingsQuery = () =>
   orpc.settings.agent.queryOptions({
+    staleTime: Infinity,
+  });
+
+/** Never stale, as below. */
+export const externalAgentsQuery = () =>
+  orpc.settings.externalAgents.queryOptions({
     staleTime: Infinity,
   });
 

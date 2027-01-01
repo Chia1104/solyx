@@ -199,6 +199,25 @@ export function promptSections(sources: PromptSources): PromptSection[] {
   ];
 }
 
+/**
+ * The same system prompt as one text, for an external agent: an agent of its own that runs the
+ * conversation with only some of the app's tools, each under a name its own client gives it.
+ */
+export async function externalPrompt(sources: PromptSources): Promise<string> {
+  const instructions = await sources.instructions();
+
+  return [
+    RULES,
+    `# This conversation
+- You have only the tools offered to you here, each named as above after a prefix. Where these rules or a skill name one you were not offered, such as a shell, a report, a forecast, a memory, a page to read or a setting to change, leave that step out, and where the user asked for it, say that this conversation cannot do it and that one on the app's own agent can.
+- What the user typed comes in <user_message>, and the app's own blocks follow it. A message with no <user_message> is the app's.
+- The trading mandate never covers an order proposed here: each waits for the user to confirm it.`,
+    placesText(sources.links),
+    skillsText(await sources.skills()),
+    ...(instructions ? [instructionsText(instructions)] : []),
+  ].join("\n\n");
+}
+
 /** A listing the context names, with the exchange's name for it when the app knows it. */
 export interface ContextListing {
   symbol: SymbolRef;
