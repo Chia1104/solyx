@@ -6,11 +6,13 @@ import { useTranslation } from "react-i18next";
 
 import { ScreenKind } from "@solyx/api/agent";
 import type { AgentScreen } from "@solyx/api/agent";
+import type { BacktestSetup } from "@solyx/api/backtests";
 import { ChartIndicator, offeredIndicators } from "@solyx/api/chart-indicator";
 import { ListingTab, shownListingTab } from "@solyx/api/listing-tab";
 import { SettingsSection } from "@solyx/api/settings-section";
 import { Interval } from "@solyx/core/candles";
 import { symbolKey } from "@solyx/core/market";
+import type { SymbolRef } from "@solyx/core/market";
 
 import { orpc } from "../../app/rpc.ts";
 import { LoadError } from "../../components/load-error.tsx";
@@ -30,6 +32,54 @@ import { AgentThread, EmptyThread } from "./agent-thread.tsx";
 // the answer is not a run: a message sent then waits for it.
 const isRunning = (view: MotokoSessionView) => view.status !== "idle";
 
+/** A listing's page as the agent is told of it. */
+function listingScreen(
+  { market, symbol }: SymbolRef,
+  {
+    tab: picked,
+    interval,
+    chart,
+  }: { tab: ListingTab; interval: Interval; chart: ChartKind },
+  {
+    enabled,
+    adjusted,
+    backtest,
+  }: {
+    enabled: ChartIndicator[];
+    adjusted: boolean;
+    backtest: BacktestSetup | undefined;
+  }
+): AgentScreen {
+  const tab = shownListingTab(picked, market);
+
+  // The session chart draws the newest session's minute bars and their VWAP, whatever is picked.
+  if (chart === ChartKind.Session) {
+    return {
+      kind: ScreenKind.Listing,
+      symbol: { market, symbol },
+      tab,
+      interval: Interval.OneMinute,
+      indicators: [ChartIndicator.Vwap],
+      // One session has nothing to make up for.
+      adjusted: true,
+      backtest,
+    };
+  }
+
+  const offered = offeredIndicators(market, interval);
+
+  return {
+    kind: ScreenKind.Listing,
+    symbol: { market, symbol },
+    tab,
+    interval,
+    // An indicator the chart cannot draw on this interval stays switched on but is not shown.
+    indicators: enabled.filter((indicator) => offered.includes(indicator)),
+    adjusted,
+    backtest,
+  };
+}
+
 /** What the window shows, which the agent is told about with each message. */
 function useScreen(): AgentScreen | null {
   const listing = useMatch({
@@ -38,6 +88,7 @@ function useScreen(): AgentScreen | null {
   });
 
   const overview = useMatch({ from: "/", shouldThrow: false });
+  const research = useMatch({ from: "/research", shouldThrow: false });
   const settings = useMatch({ from: "/settings", shouldThrow: false });
   const strategies = useMatch({ from: "/strategies", shouldThrow: false });
 
@@ -63,35 +114,11 @@ function useScreen(): AgentScreen | null {
   });
 
   if (listing) {
-    const { market, symbol } = listing.params;
-    const { interval, chart } = listing.search;
-    const tab = shownListingTab(listing.search.tab, market);
-    const offered = offeredIndicators(market, interval);
-
-    // The session chart draws the newest session's minute bars and their VWAP, whatever is picked.
-    if (chart === ChartKind.Session) {
-      return {
-        kind: ScreenKind.Listing,
-        symbol: { market, symbol },
-        tab,
-        interval: Interval.OneMinute,
-        indicators: [ChartIndicator.Vwap],
-        // One session has nothing to make up for.
-        adjusted: true,
-        backtest,
-      };
-    }
-
-    return {
-      kind: ScreenKind.Listing,
-      symbol: { market, symbol },
-      tab,
-      interval,
-      // An indicator the chart cannot draw on this interval stays switched on but is not shown.
-      indicators: enabled.filter((indicator) => offered.includes(indicator)),
+    return listingScreen(listing.params, listing.search, {
+      enabled,
       adjusted,
       backtest,
-    };
+    });
   }
 
   if (overview) {
@@ -101,6 +128,8 @@ function useScreen(): AgentScreen | null {
       market: overview.search.market,
     };
   }
+
+  if (research) return { kind: ScreenKind.Research, ...research.search };
 
   if (strategy)
     return { kind: ScreenKind.Strategies, name: strategy.params.name };

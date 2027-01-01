@@ -21,6 +21,7 @@
     "./overview-tab": "./src/overview-tab.ts",
     "./palette": "./src/palette.ts",
     "./product": "./src/product.ts",
+    "./research-scope": "./src/research-scope.ts",
     "./rpc/access": "./src/rpc/access.ts",
     "./rpc/account.contract": "./src/rpc/account.contract.ts",
     "./rpc/agent.contract": "./src/rpc/agent.contract.ts",

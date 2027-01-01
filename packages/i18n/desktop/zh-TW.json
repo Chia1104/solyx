@@ -2,6 +2,7 @@
   "nav": {
     "back": "返回",
     "overview": "總覽",
+    "research": "研究",
     "settings": "設定",
     "strategies": "策略"
   },
@@ -1365,6 +1366,28 @@
     "deep-analysis": "深度分析",
     "deep-analysis-prompt": "幫我深度分析 {{symbol}}",
     "empty": "尚無研究。請 Agent 做一次深度分析，就會有報告和預測。",
+    "list": {
+      "scope-label": "列出哪些報告",
+      "scopes": {
+        "all": "全部",
+        "waiting": "待更新",
+        "changed": "近期觀點改變"
+      },
+      "revised": "{{date}} 修訂",
+      "view-since": "觀點自 {{date}}",
+      "open-forecasts_one": "{{count, number}} 筆預測進行中",
+      "open-forecasts_other": "{{count, number}} 筆預測進行中",
+      "signals_one": "{{count, number}} 則新聞可能改變看法",
+      "signals_other": "{{count, number}} 則新聞可能改變看法",
+      "passed-events_one": "{{count, number}} 個事件已過",
+      "passed-events_other": "{{count, number}} 個事件已過",
+      "none": "尚無研究。到個股的研究分頁請 Agent 做一次深度分析，就會列在這裡。",
+      "empty": {
+        "all": "這個市場還沒有研究。",
+        "waiting": "沒有待更新的報告。",
+        "changed": "近 {{count, number}} 天沒有觀點改變。"
+      }
+    },
     "stance": {
       "bullish": "看多",
       "neutral": "中立",
