@@ -197,7 +197,7 @@
     "zoom-out": "Show every group",
     "sectors": {
       "title": "Listed sectors",
-      "description": "Each tile is a TWSE sector index, sized by the value traded today. The colour is how far the index moved; it is full at ±3%. Press a group or a tile to zoom into that group.",
+      "description": "Area is today's value traded and colour the index's move, deepest at ±3%. Pick a tile and the movers and rotation below follow it; a group's name zooms in.",
       "figures": {
         "index": "Index",
         "fund": "Fund",
@@ -539,6 +539,7 @@
     "description": "Dates over the next {{days}} days for what you hold and watch: dividends, shareholders' meetings, filing deadlines, trading restrictions, dates the agent's reports hold, economic releases and market holidays. US releases come from Longbridge a few weeks ahead; holidays are Taiwan's only for now.",
     "unfollowed": "Hold or watch listings to see their dividends, filings and report dates here, with their markets' economic releases.",
     "empty": "Nothing on the calendar in the next {{days}} days.",
+    "listing-gaps": "Some dates could not be read, so this may be missing some.",
     "unread": "Couldn't read the fundamentals of {{symbols}}, so their dates may be missing.",
     "still-reading": "Still reading {{names}}…",
     "research-unread": "Couldn't read the dates your reports hold, so some may be missing.",
@@ -1148,6 +1149,10 @@
     },
     "valuation": {
       "title": "Price to earnings",
+      "fair-prices": "Fair prices",
+      "report-range": "The report's fair range, {{low}} to {{high}}",
+      "target-range": "Analysts' targets, {{low}} to {{high}}",
+      "target-mean": "mean {{mean}} on {{date}}",
       "description": {
         "TW": "Each week's close over the last four quarters' EPS. A past week counts a quarter only from its filing deadline, which can be weeks after its results came out.",
         "US": "Each week's close over the last four quarters' EPS public by then."

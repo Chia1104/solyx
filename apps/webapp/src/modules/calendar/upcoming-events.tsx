@@ -44,7 +44,7 @@ import {
 } from "./calendar-query.ts";
 
 /** What an event is, in words: the period a filing covers, a distribution's amount, or how long a restriction lasts and why. */
-function EventLabel({ event }: { event: ListingEvent }) {
+export function EventLabel({ event }: { event: ListingEvent }) {
   const { t, i18n } = useTranslation();
   const format = numberFormats(i18n.language);
 
@@ -111,7 +111,7 @@ export function timedDay(
 }
 
 /** An event's day, which `hint` explains unless whoever holds the event set it. */
-function EventDay({
+export function EventDay({
   date,
   timing,
   hint,

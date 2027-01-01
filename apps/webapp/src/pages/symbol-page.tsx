@@ -33,6 +33,7 @@ import { ListingOrdersPanel } from "../modules/account/listing-orders.tsx";
 import { ListingPosition } from "../modules/account/listing-position.tsx";
 import { BacktestOverlay } from "../modules/backtests/backtest-overlay.tsx";
 import { BacktestPanel } from "../modules/backtests/backtest-panel.tsx";
+import { ListingDatesPanel } from "../modules/calendar/listing-dates.tsx";
 import { FlowPanes } from "../modules/flows/flow-panes.tsx";
 import { ListingFlowsPanel } from "../modules/flows/listing-flows.tsx";
 import { CompanyView } from "../modules/fundamentals/company-view.tsx";
@@ -85,6 +86,8 @@ function LowerPanel({
   switch (view) {
     case LowerView.News:
       return <NewsList symbol={symbol} heading={heading} />;
+    case LowerView.Dates:
+      return <ListingDatesPanel symbol={symbol} heading={heading} />;
     case LowerView.Flows:
       return <ListingFlowsPanel symbol={symbol} heading={heading} />;
     case LowerView.Orders:
@@ -184,6 +187,7 @@ function LowerPane({
 
   const views = [
     { id: LowerView.News, label: t("news.title") },
+    { id: LowerView.Dates, label: t("calendar.title") },
     ...(flowsShown ? [{ id: LowerView.Flows, label: t("flows.title") }] : []),
     { id: LowerView.Orders, label: t("account.orders") },
     { id: LowerView.Backtest, label: t("backtests.title") },
@@ -241,7 +245,7 @@ function LowerPane({
 
 /**
  * A listing's chart with the book beside it, over the pane that switches between its news,
- * flows, orders and backtests.
+ * dates ahead, flows, orders and backtests.
  */
 function ListingChart({
   symbol,

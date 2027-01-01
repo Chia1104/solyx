@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { Button, Tabs } from "@heroui/react";
@@ -9,6 +10,7 @@ import { OverviewTab, overviewMarket } from "@solyx/api/overview-tab";
 import { Market, US_INDEX_FUNDS, symbolKey } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
 import { ROTATION_TRAIL } from "@solyx/core/rotation";
+import { TwSector } from "@solyx/core/sectors";
 import { isEnumValue } from "@solyx/utils/is";
 
 import { orpc } from "../app/rpc.ts";
@@ -141,6 +143,43 @@ function FollowedSection({
   );
 }
 
+/** Taiwan's sector indices, and of the one picked on their map the companies that moved it and its path against the rest. */
+function TaiwanSectors() {
+  const { t } = useTranslation();
+  const [picked, setPicked] = useState<TwSector | null>(null);
+
+  return (
+    <>
+      <Section
+        title={t("heat-map.sectors.title")}
+        description={t("heat-map.sectors.description")}>
+        <SectorHeatMap
+          market={Market.TW}
+          picked={picked}
+          onPick={(id) =>
+            setPicked(id !== null && isEnumValue(TwSector, id) ? id : null)
+          }
+        />
+      </Section>
+      <Section
+        title={t("heat-map.movers.title")}
+        description={t("heat-map.movers.description")}>
+        <SectorMovers
+          sector={picked ?? TwSector.Semiconductors}
+          onPick={setPicked}
+        />
+      </Section>
+      <Section
+        title={t("heat-map.rotation.title")}
+        description={t("heat-map.rotation.description", {
+          trail: ROTATION_TRAIL,
+        })}>
+        <SectorRotation picked={picked} />
+      </Section>
+    </>
+  );
+}
+
 /**
  * How one market trades: Taiwan's sector indices, the companies that moved them and who traded,
  * or the US's index and sector funds, since the app reads no US flows or movers; and what the
@@ -191,23 +230,7 @@ function MarketTab({ market }: { market: Market }) {
 
   return (
     <>
-      <Section
-        title={t("heat-map.sectors.title")}
-        description={t("heat-map.sectors.description")}>
-        <SectorHeatMap market={market} />
-      </Section>
-      <Section
-        title={t("heat-map.movers.title")}
-        description={t("heat-map.movers.description")}>
-        <SectorMovers />
-      </Section>
-      <Section
-        title={t("heat-map.rotation.title")}
-        description={t("heat-map.rotation.description", {
-          trail: ROTATION_TRAIL,
-        })}>
-        <SectorRotation />
-      </Section>
+      <TaiwanSectors />
       {followed}
       <Section
         title={t("flows.market-title")}

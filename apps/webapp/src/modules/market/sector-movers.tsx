@@ -1,16 +1,13 @@
-import { useState } from "react";
-
 import { Table } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { Currency, Market } from "@solyx/core/market";
-import { TW_SECTOR_INDICES, TwSector } from "@solyx/core/sectors";
-import type { SectorMovers as Movers } from "@solyx/core/sectors";
+import { TW_SECTOR_INDICES } from "@solyx/core/sectors";
+import type { SectorMovers as Movers, TwSector } from "@solyx/core/sectors";
 
-import { LoadError } from "../../components/load-error.tsx";
-import { LoadingState } from "../../components/loading-state.tsx";
+import { Loaded } from "../../components/loaded.tsx";
 import { OptionSelect } from "../../components/option-select.tsx";
 import { WashBar } from "../../components/wash-bar.tsx";
 import { sectorMoversQuery } from "../fundamentals/fundamentals-query.ts";
@@ -123,39 +120,17 @@ function MoversTable({ movers }: { movers: Movers }) {
   );
 }
 
-/** Which companies moved a sector picked here over the exchange's last session. */
-export function SectorMovers() {
+/** Which companies moved a sector over the exchange's last session, and picking another. */
+export function SectorMovers({
+  sector,
+  onPick,
+}: {
+  sector: TwSector;
+  onPick: (sector: TwSector) => void;
+}) {
   const { t, i18n } = useTranslation();
   const format = numberFormats(i18n.language);
-  const [sector, setSector] = useState<TwSector>(TwSector.Semiconductors);
-  const { data, error, refetch } = useQuery(sectorMoversQuery(sector));
-
-  let body;
-
-  if (error) {
-    body = <LoadError error={error} onRetry={() => void refetch()} />;
-  } else if (data === undefined) {
-    body = <LoadingState />;
-  } else if (data === null) {
-    body = <p className="text-sm text-muted">{t("heat-map.movers.none")}</p>;
-  } else {
-    body = (
-      <>
-        <p className="text-xs text-muted tabular-nums">
-          {t("heat-map.movers.summary", {
-            date: data.date,
-            value: format.compactAmount.format(data.marketValue),
-            currency: Currency.TWD,
-            change: format.signedCompactAmount.format(data.valueChange),
-            percent: format.quotePercentChange.format(
-              data.valueChange / data.marketValue
-            ),
-          })}
-        </p>
-        <MoversTable movers={data} />
-      </>
-    );
-  }
+  const query = useQuery(sectorMoversQuery(sector));
 
   return (
     <div className="flex flex-col gap-3">
@@ -167,10 +142,31 @@ export function SectorMovers() {
             id: index.sector,
             label: t(`sectors.names.${index.sector}`),
           }))}
-          onChange={setSector}
+          onChange={onPick}
         />
       </div>
-      {body}
+      <Loaded query={query}>
+        {(movers) =>
+          movers ? (
+            <>
+              <p className="text-xs text-muted tabular-nums">
+                {t("heat-map.movers.summary", {
+                  date: movers.date,
+                  value: format.compactAmount.format(movers.marketValue),
+                  currency: Currency.TWD,
+                  change: format.signedCompactAmount.format(movers.valueChange),
+                  percent: format.quotePercentChange.format(
+                    movers.valueChange / movers.marketValue
+                  ),
+                })}
+              </p>
+              <MoversTable movers={movers} />
+            </>
+          ) : (
+            <p className="text-sm text-muted">{t("heat-map.movers.none")}</p>
+          )
+        }
+      </Loaded>
     </div>
   );
 }
