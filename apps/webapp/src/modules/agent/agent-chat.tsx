@@ -80,20 +80,10 @@ function listingScreen(
   };
 }
 
-/** What the window shows, which the agent is told about with each message. */
-function useScreen(): AgentScreen | null {
+/** The listing's page the window shows, if it shows one. */
+function useListingScreen(): AgentScreen | null {
   const listing = useMatch({
     from: "/symbol/$market/$symbol",
-    shouldThrow: false,
-  });
-
-  const overview = useMatch({ from: "/", shouldThrow: false });
-  const research = useMatch({ from: "/research", shouldThrow: false });
-  const settings = useMatch({ from: "/settings", shouldThrow: false });
-  const strategies = useMatch({ from: "/strategies", shouldThrow: false });
-
-  const strategy = useMatch({
-    from: "/strategies/$name",
     shouldThrow: false,
   });
 
@@ -113,13 +103,30 @@ function useScreen(): AgentScreen | null {
       : undefined;
   });
 
-  if (listing) {
-    return listingScreen(listing.params, listing.search, {
-      enabled,
-      adjusted,
-      backtest,
-    });
-  }
+  return listing
+    ? listingScreen(listing.params, listing.search, {
+        enabled,
+        adjusted,
+        backtest,
+      })
+    : null;
+}
+
+/** What the window shows, which the agent is told about with each message. */
+function useScreen(): AgentScreen | null {
+  const listing = useListingScreen();
+  const overview = useMatch({ from: "/", shouldThrow: false });
+  const account = useMatch({ from: "/account", shouldThrow: false });
+  const research = useMatch({ from: "/research", shouldThrow: false });
+  const settings = useMatch({ from: "/settings", shouldThrow: false });
+  const strategies = useMatch({ from: "/strategies", shouldThrow: false });
+
+  const strategy = useMatch({
+    from: "/strategies/$name",
+    shouldThrow: false,
+  });
+
+  if (listing) return listing;
 
   if (overview) {
     return {
@@ -128,6 +135,8 @@ function useScreen(): AgentScreen | null {
       market: overview.search.market,
     };
   }
+
+  if (account) return { kind: ScreenKind.Account, ...account.search };
 
   if (research) return { kind: ScreenKind.Research, ...research.search };
 

@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vite-plus/test";
 
+import { AccountTab } from "@solyx/api/account-tab";
 import { ScreenKind } from "@solyx/api/agent";
 import type { AgentScreen } from "@solyx/api/agent";
 import { ChartIndicator } from "@solyx/api/chart-indicator";
@@ -186,6 +187,9 @@ test("the screen reaches the context in words: a listing's chart, or a page of t
       market: Market.US,
     })
   ).toBe("the research page, the reports that wait for a revision, kept to US");
+  expect(viewing({ kind: ScreenKind.Account, tab: AccountTab.Review })).toBe(
+    "the account page, what its closed round trips made"
+  );
   expect(viewing({ kind: ScreenKind.Strategies })).toBe("the strategies page");
   expect(viewing({ kind: ScreenKind.Strategies, name: "close-mean" })).toBe(
     "the page of the strategy close-mean"

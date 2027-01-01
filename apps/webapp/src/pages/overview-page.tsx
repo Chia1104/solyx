@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { Button, Tabs } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
-import { getRouteApi } from "@tanstack/react-router";
+import { Link, getRouteApi } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { OverviewTab, overviewMarket } from "@solyx/api/overview-tab";
@@ -17,8 +17,7 @@ import { MarketFilter } from "../components/market-filter.tsx";
 import { Page } from "../components/page.tsx";
 import { Section } from "../components/section.tsx";
 import { ViewOptions } from "../components/view-options.tsx";
-import { AccountSummary } from "../modules/account/account-summary.tsx";
-import { TradeReview } from "../modules/account/trade-review.tsx";
+import { AccountTotals } from "../modules/account/account-totals.tsx";
 import { CALENDAR_DAYS } from "../modules/calendar/calendar-query.ts";
 import { UpcomingEvents } from "../modules/calendar/upcoming-events.tsx";
 import { MarketFlows } from "../modules/flows/market-flows.tsx";
@@ -241,8 +240,18 @@ export function OverviewPage() {
       <>
         <InboxSection />
         <TodaysMoves market={shown} />
-        <AccountSummary market={shown} />
-        <TradeReview market={shown} />
+        <Section
+          title={t("account.title")}
+          description={
+            <Link
+              to="/account"
+              search={{ market: shown ?? undefined }}
+              className="underline">
+              {t("account.open")}
+            </Link>
+          }>
+          <AccountTotals market={shown} />
+        </Section>
       </>
     ),
     [OverviewTab.News]: (

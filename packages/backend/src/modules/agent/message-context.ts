@@ -3,6 +3,7 @@ import { uniqBy } from "es-toolkit";
 import { listingText } from "@solyx/agent/prompt";
 import type { ContextListing, TurnContext } from "@solyx/agent/prompt";
 import { messageTokens } from "@solyx/agent/wire";
+import { AccountTab } from "@solyx/api/account-tab";
 import { ScreenKind } from "@solyx/api/agent";
 import type { AgentScreen } from "@solyx/api/agent";
 import type { BacktestSetup } from "@solyx/api/backtests";
@@ -45,6 +46,13 @@ const TAB_WORDS: Record<OverviewTab, string> = {
   [OverviewTab.News]: "the headlines",
   [OverviewTab.Calendar]: "the dates ahead",
   [OverviewTab.Market]: "the market's sectors and flows",
+};
+
+/** An account tab in the words the context uses for it. */
+const ACCOUNT_WORDS: Record<AccountTab, string> = {
+  [AccountTab.Holdings]: "what it is worth and holds",
+  [AccountTab.Orders]: "its working orders and fills",
+  [AccountTab.Review]: "what its closed round trips made",
 };
 
 /** What the research page lists in the words the context uses for it. */
@@ -144,6 +152,11 @@ export function screenContext(
         viewing: `the overview, ${TAB_WORDS[screen.tab]}${market ? `, kept to ${market}` : ""}`,
       };
     }
+
+    case ScreenKind.Account:
+      return {
+        viewing: `the account page, ${ACCOUNT_WORDS[screen.tab]}${screen.market ? `, kept to ${screen.market}` : ""}`,
+      };
 
     case ScreenKind.Research:
       return {

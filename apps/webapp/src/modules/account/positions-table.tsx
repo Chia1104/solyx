@@ -84,7 +84,7 @@ export function PositionActions({
 }
 
 /** A holding marked at its last price, with a sale or an exit of it a click away. */
-export function HoldingRow({ position }: { position: Position }) {
+function HoldingRow({ position }: { position: Position }) {
   const { t } = useTranslation();
   const { instrument: symbol } = position;
 
@@ -120,7 +120,7 @@ export function HoldingRow({ position }: { position: Position }) {
   );
 }
 
-/** A narrow column shows the same holdings as the profit and loss pane, keeping actions in reach. */
+/** What the account holds, as rows where a table would not fit, keeping actions in reach. */
 export function PositionsTable({ positions }: { positions: Position[] }) {
   const { t } = useTranslation();
   const container = useRef<HTMLDivElement>(null);

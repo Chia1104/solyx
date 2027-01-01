@@ -2,6 +2,7 @@
   "nav": {
     "back": "返回",
     "overview": "總覽",
+    "account": "帳戶",
     "research": "研究",
     "settings": "設定",
     "strategies": "策略"
@@ -107,6 +108,12 @@
   },
   "account": {
     "title": "帳戶",
+    "open": "查看庫存、委託與已實現損益",
+    "tabs": {
+      "holdings": "庫存",
+      "orders": "委託與成交",
+      "review": "已實現損益"
+    },
     "positions": "庫存",
     "symbol": "代號",
     "shares": "股數",
@@ -665,8 +672,7 @@
     "tabs": {
       "chat": "對話",
       "proposals": "交易",
-      "ticket": "買賣",
-      "profit-loss": "損益"
+      "ticket": "買賣"
     },
     "new-chat": "新對話",
     "conversations": "對話紀錄",
@@ -1356,7 +1362,6 @@
     }
   },
   "research": {
-    "title": "研究",
     "parts-label": "研究內容",
     "parts": {
       "view": "目前觀點",
