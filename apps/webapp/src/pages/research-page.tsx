@@ -12,7 +12,7 @@ import { isEnumValue } from "@solyx/utils/is";
 import { inWindow } from "../app/device.ts";
 import { EnumToggle } from "../components/enum-toggle.tsx";
 import { Loaded } from "../components/loaded.tsx";
-import { MarketFilter } from "../components/market-filter.tsx";
+import { MarketMenu } from "../components/market-filter.tsx";
 import { Page } from "../components/page.tsx";
 import { Section } from "../components/section.tsx";
 import { ViewOptions } from "../components/view-options.tsx";
@@ -44,6 +44,7 @@ function Reports({
     <>
       <div className="flex px-5 pt-4 @max-[30rem]/main:px-4">
         <EnumToggle
+          words
           aria-label={t("research.list.scope-label")}
           options={Object.values(ResearchScope)}
           value={scope}
@@ -137,7 +138,7 @@ export function ResearchPage() {
         }
         controls={
           tab === ResearchTab.Reports ? (
-            <MarketFilter
+            <MarketMenu
               value={market ?? null}
               onChange={(picked) => show({ market: picked ?? undefined })}
             />

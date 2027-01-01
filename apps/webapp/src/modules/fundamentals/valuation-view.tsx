@@ -48,7 +48,7 @@ function MultipleNow({
   return (
     <div className="flex flex-col gap-1 tabular-nums">
       <p className="flex flex-wrap items-baseline gap-x-3">
-        <span className="text-2xl font-semibold">
+        <span className="key-figure">
           {t("fundamentals.valuation.times", {
             multiple: indicator.format(priceToEarnings),
           })}
@@ -180,9 +180,7 @@ export function ValuationView({ symbol }: { symbol: SymbolRef }) {
         <FairPrices symbol={symbol} />
         <Section
           title={t("fundamentals.valuation.title")}
-          description={t(
-            `fundamentals.valuation.description.${symbol.market}`
-          )}>
+          hint={t(`fundamentals.valuation.description.${symbol.market}`)}>
           <PriceToEarnings symbol={symbol} />
         </Section>
         <PeerMultiples symbol={symbol} />

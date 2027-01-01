@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { ReactNode, RefObject } from "react";
+import type { ComponentProps, ReactNode, RefObject } from "react";
 
 import { Tabs } from "@heroui/react";
 import { CatchBoundary, getRouteApi } from "@tanstack/react-router";
@@ -55,7 +55,10 @@ import { showTicket } from "../modules/proposals/show-ticket.ts";
 import { useTicketStore } from "../modules/proposals/ticket-store.ts";
 import { TradeOverlay } from "../modules/proposals/trade-overlay.tsx";
 import { ForecastOverlay } from "../modules/research/forecast-overlay.tsx";
-import { ResearchView } from "../modules/research/research-view.tsx";
+import {
+  ResearchParts,
+  ResearchView,
+} from "../modules/research/research-view.tsx";
 import { WatchToggle } from "../modules/watchlist/watch-toggle.tsx";
 
 /** A listing's book as its page follows it, or why it could not be read. */
@@ -381,6 +384,17 @@ export function SymbolPage() {
       replace: true,
     });
 
+  const showResearch = (shown: ComponentProps<typeof ResearchView>["shown"]) =>
+    void navigate({
+      // Named even when none, so one left open is closed.
+      search: (search) => ({
+        ...search,
+        part: shown.part,
+        revision: shown.revision,
+      }),
+      replace: true,
+    });
+
   return (
     <Tabs
       selectedKey={tab}
@@ -402,9 +416,13 @@ export function SymbolPage() {
           }))}
           value={tab}
           onChange={selectTab}
-          className="min-w-0"
+          // The words of the tabs line up with the page's, so the fill of the first starts before them.
+          className="-ml-2.5 min-w-0"
         />
         {charted ? <ChartControls symbol={symbol} /> : null}
+        {tab === ListingTab.Research ? (
+          <ResearchParts part={part} onShow={showResearch} />
+        ) : null}
       </ColumnHeader>
       <Tabs.Panel
         id={ListingTab.Chart}
@@ -420,17 +438,7 @@ export function SymbolPage() {
           <ResearchView
             symbol={symbol}
             shown={{ part, revision }}
-            onShow={(shown) =>
-              void navigate({
-                // Named even when none, so one left open is closed.
-                search: (search) => ({
-                  ...search,
-                  part: shown.part,
-                  revision: shown.revision,
-                }),
-                replace: true,
-              })
-            }
+            onShow={showResearch}
           />
         </CatchBoundary>
       </Tabs.Panel>

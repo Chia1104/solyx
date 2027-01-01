@@ -88,7 +88,7 @@ export function WalkReport({
       </p>
       <RunWarnings warnings={warnings} />
       <p className="flex items-baseline gap-2">
-        <span className="text-2xl font-medium tabular-nums">
+        <span className="key-figure">
           {walk.efficiency === null
             ? "—"
             : format.indicator.format(walk.efficiency)}

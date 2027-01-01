@@ -55,7 +55,7 @@ export function NextResults({
   return (
     <div className="flex flex-col gap-3">
       <p className="flex flex-wrap items-baseline gap-x-3 tabular-nums">
-        <span className="text-2xl font-semibold">{named(quarter)}</span>
+        <span className="key-figure">{named(quarter)}</span>
         <span className="text-sm">
           {expectedOn === null
             ? t("fundamentals.estimates.day-unknown")

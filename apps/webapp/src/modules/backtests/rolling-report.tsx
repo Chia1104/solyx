@@ -225,7 +225,7 @@ export function RollingReport({ rolling }: { rolling: Warned<RollingResult> }) {
         {headlines.map(({ id, label, value }) => (
           <div key={id} className="flex flex-col">
             <dt className="text-xs text-muted">{label}</dt>
-            <dd className="text-2xl font-medium tabular-nums">{value}</dd>
+            <dd className="key-figure">{value}</dd>
           </div>
         ))}
       </dl>

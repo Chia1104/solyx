@@ -125,7 +125,7 @@ export function TradeReview({ market }: { market: Market | null }) {
   return (
     <Section
       title={t("review.title")}
-      description={records?.length ? t("review.description") : undefined}>
+      hint={records?.length ? t("review.description") : undefined}>
       {error ? (
         <LoadError error={error} onRetry={() => void refetch()} />
       ) : !records ? (

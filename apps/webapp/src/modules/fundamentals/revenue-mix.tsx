@@ -115,7 +115,7 @@ export function RevenueMix({ mix }: { mix: Mix }) {
   return (
     <div className="flex flex-col gap-5">
       <p className="flex flex-wrap items-baseline gap-x-3 tabular-nums">
-        <span className="text-2xl font-semibold">
+        <span className="key-figure">
           {compactAmount.format(mix.revenue)} {mix.currency}
         </span>
         <span className="text-xs text-muted">

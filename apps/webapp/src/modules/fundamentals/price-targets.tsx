@@ -98,9 +98,7 @@ export function PriceTargets({
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1 tabular-nums">
         <p className="flex flex-wrap items-baseline gap-x-3">
-          <span className="text-2xl font-semibold">
-            {indicator.format(newest.mean)}
-          </span>
+          <span className="key-figure">{indicator.format(newest.mean)}</span>
           <span className="text-sm">
             {t("fundamentals.targets.from-price", {
               change: percentChange.format(newest.mean / newest.price - 1),

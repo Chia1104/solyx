@@ -11,7 +11,7 @@ import { isEnumValue } from "@solyx/utils/is";
 
 import { orpc } from "../app/rpc.ts";
 import { Loaded } from "../components/loaded.tsx";
-import { MarketFilter } from "../components/market-filter.tsx";
+import { MarketMenu } from "../components/market-filter.tsx";
 import { Page } from "../components/page.tsx";
 import { Section } from "../components/section.tsx";
 import { ViewOptions } from "../components/view-options.tsx";
@@ -29,7 +29,7 @@ function Holdings({ market }: { market: Market | null }) {
 
   return (
     <>
-      <Section title={t("account.unrealized-gain")}>
+      <Section title={t("account.totals")}>
         <AccountTotals market={market} />
       </Section>
       <Section title={t("account.positions")}>
@@ -99,7 +99,7 @@ export function AccountPage() {
           />
         }
         controls={
-          <MarketFilter
+          <MarketMenu
             value={market}
             onChange={(next) =>
               void navigate({

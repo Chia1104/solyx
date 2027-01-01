@@ -51,7 +51,7 @@ export function AnalystRatings({
   return (
     <div className="flex flex-col gap-4">
       <p className="flex flex-wrap items-baseline gap-x-3 tabular-nums">
-        <span className="text-2xl font-semibold">
+        <span className="key-figure">
           {t("fundamentals.ratings.analysts", { count: analystsIn(newest) })}
         </span>
         <span className="text-xs text-muted">{newest.date}</span>

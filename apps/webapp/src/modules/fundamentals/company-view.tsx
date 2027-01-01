@@ -47,7 +47,7 @@ function RevenueSection({ symbol }: { symbol: SymbolRef }) {
   return (
     <Section
       title={t("fundamentals.mix.title")}
-      description={t("fundamentals.mix.description")}>
+      hint={t("fundamentals.mix.description")}>
       <Loaded query={query}>
         {(mix) =>
           mix ? (

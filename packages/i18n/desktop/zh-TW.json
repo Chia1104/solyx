@@ -76,7 +76,8 @@
   },
   "market-filter": {
     "label": "市場",
-    "every": "全部"
+    "every": "全部",
+    "every-market": "全部市場"
   },
   "session": {
     "pre": "盤前",
@@ -110,7 +111,8 @@
   },
   "account": {
     "title": "帳戶",
-    "open": "查看庫存、委託與已實現損益",
+    "open": "查看帳戶",
+    "totals": "資產與損益",
     "tabs": {
       "holdings": "庫存",
       "orders": "委託與成交",
@@ -125,8 +127,9 @@
     "cash": "現金",
     "cash-unknown": "讀不到",
     "unrealized-gain": "未實現損益",
-    "twd-total": "台幣合計",
-    "twd-total-rate": "現金加市值，以央行 {{date}} 的美元收盤匯率 {{rate}} 換算",
+    "gain-in": "未實現損益（{{currency}}）",
+    "twd-total": "總資產（TWD）",
+    "twd-total-rate": "美元匯率 {{rate}}，央行 {{date}}",
     "twd-total-unrated": "讀不到匯率",
     "working": "委託中",
     "order": "委託",
@@ -1426,7 +1429,9 @@
     },
     "report": {
       "revision": "第 {{revision, number}} 版 · {{date}} 修訂",
-      "stance-since": "自 {{date}} 起 {{count, number}} 個交易日：{{change}}，同期 {{index}} {{benchmark}}",
+      "stance": "觀點",
+      "since": "{{date}} 起 {{count, number}} 個交易日",
+      "meanwhile": "同期 {{index}}",
       "arguments": "論點與風險",
       "sources": "顯示出處",
       "drivers": "論點支撐",

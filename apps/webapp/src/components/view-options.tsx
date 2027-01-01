@@ -4,7 +4,7 @@ import { EnumToggle } from "./enum-toggle.tsx";
 import { OptionSelect } from "./option-select.tsx";
 import { SEGMENT } from "./segment.ts";
 
-/** The same choices as a menu in narrow containers and a row of tabs or filters elsewhere. */
+/** The same choices as a menu in narrow containers and a row of tabs, or of words, elsewhere. */
 export function ViewOptions<Id extends string>({
   label,
   options,
@@ -53,7 +53,7 @@ export function ViewOptions<Id extends string>({
             labelOf={(_, index) => options[index].label}
             value={value}
             onChange={onChange}
-            className="gap-1"
+            words
           />
         )}
       </div>

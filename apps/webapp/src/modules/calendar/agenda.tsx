@@ -125,6 +125,7 @@ export function Agenda({
           {heading}
         </h3>
         <EnumToggle
+          words
           aria-label={t("calendar.view")}
           className="ml-auto shrink-0"
           options={Object.values(AgendaView)}

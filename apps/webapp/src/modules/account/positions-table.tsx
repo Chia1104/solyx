@@ -62,9 +62,12 @@ export const sellableOf = (position: Position) =>
 /** Opens a sale or an exit of a holding in the order panel, for the user to finish. */
 export function PositionActions({
   position,
+  words,
   className,
 }: {
   position: Position;
+  /** Words alone, for a row of many. */
+  words?: boolean;
   className: string;
 }) {
   const { t } = useTranslation();
@@ -74,7 +77,10 @@ export function PositionActions({
     openSale(position.instrument, sellableOf(position), tab);
 
   return (
-    <ButtonGroup size="sm" variant="tertiary" className={className}>
+    <ButtonGroup
+      size="sm"
+      variant={words ? "ghost" : "tertiary"}
+      className={className}>
       <Button onPress={() => open(TicketTab.Order)}>{t("account.sell")}</Button>
       <Button onPress={() => open(TicketTab.Exit)}>
         {t("account.set-exit")}
@@ -114,7 +120,11 @@ function HoldingRow({ position }: { position: Position }) {
         <span className="min-w-0 flex-1 text-xs text-muted tabular-nums">
           {t("account.exits")} <WatchedExits symbol={symbol} />
         </span>
-        <PositionActions position={position} className="shrink-0" />
+        <PositionActions
+          words
+          position={position}
+          className="-mr-2.5 shrink-0"
+        />
       </div>
     </li>
   );
@@ -168,7 +178,7 @@ function PositionGrid({ positions }: { positions: Position[] }) {
   return (
     <Table
       variant="secondary"
-      className="[&_td]:px-1.5 [&_th]:min-w-0 [&_th]:px-1.5">
+      className="[&_:is(td,th)]:px-1.5 [&_:is(td,th):first-child]:ps-0 [&_:is(td,th):last-child]:pe-0 [&_th]:min-w-0">
       <Table.ScrollContainer>
         <Table.Content aria-label={t("account.positions")}>
           <Table.Header>
@@ -227,8 +237,9 @@ function PositionGrid({ positions }: { positions: Position[] }) {
                     </Table.Cell>
                     <Table.Cell>
                       <PositionActions
+                        words
                         position={position}
-                        className="ml-auto flex w-fit"
+                        className="-mr-2.5 ml-auto flex w-fit"
                       />
                     </Table.Cell>
                   </Table.Row>

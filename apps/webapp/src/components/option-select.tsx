@@ -1,6 +1,13 @@
 import type { ReactNode } from "react";
 
-import { Description, FieldError, Label, ListBox, Select } from "@heroui/react";
+import {
+  Description,
+  FieldError,
+  Label,
+  ListBox,
+  Select,
+  cn,
+} from "@heroui/react";
 
 interface Option<Id extends string> {
   id: Id;
@@ -24,6 +31,7 @@ export function OptionSelect<Id extends string>({
   className,
   isDisabled,
   compact,
+  quiet,
 }: {
   options: Option<Id>[];
   value: NoInfer<Id>;
@@ -35,6 +43,8 @@ export function OptionSelect<Id extends string>({
   className?: string;
   isDisabled?: boolean;
   compact?: boolean;
+  /** Words and a chevron without the field around them, for a header. */
+  quiet?: boolean;
 }) {
   return (
     <Select
@@ -50,9 +60,11 @@ export function OptionSelect<Id extends string>({
       }}>
       {label === undefined ? null : <Label>{label}</Label>}
       <Select.Trigger
-        className={
-          compact ? "h-7 min-h-7 items-center py-0 ps-2.5 pe-7" : undefined
-        }>
+        className={cn(
+          compact && "h-7 min-h-7 items-center py-0 ps-2.5 pe-7",
+          quiet &&
+            "border-transparent bg-transparent text-muted shadow-none data-hovered:bg-transparent data-hovered:text-foreground"
+        )}>
         <Select.Value className="truncate text-[0.8125rem]" />
         <Select.Indicator />
       </Select.Trigger>

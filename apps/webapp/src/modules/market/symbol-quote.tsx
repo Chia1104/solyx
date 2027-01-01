@@ -61,7 +61,7 @@ export function SymbolQuote({
           <dd
             ref={priceElement}
             className={cn(
-              "-mx-1 rounded-sm px-1 text-base font-semibold tabular-nums",
+              "-mx-1 rounded-sm px-1 text-xl font-semibold tabular-nums",
               live && tone
             )}>
             {format.quotePrice.format(last)}

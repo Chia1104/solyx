@@ -7,6 +7,7 @@ import { Currency, currencyOf } from "@solyx/core/market";
 import { positionValue } from "@solyx/core/order";
 import type { AccountSnapshot } from "@solyx/core/order";
 
+import { Figure } from "../../components/figure.tsx";
 import { exchangeRateQuery } from "../macro/macro-query.ts";
 import { numberFormats } from "../market/number-formats.ts";
 import { quoteQuery } from "../market/quote-query.ts";
@@ -59,21 +60,20 @@ export function TwdTotal({
       : null;
 
   return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <span className="text-xs text-muted">{t("account.twd-total")}</span>
-      <span className="text-xl font-semibold tabular-nums">
-        {worth === null ? "–" : format.wholeAmount.format(worth)}
-      </span>
-      <p className="text-xs text-muted tabular-nums">
-        {rate.isError
+    <Figure
+      label={t("account.twd-total")}
+      className={worth === null ? "text-muted" : undefined}
+      detail={
+        rate.isError
           ? t("account.twd-total-unrated")
           : exchange
             ? t("account.twd-total-rate", {
                 date: exchange.date,
                 rate: exchange.twdPerUsd,
               })
-            : null}
-      </p>
-    </div>
+            : null
+      }>
+      {worth === null ? "–" : format.wholeAmount.format(worth)}
+    </Figure>
   );
 }

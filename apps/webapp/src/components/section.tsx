@@ -30,37 +30,57 @@ function SectionHint({ children }: { children: ReactNode }) {
   );
 }
 
-/** A page section with an optional description, and a hint for how to read it. */
+/** A page section with an optional description, and a hint for how to read it. Without a `title` it needs an `aria-label`. */
 export function Section({
   title,
+  count,
   description,
   hint,
+  action,
+  "aria-label": ariaLabel,
   children,
 }: {
-  title: ReactNode;
+  title?: ReactNode;
+  /** How many things it holds. */
+  count?: number;
   description?: ReactNode;
   hint?: ReactNode;
+  /** What the title's row ends with, such as the way to more of the same. */
+  action?: ReactNode;
+  "aria-label"?: string;
   children: ReactNode;
 }) {
   const titleId = useId();
 
   return (
     <section
-      aria-labelledby={titleId}
+      aria-label={ariaLabel}
+      aria-labelledby={title ? titleId : undefined}
       className="flex flex-col gap-3 border-b border-separator p-5 last:border-b-0 @max-[30rem]/main:p-4">
-      <header className="flex max-w-prose flex-col gap-1">
-        <div className="flex items-center gap-1">
-          <h2 id={titleId} className="text-sm font-semibold">
-            {title}
-          </h2>
-          {hint ? <SectionHint>{hint}</SectionHint> : null}
-        </div>
-        {description ? (
-          <div className="text-[0.8125rem] leading-5 text-pretty text-muted">
-            {description}
+      {title ? (
+        <header className="flex flex-col gap-1">
+          <div className="flex items-center gap-1">
+            <h2 id={titleId} className="text-sm font-semibold">
+              {title}
+              {count ? (
+                <span className="ml-1.5 font-normal text-muted tabular-nums">
+                  {count}
+                </span>
+              ) : null}
+            </h2>
+            {hint ? <SectionHint>{hint}</SectionHint> : null}
+            {action ? <div className="ml-auto shrink-0">{action}</div> : null}
           </div>
-        ) : null}
-      </header>
+          {description ? (
+            // The measure is of the page's text, which this is smaller than.
+            <div className="max-w-prose">
+              <div className="text-[0.8125rem] leading-5 text-pretty text-muted">
+                {description}
+              </div>
+            </div>
+          ) : null}
+        </header>
+      ) : null}
       {children}
     </section>
   );

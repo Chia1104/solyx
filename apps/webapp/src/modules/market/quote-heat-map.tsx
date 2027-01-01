@@ -19,6 +19,13 @@ import { quoteQuery } from "./quote-query.ts";
 /** A move this large in either direction takes the full colour. */
 const FULL_COLOUR_MOVE = 0.05;
 
+/** Tall enough for its tiles to be read, and no taller: a few would be empty colour at the height many need. */
+const heightFor = (tiles: number) => {
+  if (tiles <= 4) return 160;
+
+  return tiles <= 12 ? 208 : 256;
+};
+
 export interface QuoteHeatMapGroup {
   id: string;
   label: string;
@@ -68,6 +75,7 @@ export function QuoteHeatMap({ groups }: { groups: QuoteHeatMapGroup[] }) {
 
   return (
     <HeatMap
+      height={heightFor(symbols.length)}
       groups={groups.map((group) => {
         const inOne = mixed(group);
 

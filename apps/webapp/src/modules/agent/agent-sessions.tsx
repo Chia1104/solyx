@@ -140,6 +140,7 @@ export function AgentSessionControls({
             </Popover.Heading>
             {mixed ? (
               <EnumToggle
+                words
                 aria-label={t("agent.origin")}
                 options={Object.values(Origin)}
                 value={origin}
