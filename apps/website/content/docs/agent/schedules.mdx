@@ -36,6 +36,8 @@ Under **Settings → Schedules → Scheduled tasks**, or by asking the agent, gi
 
 **Most tool calls a run makes** is 150 unless you change it. A run that reaches it answers with what it has and says what it could not finish. Lower it for a model that keeps repeating its calls.
 
+**Most a run may cost** is off unless you set it, in US dollars at the prices listed for the model. A run that reaches it also answers with what it has, so it may go slightly over. A model without listed prices, such as one on Ollama, never reaches it.
+
 A task's runs are marked **Scheduled** among your conversations, and **Open its conversation** shows the latest. **Run now** runs one at once.
 
 The `watchlist-upkeep` skill makes a good task: a round over the watchlist ending in a briefing.

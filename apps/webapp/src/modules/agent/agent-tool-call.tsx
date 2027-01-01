@@ -42,6 +42,7 @@ import {
   scriptArgumentsSchema,
   taskSchedule,
 } from "@solyx/agent/wire";
+import type { SaveTaskArguments } from "@solyx/agent/wire";
 import { MAX_COMMENT_LENGTH } from "@solyx/api/agent";
 import { intervalSchema } from "@solyx/core/candles";
 import {
@@ -237,6 +238,24 @@ function taskText(
   ].join("\n");
 }
 
+/** What a task the agent writes is held to, and whether it starts switched off. */
+function saveTaskNotes(
+  t: TFunction,
+  { maxToolCalls, maxRunCost, enabled }: SaveTaskArguments
+) {
+  return [
+    t("agent.approval.save-task-calls", { most: maxToolCalls }),
+    ...(maxRunCost === undefined
+      ? []
+      : [
+          maxRunCost === null
+            ? t("agent.approval.save-task-no-cost")
+            : t("agent.approval.save-task-cost", { cost: maxRunCost }),
+        ]),
+    ...(enabled ? [] : [t("agent.approval.save-task-off")]),
+  ];
+}
+
 /** Listings the agent asks to add to or take off the watchlist, each by its name too. */
 function WatchlistChange({
   add,
@@ -371,7 +390,7 @@ function useApprovalRequest(tool: CallRequest): ApprovalRequest {
               t,
               scopeText,
               { ...task, schedule, timeZone },
-              task.enabled ? [] : [t("agent.approval.save-task-off")]
+              saveTaskNotes(t, task)
             ),
           }
         );

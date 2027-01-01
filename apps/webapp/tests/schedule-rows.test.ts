@@ -75,6 +75,7 @@ const task: ScheduledTaskView = {
   locale: Locale.EnUS,
   approval: ScheduleApproval.Ask,
   maxToolCalls: 150,
+  maxRunCost: null,
   enabled: true,
   createdAt: 0,
   updatedAt: 0,

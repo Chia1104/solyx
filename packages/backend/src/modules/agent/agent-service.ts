@@ -310,14 +310,11 @@ export function createAgentService(options: AgentServiceOptions) {
 
     return {
       async model(unit) {
-        const session = (await runtime.sessions()).find(
-          (each) => each.id === sessionId
-        );
+        const session = await runtime.session(sessionId);
 
         const { model } = await models.choice({
-          model:
-            options.config.read().agent.magi[unit] ?? session?.model ?? null,
-          thinking: session?.thinking ?? null,
+          model: options.config.read().agent.magi[unit] ?? session.model,
+          thinking: session.thinking,
         });
 
         return { provider: model.provider, modelId: model.id };
@@ -427,6 +424,7 @@ export function createAgentService(options: AgentServiceOptions) {
     tasks: options.tasks,
     conversations: {
       sessions: () => runtime.sessions(),
+      session: (sessionId) => runtime.session(sessionId),
       view: (sessionId) => runtime.view(sessionId),
     },
     themes: options.themes,
@@ -864,7 +862,10 @@ export function createAgentService(options: AgentServiceOptions) {
           approvalMode: UNATTENDED_MODE[task.approval],
         },
         { id: task.id, name: task.name },
-        task.maxToolCalls
+        {
+          maxToolCalls: task.maxToolCalls,
+          ...(task.maxRunCost !== null && { maxRunCost: task.maxRunCost }),
+        }
       );
 
       try {

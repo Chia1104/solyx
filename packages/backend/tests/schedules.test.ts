@@ -32,6 +32,7 @@ const BRIEF: ScheduledTaskDraft = {
   locale: "zh-TW",
   approval: ScheduleApproval.Auto,
   maxToolCalls: 150,
+  maxRunCost: null,
   enabled: true,
 };
 

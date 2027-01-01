@@ -452,6 +452,11 @@ export const saveTaskArgumentsSchema = z.object({
     .describe(
       `The tool calls one run makes at most, from 1 to ${MAX_SCHEDULE_CALLS}; a run that reaches it answers with what it has. Fewer suits a task that needs a few calls, or a model that repeats its calls`
     ),
+  maxRunCost: scheduledTaskDraftSchema.shape.maxRunCost
+    .optional()
+    .describe(
+      "What one run may cost in US dollars before it has to answer with what it has; null for no limit. Left out, a task written again keeps its own and a new one has none. Set it only as the user asks"
+    ),
   enabled: z
     .boolean()
     .default(true)

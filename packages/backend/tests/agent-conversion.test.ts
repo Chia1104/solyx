@@ -58,6 +58,7 @@ const task = (id: string, sessionId: string | null): ScheduledTask => ({
   locale: "zh-TW",
   approval: ScheduleApproval.Auto,
   maxToolCalls: 150,
+  maxRunCost: null,
   enabled: true,
   createdAt: 0,
   updatedAt: 0,

@@ -686,7 +686,7 @@ test("a run that used up its tool calls answers with what it has, and one that c
     extensions: async () => [extensionOf(quote, ToolTier.Read)],
   });
 
-  const { id } = await runtime.create(undefined, null, 2);
+  const { id } = await runtime.create(undefined, null, { maxToolCalls: 2 });
   const calling = () => callThen("quote")[0];
 
   faux.setResponses([
@@ -711,6 +711,70 @@ test("a run that used up its tool calls answers with what it has, and one that c
     kind: "notice",
     code: "turn_limit",
   });
+
+  await runtime.close();
+});
+
+test("a run that cost what it may answers with what it has", async () => {
+  const quote = tool("quote");
+
+  quote.execute.mockImplementation(async () => ({
+    output: [{ type: "text", text: "TW 2330" }],
+    details: { name: "quote" },
+    usage: {
+      input: 0,
+      output: 0,
+      cacheRead: 0,
+      cacheWrite: 0,
+      totalTokens: 0,
+      cost: { input: 0, output: 1, cacheRead: 0, cacheWrite: 0, total: 1 },
+    },
+  }));
+
+  const { requests, respond } = recording();
+
+  const { runtime, faux, view, ended } = agentFixture({
+    extensions: async () => [extensionOf(quote, ToolTier.Read)],
+  });
+
+  const { id } = await runtime.create(undefined, null, { maxRunCost: 2 });
+  const calling = () => callThen("quote")[0];
+
+  faux.setResponses(
+    [
+      calling(),
+      calling(),
+      calling(),
+      fauxAssistantMessage("Two of the three."),
+    ].map(respond)
+  );
+
+  await runtime.send(id, { text: "Quote three", context: "" });
+  await ended();
+
+  expect(quote.execute).toHaveBeenCalledTimes(2);
+  expect(JSON.stringify(requests.at(-1)?.messages.at(-1))).toContain(
+    "reached its cost limit"
+  );
+  expect(view(id).items.at(-1)).toMatchObject({ text: "Two of the three." });
+
+  await runtime.close();
+});
+
+test("one conversation reads as the list shows it, and one that is gone is refused", async () => {
+  const { runtime } = agentFixture();
+
+  const { id } = await runtime.create(
+    { model: null, thinking: null, approvalMode: ApprovalMode.Auto },
+    { id: "brief", name: "Morning brief" }
+  );
+
+  const [listed] = await runtime.sessions();
+
+  expect(await runtime.session(id)).toEqual(listed);
+
+  await runtime.delete(id);
+  await expect(runtime.session(id)).rejects.toThrow(id);
 
   await runtime.close();
 });

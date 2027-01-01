@@ -1,0 +1,1 @@
+ALTER TABLE `scheduled_tasks` ADD `max_run_cost` real;

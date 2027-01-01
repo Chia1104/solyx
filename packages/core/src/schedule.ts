@@ -98,6 +98,9 @@ export const DEFAULT_SCHEDULE_CALLS = 150;
 
 export const MAX_SCHEDULE_CALLS = 1500;
 
+/** The least a task may hold a run's cost to, in US dollars. */
+export const MIN_SCHEDULE_COST = 0.01;
+
 /** A scheduled task as the user writes it. */
 export const scheduledTaskDraftSchema = z.object({
   name: z.string().trim().min(1).max(SCHEDULE_NAME_LENGTH),
@@ -122,6 +125,11 @@ export const scheduledTaskDraftSchema = z.object({
    * made to answer there with what it has.
    */
   maxToolCalls: z.number().int().min(1).max(MAX_SCHEDULE_CALLS),
+  /**
+   * What one run may cost in US dollars, at the prices listed for its model, before it is made to
+   * answer as well; `null` for no limit. A model without prices costs nothing.
+   */
+  maxRunCost: z.number().min(MIN_SCHEDULE_COST).nullable(),
   enabled: z.boolean(),
 });
 

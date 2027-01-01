@@ -235,6 +235,7 @@ test("a draft refuses what cannot run: a span too short, a time that is none, a 
     locale: "zh-TW",
     approval: ScheduleApproval.Ask,
     maxToolCalls: 150,
+    maxRunCost: null,
     enabled: true,
   };
 
@@ -254,6 +255,7 @@ test("a draft refuses what cannot run: a span too short, a time that is none, a 
     { ...draft, maxToolCalls: 0 },
     { ...draft, maxToolCalls: 2.5 },
     { ...draft, maxToolCalls: 1501 },
+    { ...draft, maxRunCost: 0 },
     { ...draft, prompt: "Read it with sk-abcdefghijklmnopqrstuvwxyz first." },
   ];
 

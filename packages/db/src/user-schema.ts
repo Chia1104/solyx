@@ -136,10 +136,11 @@ export const scheduledTasks = sqliteTable("scheduled_tasks", {
   /** Unix milliseconds. */
   updatedAt: integer("updated_at").notNull(),
   lastRun: text("last_run", { mode: "json" }).$type<ScheduledRun>(),
-  // Added after the table was made, so it comes last, as the migration leaves it.
+  // Added after the table was made, so they come last, as the migrations leave them.
   maxToolCalls: integer("max_tool_calls")
     .notNull()
     .default(DEFAULT_SCHEDULE_CALLS),
+  maxRunCost: real("max_run_cost"),
 });
 
 /** Every theme as it is written, and when its searches last ran; `seq` keeps the order they were made in. */

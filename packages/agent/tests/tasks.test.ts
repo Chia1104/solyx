@@ -113,6 +113,13 @@ function setup(sessions: AgentSession[] = []) {
     },
     conversations: {
       sessions: async () => sessions,
+      async session(sessionId) {
+        const found = sessions.find(({ id }) => id === sessionId);
+
+        if (!found) throw new Error(`No conversation ${sessionId}`);
+
+        return found;
+      },
       view: async () => emptySessionView(),
     },
     themes: { list: () => [OUTBREAK] },
@@ -147,6 +154,7 @@ test("a task is kept on the user's clock and runs its calls as auto unless told 
       locale: "zh-TW",
       approval: ScheduleApproval.Auto,
       maxToolCalls: 150,
+      maxRunCost: null,
       enabled: true,
     },
   ]);
@@ -169,6 +177,31 @@ test("a task makes the tool calls its call sets, 150 unless it says, and none pa
   expect(asked).toHaveBeenCalledOnce();
 });
 
+test("a task written again keeps what its run may cost until a call takes that off", async () => {
+  const { run, kept, asked } = setup();
+
+  await run(AgentToolName.SaveTask, { ...BRIEF, maxRunCost: 0.5 });
+
+  const [id] = kept.keys();
+
+  await run(AgentToolName.SaveTask, { ...BRIEF, id });
+
+  expect(kept.get(id)?.maxRunCost).toBe(0.5);
+  expect((await run(AgentToolName.GetTasks, {})).text).toContain(
+    "at most about USD 0.5 a run"
+  );
+
+  await run(AgentToolName.SaveTask, { ...BRIEF, id, maxRunCost: null });
+
+  expect(kept.get(id)?.maxRunCost).toBeNull();
+
+  asked.mockClear();
+  await expect(
+    run(AgentToolName.SaveTask, { ...BRIEF, maxRunCost: 0 })
+  ).rejects.toThrow("maxRunCost");
+  expect(asked).not.toHaveBeenCalled();
+});
+
 test("a task is written again under its id, switched off or set to wait on the changes it names", async () => {
   const { run, kept } = setup();
 
@@ -188,6 +221,7 @@ test("a task is written again under its id, switched off or set to wait on the c
       themes: ["outbreak"],
       approval: ScheduleApproval.Ask,
       maxToolCalls: 150,
+      maxRunCost: null,
       enabled: false,
     })
   ).toMatchObject({
@@ -207,6 +241,7 @@ test("a task is written again under its id, switched off or set to wait on the c
       },
       approval: ScheduleApproval.Ask,
       maxToolCalls: 150,
+      maxRunCost: null,
       enabled: false,
     },
   ]);
@@ -356,6 +391,7 @@ const DRAFT: ScheduledTaskDraft = {
   locale: "zh-TW",
   approval: ScheduleApproval.Auto,
   maxToolCalls: 150,
+  maxRunCost: null,
   enabled: true,
 };
 
@@ -389,6 +425,7 @@ async function withRuns() {
       },
       conversations: {
         sessions: () => fixture.runtime.sessions(),
+        session: (sessionId) => fixture.runtime.session(sessionId),
         view: (sessionId) => fixture.runtime.view(sessionId),
       },
       themes: { list: () => [] },

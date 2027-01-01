@@ -29,6 +29,7 @@ import { holdsSecret } from "@solyx/core/memory";
 import {
   DEFAULT_SCHEDULE_CALLS,
   MAX_SCHEDULE_CALLS,
+  MIN_SCHEDULE_COST,
   SCHEDULE_NAME_LENGTH,
   SCHEDULE_PROMPT_LENGTH,
   ScheduleApproval,
@@ -110,6 +111,8 @@ function useTaskFormSchema() {
           .max(MAX_SCHEDULE_CALLS, {
             error: t("settings.schedules.max-tool-calls-range", RANGE),
           }),
+        // The field keeps what is typed at or above the least, and an emptied one is `null`.
+        maxRunCost: z.number().min(MIN_SCHEDULE_COST).nullable(),
         ...timingFieldSchemas(t),
       })
       .superRefine(checkScope(t));
@@ -124,6 +127,7 @@ const NEW_TASK: TaskForm = {
   prompt: "",
   approval: ScheduleApproval.Ask,
   maxToolCalls: DEFAULT_SCHEDULE_CALLS,
+  maxRunCost: null,
 };
 
 const formOf = ({
@@ -132,12 +136,14 @@ const formOf = ({
   schedule,
   approval,
   maxToolCalls,
+  maxRunCost,
 }: ScheduledTaskDraft): TaskForm => ({
   ...NEW_TASK,
   name,
   prompt,
   approval,
   maxToolCalls,
+  maxRunCost,
   ...timingOf(schedule),
 });
 
@@ -154,6 +160,7 @@ function draftOf(form: TaskForm, enabled: boolean): TaskDraft {
     locale: currentLocale(),
     approval: form.approval,
     maxToolCalls: form.maxToolCalls,
+    maxRunCost: form.maxRunCost,
     enabled,
   };
 }
@@ -277,6 +284,32 @@ function TaskEditor({
                 {t("settings.schedules.max-tool-calls-description")}
               </Description>
               <FieldError>{fieldState.error?.message}</FieldError>
+            </NumberField>
+          )}
+        />
+        <Controller
+          control={form.control}
+          name="maxRunCost"
+          render={({ field }) => (
+            <NumberField
+              minValue={MIN_SCHEDULE_COST}
+              formatOptions={{ style: "currency", currency: "USD" }}
+              // An empty number field is NaN.
+              value={field.value ?? NaN}
+              onChange={(cost) =>
+                field.onChange(Number.isNaN(cost) ? null : cost)
+              }
+              onBlur={field.onBlur}>
+              <Label>{t("settings.schedules.max-run-cost")}</Label>
+              <NumberField.Group>
+                <NumberField.Input
+                  className="tabular-nums"
+                  placeholder={t("settings.schedules.no-max-run-cost")}
+                />
+              </NumberField.Group>
+              <Description>
+                {t("settings.schedules.max-run-cost-description")}
+              </Description>
             </NumberField>
           )}
         />

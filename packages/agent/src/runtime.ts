@@ -130,6 +130,13 @@ export interface AgentTurn {
   attachments?: readonly AgentAttachment[];
 }
 
+/** What a run does at most before it is made to answer with what it has. */
+export interface RunBounds {
+  maxToolCalls?: number;
+  /** In US dollars, at the prices its model lists; what its sub-agents spend counts too. */
+  maxRunCost?: number;
+}
+
 /** A conversation the app kept before it ran on Motoko, as `importConversations` takes it. */
 export interface ImportedConversation {
   /** Its id where it was kept before. */
@@ -229,6 +236,22 @@ const modelOnly = (entry: AppExtension): AppExtension => ({
     }),
   },
 });
+
+const sessionOf = (info: SessionInfo): AgentSession => {
+  const { approvalMode, model, thinking, schedule } = metadataOf(info);
+
+  return {
+    id: info.id,
+    title: info.title ?? "",
+    status: info.status,
+    createdAt: info.createdAt,
+    updatedAt: info.updatedAt,
+    approvalMode,
+    model,
+    thinking,
+    schedule,
+  };
+};
 
 /** A conversation on the user's default model that asks before every call that must ask. */
 const DEFAULT_SETUP: AgentSessionSetup = {
@@ -380,9 +403,8 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     return sessions;
   }
 
-  /** What the conversation is doing; `undefined` for one the instance does not hold. */
-  const statusOf = async (sessionId: string) =>
-    (await listed()).find(({ id }) => id === sessionId)?.status;
+  const isIdle = async (sessionId: string) =>
+    (await instance.session(sessionId).info()).status === "idle";
 
   /** The model the run going on asks, or `undefined` once its provider no longer lists it. */
   async function runningModel(sessionId: string) {
@@ -501,36 +523,25 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
 
     /** Most recently active first. */
     async sessions(): Promise<AgentSession[]> {
-      const sessions = (await listed()).map((info) => {
-        const { approvalMode, model, thinking, schedule } = metadataOf(info);
-
-        return {
-          id: info.id,
-          title: info.title ?? "",
-          status: info.status,
-          createdAt: info.createdAt,
-          updatedAt: info.updatedAt,
-          approvalMode,
-          model,
-          thinking,
-          schedule,
-        };
-      });
+      const sessions = (await listed()).map(sessionOf);
 
       return sessions.sort(
         (a, b) => b.updatedAt - a.updatedAt || Number(b.id) - Number(a.id)
       );
     },
 
+    /** One conversation as `sessions` lists it; rejects for one the agent does not hold. */
+    session: async (sessionId: string): Promise<AgentSession> =>
+      sessionOf(await instance.session(sessionId).info()),
+
     /**
      * Starts a conversation on what was picked for it. `schedule` names the scheduled task that
-     * starts it, and `maxToolCalls` the tool calls a run of it makes at most, both of which only the
-     * host can say.
+     * starts it, and `bounds` what a run of it does at most, both of which only the host can say.
      */
     async create(
       setup = DEFAULT_SETUP,
       schedule: SessionSchedule | null = null,
-      maxToolCalls?: number
+      { maxToolCalls, maxRunCost }: RunBounds = {}
     ): Promise<AgentSession> {
       const kept: SessionMetadata = { ...setup, schedule, named: false };
 
@@ -543,20 +554,13 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
           // Every round within the bound makes a call, so only a run that calls on past it is ended.
           maxTurns: maxToolCalls + ANSWERING_TURNS,
         }),
+        ...(maxRunCost !== undefined && { maxRunCost }),
         ...(rule && { requiresApproval: rule }),
       });
 
       metadata.set(info.id, kept);
 
-      return {
-        id: info.id,
-        title: info.title ?? "",
-        status: info.status,
-        createdAt: info.createdAt,
-        updatedAt: info.updatedAt,
-        ...setup,
-        schedule,
-      };
+      return sessionOf(info);
     },
 
     view,
@@ -639,7 +643,7 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
      */
     async send(sessionId: string, turn: AgentTurn): Promise<string> {
       const { model, change } = await nextRun(sessionId);
-      const joins = (await statusOf(sessionId)) !== "idle";
+      const joins = !(await isIdle(sessionId));
 
       const attachments = await messageAttachments(
         turn.attachments ?? [],
@@ -691,15 +695,9 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
       sessionId: string,
       submissionId: string
     ): Promise<TakenBackMessage | null> {
-      const waiting = (await view(sessionId)).queued?.find(
-        (input) => input.submissionId === submissionId
-      );
+      const result = await instance.session(sessionId).withdraw(submissionId);
 
-      const { outcome } = await instance
-        .session(sessionId)
-        .withdraw(submissionId);
-
-      return waiting && outcome === "withdrawn" ? takenBack(waiting) : null;
+      return result.outcome === "withdrawn" ? takenBack(result.input) : null;
     },
 
     /**
@@ -743,7 +741,7 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
      */
     async compact(sessionId: string, instructions?: string) {
       // A summary is written beside a run going on, on its model, which the pick must not switch.
-      if ((await statusOf(sessionId)) === "idle") {
+      if (await isIdle(sessionId)) {
         const { change } = await nextRun(sessionId);
 
         await instance.session(sessionId).configure(change);

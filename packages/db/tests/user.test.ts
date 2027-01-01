@@ -375,6 +375,7 @@ describe("schedule store", () => {
     locale: "zh-TW",
     approval: ScheduleApproval.Auto,
     maxToolCalls: 150,
+    maxRunCost: null,
     enabled: true,
     createdAt: 1_790_000_000_000,
     updatedAt: 1_790_000_000_000,
@@ -394,7 +395,9 @@ describe("schedule store", () => {
 
     for (const folder of await readdir(MIGRATIONS)) {
       if (
-        !/task_(max_tool_calls|calls_of_turns|drop_max_turns)$/.test(folder)
+        !/task_(max_tool_calls|calls_of_turns|drop_max_turns|max_run_cost)$/.test(
+          folder
+        )
       ) {
         await cp(join(MIGRATIONS, folder), join(before, folder), {
           recursive: true,
@@ -445,6 +448,7 @@ describe("schedule store", () => {
 
     const ran = {
       ...brief,
+      maxRunCost: 0.5,
       enabled: false,
       lastRun: {
         at: 1_790_000_100_000,
