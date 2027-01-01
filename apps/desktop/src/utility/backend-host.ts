@@ -98,6 +98,7 @@ export function createBackendHost({
     // The desktop's build puts the renderer beside the backend's bundle.
     webRoot: join(import.meta.dirname, "../renderer"),
     homeDir: start.homeDir,
+    hasGlass: start.hasGlass,
 
     cipher: {
       isAvailable: () => client.cipher.available(),

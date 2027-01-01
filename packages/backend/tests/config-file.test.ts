@@ -14,6 +14,7 @@ import {
   Theme,
   TimeZonePreference,
   TradingBroker,
+  WindowBackground,
 } from "@solyx/api/settings";
 import { DecisionsProvider } from "@solyx/decisions/provider";
 import { FuglePlan } from "@solyx/market-data/fugle";
@@ -308,6 +309,7 @@ test("the appearance falls back entry by entry until values the app knows are sa
 
   const defaults = {
     theme: Theme.System,
+    background: WindowBackground.Classic,
     palette: { light: Palette.Blueprint, dark: Palette.Blueprint },
     palettes: {},
     cornerRadius: 6,
@@ -323,6 +325,7 @@ test("the appearance falls back entry by entry until values the app knows are sa
     JSON.stringify({
       appearance: {
         theme: "sepia",
+        background: "frosted",
         cornerRadius: -1,
         palette: { light: "iris", dark: "neon" },
         priceColors: "blue-up",
@@ -339,6 +342,7 @@ test("the appearance falls back entry by entry until values the app knows are sa
   });
 
   config.set(["appearance", "theme"], "dark");
+  config.set(["appearance", "background"], "glass");
   config.set(["appearance", "cornerRadius"], 0);
   config.set(["appearance", "palette", "dark"], "lagoon");
   config.set(["appearance", "priceColors"], "red-up");
@@ -347,6 +351,7 @@ test("the appearance falls back entry by entry until values the app knows are sa
 
   expect(config.read().appearance).toEqual({
     theme: Theme.Dark,
+    background: WindowBackground.Glass,
     palette: { light: Palette.Iris, dark: Palette.Lagoon },
     palettes: {},
     cornerRadius: 0,

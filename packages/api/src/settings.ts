@@ -171,6 +171,19 @@ export type Theme = (typeof Theme)[keyof typeof Theme];
 
 export const themeSchema = z.enum(Theme);
 
+/** What a window's side panes and status bar lie on. */
+export const WindowBackground = {
+  /** The palette's background, solid. */
+  Classic: "classic",
+  /** The desktop, blurred, under the palette's background. */
+  Glass: "glass",
+} as const;
+
+export type WindowBackground =
+  (typeof WindowBackground)[keyof typeof WindowBackground];
+
+export const windowBackgroundSchema = z.enum(WindowBackground);
+
 /** Which colour marks a rising price: each market's own convention, or the same one for every market. */
 export const PriceColors = {
   /** Red in Taiwan, green in the US. */
@@ -185,6 +198,9 @@ export const priceColorsSchema = z.enum(PriceColors);
 
 export interface Appearance {
   theme: Theme;
+  background: WindowBackground;
+  /** This computer's windows can blur the desktop; where they cannot, glass shows as classic. */
+  hasGlass: boolean;
   cornerRadius: number;
   /**
    * The palette each scheme shows, a built-in one or a key of `palettes`; the theme or the
@@ -197,6 +213,13 @@ export interface Appearance {
   language: LanguagePreference;
   timeZone: TimeZonePreference;
 }
+
+/** Whether the windows show glass, which the stylesheet makes solid while the computer reduces transparency. */
+export const showsGlass = ({
+  background,
+  hasGlass,
+}: Pick<Appearance, "background" | "hasGlass">) =>
+  hasGlass && background === WindowBackground.Glass;
 
 /** The languages the app has catalogs for, as BCP 47 tags. */
 export const Locale = {

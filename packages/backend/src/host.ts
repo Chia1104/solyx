@@ -14,6 +14,8 @@ import type { Updater } from "./modules/updates/updates.ts";
 /** What the app's windows show: the theme, and the palette of each scheme the theme may pick. */
 export interface WindowPaint {
   theme: Theme;
+  /** The windows lie on the desktop, blurred, rather than on the palette's background. */
+  glass: boolean;
   colors: Record<ColorScheme, PaletteColors>;
 }
 
@@ -33,6 +35,8 @@ export interface Host {
   /** The folder holding the renderer's build, which the edge serves to paired devices. */
   webRoot: string;
   homeDir: string;
+  /** This computer's windows can blur the desktop behind them. */
+  hasGlass: boolean;
   cipher: SecretCipher;
   /** The channel's update feed; `null` where the build has none. */
   updater: Updater | null;

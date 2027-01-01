@@ -18,6 +18,7 @@ import type {
   PriceColors,
   Theme,
   TimeZonePreference,
+  WindowBackground,
 } from "@solyx/api/settings";
 import { isEnumValue } from "@solyx/utils/is";
 
@@ -25,13 +26,21 @@ import type { ConfigEntry, ConfigFile } from "./config-file.ts";
 
 interface AppearanceOptions {
   config: ConfigFile;
+  hasGlass: boolean;
   /** The appearance changed, saved here or by hand in the config file; called once per change. */
   onChange: (appearance: Appearance) => void;
 }
 
-/** The theme, the palettes each scheme shows, the price colours, the language and the clock, with the rules for the user's own palettes. */
-export function createAppearance({ config, onChange }: AppearanceOptions) {
-  const read = (): Appearance => config.read().appearance;
+/** The theme, the windows' background, the palettes each scheme shows, the price colours, the language and the clock, with the rules for the user's own palettes. */
+export function createAppearance({
+  config,
+  hasGlass,
+  onChange,
+}: AppearanceOptions) {
+  const read = (): Appearance => ({
+    ...config.read().appearance,
+    hasGlass,
+  });
 
   let shown = read();
 
@@ -66,6 +75,10 @@ export function createAppearance({ config, onChange }: AppearanceOptions) {
 
     setTheme(theme: Theme) {
       config.set(["appearance", "theme"], theme);
+    },
+
+    setBackground(background: WindowBackground) {
+      config.set(["appearance", "background"], background);
     },
 
     /** Clearing a palette override restores inheritance. Clearing the global value restores the default. */

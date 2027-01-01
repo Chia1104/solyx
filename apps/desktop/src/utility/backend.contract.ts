@@ -17,6 +17,7 @@ export interface BackendStart {
   about: Omit<AppInfo, "locations">;
   canReportCrashes: boolean;
   hasDock: boolean;
+  hasGlass: boolean;
 }
 
 /** What the main process posts the backend on its parent port, each with the ports it hands over. */

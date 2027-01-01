@@ -10,7 +10,12 @@ import {
   Palette,
   PaletteToken,
 } from "@solyx/api/palette";
-import { PriceColors, Theme } from "@solyx/api/settings";
+import {
+  PriceColors,
+  Theme,
+  WindowBackground,
+  showsGlass,
+} from "@solyx/api/settings";
 import { FuglePlan } from "@solyx/market-data/fugle";
 
 import { createAppearance } from "../src/modules/settings/appearance.ts";
@@ -30,10 +35,27 @@ function setup() {
 
   config.create();
 
-  const appearance = createAppearance({ config, onChange });
+  const appearance = createAppearance({ config, hasGlass: true, onChange });
 
   return { config, appearance, onChange };
 }
+
+test("glass is kept but not shown on a computer whose windows have none", () => {
+  const { config, appearance } = setup();
+
+  appearance.setBackground(WindowBackground.Glass);
+
+  expect(showsGlass(appearance.read())).toBe(true);
+
+  const elsewhere = createAppearance({
+    config,
+    hasGlass: false,
+    onChange: vi.fn(),
+  });
+
+  expect(elsewhere.read().background).toBe(WindowBackground.Glass);
+  expect(showsGlass(elsewhere.read())).toBe(false);
+});
 
 test("a copy takes the next free id, and a copy of a custom palette keeps its colours", () => {
   const { appearance } = setup();

@@ -1,7 +1,10 @@
 import { kebabCase } from "es-toolkit";
 
 import { ColorScheme, resolvePalette } from "@solyx/api/palette";
+import { showsGlass } from "@solyx/api/settings";
 import type { Appearance } from "@solyx/api/settings";
+
+import { inWindow } from "./device.ts";
 
 export const darkScheme = window.matchMedia("(prefers-color-scheme: dark)");
 
@@ -16,9 +19,13 @@ const SCHEME_SELECTOR: Record<ColorScheme, string> = {
 
 const paletteSheet = new CSSStyleSheet();
 
-type Palettes = Pick<Appearance, "palette" | "palettes" | "cornerRadius">;
+/** What styles.css and HeroUI draw the app with. */
+type Look = Pick<
+  Appearance,
+  "background" | "hasGlass" | "palette" | "palettes" | "cornerRadius"
+>;
 
-let applied: Palettes | undefined;
+let applied: Look | undefined;
 
 function applyScheme() {
   const scheme = currentScheme();
@@ -33,7 +40,7 @@ function applyScheme() {
 }
 
 /** Writes each scheme's palette as the custom properties HeroUI and styles.css read. */
-export function applyPalettes(appearance: Palettes) {
+export function applyPalettes(appearance: Look) {
   if (applied === appearance) return;
 
   if (!applied) {
@@ -45,6 +52,10 @@ export function applyPalettes(appearance: Palettes) {
   }
 
   applied = appearance;
+  document.documentElement.toggleAttribute(
+    "data-glass",
+    inWindow && showsGlass(appearance)
+  );
 
   paletteSheet.replaceSync(
     Object.values(ColorScheme)

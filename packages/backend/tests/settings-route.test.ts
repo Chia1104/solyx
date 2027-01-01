@@ -110,7 +110,11 @@ function setup() {
   const context: SettingsContext = {
     config,
     secrets,
-    appearance: createAppearance({ config, onChange: vi.fn() }),
+    appearance: createAppearance({
+      config,
+      hasGlass: true,
+      onChange: vi.fn(),
+    }),
     marketData: {
       status: vi.fn(),
       signInFubon: vi.fn(),

@@ -37,6 +37,17 @@ html:not([data-palette]) body {
   background: none;
 }
 
+/*
+ * The system blurs the desktop under the window; the palette's background tints it, no thinner
+ * than keeps Blueprint's muted text at 4.5:1 over a black or white desktop. The page's sheet stays solid, and
+ * so does all of it while the computer reduces transparency.
+ */
+@media not (prefers-reduced-transparency: reduce) {
+  html[data-glass][data-palette] body {
+    background: color-mix(in oklab, var(--background) 55%, transparent);
+  }
+}
+
 @theme {
   --font-sans:
     -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC",
@@ -83,6 +94,17 @@ html:not([data-palette]) body {
 @utility floating {
   @apply rounded-tray border border-separator bg-overlay;
   box-shadow: var(--floating-shadow);
+  @apply glass;
+}
+
+/* What opens over the page blurs it under its own colour while the window is glass. */
+@utility glass {
+  @media not (prefers-reduced-transparency: reduce) {
+    html[data-glass] & {
+      background: color-mix(in oklab, var(--overlay) 80%, transparent);
+      backdrop-filter: blur(24px) saturate(1.5);
+    }
+  }
 }
 
 @utility pane-selection {
@@ -128,6 +150,11 @@ html:not([data-palette]) body {
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
+}
+
+/* The window's tint is translucent over glass, so the old root under the new one would darken it. */
+::view-transition-old(root) {
+  display: none;
 }
 
 ::view-transition-old(main) {
@@ -286,6 +313,13 @@ html[data-pane-resizing="horizontal"] {
   .dropdown__popover,
   .popover {
     border-radius: var(--radius-panel);
+  }
+
+  .select__popover,
+  .dropdown__popover,
+  .combo-box__popover,
+  .popover {
+    @apply glass;
   }
 
   .tabs__list-container {
