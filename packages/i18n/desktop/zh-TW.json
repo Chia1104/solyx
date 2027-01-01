@@ -680,6 +680,7 @@
     "send": "送出",
     "stop": "停止",
     "send-failed": "無法送出訊息",
+    "stop-failed": "無法停止 Agent",
     "store-failed": {
       "title": "Solyx 無法存取對話",
       "description": "讀取或儲存對話時發生錯誤，Agent 已停止。請重新啟動 Solyx：已儲存的內容都還在，被中斷的執行會接著進行。",
@@ -714,7 +715,8 @@
         "read-failed": "無法讀取 {{name}}，檔案可能已移動或尚未下載。",
         "too-many-pixels": "{{name}} 超過 5,000 萬像素。",
         "secret": "{{name}} 含有私鑰或憑證，不能附加。",
-        "too-many": "{{name}} 沒有附加：一則訊息最多 5 個檔案。"
+        "too-many": "{{name}} 沒有附加：一則訊息最多 5 個檔案。",
+        "elsewhere": "{{name}} 是在別處附加的，請重新附加。"
       }
     },
     "composer-menu": {
@@ -732,7 +734,13 @@
     "working": "處理中…",
     "compacting": "正在整理較早的訊息…",
     "retrying": "請求失敗，正在重試：{{error}}",
-    "queued": "Agent 完成後送出。",
+    "take-back": "收回到輸入框",
+    "take-back-failed": "無法收回訊息",
+    "waiting": {
+      "next-step": "Agent 做完目前這一步就會讀到。",
+      "after-run": "Agent 完成後送出。",
+      "next-run": "下次執行時一併送出。"
+    },
     "continue": "繼續",
     "continue-failed": "無法繼續",
     "context-meter": {
@@ -766,7 +774,7 @@
       "interrupted": "Agent 完成前 Solyx 就關閉了。",
       "nothing-to-answer": "Agent 已經回答過，沒有可以接著做的。",
       "summary-failed": "無法整理較早的訊息：{{error}}",
-      "turn-limit": "Agent 已達到這個任務的步數上限，先停在這裡。"
+      "turn-limit": "Agent 超過這個任務的上限後仍繼續呼叫工具，所以停在這裡。"
     },
     "tools": {
       "get_market_status": "查看市場狀態",
@@ -930,6 +938,7 @@
       "output": "輸出"
     },
     "approval": {
+      "reason": "不允許的理由（選填），Agent 會讀到",
       "title": "要允許這次呼叫嗎？",
       "description": "{{tool}} 來自 Solyx 以外的 MCP server，請先確認它要送出的內容。",
       "shell-description": "這個指令會在沙箱裡執行，只能動這段對話的資料夾，也連不上網路。允許前請先確認內容。",
@@ -941,6 +950,9 @@
       "change-setting-description": "Agent 想變更這項設定。允許後會立即生效，如同你在設定頁變更。",
       "save-task-description": "Agent 想保留這個排程任務。你允許後，Solyx 開著時會自動傳送這則訊息，每次執行都是獨立的對話，並會消耗模型 token。你可以在設定頁修改或移除它。",
       "save-task-off": "已關閉",
+      "save-task-calls": "每次執行最多 {{most}} 次工具呼叫",
+      "save-task-cost": "每次執行最多花費約 US${{cost}}",
+      "save-task-no-cost": "取消每次執行的花費上限",
       "run-task-description": "Agent 想現在執行這個排程任務，會在獨立的對話中執行並消耗模型 token。重複執行的任務，下一次會從這次重新起算。",
       "change-watchlist-description": "Agent 想變更你的自選。App 會為每一檔自選收集新聞，等待變化的排程任務也會因它們而執行。",
       "allow": "允許",
@@ -2505,9 +2517,12 @@
         "ask": "執行會停在第一個這類呼叫，直到你在它的對話中回答。",
         "auto": "直接讀取本次執行找到的網頁、執行判定無害的 shell 指令與策略並新增記憶筆記，其餘仍等你回答。"
       },
-      "max-turns": "每次執行的步數上限",
-      "max-turns-description": "達到上限就停下，之後可以按繼續。模型若會重複呼叫，可以調低。",
-      "max-turns-range": "請輸入 1 到 {{max}} 的整數",
+      "max-tool-calls": "每次執行的工具呼叫上限",
+      "max-tool-calls-description": "達到上限後，Agent 會用手上的資料作答。模型若會重複呼叫，可以調低。",
+      "max-tool-calls-range": "請輸入 1 到 {{max}} 的整數",
+      "max-run-cost": "每次執行的花費上限（美元）",
+      "max-run-cost-description": "達到上限後，Agent 會用手上的資料作答，所以可能略為超過。沒有標價的模型不會計入。",
+      "no-max-run-cost": "不限制",
       "required": "請填寫",
       "too-long": "請控制在 {{count}} 個字元內",
       "secret": "這看起來像金鑰、權杖或身分證號，任務不會保存這類內容",

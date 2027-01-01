@@ -6,6 +6,7 @@ import {
   Copy01Icon,
   PencilEdit02Icon,
   Tick02Icon,
+  Undo02Icon,
 } from "@hugeicons/core-free-icons";
 import { useTranslation } from "react-i18next";
 
@@ -19,10 +20,12 @@ const COPIED_MS = 1500;
 function MessageAction({
   label,
   onPress,
+  isPending,
   children,
 }: {
   label: string;
   onPress: () => void;
+  isPending?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -33,6 +36,7 @@ function MessageAction({
         variant="ghost"
         aria-label={label}
         className="size-6 text-muted"
+        isPending={isPending}
         onPress={onPress}>
         {children}
       </Button>
@@ -78,6 +82,26 @@ export function EditAction({ text }: { text: string }) {
       label={t("agent.edit-message")}
       onPress={() => setDraft(text)}>
       <Icon icon={PencilEdit02Icon} className="size-3.5" />
+    </MessageAction>
+  );
+}
+
+/** Takes back a message the agent has not read yet, putting it in the composer again. */
+export function TakeBackAction({
+  isPending,
+  onPress,
+}: {
+  isPending: boolean;
+  onPress: () => void;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <MessageAction
+      label={t("agent.take-back")}
+      isPending={isPending}
+      onPress={onPress}>
+      <Icon icon={Undo02Icon} className="size-3.5" />
     </MessageAction>
   );
 }

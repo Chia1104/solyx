@@ -6,7 +6,14 @@ import type {
   ToolItem,
   ToolStatus,
 } from "@chia1104/motoko-wire";
-import { Button, Disclosure, Spinner, cn } from "@heroui/react";
+import {
+  Button,
+  Disclosure,
+  Input,
+  Spinner,
+  TextField,
+  cn,
+} from "@heroui/react";
 import {
   Cancel01Icon,
   Clock01Icon,
@@ -35,6 +42,8 @@ import {
   scriptArgumentsSchema,
   taskSchedule,
 } from "@solyx/agent/wire";
+import type { SaveTaskArguments } from "@solyx/agent/wire";
+import { MAX_COMMENT_LENGTH } from "@solyx/api/agent";
 import { intervalSchema } from "@solyx/core/candles";
 import {
   marketSchema,
@@ -229,6 +238,24 @@ function taskText(
   ].join("\n");
 }
 
+/** What a task the agent writes is held to, and whether it starts switched off. */
+function saveTaskNotes(
+  t: TFunction,
+  { maxToolCalls, maxRunCost, enabled }: SaveTaskArguments,
+  limited: boolean
+) {
+  return [
+    t("agent.approval.save-task-calls", { most: maxToolCalls }),
+    ...(maxRunCost == null
+      ? []
+      : [t("agent.approval.save-task-cost", { cost: maxRunCost })]),
+    ...(maxRunCost === null && limited
+      ? [t("agent.approval.save-task-no-cost")]
+      : []),
+    ...(enabled ? [] : [t("agent.approval.save-task-off")]),
+  ];
+}
+
 /** Listings the agent asks to add to or take off the watchlist, each by its name too. */
 function WatchlistChange({
   add,
@@ -301,10 +328,13 @@ function useApprovalRequest(tool: CallRequest): ApprovalRequest {
     enabled: tool.toolName === AgentToolName.Forget,
   });
 
-  // The call names a task by its id, which the card shows as the user wrote it.
+  // The call names a task by its id, which the card shows as the user wrote it, or tells what
+  // writing it again takes off.
   const tasks = useQuery({
     ...schedulesQuery(),
-    enabled: tool.toolName === AgentToolName.RunTask,
+    enabled:
+      tool.toolName === AgentToolName.RunTask ||
+      tool.toolName === AgentToolName.SaveTask,
   });
 
   const shellDescription = useShellDescription(
@@ -356,6 +386,11 @@ function useApprovalRequest(tool: CallRequest): ApprovalRequest {
         // A part the kind needs may be missing, which the call is refused for before it asks.
         const schedule = scheduleSchema.safeParse(taskSchedule(task)).data;
 
+        // A task written again counts as limited until the tasks read say it is not.
+        const limited =
+          task.id !== undefined &&
+          tasks.data?.find((each) => each.id === task.id)?.maxRunCost !== null;
+
         return (
           schedule && {
             description: t("agent.approval.save-task-description"),
@@ -363,7 +398,7 @@ function useApprovalRequest(tool: CallRequest): ApprovalRequest {
               t,
               scopeText,
               { ...task, schedule, timeZone },
-              task.enabled ? [] : [t("agent.approval.save-task-off")]
+              saveTaskNotes(t, task, limited)
             ),
           }
         );
@@ -434,6 +469,7 @@ function ApprovalCard({
 }) {
   const { t } = useTranslation();
   const { description, body, review } = useApprovalRequest(tool);
+  const [reason, setReason] = useState("");
 
   const answer = useMutation({
     mutationFn: (approved: boolean) =>
@@ -441,6 +477,7 @@ function ApprovalCard({
         id: sessionId,
         toolCallId: tool.toolCallId,
         approved,
+        comment: approved ? undefined : reason.trim() || undefined,
       }),
   });
 
@@ -452,12 +489,35 @@ function ApprovalCard({
         {body}
       </pre>
       {review}
+      {inWindow ? (
+        <TextField
+          aria-label={t("agent.approval.reason")}
+          value={reason}
+          onChange={setReason}
+          isDisabled={answer.isPending}
+          maxLength={MAX_COMMENT_LENGTH}>
+          <Input
+            placeholder={t("agent.approval.reason")}
+            autoComplete="off"
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.nativeEvent.isComposing) {
+                return;
+              }
+
+              event.preventDefault();
+
+              if (reason.trim()) answer.mutate(false);
+            }}
+          />
+        </TextField>
+      ) : null}
       <div className="flex gap-2">
         <Button
           size="sm"
           variant="secondary"
           isPending={answer.isPending && answer.variables}
-          isDisabled={answer.isPending || !inWindow}
+          // A reason is only read where the call is declined, so allowing it would lose what was written.
+          isDisabled={answer.isPending || !inWindow || reason.trim() !== ""}
           onPress={() => answer.mutate(true)}>
           {t("agent.approval.allow")}
         </Button>

@@ -37,7 +37,10 @@ export interface TitleKeeper {
   name(sessionId: string, title: string): Promise<void>;
 }
 
-/** The newest answer and what the user asked for it; `undefined` while no message has one. */
+/**
+ * The newest answer and the message that started its run, since one that joined later may only add to
+ * it; `undefined` while no message has an answer.
+ */
 function exchangeOf({ items }: MotokoSessionView) {
   const at = items.findLastIndex(
     (item) => item.kind === "assistant" && !item.streaming && item.text !== ""
@@ -47,7 +50,7 @@ function exchangeOf({ items }: MotokoSessionView) {
 
   const question = items
     .slice(0, Math.max(at, 0))
-    .findLast((item) => item.kind === "user");
+    .findLast((item) => item.kind === "user" && !item.steer);
 
   return answer?.kind === "assistant" && question?.kind === "user"
     ? { question: question.text, reply: answer.text }

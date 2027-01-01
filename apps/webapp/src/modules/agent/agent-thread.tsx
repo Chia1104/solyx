@@ -4,17 +4,23 @@ import { useMotokoSession } from "@chia1104/motoko-client/react";
 import { canContinue, isBusy } from "@chia1104/motoko-wire";
 import type { MotokoSessionView, QueuedInput } from "@chia1104/motoko-wire";
 import { ScrollShadow, Spinner } from "@heroui/react";
+import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
+import { orpc } from "../../app/rpc.ts";
+import { ErrorAlert } from "../../components/error-alert.tsx";
 import { LoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 
 import { ActivityMark } from "./agent-activity.tsx";
+import { TakeBackAction } from "./agent-message-actions.tsx";
 import { UserMessage } from "./agent-message.tsx";
 import { motoko } from "./agent-session.ts";
+import { useAgentStore } from "./agent-store.ts";
 import { AgentTurn } from "./agent-turn.tsx";
 import { threadTurns } from "./agent-turns.ts";
 import type { Turn } from "./agent-turns.ts";
+import { takeBack } from "./taken-back.ts";
 
 // Within this distance of the end, new content keeps the thread scrolled to it.
 const PIN_THRESHOLD = 32;
@@ -118,26 +124,86 @@ function SummaryFailure({ error }: { error: string }) {
   );
 }
 
-/** Messages that wait for the run under way, each sent once the agent is free. */
+/** When a waiting message is read: by the run going on, after it, or by the next one. */
+function readWhen(queued: readonly QueuedInput[], running: boolean) {
+  if (!running) return "agent.waiting.next-run";
+
+  return queued.every(({ whenBusy }) => whenBusy === "steer")
+    ? "agent.waiting.next-step"
+    : "agent.waiting.after-run";
+}
+
+/** A message the agent has not read yet, which the user may take back. */
+function QueuedMessage({
+  sessionId,
+  input,
+}: {
+  sessionId: string;
+  input: QueuedInput;
+}) {
+  const { t } = useTranslation();
+  const addTakenBack = useAgentStore((state) => state.addTakenBack);
+
+  const withdraw = useMutation(
+    orpc.agent.withdraw.mutationOptions({
+      // One the agent read first stays in the thread, which its events show.
+      onSuccess: (message) => addTakenBack(takeBack(message ? [message] : [])),
+    })
+  );
+
+  return (
+    <>
+      <div className="opacity-60">
+        <UserMessage
+          sessionId={sessionId}
+          message={input}
+          action={
+            <TakeBackAction
+              isPending={withdraw.isPending}
+              onPress={() =>
+                withdraw.mutate({
+                  id: sessionId,
+                  submissionId: input.submissionId,
+                })
+              }
+            />
+          }
+        />
+      </div>
+      {withdraw.error ? (
+        <ErrorAlert
+          title={t("agent.take-back-failed")}
+          description={withdraw.error.message}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** The messages the agent has not read yet, and when it will. */
 function QueuedMessages({
   sessionId,
   queued,
+  running,
 }: {
   sessionId: string;
   queued: readonly QueuedInput[];
+  running: boolean;
 }) {
   const { t } = useTranslation();
 
   return (
-    <div className="flex flex-col gap-1 opacity-60">
+    <div className="flex flex-col gap-1">
       {queued.map((input) => (
-        <UserMessage
+        <QueuedMessage
           key={input.submissionId}
           sessionId={sessionId}
-          message={input}
+          input={input}
         />
       ))}
-      <p className="self-end text-xs text-muted">{t("agent.queued")}</p>
+      <p className="self-end text-xs text-muted opacity-60">
+        {t(readWhen(queued, running))}
+      </p>
     </div>
   );
 }
@@ -180,7 +246,11 @@ function ThreadTurns({
         <RunActivity compacting={compacting} />
       ) : null}
       {view.queued ? (
-        <QueuedMessages sessionId={sessionId} queued={view.queued} />
+        <QueuedMessages
+          sessionId={sessionId}
+          queued={view.queued}
+          running={running}
+        />
       ) : null}
     </>
   );

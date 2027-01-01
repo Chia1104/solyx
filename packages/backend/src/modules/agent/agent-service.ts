@@ -43,7 +43,11 @@ import { createWatchlistTools } from "@solyx/agent/watchlist";
 import type { WatchlistPort } from "@solyx/agent/watchlist";
 import { createWebTools } from "@solyx/agent/web";
 import { ApprovalMode } from "@solyx/agent/wire";
-import type { AgentSession, AgentSessionSetup } from "@solyx/agent/wire";
+import type {
+  AgentSession,
+  AgentSessionSetup,
+  TakenBackMessage,
+} from "@solyx/agent/wire";
 import { AgentUpdateType, ScreenKind, previewText } from "@solyx/api/agent";
 import type { AgentScreen, AgentUpdate } from "@solyx/api/agent";
 import { OverviewTab, overviewLink } from "@solyx/api/overview-tab";
@@ -93,6 +97,7 @@ import {
   fileText,
   keepAttachments,
   keptText,
+  removeKept,
 } from "./attachments.ts";
 import { startConversion } from "./conversion.ts";
 import type { ConversionOptions } from "./conversion.ts";
@@ -305,14 +310,11 @@ export function createAgentService(options: AgentServiceOptions) {
 
     return {
       async model(unit) {
-        const session = (await runtime.sessions()).find(
-          (each) => each.id === sessionId
-        );
+        const session = await runtime.session(sessionId);
 
         const { model } = await models.choice({
-          model:
-            options.config.read().agent.magi[unit] ?? session?.model ?? null,
-          thinking: session?.thinking ?? null,
+          model: options.config.read().agent.magi[unit] ?? session.model,
+          thinking: session.thinking,
         });
 
         return { provider: model.provider, modelId: model.id };
@@ -422,6 +424,7 @@ export function createAgentService(options: AgentServiceOptions) {
     tasks: options.tasks,
     conversations: {
       sessions: () => runtime.sessions(),
+      session: (sessionId) => runtime.session(sessionId),
       view: (sessionId) => runtime.view(sessionId),
     },
     themes: options.themes,
@@ -543,8 +546,12 @@ export function createAgentService(options: AgentServiceOptions) {
         const { kind } = instanceReport;
         const error = "error" in instanceReport ? instanceReport.error : kind;
 
-        // The user is asked instead, and a decisions provider that is down is not the app's fault.
-        const outcome = kind === "auto_approve_failed" ? "recovered" : "report";
+        // A provider that fails is not the app's fault: the user is asked instead of a decisions
+        // model, and the conversation shows why a request failed.
+        const outcome =
+          kind === "auto_approve_failed" || kind === "request_failed"
+            ? "recovered"
+            : "report";
 
         options.diagnostics[outcome](error, "agent.runtime", { report: kind });
 
@@ -606,6 +613,24 @@ export function createAgentService(options: AgentServiceOptions) {
     options.onActivity();
   }
 
+  /**
+   * Takes away the files kept for messages taken back. Their user gets them back all the same, so
+   * a folder that stays is only noted; it goes with its conversation.
+   */
+  async function dropFiles(id: string, messages: readonly TakenBackMessage[]) {
+    const paths = messages.flatMap(({ attachments }) =>
+      attachments.flatMap(({ path }) => (path === undefined ? [] : [path]))
+    );
+
+    try {
+      await removeKept(workspace(id), paths);
+    } catch (error) {
+      options.diagnostics.recovered(error, "agent.attachments", {
+        conversation: id,
+      });
+    }
+  }
+
   /** Sends a message with the app's context for its moment; `scheduled` names the task that sent it in the user's place. */
   async function send(
     id: string,
@@ -660,7 +685,7 @@ export function createAgentService(options: AgentServiceOptions) {
     );
 
     try {
-      await runtime.send(id, {
+      return await runtime.send(id, {
         text,
         context: formatContext({
           now,
@@ -744,7 +769,21 @@ export function createAgentService(options: AgentServiceOptions) {
     /** How many tokens the conversation's next request holds. */
     contextTokens: (id: string) => runtime.contextTokens(id),
 
-    abort: (id: string) => runtime.abort(id),
+    async withdraw(id: string, submissionId: string) {
+      const message = await runtime.withdraw(id, submissionId);
+
+      if (message) await dropFiles(id, [message]);
+
+      return message;
+    },
+
+    async abort(id: string) {
+      const messages = await runtime.abort(id);
+
+      await dropFiles(id, messages);
+
+      return messages;
+    },
 
     continue: (id: string, asksEveryCall: boolean) =>
       runtime.continue(id, asksEveryCall),
@@ -752,8 +791,12 @@ export function createAgentService(options: AgentServiceOptions) {
     compact: (id: string, instructions: string | null) =>
       runtime.compact(id, instructions ?? undefined),
 
-    approve: (id: string, toolCallId: string, approved: boolean) =>
-      runtime.approve(id, toolCallId, approved),
+    approve: (
+      id: string,
+      toolCallId: string,
+      approved: boolean,
+      comment?: string
+    ) => runtime.approve(id, toolCallId, approved, comment),
 
     async setApprovalMode(id: string, mode: ApprovalMode) {
       await runtime.setApprovalMode(id, mode);
@@ -819,7 +862,10 @@ export function createAgentService(options: AgentServiceOptions) {
           approvalMode: UNATTENDED_MODE[task.approval],
         },
         { id: task.id, name: task.name },
-        task.maxTurns
+        {
+          maxToolCalls: task.maxToolCalls,
+          ...(task.maxRunCost !== null && { maxRunCost: task.maxRunCost }),
+        }
       );
 
       try {

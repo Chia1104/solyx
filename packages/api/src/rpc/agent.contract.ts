@@ -10,10 +10,10 @@ import {
 } from "@solyx/agent/attachment";
 import { agentModelPickSchema } from "@solyx/agent/providers";
 import { agentSessionSetupSchema, approvalModeSchema } from "@solyx/agent/wire";
-import type { AgentSession } from "@solyx/agent/wire";
+import type { AgentSession, TakenBackMessage } from "@solyx/agent/wire";
 import { timeZoneSchema } from "@solyx/core/schedule";
 
-import { agentScreenSchema } from "../agent.ts";
+import { MAX_COMMENT_LENGTH, agentScreenSchema } from "../agent.ts";
 import type { AgentUpdate, FileText } from "../agent.ts";
 import { localeSchema } from "../settings.ts";
 
@@ -47,7 +47,8 @@ export const agentContract = {
     .input(z.object({ id: idSchema, from: cursorSchema.nullable() }))
     .output(asyncIteratorObject(type<StreamItem>())),
   /**
-   * Starts a run and resolves once it is under way; its progress arrives through `follow`.
+   * Starts a run, or has the one going on read the message once its calls under way end, and
+   * resolves with the id `withdraw` takes it back by until then; its progress arrives through `follow`.
    * `locale` is the app's language, which the agent replies in, and `timeZone` the user's own
    * clock, which the agent is told the time on. Each file in `attachments` is read again as it
    * arrives, as `readAttachment` reads it, so a file the renderer let through may still be refused.
@@ -65,7 +66,11 @@ export const agentContract = {
         timeZone: timeZoneSchema,
       })
     )
-    .output(type<void>()),
+    .output(type<string>()),
+  /** Takes back a message still waiting to be read; `null` once the agent has it. */
+  withdraw: deviceOc
+    .input(z.object({ id: idSchema, submissionId: idSchema }))
+    .output(type<TakenBackMessage | null>()),
   /**
    * The text a message of the conversation carried as a file, a text file's own or what was read
    * of a PDF, as its message's details name its place, for the thread to preview; `null` once the
@@ -78,7 +83,8 @@ export const agentContract = {
   fileText: deviceOc
     .input(z.file().max(MAX_ATTACHMENT_BYTES))
     .output(type<FileText>()),
-  abort: deviceOc.input(idSchema).output(type<void>()),
+  /** Stops the run, and takes back the messages still waiting to be read, oldest first. */
+  abort: deviceOc.input(idSchema).output(type<TakenBackMessage[]>()),
   /**
    * Starts a run on the conversation as it stands, without a new message, as after a run that
    * ended without an answer. A device's asks before every call, as its messages do.
@@ -93,10 +99,15 @@ export const agentContract = {
     .output(type<void>()),
   /** How many tokens the conversation's next request holds, as the model's provider would count them roughly. */
   contextTokens: deviceOc.input(idSchema).output(type<number>()),
-  /** Answers a call waiting for the user to allow it. */
+  /** Answers a call waiting for the user to allow it; the agent reads `comment` where they decline it. */
   approve: oc
     .input(
-      z.object({ id: idSchema, toolCallId: idSchema, approved: z.boolean() })
+      z.object({
+        id: idSchema,
+        toolCallId: idSchema,
+        approved: z.boolean(),
+        comment: z.string().trim().min(1).max(MAX_COMMENT_LENGTH).optional(),
+      })
     )
     .output(type<void>()),
   /** Sets whether the conversation's tool calls ask first, from its next call on. */

@@ -19,8 +19,8 @@ import {
   memoryKindSchema,
 } from "@solyx/core/memory";
 import {
-  DEFAULT_SCHEDULE_TURNS,
-  MAX_SCHEDULE_TURNS,
+  DEFAULT_SCHEDULE_CALLS,
+  MAX_SCHEDULE_CALLS,
   MIN_INTERVAL_MINUTES,
   ScheduleApproval,
   ScheduleKind,
@@ -31,6 +31,7 @@ import { strategyChangeSchema, strategyNameSchema } from "@solyx/core/strategy";
 import { themeDraftSchema } from "@solyx/core/theme";
 import { isEnumValue } from "@solyx/utils/is";
 
+import type { AttachmentView } from "./attachment.ts";
 import { agentModelPickSchema } from "./providers.ts";
 import type { AgentModelRef, AgentThinking } from "./providers.ts";
 
@@ -70,6 +71,15 @@ export interface AgentSession {
   thinking: AgentThinking | null;
   /** The scheduled task that started it while nobody watched; `null` for one the user started. */
   schedule: SessionSchedule | null;
+}
+
+/** A message taken back before the agent read it, for its user to change and send again. */
+export interface TakenBackMessage {
+  /** What `send` answered it with. */
+  submissionId: string;
+  text: string;
+  /** The files it carried. */
+  attachments: AttachmentView[];
 }
 
 /** What a new conversation starts on, picked before its first message. */
@@ -437,10 +447,15 @@ export const saveTaskArgumentsSchema = z.object({
     .describe(
       "How a run nobody watches gets past a call that must ask. auto: a page its own searches found is read, a shell command or a strategy's code judged harmless runs, a new note is saved, and the rest waits for the user. ask: every such call waits, so the run rests at the first"
     ),
-  maxTurns: scheduledTaskDraftSchema.shape.maxTurns
-    .default(DEFAULT_SCHEDULE_TURNS)
+  maxToolCalls: scheduledTaskDraftSchema.shape.maxToolCalls
+    .default(DEFAULT_SCHEDULE_CALLS)
     .describe(
-      `The tool rounds one run takes at most, from 1 to ${MAX_SCHEDULE_TURNS}; a run that reaches it stops there until the user continues it. Fewer suits a task that needs a few calls, or a model that repeats its calls`
+      `The tool calls one run makes at most, from 1 to ${MAX_SCHEDULE_CALLS}; a run that reaches it answers with what it has. Fewer suits a task that needs a few calls, or a model that repeats its calls`
+    ),
+  maxRunCost: scheduledTaskDraftSchema.shape.maxRunCost
+    .optional()
+    .describe(
+      "What one run may cost in US dollars before it has to answer with what it has; null for no limit. Left out, a task written again keeps its own and a new one has none. Set it only as the user asks"
     ),
   enabled: z
     .boolean()

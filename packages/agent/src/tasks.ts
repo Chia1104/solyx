@@ -60,6 +60,7 @@ export interface TaskPort {
 /** The conversations the agent's runs are kept in, which a task's runs are read from. */
 export interface RunConversations {
   sessions(): Promise<AgentSession[]>;
+  session(sessionId: string): Promise<AgentSession>;
   /** A conversation as its newest commit leaves it. */
   view(sessionId: string): Promise<MotokoSessionView>;
 }
@@ -82,7 +83,7 @@ const STOPPED = new Map([
   ["reset", "stopped before it finished"],
   ["interrupted", "cut off as the app quit"],
   ["restart_limit", "cut off as the app quit"],
-  ["turn_limit", "stopped at its limit of tool rounds"],
+  ["turn_limit", "stopped as it kept calling tools past its limit"],
 ]);
 
 // An `html` fence, closed or cut off, with the blank lines after it: a canvas the reply drew for the user.
@@ -194,11 +195,17 @@ function lastRunText({ lastRun, running, timeZone }: ListedTask): string {
 function taskText(task: ListedTask): string {
   const { name, id, schedule, timeZone, approval, enabled } = task;
   const { nextRunAt, missedAt } = task;
-  const rounds = `at most ${task.maxTurns} tool rounds a run`;
+
+  const bounds = [
+    `at most ${task.maxToolCalls} tool calls a run`,
+    ...(task.maxRunCost === null
+      ? []
+      : [`at most about USD ${task.maxRunCost} a run`]),
+  ].join("; ");
 
   return [
     `## ${name} (id ${id})`,
-    `Runs ${whenText(schedule, timeZone)}; calls that must ask: ${approval}; ${rounds}; ${enabled ? "switched on" : "switched off"}.`,
+    `Runs ${whenText(schedule, timeZone)}; calls that must ask: ${approval}; ${bounds}; ${enabled ? "switched on" : "switched off"}.`,
     lastRunText(task),
     ...(missedAt === null
       ? []
@@ -225,10 +232,12 @@ export function createTaskTools({
 }: TaskToolsOptions) {
   /** The task the arguments write, or why they write none, worded for the model. */
   async function draftOf(args: SaveTaskArguments): Promise<ScheduledTaskDraft> {
-    if (
-      args.id !== undefined &&
-      !(await tasks.list()).some((task) => task.id === args.id)
-    ) {
+    const kept =
+      args.id === undefined
+        ? undefined
+        : (await tasks.list()).find((task) => task.id === args.id);
+
+    if (args.id !== undefined && !kept) {
       throw new Error(
         `No task has the id ${args.id}; leave the id out to keep a new one`
       );
@@ -261,7 +270,12 @@ export function createTaskTools({
       schedule: taskSchedule(args),
       ...tasks.clock(),
       approval: args.approval,
-      maxTurns: args.maxTurns,
+      maxToolCalls: args.maxToolCalls,
+      // A spending limit the user set is taken off only by a call that says so.
+      maxRunCost:
+        args.maxRunCost === undefined
+          ? (kept?.maxRunCost ?? null)
+          : args.maxRunCost,
       enabled: args.enabled,
     });
 
@@ -364,10 +378,7 @@ export function createTaskTools({
   /** The task a call would run, or why it runs none, worded for the model. */
   async function runnable(id: string, here: string) {
     // A run that could start runs could start its own task's next, without end.
-    if (
-      (await conversations.sessions()).find((session) => session.id === here)
-        ?.schedule
-    ) {
+    if ((await conversations.session(here)).schedule) {
       throw new Error(
         "A run a task started cannot start one: only a conversation the user is in can"
       );

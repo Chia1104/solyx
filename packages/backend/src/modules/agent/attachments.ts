@@ -1,6 +1,8 @@
 import { constants } from "node:fs";
 import { mkdir, open, realpath, rm, writeFile } from "node:fs/promises";
-import { basename, join, sep } from "node:path";
+import { basename, dirname, join, sep } from "node:path";
+
+import { uniq } from "es-toolkit";
 
 import {
   ATTACHMENT_PATH,
@@ -171,6 +173,21 @@ export async function keepAttachments(
     attachments: kept.map(({ attachment }) => attachment),
     remove,
   };
+}
+
+/** Takes away what was kept at `paths` for a message the agent never read. */
+export async function removeKept(workspace: string, paths: readonly string[]) {
+  const folders = uniq(
+    paths.filter((path) => ATTACHMENT_PATH.test(path)).map(dirname)
+  );
+
+  for (const folder of folders) {
+    try {
+      await rm(await insideWorkspace(workspace, folder), { recursive: true });
+    } catch (error) {
+      if (!isErrnoError(error, "ENOENT")) throw error;
+    }
+  }
 }
 
 /**

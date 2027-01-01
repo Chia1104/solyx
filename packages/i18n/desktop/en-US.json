@@ -680,6 +680,7 @@
     "send": "Send",
     "stop": "Stop",
     "send-failed": "Couldn't send the message",
+    "stop-failed": "Couldn't stop the agent",
     "store-failed": {
       "title": "Solyx can't reach your conversations",
       "description": "Reading or saving them failed, so the agent has stopped. Restart Solyx to carry on: what was saved is kept, and a run that was cut off continues.",
@@ -714,7 +715,8 @@
         "read-failed": "{{name}} couldn't be read. It may have been moved, or not downloaded yet.",
         "too-many-pixels": "{{name}} has more than 50 million pixels.",
         "secret": "{{name}} holds a private key or a certificate, so it can't be attached.",
-        "too-many": "{{name}} wasn't attached: a message carries at most 5 files."
+        "too-many": "{{name}} wasn't attached: a message carries at most 5 files.",
+        "elsewhere": "{{name}} was attached elsewhere. Attach it again."
       }
     },
     "composer-menu": {
@@ -732,7 +734,13 @@
     "working": "Working…",
     "compacting": "Summarizing earlier messages…",
     "retrying": "The request failed, trying again: {{error}}",
-    "queued": "Sends once the agent is done.",
+    "take-back": "Take back to edit",
+    "take-back-failed": "Couldn't take the message back",
+    "waiting": {
+      "next-step": "The agent reads it after its current step.",
+      "after-run": "Sends once the agent is done.",
+      "next-run": "Goes with the next run."
+    },
     "continue": "Continue",
     "continue-failed": "Couldn't continue",
     "context-meter": {
@@ -766,7 +774,7 @@
       "interrupted": "Solyx closed before the agent finished.",
       "nothing-to-answer": "The agent had already answered, so there was nothing to carry on.",
       "summary-failed": "Couldn't summarize earlier messages: {{error}}",
-      "turn-limit": "The agent reached this task's limit of steps and stopped here."
+      "turn-limit": "The agent kept calling tools past this task's limit, so it was stopped here."
     },
     "tools": {
       "get_market_status": "Check market status",
@@ -930,6 +938,7 @@
       "output": "Output"
     },
     "approval": {
+      "reason": "Why not (optional), for the agent to read",
       "title": "Allow this call?",
       "description": "{{tool}} comes from an MCP server outside Solyx. Check what it's about to send.",
       "shell-description": "This command runs in a sandbox, in this conversation's folder and off the network. Check it before you allow it.",
@@ -941,6 +950,9 @@
       "change-setting-description": "The agent wants to change this setting. It applies at once, as if you changed it in Settings.",
       "save-task-description": "The agent wants to keep this scheduled task. Once you allow it, Solyx sends this message on its own while it's open, each run in a conversation of its own that spends your model's tokens. You can change or remove it in Settings.",
       "save-task-off": "Switched off",
+      "save-task-calls": "Makes at most {{most}} tool calls a run",
+      "save-task-cost": "Spends at most about US${{cost}} a run",
+      "save-task-no-cost": "Takes off the limit on what a run costs",
       "run-task-description": "The agent wants to run this scheduled task now, in a conversation of its own that spends your model's tokens. A repeating task counts its next run from this one.",
       "change-watchlist-description": "The agent wants to change your watchlist. The app collects news for every listing you watch, and tasks that wait on a change run for them.",
       "allow": "Allow",
@@ -2505,9 +2517,12 @@
         "ask": "The run rests at the first such call until you answer it in its conversation.",
         "auto": "Reads pages the run found, runs shell commands and strategies judged harmless and adds new notes to memory; everything else waits for you."
       },
-      "max-turns": "Most steps a run takes",
-      "max-turns-description": "A run that reaches it stops there, and you can continue it. Lower it for a model that repeats its calls.",
-      "max-turns-range": "Enter a whole number from 1 to {{max}}",
+      "max-tool-calls": "Most tool calls a run makes",
+      "max-tool-calls-description": "A run that reaches it answers with what it has. Lower it for a model that repeats its calls.",
+      "max-tool-calls-range": "Enter a whole number from 1 to {{max}}",
+      "max-run-cost": "Most a run may cost (US$)",
+      "max-run-cost-description": "A run that reaches it answers with what it has, so it may go slightly over. Models without listed prices don't count.",
+      "no-max-run-cost": "No limit",
       "required": "Fill this in",
       "too-long": "Keep it within {{count}} characters",
       "secret": "This looks like a key, token or ID number, which a task never holds",

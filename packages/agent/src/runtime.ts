@@ -2,13 +2,12 @@ import { SessionBusyError, defineAgent } from "@chia1104/motoko-core";
 import type {
   HistoryEntry,
   Image,
-  JsonObject,
   ModelRef,
   SessionInfo,
   Spent,
   ToolDefinition,
 } from "@chia1104/motoko-core";
-import { createPiRuntime, defineContext } from "@chia1104/motoko-pi";
+import { createPiRuntime } from "@chia1104/motoko-pi";
 import type {
   AppExtension,
   InstanceReport,
@@ -16,9 +15,14 @@ import type {
   PiInstance,
 } from "@chia1104/motoko-pi";
 import { applyEvent, emptySessionView } from "@chia1104/motoko-wire";
-import type { MotokoEvent, MotokoSessionView } from "@chia1104/motoko-wire";
+import type {
+  MotokoEvent,
+  MotokoSessionView,
+  QueuedInput,
+} from "@chia1104/motoko-wire";
 import { clampThinkingLevel } from "@earendil-works/pi-ai";
 import type { Api, Model, Models } from "@earendil-works/pi-ai";
+import { defineExtension } from "@earendil-works/pi-durable";
 import type {
   HarnessOptions,
   HarnessSettings,
@@ -29,7 +33,11 @@ import * as z from "zod";
 
 import { ASKING_TIERS, GUARDED_TIERS, autoApproveBy } from "./approval.ts";
 import type { AutoChecks } from "./approval.ts";
-import { AttachmentKind, MAX_TEXT_ATTACHMENT_BYTES } from "./attachment.ts";
+import {
+  AttachmentKind,
+  MAX_TEXT_ATTACHMENT_BYTES,
+  messageDetailsSchema,
+} from "./attachment.ts";
 import type { MessageDetails, ReadAttachment } from "./attachment.ts";
 import { agentModelRefSchema, agentThinkingSchema } from "./providers.ts";
 import type {
@@ -37,6 +45,7 @@ import type {
   AgentModelRef,
   AgentThinking,
 } from "./providers.ts";
+import { runHooks } from "./run-hooks.ts";
 import { createTitles } from "./title.ts";
 import { attachmentsText } from "./transcript.ts";
 import type { MessageAttachment } from "./transcript.ts";
@@ -45,6 +54,7 @@ import type {
   AgentSession,
   AgentSessionSetup,
   SessionSchedule,
+  TakenBackMessage,
 } from "./wire.ts";
 
 /** The model the user configured, which pi-ai authenticates through the host's credentials. */
@@ -122,6 +132,13 @@ export interface AgentTurn {
   attachments?: readonly AgentAttachment[];
 }
 
+/** What a run does at most before it is made to answer with what it has. */
+export interface RunBounds {
+  maxToolCalls?: number;
+  /** In US dollars, at the prices its model lists; what its sub-agents spend counts too. */
+  maxRunCost?: number;
+}
+
 /** A conversation the app kept before it ran on Motoko, as `importConversations` takes it. */
 export interface ImportedConversation {
   /** Its id where it was kept before. */
@@ -138,9 +155,6 @@ export interface ImportedConversation {
   history: HistoryEntry[];
   ownUsage: Spent;
 }
-
-/** The metadata `send` admits a message with, which names the turn its context waits under. */
-const turnMetadataSchema = z.object({ turn: z.string() });
 
 /** What the runtime keeps of a conversation in its session's metadata. */
 const sessionMetadataSchema = z.object({
@@ -178,6 +192,12 @@ const PLACEHOLDER_MODEL: ModelRef = {
   modelId: "claude-fable-5-1",
 };
 
+// The rounds a run that reached a bound has to answer in, being told so at each call past it.
+const ANSWERING_TURNS = 3;
+
+/** Every round within the bound makes a call, so only a run that calls on past it is ended. */
+const turnsFor = (maxToolCalls: number) => maxToolCalls + ANSWERING_TURNS;
+
 const BUSY = "The agent is still answering in this conversation";
 
 const encoder = new TextEncoder();
@@ -187,6 +207,23 @@ const carriedText = (text: string) =>
   encoder.encode(text).byteLength <= MAX_TEXT_ATTACHMENT_BYTES
     ? { text }
     : { characters: text.length };
+
+/** What the model reads after a message's own text, each part under a tag that says what it is. */
+const messageContext = (parts: Readonly<Record<string, string>>) =>
+  Object.entries(parts)
+    .filter(([, text]) => text !== "")
+    .map(([tag, text]) => `<${tag}>\n${text}\n</${tag}>`)
+    .join("\n");
+
+const takenBack = ({
+  submissionId,
+  text,
+  details,
+}: QueuedInput): TakenBackMessage => ({
+  submissionId,
+  text,
+  attachments: messageDetailsSchema.safeParse(details).data?.attachments ?? [],
+});
 
 /**
  * An extension whose tools are the model's alone unless they name their callers, so a script
@@ -204,6 +241,22 @@ const modelOnly = (entry: AppExtension): AppExtension => ({
     }),
   },
 });
+
+const sessionOf = (info: SessionInfo): AgentSession => {
+  const { approvalMode, model, thinking, schedule } = metadataOf(info);
+
+  return {
+    id: info.id,
+    title: info.title ?? "",
+    status: info.status,
+    createdAt: info.createdAt,
+    updatedAt: info.updatedAt,
+    approvalMode,
+    model,
+    thinking,
+    schedule,
+  };
+};
 
 /** A conversation on the user's default model that asks before every call that must ask. */
 const DEFAULT_SETUP: AgentSessionSetup = {
@@ -234,27 +287,6 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
   // Each conversation's metadata, read once at start and kept as this runtime changes it. A session
   // it does not hold is one a sub-agent works in.
   const metadata = new Map<string, SessionMetadata>();
-
-  // A message's context and files, from `send` to the contexts that store them with it, by the
-  // turn its metadata names. Each is taken once, before the message is admitted.
-  const turns = new Map<string, { context: string; attachments: string }>();
-
-  const turnOf = (input: { metadata?: JsonObject }) => {
-    const turn = turnMetadataSchema.safeParse(input.metadata).data?.turn;
-
-    return turn === undefined ? undefined : turns.get(turn);
-  };
-
-  const contexts: AppExtension[] = [
-    defineContext({
-      name: "app_context",
-      input: (input) => turnOf(input)?.context,
-    }),
-    defineContext({
-      name: "attachments",
-      input: (input) => turnOf(input)?.attachments || undefined,
-    }),
-  ];
 
   const titles = createTitles({
     models: options.models,
@@ -300,6 +332,29 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     };
   }
 
+  const runEnds = defineExtension({
+    name: "solyx-run-ends",
+    hooks: [
+      runHooks({
+        answeringTurns: ANSWERING_TURNS,
+        async prepareNext(sessionId) {
+          // While the pick cannot run, a message waiting behind the run goes on what this one did.
+          const next = await resolved(sessionId).catch(() => null);
+
+          if (next) await instance.session(sessionId).configure(next.change);
+        },
+        async endBy(sessionId, maxTurns) {
+          const session = instance.session(sessionId);
+
+          // Only a conversation with a cost limit has its own bound put back for its next run.
+          if ((await session.settings()).maxRunCost !== undefined) {
+            await session.configure({ maxTurns });
+          }
+        },
+      }),
+    ],
+  });
+
   const runtime = createPiRuntime({
     agents: [solyx],
     host: options.host,
@@ -324,8 +379,8 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     autoApprove: autoApproveBy(options.autoChecks ?? {}),
     ...(options.env && { envFor: () => options.env! }),
     extensionsFor: async () => [
-      ...contexts,
       ...(await options.extensions()).map(modelOnly),
+      { extension: runEnds },
     ],
   });
 
@@ -377,6 +432,16 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     }
 
     return sessions;
+  }
+
+  const isIdle = async (sessionId: string) =>
+    (await instance.session(sessionId).info()).status === "idle";
+
+  /** The model the run going on asks, or `undefined` once its provider no longer lists it. */
+  async function runningModel(sessionId: string) {
+    const { model } = await instance.session(sessionId).settings();
+
+    return options.models.getModel(model.provider, model.modelId);
   }
 
   /**
@@ -451,18 +516,13 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
   }
 
   /**
-   * What the conversation's next run goes on: the tools of the moment, and its own model pick or
-   * the default, as the host resolves it now, with the change that puts both on it.
+   * The conversation's own model pick or the default, as the host resolves it now, with the change
+   * that puts it on the conversation, without the tools withheld and with its own bound on rounds.
    */
-  async function nextRun(sessionId: string) {
-    // The host's tools of the moment, as a run that starts now goes on: servers, policies, switches.
-    await instance.refreshExtensions();
-
-    const pick = metadataOf(await instance.session(sessionId).settings());
-    const { model, thinking } = await options.model(pick);
+  async function resolved(sessionId: string) {
+    const kept = await instance.session(sessionId).settings();
+    const { model, thinking } = await options.model(metadataOf(kept));
     const withheld = (await options.withheld?.()) ?? [];
-
-    fitSmallWindows();
 
     return {
       model,
@@ -470,7 +530,52 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
         tools: withheld.length > 0 ? { remove: withheld } : null,
         model: { provider: model.provider, modelId: model.id },
         thinkingLevel: clampThinkingLevel(model, thinking),
+        // A run that reached its cost limit ended on a tighter bound than the conversation's.
+        ...(kept.maxRunCost !== undefined && {
+          maxTurns:
+            kept.maxToolCalls === undefined
+              ? null
+              : turnsFor(kept.maxToolCalls),
+        }),
       },
+    };
+  }
+
+  /** What the conversation's next run goes on, with the host's tools of the moment. */
+  async function nextRun(sessionId: string) {
+    // Servers, policies and switches, as a run that starts now sees them.
+    await instance.refreshExtensions();
+
+    const next = await resolved(sessionId);
+
+    fitSmallWindows();
+
+    return next;
+  }
+
+  /**
+   * A message's files, as the model that will read them takes them, and whether the message joins
+   * the run going on. Scaling images takes a while, so a run that ended meanwhile is not joined.
+   */
+  async function placed(
+    sessionId: string,
+    attachments: readonly AgentAttachment[],
+    next: Model<Api>
+  ) {
+    if (!(await isIdle(sessionId))) {
+      const carried = await messageAttachments(
+        attachments,
+        (await runningModel(sessionId)) ?? next
+      );
+
+      if (!(await isIdle(sessionId))) {
+        return { joins: true, attachments: carried };
+      }
+    }
+
+    return {
+      joins: false,
+      attachments: await messageAttachments(attachments, next),
     };
   }
 
@@ -489,36 +594,25 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
 
     /** Most recently active first. */
     async sessions(): Promise<AgentSession[]> {
-      const sessions = (await listed()).map((info) => {
-        const { approvalMode, model, thinking, schedule } = metadataOf(info);
-
-        return {
-          id: info.id,
-          title: info.title ?? "",
-          status: info.status,
-          createdAt: info.createdAt,
-          updatedAt: info.updatedAt,
-          approvalMode,
-          model,
-          thinking,
-          schedule,
-        };
-      });
+      const sessions = (await listed()).map(sessionOf);
 
       return sessions.sort(
         (a, b) => b.updatedAt - a.updatedAt || Number(b.id) - Number(a.id)
       );
     },
 
+    /** One conversation as `sessions` lists it; rejects for one the agent does not hold. */
+    session: async (sessionId: string): Promise<AgentSession> =>
+      sessionOf(await instance.session(sessionId).info()),
+
     /**
      * Starts a conversation on what was picked for it. `schedule` names the scheduled task that
-     * starts it, and `maxTurns` the tool rounds a run of it takes at most, both of which only the
-     * host can say.
+     * starts it, and `bounds` what a run of it does at most, both of which only the host can say.
      */
     async create(
       setup = DEFAULT_SETUP,
       schedule: SessionSchedule | null = null,
-      maxTurns?: number
+      { maxToolCalls, maxRunCost }: RunBounds = {}
     ): Promise<AgentSession> {
       const kept: SessionMetadata = { ...setup, schedule, named: false };
 
@@ -526,21 +620,17 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
 
       const info = await instance.createSession({
         metadata: kept,
-        ...(maxTurns !== undefined && { maxTurns }),
+        ...(maxToolCalls !== undefined && {
+          maxToolCalls,
+          maxTurns: turnsFor(maxToolCalls),
+        }),
+        ...(maxRunCost !== undefined && { maxRunCost }),
         ...(rule && { requiresApproval: rule }),
       });
 
       metadata.set(info.id, kept);
 
-      return {
-        id: info.id,
-        title: info.title ?? "",
-        status: info.status,
-        createdAt: info.createdAt,
-        updatedAt: info.updatedAt,
-        ...setup,
-        schedule,
-      };
+      return sessionOf(info);
     },
 
     view,
@@ -617,22 +707,18 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
       }),
 
     /**
-     * Admits a message, which starts a run, or waits for the one going to end. Rejects without admitting it while the model is not set up.
+     * Admits a message, which starts a run, or joins the one going on once its calls under way
+     * end, and answers the id `withdraw` takes it back by until then. Rejects without admitting it
+     * while the model is not set up.
      */
-    async send(sessionId: string, turn: AgentTurn): Promise<void> {
+    async send(sessionId: string, turn: AgentTurn): Promise<string> {
       const { model, change } = await nextRun(sessionId);
 
-      const attachments = await messageAttachments(
+      const { joins, attachments } = await placed(
+        sessionId,
         turn.attachments ?? [],
         model
       );
-
-      const id = crypto.randomUUID();
-
-      turns.set(id, {
-        context: turn.context,
-        attachments: attachmentsText(attachments),
-      });
 
       const details: MessageDetails = {
         attachments: attachments.map(({ name, mimeType, size, path }) => ({
@@ -655,22 +741,34 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
           : []
       );
 
-      try {
-        await instance.session(sessionId).submit({
-          text: turn.text,
-          requestId: id,
-          metadata: { turn: id },
-          // The run that takes the message goes on it, while one going on keeps its own.
-          configure: change,
-          details,
-          ...(images.length > 0 && { images }),
-          ...(turn.asksEveryCall && {
-            requiresApproval: { add: ASKING_TIERS },
-          }),
-        });
-      } finally {
-        turns.delete(id);
-      }
+      const { submissionId } = await instance.session(sessionId).submit({
+        text: turn.text,
+        context: messageContext({
+          app_context: turn.context,
+          attachments: attachmentsText(attachments),
+        }),
+        requestId: crypto.randomUUID(),
+        // A run going on keeps the model it started on, so a message that joins it changes nothing;
+        // one that finds no round left to join starts the next run, which `runHooks` prepares.
+        ...(joins ? { whenBusy: "steer" } : { configure: change }),
+        details,
+        ...(images.length > 0 && { images }),
+        ...(turn.asksEveryCall && {
+          requiresApproval: { add: ASKING_TIERS },
+        }),
+      });
+
+      return submissionId;
+    },
+
+    /** Takes back a message still waiting to be read; `null` once a run took it. */
+    async withdraw(
+      sessionId: string,
+      submissionId: string
+    ): Promise<TakenBackMessage | null> {
+      const result = await instance.session(sessionId).withdraw(submissionId);
+
+      return result.outcome === "withdrawn" ? takenBack(result.input) : null;
     },
 
     /**
@@ -693,9 +791,18 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
       }
     },
 
-    /** Answers a call waiting for the user to allow it. */
-    async approve(sessionId: string, toolCallId: string, approved: boolean) {
-      await instance.session(sessionId).approve([{ toolCallId, approved }]);
+    /** Answers a call waiting for the user to allow it; the model reads `comment` where they decline it. */
+    async approve(
+      sessionId: string,
+      toolCallId: string,
+      approved: boolean,
+      comment?: string
+    ) {
+      await instance
+        .session(sessionId)
+        .approve([
+          { toolCallId, approved, ...(comment !== undefined && { comment }) },
+        ]);
     },
 
     /**
@@ -704,10 +811,8 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
      * the summary is admitted; its events show it go.
      */
     async compact(sessionId: string, instructions?: string) {
-      const session = (await listed()).find(({ id }) => id === sessionId);
-
       // A summary is written beside a run going on, on its model, which the pick must not switch.
-      if (session?.status === "idle") {
+      if (await isIdle(sessionId)) {
         const { change } = await nextRun(sessionId);
 
         await instance.session(sessionId).configure(change);
@@ -725,9 +830,14 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     /** What the conversation spent, by model. */
     usage: (sessionId: string) => instance.session(sessionId).usage(),
 
-    /** Stops a run; what it streamed so far is kept, ending as aborted. */
-    async abort(sessionId: string) {
-      await instance.session(sessionId).abort();
+    /**
+     * Stops a run; what it streamed so far is kept, ending as aborted. Answers the messages that
+     * still waited to be read, oldest first, which it takes back.
+     */
+    async abort(sessionId: string): Promise<TakenBackMessage[]> {
+      const { withdrawn } = await instance.session(sessionId).abort();
+
+      return withdrawn.map(takenBack);
     },
 
     /** Stops the conversation's run, if one is going, then erases it. */

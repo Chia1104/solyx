@@ -40,6 +40,9 @@ export const agentRouter = agent.router({
   fileText: agent.fileText.handler(({ context, input }) =>
     context.agent.fileText(input)
   ),
+  withdraw: agent.withdraw.handler(({ context, input }) =>
+    context.agent.withdraw(input.id, input.submissionId)
+  ),
   abort: agent.abort.handler(({ context, input }) =>
     context.agent.abort(input)
   ),
@@ -53,7 +56,12 @@ export const agentRouter = agent.router({
     context.agent.contextTokens(input)
   ),
   approve: agent.approve.handler(({ context, input }) =>
-    context.agent.approve(input.id, input.toolCallId, input.approved)
+    context.agent.approve(
+      input.id,
+      input.toolCallId,
+      input.approved,
+      input.comment
+    )
   ),
   setApprovalMode: agent.setApprovalMode.handler(({ context, input }) =>
     context.agent.setApprovalMode(input.id, input.mode)

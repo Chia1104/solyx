@@ -14,6 +14,7 @@ import {
   DropZone,
 } from "react-aria-components";
 import { Controller, useForm, useWatch } from "react-hook-form";
+import type { UseFormReturn } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import * as z from "zod";
 
@@ -61,6 +62,7 @@ import {
 } from "./composer-menu.tsx";
 import type { ComposerSuggestion } from "./composer-menu.tsx";
 import { ComposerTokenKind, replaceToken, tokenAt } from "./composer-token.ts";
+import { keepSentFiles, takeBack } from "./taken-back.ts";
 
 // What the file picker offers; whatever is picked or dropped is read by its bytes all the same.
 const ACCEPTED_FILES = [
@@ -236,6 +238,53 @@ function ComposerNotes({
   );
 }
 
+/** Stops what the agent is doing, and sends the message, each shown while it applies. */
+function ComposerButtons({
+  canStop,
+  stopping,
+  onStop,
+  canWrite,
+  sending,
+  canSend,
+}: {
+  canStop: boolean;
+  stopping: boolean;
+  onStop: () => void;
+  canWrite: boolean;
+  sending: boolean;
+  canSend: boolean;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <>
+      {canStop ? (
+        <Button
+          isIconOnly
+          size="sm"
+          variant="tertiary"
+          aria-label={t("agent.stop")}
+          isPending={stopping}
+          onPress={onStop}>
+          <Icon icon={StopIcon} />
+        </Button>
+      ) : null}
+      {canWrite ? (
+        <Button
+          isIconOnly
+          type="submit"
+          size="sm"
+          variant="secondary"
+          aria-label={t("agent.send")}
+          isPending={sending}
+          isDisabled={!canSend}>
+          <Icon icon={ArrowUp02Icon} />
+        </Button>
+      ) : null}
+    </>
+  );
+}
+
 /** Where the caret stands in `input`, which a completion moves too. */
 function useCaret(input: RefObject<HTMLTextAreaElement | null>) {
   const [caret, setCaret] = useState(0);
@@ -400,7 +449,35 @@ function useConversationSetup(sessionId: string | null) {
 }
 
 /**
- * Writes to the conversation on screen, starting one when there is none, on a model that can run. Enter sends and
+ * Puts messages taken back before what is being written, which came after them. They wait while a
+ * message is on its way, since the composer empties once the backend has it.
+ */
+function useTakenBack(
+  form: UseFormReturn<z.infer<typeof composerSchema>>,
+  files: ReturnType<typeof useComposerFiles>,
+  sending: boolean
+) {
+  const takenBack = useAgentStore((state) => state.takenBack);
+  const clearTakenBack = useAgentStore((state) => state.clearTakenBack);
+
+  useEffect(() => {
+    if (takenBack === null || sending) return;
+
+    const written = form.getValues("text");
+
+    form.setValue(
+      "text",
+      [takenBack.text, written].filter((part) => part.trim()).join("\n\n")
+    );
+    form.setFocus("text");
+    files.takeBack(takenBack.files, takenBack.missing);
+    clearTakenBack();
+  }, [takenBack, form, files, sending, clearTakenBack]);
+}
+
+/**
+ * Writes to the conversation on screen, starting one when there is none, on a model that can run. A message sent
+ * while the agent works joins what it is doing, and one it has not read yet comes back as the run stops. Enter sends and
  * Shift+Enter breaks the line; Enter that confirms an input method's composition does neither. `@` suggests a
  * listing and a leading `/` a skill: while the list is open, Enter and Tab pick and Escape closes it.
  */
@@ -422,6 +499,7 @@ export function AgentComposer({
   const detachedFocus = useAgentStore((state) => state.detachedFocus);
   const draft = useAgentStore((state) => state.draft);
   const setDraft = useAgentStore((state) => state.setDraft);
+  const addTakenBack = useAgentStore((state) => state.addTakenBack);
 
   const {
     settings,
@@ -491,14 +569,24 @@ export function AgentComposer({
   const compaction = useCompaction(sessionId);
   const { compact, compacting } = compaction;
   const busy = running || compacting;
+  const written = text.trim() !== "";
 
   // What keeps a message from going besides a run under way: a model that cannot run, or files it
   // cannot carry yet.
   const held = unavailable !== null || !files.ready;
 
+  const abort = useMutation(
+    orpc.agent.abort.mutationOptions({
+      onSuccess: (messages) => addTakenBack(takeBack(messages)),
+    })
+  );
+
   const send = useMutation({
     mutationKey: SEND_KEY,
-    onMutate: () => compact.reset(),
+    onMutate: () => {
+      compact.reset();
+      abort.reset();
+    },
     mutationFn: async ({
       message,
       attachments,
@@ -509,7 +597,7 @@ export function AgentComposer({
       const id = await session();
       const locale = currentLocale();
 
-      await client.agent.send({
+      const submissionId = await client.agent.send({
         id,
         text: message,
         attachments,
@@ -523,6 +611,8 @@ export function AgentComposer({
         locale,
         timeZone: currentTimeZone(),
       });
+
+      if (running) keepSentFiles(submissionId, attachments);
     },
     onSuccess: () => {
       form.reset();
@@ -532,12 +622,25 @@ export function AgentComposer({
       queryClient.invalidateQueries({ queryKey: orpc.agent.sessions.key() }),
   });
 
-  const abort = useMutation(orpc.agent.abort.mutationOptions());
+  const sending = send.isPending;
+
+  useTakenBack(form, files, sending);
+
+  function stop() {
+    if (sessionId === null) return;
+
+    // A summary stopped before it lands has nothing to say of what it would fold.
+    compact.reset();
+    abort.mutate(sessionId);
+  }
 
   const submit = form.handleSubmit(({ text }) => {
     const command = messageCommand(text);
 
     if (command?.command === AgentCommand.Compact) {
+      // It is asked for between runs, as its button is; the text stays until then.
+      if (busy) return;
+
       compact.mutate(
         { id: sessionId, instructions: command.rest || null },
         { onSuccess: () => form.reset() }
@@ -559,7 +662,7 @@ export function AgentComposer({
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
 
-      if (!busy && !held) void submit();
+      if (!compacting && !held) void submit();
     }
   }
 
@@ -669,32 +772,15 @@ export function AgentComposer({
                 compact.mutate({ id: sessionId, instructions: null })
               }
             />
-            {busy && sessionId !== null ? (
-              <Button
-                isIconOnly
-                size="sm"
-                variant="tertiary"
-                aria-label={t("agent.stop")}
-                isPending={abort.isPending}
-                onPress={() => {
-                  // A summary stopped before it lands has nothing to say of what it would fold.
-                  compact.reset();
-                  abort.mutate(sessionId);
-                }}>
-                <Icon icon={StopIcon} />
-              </Button>
-            ) : (
-              <Button
-                isIconOnly
-                type="submit"
-                size="sm"
-                variant="secondary"
-                aria-label={t("agent.send")}
-                isPending={send.isPending}
-                isDisabled={!text.trim() || held}>
-                <Icon icon={ArrowUp02Icon} />
-              </Button>
-            )}
+            <ComposerButtons
+              canStop={busy && sessionId !== null}
+              stopping={abort.isPending}
+              onStop={stop}
+              // A message joins a run going on, but waits for a summary.
+              canWrite={!compacting && (!running || written)}
+              sending={sending}
+              canSend={written && !held}
+            />
           </div>
         </div>
       </DropZone>
@@ -705,6 +791,7 @@ export function AgentComposer({
         refused={files.refused}
         nothingOld={compaction.nothingOld}
         errors={[
+          { title: t("agent.stop-failed"), error: abort.error },
           { title: t("agent.model-picker.failed"), error: setModel.error },
           {
             title: t("agent.approval-mode.failed"),

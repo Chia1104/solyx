@@ -27,8 +27,9 @@ import type { ScheduledTaskView, TaskDraft } from "@solyx/api/schedules";
 import { Locale } from "@solyx/api/settings";
 import { holdsSecret } from "@solyx/core/memory";
 import {
-  DEFAULT_SCHEDULE_TURNS,
-  MAX_SCHEDULE_TURNS,
+  DEFAULT_SCHEDULE_CALLS,
+  MAX_SCHEDULE_CALLS,
+  MIN_SCHEDULE_COST,
   SCHEDULE_NAME_LENGTH,
   SCHEDULE_PROMPT_LENGTH,
   ScheduleApproval,
@@ -79,7 +80,7 @@ const APPROVAL_ICON: Record<ScheduleApproval, IconSvgElement> = {
   [ScheduleApproval.Auto]: SecurityCheckIcon,
 };
 
-const RANGE = { max: MAX_SCHEDULE_TURNS };
+const RANGE = { max: MAX_SCHEDULE_CALLS };
 
 /** A task as its form holds it; rebuilt per language so field errors come out localized. */
 function useTaskFormSchema() {
@@ -102,12 +103,16 @@ function useTaskFormSchema() {
         ),
         approval: z.enum(ScheduleApproval),
         // An emptied number field holds NaN, which is no integer.
-        maxTurns: z
-          .int({ error: t("settings.schedules.max-turns-range", RANGE) })
-          .min(1, { error: t("settings.schedules.max-turns-range", RANGE) })
-          .max(MAX_SCHEDULE_TURNS, {
-            error: t("settings.schedules.max-turns-range", RANGE),
+        maxToolCalls: z
+          .int({ error: t("settings.schedules.max-tool-calls-range", RANGE) })
+          .min(1, {
+            error: t("settings.schedules.max-tool-calls-range", RANGE),
+          })
+          .max(MAX_SCHEDULE_CALLS, {
+            error: t("settings.schedules.max-tool-calls-range", RANGE),
           }),
+        // The field keeps what is typed at or above the least, and an emptied one is `null`.
+        maxRunCost: z.number().min(MIN_SCHEDULE_COST).nullable(),
         ...timingFieldSchemas(t),
       })
       .superRefine(checkScope(t));
@@ -121,7 +126,8 @@ const NEW_TASK: TaskForm = {
   name: "",
   prompt: "",
   approval: ScheduleApproval.Ask,
-  maxTurns: DEFAULT_SCHEDULE_TURNS,
+  maxToolCalls: DEFAULT_SCHEDULE_CALLS,
+  maxRunCost: null,
 };
 
 const formOf = ({
@@ -129,13 +135,15 @@ const formOf = ({
   prompt,
   schedule,
   approval,
-  maxTurns,
+  maxToolCalls,
+  maxRunCost,
 }: ScheduledTaskDraft): TaskForm => ({
   ...NEW_TASK,
   name,
   prompt,
   approval,
-  maxTurns,
+  maxToolCalls,
+  maxRunCost,
   ...timingOf(schedule),
 });
 
@@ -151,7 +159,8 @@ function draftOf(form: TaskForm, enabled: boolean): TaskDraft {
     timeZone: currentTimeZone(),
     locale: currentLocale(),
     approval: form.approval,
-    maxTurns: form.maxTurns,
+    maxToolCalls: form.maxToolCalls,
+    maxRunCost: form.maxRunCost,
     enabled,
   };
 }
@@ -257,24 +266,50 @@ function TaskEditor({
         />
         <Controller
           control={form.control}
-          name="maxTurns"
+          name="maxToolCalls"
           render={({ field, fieldState }) => (
             <NumberField
               isRequired
               isInvalid={fieldState.invalid}
               minValue={1}
-              maxValue={MAX_SCHEDULE_TURNS}
+              maxValue={MAX_SCHEDULE_CALLS}
               value={field.value}
               onChange={field.onChange}
               onBlur={field.onBlur}>
-              <Label>{t("settings.schedules.max-turns")}</Label>
+              <Label>{t("settings.schedules.max-tool-calls")}</Label>
               <NumberField.Group>
                 <NumberField.Input className="tabular-nums" />
               </NumberField.Group>
               <Description>
-                {t("settings.schedules.max-turns-description")}
+                {t("settings.schedules.max-tool-calls-description")}
               </Description>
               <FieldError>{fieldState.error?.message}</FieldError>
+            </NumberField>
+          )}
+        />
+        <Controller
+          control={form.control}
+          name="maxRunCost"
+          render={({ field }) => (
+            <NumberField
+              minValue={MIN_SCHEDULE_COST}
+              formatOptions={{ style: "currency", currency: "USD" }}
+              // An empty number field is NaN.
+              value={field.value ?? NaN}
+              onChange={(cost) =>
+                field.onChange(Number.isNaN(cost) ? null : cost)
+              }
+              onBlur={field.onBlur}>
+              <Label>{t("settings.schedules.max-run-cost")}</Label>
+              <NumberField.Group>
+                <NumberField.Input
+                  className="tabular-nums"
+                  placeholder={t("settings.schedules.no-max-run-cost")}
+                />
+              </NumberField.Group>
+              <Description>
+                {t("settings.schedules.max-run-cost-description")}
+              </Description>
             </NumberField>
           )}
         />

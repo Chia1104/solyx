@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { defineTool } from "@chia1104/motoko-core";
+import { RUN_COST_LIMIT_TEXT, defineTool } from "@chia1104/motoko-core";
 import {
   createModels,
   fauxAssistantMessage,
@@ -522,8 +522,9 @@ function twoModels() {
   return { ...fixture, used, answer, pickStrong };
 }
 
-test("a message sent while a run goes on brings the model picked for it, and that run keeps its own", async () => {
-  const { runtime, faux, ended, asked, used, answer, pickStrong } = twoModels();
+test("a message sent while a run goes on joins it on its own model, and the next run takes the one picked", async () => {
+  const { runtime, faux, view, ended, asked, used, answer, pickStrong } =
+    twoModels();
 
   const { id } = await runtime.create();
 
@@ -536,11 +537,413 @@ test("a message sent while a run goes on brings the model picked for it, and tha
   const call = await asked(id);
 
   await pickStrong(id);
-  await runtime.send(id, { text: "Then think harder", context: "" });
+  await runtime.send(id, { text: "Leave the last one", context: "" });
   await runtime.approve(id, call, true);
+  await ended();
+
+  expect(view(id).items.map(({ kind }) => kind)).toEqual([
+    "user",
+    "assistant",
+    "tool",
+    "user",
+    "assistant",
+  ]);
+
+  await runtime.send(id, { text: "Then think harder", context: "" });
   await ended(2);
 
   expect(used).toEqual(["steady", "steady", "strong"]);
+
+  await runtime.close();
+});
+
+test("a message sent as the last answer is written starts the next run on the model picked", async () => {
+  const { runtime, faux, ended, used, answer, pickStrong } = twoModels();
+  const { id } = await runtime.create();
+  let finish = (_message: AssistantMessage): void => undefined;
+
+  faux.setResponses([
+    (_context, _options, _state, model) => {
+      used.push(model.id);
+
+      return new Promise((resolve) => (finish = resolve));
+    },
+    answer(fauxAssistantMessage("Thought harder.")),
+  ]);
+
+  await runtime.send(id, { text: "Hello", context: "" });
+  await vi.waitFor(() => expect(used).toEqual(["steady"]));
+
+  await pickStrong(id);
+  await runtime.send(id, { text: "Think harder", context: "" });
+  finish(fauxAssistantMessage("Hi."));
+  await ended(2);
+
+  expect(used).toEqual(["steady", "strong"]);
+
+  await runtime.close();
+});
+
+test("a message whose run ended while its image was scaled starts the next run on the model picked", async () => {
+  const faux = fauxProvider({
+    models: [
+      { id: "steady", input: ["text", "image"] },
+      { id: "strong", input: ["text", "image"] },
+    ],
+  });
+
+  const used: string[] = [];
+  let finish = (_message: AssistantMessage): void => undefined;
+  let picked = faux.getModel();
+
+  const { runtime, ended } = agentFixture({
+    faux,
+    model: async () => ({ model: picked, thinking: AgentThinking.Off }),
+    images: {
+      async prepare(data, mimeType) {
+        finish(fauxAssistantMessage("Hi."));
+        await ended();
+
+        return { data: Buffer.from(data).toString("base64"), mimeType };
+      },
+    },
+  });
+
+  const { id } = await runtime.create();
+
+  faux.setResponses([
+    () => new Promise((resolve) => (finish = resolve)),
+    (_context, _options, _state, model) => {
+      used.push(model.id);
+
+      return fauxAssistantMessage("A chart.");
+    },
+  ]);
+
+  await runtime.send(id, { text: "Hello", context: "" });
+  await vi.waitFor(() => expect(faux.getPendingResponseCount()).toBe(1));
+
+  picked = faux.models.find(({ id }) => id === "strong") ?? picked;
+  await runtime.send(id, {
+    text: "What is this?",
+    context: "",
+    attachments: [
+      {
+        kind: AttachmentKind.Image,
+        name: "chart.png",
+        mimeType: AttachmentImageType.Png,
+        size: 3,
+        data: new Uint8Array([1, 2, 3]),
+      },
+    ],
+  });
+  await ended(2);
+
+  expect(used).toEqual(["strong"]);
+
+  await runtime.close();
+});
+
+test("a message that joins a run asks every call from then on where it says so", async () => {
+  const quote = tool("quote");
+  const remove = tool("remove");
+
+  const { runtime, faux, ended, asked } = agentFixture({
+    extensions: async () => [
+      extensionOf(remove, ToolTier.Guarded),
+      {
+        extension: defineExtension({
+          name: "quotes",
+          tools: [quote.registration],
+        }),
+        tier: () => ToolTier.Unasked,
+      },
+    ],
+  });
+
+  const { id } = await runtime.create();
+
+  faux.setResponses([
+    fauxAssistantMessage(fauxToolCall("remove", {}), { stopReason: "toolUse" }),
+    ...callThen("quote"),
+  ]);
+
+  await runtime.send(id, { text: "Remove it", context: "" });
+
+  const first = await asked(id);
+
+  await runtime.send(id, {
+    text: "Quote it",
+    context: "",
+    asksEveryCall: true,
+  });
+  await runtime.approve(id, first, true);
+  await vi.waitFor(async () => expect(await asked(id)).not.toBe(first));
+
+  expect(quote.execute).not.toHaveBeenCalled();
+
+  await runtime.approve(id, await asked(id), true);
+  await ended();
+
+  expect(quote.execute).toHaveBeenCalledOnce();
+
+  await runtime.close();
+});
+
+test("messages the agent has not read are taken back, one alone or all as the run stops", async () => {
+  const { runtime, faux, view, asked, ended } = guarded();
+  const { id } = await runtime.create();
+
+  faux.setResponses(callThen("remove"));
+
+  await runtime.send(id, { text: "Remove it", context: "" });
+  await asked(id);
+
+  const one = await runtime.send(id, { text: "One", context: "secret" });
+
+  const two = await runtime.send(id, {
+    text: "Two",
+    context: "secret",
+    attachments: [
+      {
+        kind: AttachmentKind.Text,
+        name: "fills.csv",
+        path: "attachments/1/fills.csv",
+        mimeType: "text/csv",
+        size: 3,
+        text: "a,b",
+      },
+    ],
+  });
+
+  const three = await runtime.send(id, { text: "Three", context: "" });
+
+  expect(await runtime.withdraw(id, one)).toEqual({
+    submissionId: one,
+    text: "One",
+    attachments: [],
+  });
+  expect(await runtime.withdraw(id, one)).toBeNull();
+
+  expect(await runtime.abort(id)).toEqual([
+    {
+      submissionId: two,
+      text: "Two",
+      attachments: [
+        {
+          name: "fills.csv",
+          path: "attachments/1/fills.csv",
+          mimeType: "text/csv",
+          size: 3,
+        },
+      ],
+    },
+    { submissionId: three, text: "Three", attachments: [] },
+  ]);
+  await ended();
+
+  expect(view(id).queued).toBeUndefined();
+  expect(view(id).items.filter((item) => item.kind === "user")).toHaveLength(1);
+
+  await runtime.close();
+});
+
+test("the model reads why the user declined a call", async () => {
+  const { requests, respond } = recording();
+  const { runtime, faux, ended, asked } = guarded();
+  const { id } = await runtime.create();
+
+  faux.setResponses(callThen("remove").map(respond));
+
+  await runtime.send(id, { text: "Remove it", context: "" });
+  await runtime.approve(id, await asked(id), false, "Keep the newest one");
+  await ended();
+
+  expect(JSON.stringify(requests.at(-1)?.messages.at(-1))).toContain(
+    "This call was declined: Keep the newest one"
+  );
+
+  await runtime.close();
+});
+
+test("a run that used up its tool calls answers with what it has, and one that calls on is ended", async () => {
+  const quote = tool("quote");
+
+  const { runtime, faux, view, ended } = agentFixture({
+    extensions: async () => [extensionOf(quote, ToolTier.Read)],
+  });
+
+  const { id } = await runtime.create(undefined, null, { maxToolCalls: 2 });
+  const calling = () => callThen("quote")[0];
+
+  faux.setResponses([
+    calling(),
+    calling(),
+    calling(),
+    fauxAssistantMessage("Two of the three."),
+    ...Array.from({ length: 5 }, calling),
+  ]);
+
+  await runtime.send(id, { text: "Quote three", context: "" });
+  await ended();
+
+  expect(quote.execute).toHaveBeenCalledTimes(2);
+  expect(view(id).items.at(-1)).toMatchObject({ text: "Two of the three." });
+
+  await runtime.send(id, { text: "Go on", context: "" });
+  await ended(2);
+
+  expect(quote.execute).toHaveBeenCalledTimes(4);
+  expect(view(id).items.at(-1)).toMatchObject({
+    kind: "notice",
+    code: "turn_limit",
+  });
+
+  await runtime.close();
+});
+
+/** A tool each of whose calls costs a dollar. */
+function dollarTool() {
+  const quote = tool("quote");
+
+  quote.execute.mockImplementation(async () => ({
+    output: [{ type: "text", text: "TW 2330" }],
+    details: { name: "quote" },
+    usage: {
+      input: 0,
+      output: 0,
+      cacheRead: 0,
+      cacheWrite: 0,
+      totalTokens: 0,
+      cost: { input: 0, output: 1, cacheRead: 0, cacheWrite: 0, total: 1 },
+    },
+  }));
+
+  return quote;
+}
+
+test("a run that calls on past its cost limit is ended a few rounds later, and the next has all its rounds", async () => {
+  const quote = dollarTool();
+
+  const { runtime, faux, view, ended } = agentFixture({
+    extensions: async () => [extensionOf(quote, ToolTier.Read)],
+  });
+
+  const { id } = await runtime.create(undefined, null, {
+    maxToolCalls: 20,
+    maxRunCost: 2,
+  });
+
+  const calling = () => callThen("quote")[0];
+
+  faux.setResponses(Array.from({ length: 20 }, calling));
+
+  await runtime.send(id, { text: "Quote them", context: "" });
+  await ended();
+
+  // Two calls within the limit, then three refused.
+  expect(faux.getPendingResponseCount()).toBe(15);
+  expect(quote.execute).toHaveBeenCalledTimes(2);
+  expect(view(id).items.at(-1)).toMatchObject({
+    kind: "notice",
+    code: "turn_limit",
+  });
+
+  quote.execute.mockImplementation(async () => ({
+    output: [{ type: "text", text: "TW 2330" }],
+    details: { name: "quote" },
+  }));
+  faux.setResponses([
+    ...Array.from({ length: 10 }, calling),
+    fauxAssistantMessage("All ten."),
+  ]);
+
+  await runtime.send(id, { text: "Go on", context: "" });
+  await ended(2);
+
+  expect(view(id).items.at(-1)).toMatchObject({ text: "All ten." });
+
+  await runtime.close();
+});
+
+test.each([
+  ["with a cost limit, its output", { maxRunCost: 5 }, false],
+  ["without one, its error", {}, true],
+])(
+  "a tool that says what a cost limit's refusal says ends no run: %s",
+  async (_case, bounds, fails) => {
+    const page = tool("page", RUN_COST_LIMIT_TEXT);
+
+    if (fails) page.execute.mockRejectedValue(new Error(RUN_COST_LIMIT_TEXT));
+
+    const { runtime, faux, view, ended } = agentFixture({
+      extensions: async () => [extensionOf(page, ToolTier.Read)],
+    });
+
+    const { id } = await runtime.create(undefined, null, bounds);
+
+    faux.setResponses([
+      ...Array.from({ length: 6 }, () => callThen("page")[0]),
+      fauxAssistantMessage("Read all six."),
+    ]);
+
+    await runtime.send(id, { text: "Read them", context: "" });
+    await ended();
+
+    expect(page.execute).toHaveBeenCalledTimes(6);
+    expect(view(id).items.at(-1)).toMatchObject({ text: "Read all six." });
+
+    await runtime.close();
+  }
+);
+
+test("a run that cost what it may answers with what it has", async () => {
+  const quote = dollarTool();
+
+  const { requests, respond } = recording();
+
+  const { runtime, faux, view, ended } = agentFixture({
+    extensions: async () => [extensionOf(quote, ToolTier.Read)],
+  });
+
+  const { id } = await runtime.create(undefined, null, { maxRunCost: 2 });
+  const calling = () => callThen("quote")[0];
+
+  faux.setResponses(
+    [
+      calling(),
+      calling(),
+      calling(),
+      fauxAssistantMessage("Two of the three."),
+    ].map(respond)
+  );
+
+  await runtime.send(id, { text: "Quote three", context: "" });
+  await ended();
+
+  expect(quote.execute).toHaveBeenCalledTimes(2);
+  expect(JSON.stringify(requests.at(-1)?.messages.at(-1))).toContain(
+    "reached its cost limit"
+  );
+  expect(view(id).items.at(-1)).toMatchObject({ text: "Two of the three." });
+
+  await runtime.close();
+});
+
+test("one conversation reads as the list shows it, and one that is gone is refused", async () => {
+  const { runtime } = agentFixture();
+
+  const { id } = await runtime.create(
+    { model: null, thinking: null, approvalMode: ApprovalMode.Auto },
+    { id: "brief", name: "Morning brief" }
+  );
+
+  const [listed] = await runtime.sessions();
+
+  expect(await runtime.session(id)).toEqual(listed);
+
+  await runtime.delete(id);
+  await expect(runtime.session(id)).rejects.toThrow(id);
 
   await runtime.close();
 });
@@ -859,6 +1262,37 @@ test("a model names the conversation once a run has answered, while its next mes
   await vi.waitFor(() => expect(named).toHaveBeenCalledWith(id));
 
   expect((await runtime.sessions())[0]?.title).toBe("TSMC close");
+
+  await runtime.close();
+});
+
+test("a conversation is named for the message that started its run, not one that joined it", async () => {
+  const { requests, respond } = recording();
+  const remove = tool("remove");
+
+  const { runtime, faux, asked } = agentFixture({
+    names: () => null,
+    extensions: async () => [extensionOf(remove, ToolTier.Guarded)],
+  });
+
+  const { id } = await runtime.create();
+
+  faux.setResponses([
+    ...callThen("remove"),
+    respond(fauxAssistantMessage("Margins")),
+  ]);
+
+  await runtime.send(id, { text: "Compare the margins", context: "" });
+
+  const call = await asked(id);
+
+  await runtime.send(id, { text: "Keep it short", context: "" });
+  await runtime.approve(id, call, true);
+  await vi.waitFor(() => expect(requests).toHaveLength(1));
+
+  expect(JSON.stringify(requests[0].messages)).toContain(
+    "<user>\\nCompare the margins\\n</user>"
+  );
 
   await runtime.close();
 });
