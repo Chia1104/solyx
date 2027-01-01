@@ -5,6 +5,8 @@ import { Button, cn } from "@heroui/react";
 import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
 import { useTranslation } from "react-i18next";
 
+import { useSought } from "../../components/sought.ts";
+
 import { SettingsRow } from "./settings-list.tsx";
 
 export const TileTone = {
@@ -35,6 +37,7 @@ function ProviderTile({
   state,
   tone,
   badge,
+  onOpen,
 }: {
   id: string;
   mark: ReactNode;
@@ -43,9 +46,13 @@ function ProviderTile({
   tone: TileTone;
   /** What sets this provider apart from the others, such as being the default. */
   badge?: string;
+  onOpen: () => void;
 }) {
+  const tile = useSought<HTMLDivElement>(name, onOpen);
+
   return (
     <Tab
+      ref={tile}
       id={id}
       className={cn(
         "grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-3 rounded-lg p-3 ring-offset-2 ring-offset-surface outline-none",
@@ -82,7 +89,7 @@ export function ProviderTabs<Id extends string>({
   label: string;
   /** What ends the label's row, such as adding a provider. */
   action?: ReactNode;
-  tiles: (ComponentProps<typeof ProviderTile> & { id: Id })[];
+  tiles: (Omit<ComponentProps<typeof ProviderTile>, "onOpen"> & { id: Id })[];
   selected: Id;
   onOpen: (id: Id) => void;
   panel: (id: Id) => ReactNode;
@@ -109,7 +116,11 @@ export function ProviderTabs<Id extends string>({
           aria-labelledby={labelId}
           className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3">
           {tiles.map((tile) => (
-            <ProviderTile key={tile.id} {...tile} />
+            <ProviderTile
+              key={tile.id}
+              {...tile}
+              onOpen={() => onOpen(tile.id)}
+            />
           ))}
         </TabList>
         {tiles.map(({ id }) => (

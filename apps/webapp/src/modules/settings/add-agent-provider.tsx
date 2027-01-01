@@ -9,6 +9,7 @@ import type { AgentProviderSettings } from "@solyx/api/settings";
 import { matchesFilter } from "@solyx/utils/search";
 
 import { Icon } from "../../components/icon.tsx";
+import { useSought } from "../../components/sought.ts";
 import { ProviderMark } from "../agent/agent-provider-mark.tsx";
 
 /** The providers not on the page yet, searched by name, one of which the user picks to add. */
@@ -26,6 +27,7 @@ export function AddAgentProvider({
   const [query, setQuery] = useState("");
 
   const label = t("settings.agent.add-provider");
+  const button = useSought<HTMLButtonElement>(label);
   const searchLabel = t("settings.agent.search-providers");
 
   const found = providers.filter(({ provider, name }) =>
@@ -41,6 +43,7 @@ export function AddAgentProvider({
         if (!next) setQuery("");
       }}>
       <Button
+        ref={button}
         size="sm"
         variant="ghost"
         isDisabled={isDisabled || providers.length === 0}

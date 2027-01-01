@@ -2073,6 +2073,23 @@
       "security": "安全",
       "data": "資料"
     },
+    "search": {
+      "label": "搜尋設定",
+      "results": "符合的設定",
+      "none": "沒有符合「{{query}}」的設定。",
+      "also": {
+        "theme": "深色模式、夜間模式、外觀",
+        "background": "桌布、透明、半透明、毛玻璃",
+        "palette": "顏色、色彩、佈景",
+        "mandate": "自動下單、授權",
+        "shell": "終端機、指令",
+        "devices": "手機、平板、遠端、通行金鑰",
+        "stored": "清除、刪除、容量",
+        "bucket": "雲端、S3、Cloudflare R2、AWS、MinIO",
+        "telemetry": "追蹤、日誌、Grafana",
+        "version": "版本"
+      }
+    },
     "save-failed": "無法儲存設定",
     "edit": "編輯",
     "save": "儲存",

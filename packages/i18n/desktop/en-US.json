@@ -2073,6 +2073,23 @@
       "security": "Security",
       "data": "Data"
     },
+    "search": {
+      "label": "Search settings",
+      "results": "Settings found",
+      "none": "No setting matches “{{query}}”.",
+      "also": {
+        "theme": "dark mode, night mode, appearance",
+        "background": "wallpaper, transparent, translucent, frosted",
+        "palette": "colors, skin",
+        "mandate": "automatic orders, permission",
+        "shell": "terminal, commands",
+        "devices": "phone, tablet, remote, passkey",
+        "stored": "clear, delete, space",
+        "bucket": "cloud, S3, Cloudflare R2, AWS, MinIO",
+        "telemetry": "traces, logs, Grafana",
+        "version": "version"
+      }
+    },
     "save-failed": "Couldn't save the setting",
     "edit": "Edit",
     "save": "Save",
