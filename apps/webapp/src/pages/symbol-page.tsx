@@ -54,7 +54,7 @@ import { showTicket } from "../modules/proposals/show-ticket.ts";
 import { useTicketStore } from "../modules/proposals/ticket-store.ts";
 import { TradeOverlay } from "../modules/proposals/trade-overlay.tsx";
 import { ForecastOverlay } from "../modules/research/forecast-overlay.tsx";
-import { ResearchPanel } from "../modules/research/research-panel.tsx";
+import { ResearchView } from "../modules/research/research-view.tsx";
 import { WatchToggle } from "../modules/watchlist/watch-toggle.tsx";
 
 /** A listing's book as its page follows it, or why it could not be read. */
@@ -85,8 +85,6 @@ function LowerPanel({
   switch (view) {
     case LowerView.News:
       return <NewsList symbol={symbol} heading={heading} />;
-    case LowerView.Research:
-      return <ResearchPanel symbol={symbol} heading={heading} />;
     case LowerView.Flows:
       return <ListingFlowsPanel symbol={symbol} heading={heading} />;
     case LowerView.Orders:
@@ -186,7 +184,6 @@ function LowerPane({
 
   const views = [
     { id: LowerView.News, label: t("news.title") },
-    { id: LowerView.Research, label: t("research.title") },
     ...(flowsShown ? [{ id: LowerView.Flows, label: t("flows.title") }] : []),
     { id: LowerView.Orders, label: t("account.orders") },
     { id: LowerView.Backtest, label: t("backtests.title") },
@@ -200,7 +197,7 @@ function LowerPane({
 
   const lowerViews = (
     <ViewOptions
-      label={t("research.views-label")}
+      label={t("listing.panes-label")}
       options={views}
       value={lowerView}
       onChange={selectView}
@@ -244,7 +241,7 @@ function LowerPane({
 
 /**
  * A listing's chart with the book beside it, over the pane that switches between its news,
- * research, flows, orders and backtests.
+ * flows, orders and backtests.
  */
 function ListingChart({
   symbol,
@@ -356,7 +353,7 @@ function ChartControls({ symbol }: { symbol: SymbolRef }) {
 export function SymbolPage() {
   const { t } = useTranslation();
   const symbol = route.useParams();
-  const { tab: picked, chart } = route.useSearch();
+  const { tab: picked, chart, part, revision } = route.useSearch();
   const tab = shownListingTab(picked, symbol.market);
   const navigate = route.useNavigate();
   const tradeRail = useLayoutStore((state) => state.tradeRail);
@@ -409,6 +406,29 @@ export function SymbolPage() {
         id={ListingTab.Chart}
         className="mt-0 flex min-h-0 flex-1 flex-col p-0">
         <ListingChart symbol={symbol} depth={depth} error={error} />
+      </Tabs.Panel>
+      <Tabs.Panel
+        id={ListingTab.Research}
+        className="mt-0 flex min-h-0 flex-1 flex-col p-0">
+        <CatchBoundary
+          getResetKey={() => symbolKey(symbol)}
+          errorComponent={ErrorFallback}>
+          <ResearchView
+            symbol={symbol}
+            shown={{ part, revision }}
+            onShow={(shown) =>
+              void navigate({
+                // Named even when none, so one left open is closed.
+                search: (search) => ({
+                  ...search,
+                  part: shown.part,
+                  revision: shown.revision,
+                }),
+                replace: true,
+              })
+            }
+          />
+        </CatchBoundary>
       </Tabs.Panel>
       <Tabs.Panel
         id={ListingTab.Financials}

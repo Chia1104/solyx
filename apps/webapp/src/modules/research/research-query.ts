@@ -14,6 +14,17 @@ export const researchCoverageQuery = (symbol: SymbolRef) =>
     staleTime: Infinity,
   });
 
+/** Every revision of a listing's report, never stale for the same reason. */
+export const researchRevisionsQuery = (symbol: SymbolRef) =>
+  orpc.research.revisions.queryOptions({ input: symbol, staleTime: Infinity });
+
+/** A listing's report as `revision` kept it, which only clearing the research changes. */
+export const researchRevisionQuery = (symbol: SymbolRef, revision: number) =>
+  orpc.research.revision.queryOptions({
+    input: { symbol, revision },
+    staleTime: Infinity,
+  });
+
 /**
  * Refetches research whenever the agent revises a report, its falsifiers are read against the
  * news, a forecast is made or settled, an exchange's day turns or its session opens or closes, or

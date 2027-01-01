@@ -5,9 +5,9 @@ import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { SignedActionKind } from "@solyx/api/devices";
+import { ListingTab } from "@solyx/api/listing-tab";
 import { TradingBroker } from "@solyx/api/settings";
 import { brokerOfId } from "@solyx/core/broker";
-import { Interval } from "@solyx/core/candles";
 import { exchangeDate } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
 import { OrderType, exitLegs, orderImpact } from "@solyx/core/order";
@@ -27,9 +27,9 @@ import { ErrorAlert } from "../../components/error-alert.tsx";
 import { HoldButton } from "../../components/hold-button.tsx";
 import { signAction, useCanTrade } from "../devices/device-signing.ts";
 import { ListingName } from "../market/listing-name.tsx";
-import { LowerView } from "../market/lower-view.ts";
 import { numberFormats } from "../market/number-formats.ts";
 import { quoteQuery } from "../market/quote-query.ts";
+import { ResearchPart } from "../research/research-part.ts";
 import { mandateViolationMessage } from "../settings/mandate-message.ts";
 import { tradingSettingsQuery } from "../settings/settings-query.ts";
 
@@ -172,7 +172,11 @@ function BasisLine({
       <Link
         to="/symbol/$market/$symbol"
         params={symbol}
-        search={{ interval: Interval.OneDay, view: LowerView.Research }}
+        search={{
+          tab: ListingTab.Research,
+          part: ResearchPart.History,
+          revision: report.revision,
+        }}
         className="text-foreground underline">
         {t("proposals.basis.open")}
       </Link>

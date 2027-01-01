@@ -7,6 +7,7 @@ import type { SymbolRef } from "@solyx/core/market";
 import { Loaded } from "../../components/loaded.tsx";
 import { PageColumn } from "../../components/page.tsx";
 import { Section } from "../../components/section.tsx";
+import { ListingRotation } from "../market/listing-rotation.tsx";
 
 import { CompanyOfficers, CompanyProfile } from "./company-profile.tsx";
 import { CompanySources } from "./company-sources.tsx";
@@ -98,7 +99,7 @@ function IndustrySections({ symbol }: { symbol: SymbolRef }) {
   );
 }
 
-/** What a company is: its business, what its revenue comes from, its place in its industry, and where each part came from. A listing on record as no company, as a fund, is told so. */
+/** What a company is: its business, what its revenue comes from, its place in its industry, where each part came from, and where it stands against its market and sector. A listing on record as no company, as a fund, is told so. */
 export function CompanyView({ symbol }: { symbol: SymbolRef }) {
   const { t } = useTranslation();
   const profile = useQuery(companyProfileQuery(symbol));
@@ -122,6 +123,10 @@ export function CompanyView({ symbol }: { symbol: SymbolRef }) {
             <CompanySources symbol={symbol} />
           </>
         )}
+        {/* A fund is no company but stands against its market all the same. */}
+        <div className="p-5 @max-[30rem]/main:p-4">
+          <ListingRotation symbol={symbol} />
+        </div>
       </PageColumn>
     </div>
   );

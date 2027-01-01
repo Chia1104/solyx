@@ -1,3 +1,4 @@
+import { isEqual, omit } from "es-toolkit";
 import * as z from "zod";
 
 import { sentences } from "@solyx/utils/search";
@@ -368,6 +369,88 @@ export function reviseReport(
       sections,
     },
   };
+}
+
+/** What a revision may change of a report besides its sections. */
+export const ReportPart = {
+  Stance: "stance",
+  Thesis: "thesis",
+  Valuation: "valuation",
+  Drivers: "drivers",
+  Risks: "risks",
+  Falsifiers: "falsifiers",
+  Events: "events",
+} as const;
+
+export type ReportPart = (typeof ReportPart)[keyof typeof ReportPart];
+
+/** The parts that say where a report stands: a revision of any other keeps its view. */
+const VIEW_PARTS: readonly ReportPart[] = [
+  ReportPart.Stance,
+  ReportPart.Thesis,
+  ReportPart.Valuation,
+];
+
+/** One revision of a listing's report as its history lists it. */
+export interface RevisionSummary {
+  revision: number;
+  /** Epoch ms. */
+  revisedAt: number;
+  stance: ReportStance;
+  /** What it changed of the revision before it; empty for the first. */
+  parts: ReportPart[];
+  sections: ReportSection[];
+  /** Whether it took the report's view or changed it, rather than bringing the rest up to date. */
+  view: boolean;
+}
+
+/** A part as it reads, without how a model read its quotes, which sending it again may change. */
+function partText(report: Report, part: ReportPart) {
+  switch (part) {
+    case ReportPart.Drivers:
+    case ReportPart.Risks:
+    case ReportPart.Events:
+      return report[part].map((item) => omit(item, ["support"]));
+    default:
+      return report[part];
+  }
+}
+
+/** Each of a listing's `revisions`, in the order they were kept, with what it changed of the one before. */
+export function revisionSummaries(
+  revisions: readonly Report[]
+): RevisionSummary[] {
+  return revisions.map((report, index) => {
+    const previous = revisions.at(index - 1);
+    const { revision, revisedAt, stance } = report;
+
+    if (index === 0 || !previous) {
+      return {
+        revision,
+        revisedAt,
+        stance,
+        parts: [],
+        sections: [],
+        view: true,
+      };
+    }
+
+    const parts = Object.values(ReportPart).filter(
+      (part) => !isEqual(partText(previous, part), partText(report, part))
+    );
+
+    return {
+      revision,
+      revisedAt,
+      stance,
+      parts,
+      sections: Object.values(ReportSection).filter(
+        (section) =>
+          previous.sections[section]?.text !== report.sections[section]?.text
+      ),
+      view: parts.some((part) => VIEW_PARTS.includes(part)),
+    };
+  });
 }
 
 /** The report's events whose day is behind `today`, an exchange-local day. */

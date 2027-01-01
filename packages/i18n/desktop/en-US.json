@@ -37,8 +37,10 @@
   },
   "listing": {
     "tabs-label": "Listing views",
+    "panes-label": "Under the chart",
     "tabs": {
       "chart": "Chart",
+      "research": "Research",
       "financials": "Financials",
       "valuation": "Valuation",
       "estimates": "Estimates",
@@ -1028,7 +1030,7 @@
       "forecast": "{{direction}} forecast over {{count, number}} sessions, made {{date}}",
       "no-forecast": "no forecast under it",
       "none": "Made with no report on this listing",
-      "open": "Open research"
+      "open": "Open that revision"
     },
     "confirm": "Hold to submit",
     "dismiss": "Dismiss",
@@ -1354,7 +1356,12 @@
   },
   "research": {
     "title": "Research",
-    "views-label": "Under the chart",
+    "parts-label": "Research parts",
+    "parts": {
+      "view": "Current view",
+      "forecasts": "Forecasts",
+      "history": "Revisions"
+    },
     "deep-analysis": "Deep analysis",
     "deep-analysis-prompt": "Run a deep analysis of {{symbol}}",
     "empty": "No research yet. Ask the agent for a deep analysis to get a report and a forecast.",
@@ -1371,6 +1378,8 @@
     "report": {
       "revision": "Revision {{revision, number}} · revised {{date}}",
       "stance-since": "Since {{date}}, {{count, number}} sessions: {{change}}, the {{index}} {{benchmark}}",
+      "arguments": "Drivers and risks",
+      "sources": "Show sources",
       "drivers": "What carries the view",
       "risks": "Risks",
       "falsifiers": "What would change the view",
@@ -1381,7 +1390,9 @@
       "price-above": "Last {{price}} on {{date}}, over it: {{high}} from its high",
       "events": "Dates ahead",
       "event-passed": "Passed. The agent says what came of it when it next revises the report.",
-      "written": "written {{date}}",
+      "prose": "In detail",
+      "updated": "updated in this revision",
+      "carried": "carried over from {{date}}",
       "none": "No report yet.",
       "stale": "A newer quarter, ending {{date}}, came out after this report was revised. The agent revises it before its next forecast.",
       "quote-read": "Quote read as stating it: {{share}} likely ({{model}})",
@@ -1390,6 +1401,28 @@
       "stance-history-caption": "Height: return over the {{index}}",
       "stance-now": "now",
       "stance-spell": "{{stance}} from {{date}}, {{count, number}} sessions: {{change}}, the {{index}} {{benchmark}}"
+    },
+    "history": {
+      "title": "Revisions",
+      "description": "Each revision that changed the stance, thesis or fair range has a row; routine updates are folded under it.",
+      "first": "First revision",
+      "unchanged": "Nothing changed",
+      "revision": "Revision {{revision, number}}",
+      "turned": "{{from}} → {{to}}",
+      "updates_one": "{{count, number}} routine update since",
+      "updates_other": "{{count, number}} routine updates since",
+      "joiner": ", ",
+      "all": "All revisions",
+      "missing": "There is no revision {{revision, number}}.",
+      "parts": {
+        "stance": "Stance",
+        "thesis": "Thesis",
+        "valuation": "Fair range",
+        "drivers": "What carries the view",
+        "risks": "Risks",
+        "falsifiers": "What would change the view",
+        "events": "Dates ahead"
+      }
     },
     "watch": {
       "off": "News is not read against these, so no signal here says nothing of the news.",
@@ -1416,6 +1449,10 @@
     },
     "forecasts": {
       "title": "Forecasts",
+      "open": "Open",
+      "settled": "Settled",
+      "held": "“{{label}}” held, given {{given}}",
+      "under": "Read report revision {{revision, number}}",
       "none": "No forecasts yet.",
       "record": "{{settled, number}} of {{count, number}} settled · mean Brier {{brier}}",
       "record-open": "{{count, number}} made, none settled yet",

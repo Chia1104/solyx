@@ -6,8 +6,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { uniq } from "es-toolkit";
 import { useTranslation } from "react-i18next";
 
+import { ListingTab } from "@solyx/api/listing-tab";
 import { DestinationKind } from "@solyx/api/workspace";
-import { Interval } from "@solyx/core/candles";
 import { symbolKey } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
 import type { TradeProposal } from "@solyx/core/order-desk";
@@ -17,7 +17,6 @@ import { LoadError } from "../../components/load-error.tsx";
 import { LoadingState } from "../../components/loading-state.tsx";
 import { Section } from "../../components/section.tsx";
 import { ListingName } from "../market/listing-name.tsx";
-import { LowerView } from "../market/lower-view.ts";
 import { orderSummary } from "../proposals/order-summary.ts";
 import { showDestination } from "../workspace/destination.ts";
 
@@ -97,7 +96,7 @@ function ReportRow({
         void navigate({
           to: "/symbol/$market/$symbol",
           params: report.symbol,
-          search: { interval: Interval.OneDay, view: LowerView.Research },
+          search: { tab: ListingTab.Research },
         })
       }>
       {falsifiers.map((falsifier) => (

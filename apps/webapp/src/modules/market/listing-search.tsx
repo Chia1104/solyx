@@ -13,6 +13,7 @@ import { Market, symbolKey } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
 
 import { inWindow } from "../../app/device.ts";
+import { keptSearch } from "../../app/listing-address.ts";
 import { orpc } from "../../app/rpc.ts";
 import { Icon } from "../../components/icon.tsx";
 import { MarketFilter } from "../../components/market-filter.tsx";
@@ -283,7 +284,7 @@ function ListingSearch() {
     void navigate({
       to: "/symbol/$market/$symbol",
       params: { market: symbol.market, symbol: symbol.symbol },
-      search: true,
+      search: keptSearch,
     });
     close();
   }
