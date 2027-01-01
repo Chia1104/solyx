@@ -55,11 +55,11 @@ A run shows its span and split, then its figures for the in-sample stretch, the 
   alt="A scan of the moving average cross: in-sample Sharpe ratios by slow average down and fast average across, with the plateau outlined"
 />
 
-**Scan** runs one template over a grid of two of its numbers, or its stop loss and take profit: one **Down** and one **Across**, each **From**, **To** and **By**. A template starts from a grid of its own. Each way takes 1 to 20 values, and the grid's lines may read up to 64 series.
+**Scan** runs one template over a grid of two of its numbers, or its stop loss and take profit: one **Down** and one **Across**, each **From**, **To** and **Step**. A template starts from a grid of its own. Each way takes 1 to 20 values, and the grid's lines may read up to 64 series.
 
 The heat map shows each setup's in-sample Sharpe ratio. Solyx outlines the **plateau**, the setup whose neighbourhood did best, since a lone peak among weak neighbours is more likely luck. When the plateau sits on the grid's edge, the best may lie past it, so extend the grid that way and scan again.
 
-Click a setup for its figures. Its out-of-sample figures stay hidden until you switch **Show out of sample** on: picking again after seeing them fits the setup to the very stretch meant to test it. **Backtest this setup** runs it alone. [How the plateau is picked](/docs/data/backtests#scans).
+Click a setup for its figures. Its out-of-sample figures stay hidden until you switch **Show out of sample** on: picking again after seeing them fits the setup to the very stretch meant to test it. **Backtest this combination** runs it alone. [How the plateau is picked](/docs/data/backtests#scans).
 
 ## Walking forward
 

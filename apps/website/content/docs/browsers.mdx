@@ -12,7 +12,7 @@ Solyx can serve its workspace to browsers you pair with it, so you can follow th
 
 ## Switching it on
 
-Under **Settings → Devices**, switch **Serve to paired browsers** on. Solyx serves the workspace at `http://localhost:18321/`; set `remote.port` in [config.json](/docs/files#what-configjson-holds) for another port.
+Under **Settings → Devices**, switch **Allow paired browsers to connect** on. Solyx serves the workspace at `http://localhost:18321/`; set `remote.port` in [config.json](/docs/files#what-configjson-holds) for another port.
 
 It listens on `127.0.0.1` alone and answers only requests that name this computer, so nothing else on your network can reach it. From another computer, forward the port over SSH and open the same address there:
 

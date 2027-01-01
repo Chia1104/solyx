@@ -66,7 +66,7 @@
     "show-less": "Show less",
     "not-found": {
       "title": "This page doesn't exist",
-      "description": "Nothing in Solyx lives at this address.",
+      "description": "No page in Solyx has this address.",
       "action": "Go to overview"
     }
   },
@@ -111,10 +111,10 @@
   },
   "account": {
     "title": "Account",
-    "open": "See the account",
-    "totals": "Worth and gain",
+    "open": "View account",
+    "totals": "Value and gains",
     "tabs": {
-      "holdings": "Holdings",
+      "holdings": "Positions",
       "orders": "Orders",
       "review": "Realized"
     },
@@ -122,15 +122,15 @@
     "symbol": "Symbol",
     "shares": "Shares",
     "avg-price": "Avg. price",
-    "no-positions": "No positions",
-    "no-positions-market": "No {{market}} positions",
+    "no-positions": "No positions yet",
+    "no-positions-market": "No {{market}} positions yet",
     "cash": "Cash",
-    "cash-unknown": "Unknown",
+    "cash-unknown": "Unavailable",
     "unrealized-gain": "Unrealized gain",
     "gain-in": "Unrealized gain ({{currency}})",
     "twd-total": "Total (TWD)",
     "twd-total-rate": "USD {{rate}}, central bank {{date}}",
-    "twd-total-unrated": "The exchange rate could not be read",
+    "twd-total-unrated": "Exchange rate unavailable",
     "working": "Working orders",
     "order": "Order",
     "filled": "Filled",
@@ -146,7 +146,7 @@
     "last": "Last",
     "return": "Return",
     "exits": "Stop / target",
-    "exits-unknown": "Unknown",
+    "exits-unknown": "Unavailable",
     "actions": "Actions",
     "sell": "Sell",
     "set-exit": "Stop and target",
@@ -156,39 +156,39 @@
     "price": "Price",
     "realized": "Realized",
     "no-fills": "No fills yet",
-    "no-working": "No orders working",
-    "working-failed": "Couldn't read the working orders",
-    "recent-fills": "The newest {{count, number}} fills. Every fill counts in the trade review.",
+    "no-working": "No working orders",
+    "working-failed": "Couldn't load working orders",
+    "recent-fills": "Showing the latest {{count, number}} fills. The trade review counts them all.",
     "held": "Held",
     "orders": "Orders",
     "market-value": "Value",
     "cost": "Cost",
-    "cost-unknown": "Unknown",
-    "realized-trend": "Realized over time, then by trip",
+    "cost-unknown": "Unavailable",
+    "realized-trend": "Realized gains over time and per trade",
     "realized-trip": "{{date}} {{symbol}}: {{realized}}"
   },
   "review": {
     "title": "Trade review",
-    "description": "Closed positions, from the first buy to the sale that left none, grouped by the stance of the report in force at the first buy. Before fees and tax.",
-    "empty": "No position has been closed yet.",
-    "table": "Round trips in {{currency}}",
+    "description": "Closed trades, grouped by the report's stance at the first buy. Before fees and tax.",
+    "empty": "No closed trades yet.",
+    "table": "Closed trades in {{currency}}",
     "stance": "Stance ({{currency}})",
     "all": "All",
     "no-report": "No report",
-    "trips": "Trips",
+    "trips": "Trades",
     "win-rate": "Win rate",
     "average-win": "Avg. win",
     "average-loss": "Avg. loss",
     "payoff-ratio": "Payoff ratio",
     "realized": "Realized",
-    "unreckoned_one": "{{count}} trip not counted: the broker has yet to report its gain",
-    "unreckoned_other": "{{count}} trips not counted: the broker has yet to report their gains"
+    "unreckoned_one": "{{count}} trade not counted. The broker hasn't reported its gain yet",
+    "unreckoned_other": "{{count}} trades not counted. The broker hasn't reported their gains yet"
   },
   "watchlist": {
     "title": "Watchlist",
     "market-list": "{{market}} watchlist",
-    "empty": "Search a symbol, then add it from above its chart.",
-    "empty-market": "No {{market}} listings in the watchlist.",
+    "empty": "Search for a symbol, then add it from above its chart.",
+    "empty-market": "No {{market}} listings in your watchlist.",
     "add": "Add to watchlist",
     "remove": "Remove from watchlist",
     "remove-symbol": "Remove {{symbol}} from watchlist",
@@ -196,13 +196,13 @@
   },
   "heat-map": {
     "title": "Today's moves",
-    "description": "Holdings are sized by value. Watchlist tiles are equal in size. Colour peaks at ±5%.",
+    "description": "Positions are sized by value. Watchlist tiles are all the same size. Color is deepest at ±5%.",
     "empty": "Search for a stock and add it to your watchlist to see its daily change.",
     "zoom-in": "Zoom into {{group}}",
     "zoom-out": "Show every group",
     "sectors": {
       "title": "Listed sectors",
-      "description": "Area is today's value traded and colour the index's move, deepest at ±3%. Pick a tile and the movers and rotation below follow it; a group's name zooms in.",
+      "description": "Area is today's value traded. Color is the index's change, deepest at ±3%. Select a tile to update the movers and rotation below, or a group name to zoom in.",
       "figures": {
         "index": "Index",
         "fund": "Fund",
@@ -210,37 +210,37 @@
         "value": "Value traded",
         "share": "Share of trading"
       },
-      "unavailable": "Set up a market data source in Settings to see the sectors.",
+      "unavailable": "Set up a market data source in Settings to see sectors.",
       "refresh-failed": "Couldn't update the sectors: {{reason}}"
     },
     "index-funds": {
       "title": "Index funds",
-      "description": "The funds that track the US's broad indices: the S&P 500, the Nasdaq-100, the Dow Jones Industrial Average and the Russell 2000."
+      "description": "ETFs that track the main US indices: the S&P 500, the Nasdaq-100, the Dow Jones Industrial Average and the Russell 2000."
     },
     "us-sectors": {
       "title": "S&P 500 sectors",
-      "description": "Each tile is a Select Sector fund: area is today's value traded and colour the fund's move, deepest at ±3%.",
-      "hint": "Each fund holds one S&P 500 sector; its area is what the fund itself traded, not its sector. Press a group or a tile to zoom into that group.",
-      "unavailable": "Sign in to Longbridge in Settings to see the US's sectors.",
-      "rotation-description": "Where each Select Sector fund stands against SPY and which way it heads, on adjusted prices. The line is the last {{trail}} sessions and the dot the newest.",
-      "rotation-hint": "Standardized over the period: across, how far the ratio of the two stands from its own mean, in standard deviations; up, how far that level's latest change stands from its mean. A level above zero is a ratio above its own recent mean, not a gain on SPY."
+      "description": "Each tile is a Select Sector SPDR fund. Area is today's value traded. Color is the fund's change, deepest at ±3%.",
+      "hint": "Each fund holds one S&P 500 sector. Area is what the fund itself traded, not the whole sector. Select a group or a tile to zoom in.",
+      "unavailable": "Sign in to Longbridge in Settings to see US sectors.",
+      "rotation-description": "Each Select Sector fund's level and momentum relative to SPY, on adjusted prices. The line covers the last {{trail}} sessions, and the dot is the latest.",
+      "rotation-hint": "Both axes are in standard deviations over the selected period. The horizontal axis shows how far the fund's ratio to SPY is from its own average. The vertical axis shows how far the latest change in that level is from its average. Right of zero means the ratio is above its recent average, not that the fund beat SPY."
     },
     "movers": {
       "title": "Sector movers",
-      "description": "The companies that moved a sector's market value most in the exchange's last session: each one's shares times its change. Listed companies only, as the sector indices are.",
+      "description": "The companies that moved each sector's market value most in the last session, measured as shares issued times price change. Listed companies only, like the sector indices.",
       "sector": "Sector",
-      "summary": "Session of {{date}}: worth {{value}} {{currency}} at the close before, moved {{change}} ({{percent}})",
+      "summary": "{{date}} session: market value {{value}} {{currency}} at the previous close, changed by {{change}} ({{percent}})",
       "symbol": "Symbol",
       "percent": "Change",
       "value-change": "Value change",
       "contribution": "Contribution",
       "rest": "Other {{count}}",
-      "none": "No session the exchange has published lists this sector's companies."
+      "none": "The exchange hasn't published data for this sector yet."
     },
     "rotation": {
       "title": "Sector rotation",
-      "description": "Where each sector index stands against the TAIEX and which way it heads. The line is the last {{trail}} sessions and the dot the newest.",
-      "hint": "Standardized over the period: across, how far the ratio of the two stands from its own mean, in standard deviations; up, how far that level's latest change stands from its mean. A level above zero is a ratio above its own recent mean, not a gain on the index.",
+      "description": "Each sector index's level and momentum relative to the TAIEX. The line covers the last {{trail}} sessions, and the dot is the latest.",
+      "hint": "Both axes are in standard deviations over the selected period. The horizontal axis shows how far the ratio to the index is from its own average. The vertical axis shows how far the latest change in that level is from its average. Right of zero means the ratio is above its recent average, not that it beat the index.",
       "period": "Period",
       "group": "Group",
       "level": "Level",
@@ -248,9 +248,9 @@
       "crossed": "Entered",
       "crossed-from": "{{date}}, from {{from}}",
       "mark": "{{name}}: {{quadrant}}, level {{level}}, momentum {{momentum}}",
-      "none": "Too few sessions of bars for a reading yet.",
+      "none": "Not enough sessions to calculate a position yet.",
       "unavailable": "Set up this market's data source in Settings to see its rotation.",
-      "older": "Reading the older years of bars; the longer periods fill in shortly.",
+      "older": "Loading older bars. Longer periods will fill in shortly.",
       "quadrants": {
         "leading": "Leading",
         "weakening": "Weakening",
@@ -258,7 +258,7 @@
         "improving": "Improving"
       },
       "followed-title": "Your listings' rotation",
-      "followed-description": "Your positions and watchlist against each market's index, on adjusted prices, read as the sectors are; the line is the last {{trail}} sessions.",
+      "followed-description": "The level and momentum of your positions and watchlist relative to each market's index, on adjusted prices. The line covers the last {{trail}} sessions.",
       "listing-title": "Rotation",
       "against": "Against {{name}}",
       "sector-index": "the {{sector}} index",
@@ -292,13 +292,13 @@
     },
     "rates": {
       "title": "Volatility and rates",
-      "description": "The VIX, and US Treasury yields at each day's close as the Treasury publishes them.",
+      "description": "The VIX and the US Treasury's daily closing yields.",
       "vix": "Volatility index",
       "two-year": "2-year Treasury",
       "ten-year": "10-year Treasury",
-      "spread": "10-year less 2-year",
+      "spread": "10-year minus 2-year",
       "basis-points": "{{value}} bp",
-      "unread": "Couldn't load the Treasury's yields: {{reason}}"
+      "unread": "Couldn't load Treasury yields: {{reason}}"
     }
   },
   "sectors": {
@@ -358,7 +358,7 @@
   "chart": {
     "loading-older": "Loading older bars",
     "refresh-failed": "Couldn't update the chart: {{reason}}",
-    "flows-failed": "Couldn't load the flows: {{reason}}",
+    "flows-failed": "Couldn't load investor flows: {{reason}}",
     "search-placeholder": "Symbol or name, e.g. 2330, AAPL",
     "no-data": "No candles in this range.",
     "intervals-label": "Interval",
@@ -373,7 +373,7 @@
       "1mo": "M"
     },
     "adjusted": "Adjusted",
-    "adjusted-hint": "Makes up for splits, dividends and rights",
+    "adjusted-hint": "Adjusts past prices for splits, dividends and rights",
     "indicators-label": "Indicators",
     "indicators": {
       "ma": "Short MAs",
@@ -488,12 +488,12 @@
   "search": {
     "trigger": "Search symbols",
     "title": "Search listings",
-    "results": "Listings found",
-    "recent": "Opened recently",
-    "hint": "Search Taiwan and US listings by code or name.",
-    "none": "No listing matches “{{query}}”.",
-    "us-signed-out": "Sign in to Longbridge to find US listings.",
-    "unread": "{{markets}} listings can't be read right now. Try again shortly.",
+    "results": "Search results",
+    "recent": "Recently opened",
+    "hint": "Search Taiwan and US listings by symbol or name.",
+    "none": "No listings match “{{query}}”.",
+    "us-signed-out": "Sign in to Longbridge to search US listings.",
+    "unread": "{{markets}} listings are unavailable right now. Try again shortly.",
     "open-settings": "Open settings"
   },
   "depth": {
@@ -527,7 +527,7 @@
       "TW": "In lots",
       "US": "In shares"
     },
-    "pick": "Use {{price}} as the order's price",
+    "pick": "Use {{price}} as the order price",
     "resize": "Resize the order book"
   },
   "news": {
@@ -545,7 +545,7 @@
       "voices": "Press {{press}} / Crowd {{crowd}}",
       "stories_one": "{{count}} story",
       "stories_other": "{{count}} stories",
-      "hint": "News and posts from the last {{days}} days, scored by the decisions model; 50 is neutral. Newer stories weigh more, and a score resting on too little recent news shows —. Press is what companies, outlets and regulators publish, crowd what investors post. A story told many times counts once.",
+      "hint": "The decisions model scores news and posts from the last {{days}} days. 50 is neutral, and newer stories weigh more. When there is too little recent news, the score shows —. Press covers companies, media and regulators. Crowd covers investors' posts. Each story counts once.",
       "stale": "Too little recent news",
       "latest": "Newest story {{time}}",
       "off": "Sentiment off",
@@ -565,101 +565,101 @@
       "failure_one": "{{source}}: failed {{count}} time in a row",
       "failure_other": "{{source}}: failed {{count}} times in a row",
       "last-worked": "Last worked {{time}}",
-      "never-worked": "Hasn't worked yet",
-      "missing": "What it would have found since may be missing. Automatic collection retries a source that keeps failing every few hours; asking the agent tries it right away."
+      "never-worked": "Never worked",
+      "missing": "Some news from this period may be missing. Automatic collection retries failing sources every few hours. Asking the agent retries right away."
     },
     "votes": "Pushes {{votes}}",
-    "alike": "+{{count}} alike",
+    "alike": "+{{count}} similar",
     "undated": "Undated",
     "approximate": "~{{time}}",
-    "empty": "Nothing collected in the last 7 days. News is collected at the interval set in Settings, or when you ask the agent.",
+    "empty": "Nothing collected in the last 7 days. News is collected at the interval in Settings, or when you ask the agent.",
     "headlines": {
       "title": "Headlines",
-      "description": "The stories that weigh most about what you hold and watch over the last {{days}} days, by source, relevance, reach and recency.",
-      "unfollowed": "Hold or watch listings, and the stories that weigh most about them show here.",
-      "empty": "Nothing collected about what you hold and watch in the last {{days}} days. News is collected at the interval set in Settings, or when you ask the agent."
+      "description": "The most important stories about your positions and watchlist from the last {{days}} days, ranked by source, relevance, coverage and recency.",
+      "unfollowed": "Add listings to your watchlist or open a position to see their top stories here.",
+      "empty": "No news about your positions and watchlist in the last {{days}} days. News is collected at the interval in Settings, or when you ask the agent."
     }
   },
   "calendar": {
     "title": "Coming up",
-    "description": "Dates over the next {{days}} days for your positions and watchlist.",
-    "hint": "Dividends, shareholders' meetings, filing deadlines, trading restrictions, dates the agent's reports hold, economic releases and market holidays. US releases come from Longbridge a few weeks ahead; holidays are Taiwan's only for now.",
-    "unfollowed": "Hold or watch listings to see their dividends, filings and report dates here, with their markets' economic releases.",
-    "empty": "Nothing on the calendar in the next {{days}} days.",
-    "listing-gaps": "Some dates could not be read, so this may be missing some.",
-    "unread": "Couldn't read the fundamentals of {{symbols}}, so their dates may be missing.",
-    "still-reading": "Still reading {{names}}…",
-    "research-unread": "Couldn't read the dates your reports hold, so some may be missing.",
+    "description": "Key dates in the next {{days}} days for your positions and watchlist.",
+    "hint": "Includes dividends, shareholder meetings, filing deadlines, trading restrictions, dates from the agent's reports, economic releases and market holidays. US releases come from Longbridge, about three weeks ahead. Holidays cover Taiwan only for now.",
+    "unfollowed": "Add listings to your watchlist or open a position to see dividends, filings, report dates and the market's economic releases here.",
+    "empty": "Nothing scheduled in the next {{days}} days.",
+    "listing-gaps": "Some dates couldn't be loaded, so this list may be incomplete.",
+    "unread": "Couldn't load fundamentals for {{symbols}}. Their dates may be missing.",
+    "still-reading": "Still loading {{names}}…",
+    "research-unread": "Couldn't load dates from your reports. Some may be missing.",
     "by": "by {{date}}",
     "around": "~{{date}}",
-    "deadline-hint": "The latest day the rules allow; the company may well report earlier.",
+    "deadline-hint": "The legal deadline. The company may report earlier.",
     "from-report": "from the agent's report",
     "report-hints": {
-      "set": "The day its source says is set.",
-      "deadline": "The latest day its source gives; it may well come earlier.",
-      "expected": "A day its source only expects; nobody has set it."
+      "set": "The source says this date is confirmed.",
+      "deadline": "The latest date the source gives. It may come earlier.",
+      "expected": "The source expects this date. It isn't confirmed."
     },
     "kinds": {
-      "quarterly-report": "Q{{quarter}} {{year}} statements due",
+      "quarterly-report": "Q{{quarter}} {{year}} results due",
       "monthly-revenue": "{{month}} revenue due",
-      "ex-dividend": "Goes ex-dividend, {{amount}} cash a share",
-      "ex-rights": "Goes ex-rights, {{amount}} in stock a share",
-      "dividend-payment": "Pays its dividend, {{amount}} cash a share",
-      "regular-meeting": "Regular shareholders' meeting",
+      "ex-dividend": "Ex-dividend, {{amount}} cash per share",
+      "ex-rights": "Ex-rights, {{amount}} stock per share",
+      "dividend-payment": "Dividend paid, {{amount}} per share",
+      "regular-meeting": "Annual shareholders' meeting",
       "special-meeting": "Special shareholders' meeting",
-      "director-election": "Elects directors",
+      "director-election": "Board election",
       "short-sale-suspension": "Short selling suspended",
       "day-trading-suspension": "Sell-first day trading suspended",
       "disposition": "Under disposition",
       "halt": "Trading halted",
-      "attention": "Attention notice",
+      "attention": "On the attention list",
       "near-disposition": "May be put under disposition",
-      "altered-trading": "Altered trading, paid in full in advance"
+      "altered-trading": "Altered trading, full payment in advance"
     },
     "noticed": {
-      "ex-dividend": "Goes ex-dividend, amount not announced",
-      "ex-rights": "Goes ex-rights"
+      "ex-dividend": "Ex-dividend, amount not announced",
+      "ex-rights": "Ex-rights"
     },
-    "released": "Out in the last week",
+    "released": "Released in the last week",
     "reading": {
-      "out": "Out: {{figure}}",
-      "last": "Last, {{period}}: {{figure}}",
-      "pending": "Reading figures…",
+      "out": "Released: {{figure}}",
+      "last": "Previous ({{period}}): {{figure}}",
+      "pending": "Loading figures…",
       "trend": "{{from}} to {{to}}",
       "trend-growth": "Year-on-year growth, {{from}} to {{to}}",
       "expected": "Expected: {{figure}}"
     },
     "figures": {
-      "consumer-prices": "{{yoy}} on the year",
-      "core-consumer-prices": "core {{yoy}} on the year",
-      "exports": "exports {{value}}, {{yoy}} on the year",
-      "imports": "imports {{value}}, {{yoy}} on the year",
-      "export-orders": "{{value}}, {{yoy}} on the year",
-      "industrial-production": "{{yoy}} on the year",
+      "consumer-prices": "{{yoy}} YoY",
+      "core-consumer-prices": "core {{yoy}} YoY",
+      "exports": "exports {{value}}, {{yoy}} YoY",
+      "imports": "imports {{value}}, {{yoy}} YoY",
+      "export-orders": "{{value}}, {{yoy}} YoY",
+      "industrial-production": "{{yoy}} YoY",
       "business-signal": "{{value}} points",
-      "gdp-growth": "{{value}} on the year",
-      "gdp-annualized": "{{value}} annualized on the quarter",
-      "policy-rate": "{{value}}, the middle of the target range",
+      "gdp-growth": "{{value}} YoY",
+      "gdp-annualized": "{{value}} QoQ, annualized",
+      "policy-rate": "{{value}}, midpoint of the target range",
       "payrolls-added": "payrolls {{value}}",
       "unemployment": "unemployment {{value}}",
-      "hourly-earnings": "hourly earnings {{yoy}} on the year",
-      "pce-prices": "{{yoy}} on the year",
-      "core-pce-prices": "core {{yoy}} on the year",
-      "retail-sales": "{{value}} on the month",
-      "producer-prices": "{{yoy}} on the year",
+      "hourly-earnings": "hourly earnings {{yoy}} YoY",
+      "pce-prices": "{{yoy}} YoY",
+      "core-pce-prices": "core {{yoy}} YoY",
+      "retail-sales": "{{value}} MoM",
+      "producer-prices": "{{yoy}} YoY",
       "manufacturing-pmi": "{{value}}",
       "services-pmi": "{{value}}",
       "initial-claims": "{{value}} claims",
       "consumer-sentiment": "{{value}}"
     },
     "no-figure": "n/a",
-    "figures-unread": "Couldn't read the economic figures of {{markets}}, so their releases show without any.",
+    "figures-unread": "Couldn't load economic figures for {{markets}}. Releases are shown without them.",
     "economy": "Economy",
     "exchange": "Exchange",
     "closed": "Market closed",
-    "release-page": "Open the agency's page for this release",
-    "release-deadline-hint": "The latest day the agency set; the figures may well come out earlier.",
-    "schedule-unread": "Couldn't read every market date of {{markets}}, so economic releases or closures may be missing.",
+    "release-page": "Open the agency's release page",
+    "release-deadline-hint": "The latest date the agency has set. Figures may come out earlier.",
+    "schedule-unread": "Couldn't load every market date for {{markets}}. Some releases or closures may be missing.",
     "indicators": {
       "consumer-prices": "Consumer price index",
       "advance-gdp": "GDP, advance estimate",
@@ -691,29 +691,29 @@
     "marked_one": "{{count}} date",
     "marked_other": "{{count}} dates",
     "legend": {
-      "set": "Day set",
-      "open": "Latest or expected day"
+      "set": "Date confirmed",
+      "open": "Deadline or expected date"
     },
-    "empty-day": "Nothing on the calendar that day.",
-    "empty-span": "Nothing on the calendar in these days.",
+    "empty-day": "Nothing scheduled on this day.",
+    "empty-span": "Nothing scheduled in this period.",
     "next-date": "Next date: {{date}}"
   },
   "themes": {
     "title": "Themes",
-    "description": "Events in the world that could reach what you hold over time. Each is searched on a schedule and stays quiet until news matches one of its signposts.",
-    "empty": "No themes yet. Ask the agent to watch a topic, or write one yourself.",
+    "description": "World events that could affect your positions over time. Each theme is searched on a schedule and shows an update only when news matches one of its signposts.",
+    "empty": "No themes yet. Ask the agent to track a topic, or add one yourself.",
     "manage": "Manage themes",
-    "developments_one": "{{count}} signpost may have been met",
-    "developments_other": "{{count}} signposts may have been met",
-    "quiet-since": "quiet since {{date}}",
-    "read-as-stated": "read as stated, {{share}}",
+    "developments_one": "{{count}} signpost may have happened",
+    "developments_other": "{{count}} signposts may have happened",
+    "quiet-since": "no updates since {{date}}",
+    "read-as-stated": "{{share}} likely to have happened",
     "not-searched": "Not searched yet.",
     "searched": "Last searched {{time}}.",
-    "no-web-search": "Themes are not searched until a web search vendor's key is saved.",
-    "no-decisions": "What their searches find is not read against their signposts until a decisions model is set up.",
-    "settings": "Settings",
-    "unread_one": "{{count, number}} item found is not read against every signpost yet.",
-    "unread_other": "{{count, number}} items found are not read against every signpost yet."
+    "no-web-search": "Save a web search provider's key to start searching themes.",
+    "no-decisions": "Set up a decisions model to check search results against signposts.",
+    "settings": "Open settings",
+    "unread_one": "{{count, number}} story hasn't been checked against every signpost yet.",
+    "unread_other": "{{count, number}} stories haven't been checked against every signpost yet."
   },
   "agent": {
     "title": "Agent",
@@ -724,7 +724,7 @@
     },
     "new-chat": "New conversation",
     "conversations": "Conversations",
-    "origin": "Who started the conversation",
+    "origin": "Started by",
     "origins": {
       "user": "Mine",
       "schedule": "Scheduled"
@@ -735,23 +735,23 @@
     "delete": "Delete conversation",
     "delete-named": "Delete “{{title}}”",
     "delete-title": "Delete this conversation?",
-    "delete-description": "Its messages are erased from this computer and can't be restored. Proposals it made stay in the queue.",
+    "delete-description": "Its messages are deleted from this computer and can't be restored. Proposals it made are kept.",
     "delete-failed": "Couldn't delete the conversation",
     "empty-title": "Ask about a listing or your account",
-    "empty-description": "The agent reads charts, indicators and your account. It can suggest an order, which waits for you to confirm it unless your trading mandate covers it.",
+    "empty-description": "The agent reads charts, indicators and your account, and can propose orders. You confirm each one before it's sent, unless your trading mandate covers it.",
     "placeholder": "Ask the agent…",
     "send": "Send",
     "stop": "Stop",
     "send-failed": "Couldn't send the message",
     "stop-failed": "Couldn't stop the agent",
     "store-failed": {
-      "title": "Solyx can't reach your conversations",
-      "description": "Reading or saving them failed, so the agent has stopped. Restart Solyx to carry on: what was saved is kept, and a run that was cut off continues.",
+      "title": "Solyx can't access your conversations",
+      "description": "The agent stopped because conversations couldn't be loaded or saved. Restart Solyx to continue. Saved messages are kept, and interrupted runs resume.",
       "restart": "Restart Solyx"
     },
-    "model-unavailable": "{{model}} can't run: {{provider}} needs a key or sign-in, or is switched off. Pick another model, or set it up.",
+    "model-unavailable": "{{model}} isn't available: {{provider}} needs a key or sign-in, or is turned off. Set it up, or pick another model.",
     "setup-title": "Set up the agent",
-    "setup-description": "Pick a provider and save its API key, or sign in to its subscription, to start.",
+    "setup-description": "Choose a provider, then save its API key or sign in to your subscription.",
     "open-settings": "Open settings",
     "context": {
       "attachments": "Attachments",
@@ -766,28 +766,28 @@
       "remove": "Remove {{name}}",
       "preview": "Open {{name}}",
       "preview-failed": "Couldn't open this file",
-      "gone": "This file was removed after it was attached, so the agent can't read it either. Attach it again to use it.",
+      "gone": "This file was removed after you attached it, so the agent can't read it. Attach it again to use it.",
       "preview-cut": "Showing the first {{shown, number}} of {{total, number}} characters.",
-      "pdf-text": "The text read from this PDF, which is all the agent sees of it.",
+      "pdf-text": "Text extracted from this PDF. This is all the agent can read.",
       "text": "Text",
-      "unreadable": "This model can't see images",
-      "no-images": "{{model}} can't see images. Remove them, or pick a model that can.",
+      "unreadable": "This model can't read images",
+      "no-images": "{{model}} can't read images. Remove them, or pick a model that can.",
       "refused": {
         "too-large": "{{name}} is larger than 20 MB.",
         "unsupported": "{{name}} isn't an image (PNG, JPEG, GIF, WebP), a PDF or a text file.",
-        "read-failed": "{{name}} couldn't be read. It may have been moved, or not downloaded yet.",
+        "read-failed": "Couldn't read {{name}}. It may have been moved, or not downloaded yet.",
         "too-many-pixels": "{{name}} has more than 50 million pixels.",
-        "secret": "{{name}} holds a private key or a certificate, so it can't be attached.",
-        "too-many": "{{name}} wasn't attached: a message carries at most 5 files.",
-        "elsewhere": "{{name}} was attached elsewhere. Attach it again."
+        "secret": "{{name}} contains a private key or certificate, so it can't be attached.",
+        "too-many": "{{name}} wasn't attached. A message can have up to 5 files.",
+        "elsewhere": "{{name}} was attached somewhere else. Attach it again here."
       }
     },
     "composer-menu": {
       "listings": "Listings",
       "skills": "Commands and skills",
       "on-screen": "On screen",
-      "held": "Held",
-      "watched": "Watched"
+      "held": "Positions",
+      "watched": "Watchlist"
     },
     "copy": "Copy",
     "copied": "Copied",
@@ -797,12 +797,12 @@
     "working": "Working…",
     "compacting": "Summarizing earlier messages…",
     "retrying": "The request failed, trying again: {{error}}",
-    "take-back": "Take back to edit",
-    "take-back-failed": "Couldn't take the message back",
+    "take-back": "Move back to the input",
+    "take-back-failed": "Couldn't move the message back",
     "waiting": {
-      "next-step": "The agent reads it after its current step.",
-      "after-run": "Sends once the agent is done.",
-      "next-run": "Goes with the next run."
+      "next-step": "The agent will read this after its current step.",
+      "after-run": "Sends when the agent finishes.",
+      "next-run": "Sends with the next run."
     },
     "continue": "Continue",
     "continue-failed": "Couldn't continue",
@@ -810,14 +810,14 @@
       "label": "Context used",
       "title": "Context window",
       "used": "{{used}} of {{window}} tokens ({{percent}})",
-      "summarized": "Older messages are summarized as it fills.",
+      "summarized": "Older messages are summarized as the limit approaches.",
       "compact": "Summarize earlier messages",
-      "hint": "Typing /compact does the same, followed by what the summary should keep."
+      "hint": "You can also type /compact, followed by what the summary should keep."
     },
     "compaction": {
       "summarized": "Earlier messages summarized",
       "failed": "Couldn't summarize the conversation",
-      "nothing-old": "Nothing to summarize yet: the latest messages are always kept as they are."
+      "nothing-old": "Nothing to summarize yet. Recent messages are kept in full."
     },
     "commands": {
       "compact": "Summarize earlier messages to free up context"
@@ -833,11 +833,11 @@
     },
     "notices": {
       "aborted": "Stopped.",
-      "error": "The agent stopped with an error",
+      "error": "The agent stopped because of an error",
       "interrupted": "Solyx closed before the agent finished.",
-      "nothing-to-answer": "The agent had already answered, so there was nothing to carry on.",
+      "nothing-to-answer": "The agent had already answered, so there was nothing to continue.",
       "summary-failed": "Couldn't summarize earlier messages: {{error}}",
-      "turn-limit": "The agent kept calling tools past this task's limit, so it was stopped here."
+      "turn-limit": "The agent kept calling tools after reaching this task's limit, so it was stopped."
     },
     "tools": {
       "get_market_status": "Check market status",
@@ -854,43 +854,43 @@
       "check_order": "Check an order",
       "propose_order": "Propose an order",
       "propose_exit": "Propose a stop and target",
-      "read_skill": "Read a playbook",
+      "read_skill": "Read a skill",
       "tool_search": "Search MCP tools",
       "run_analysis": "Run an analysis",
       "codemode": "Run a tool script",
       "web_search": "Search the web",
       "read_page": "Read a page",
-      "recall": "Recall memories",
+      "recall": "Read memories",
       "remember": "Save a memory",
-      "forget": "Forget a memory",
+      "forget": "Delete a memory",
       "get_research": "Read research",
       "get_fundamentals": "Read fundamentals",
-      "get_estimates": "Read analysts' estimates",
-      "get_company": "Read the company's profile and industry",
-      "get_base_rates": "Read base rates",
+      "get_estimates": "Read analyst estimates",
+      "get_company": "Read the company profile and industry ranking",
+      "get_base_rates": "Read historical base rates",
       "get_flows": "Read investor flows",
-      "get_macro": "Read economic figures",
+      "get_macro": "Read economic data",
       "get_sectors": "Read sectors",
       "get_sector_movers": "Read sector movers",
       "get_rotation": "Read sector rotation",
       "revise_report": "Revise the report",
       "submit_forecast": "Make a forecast",
       "search_history": "Search history",
-      "get_setup": "Read the setup",
+      "get_setup": "Read your settings",
       "change_setting": "Change a setting",
       "bash": "Run a command",
       "get_themes": "Read your themes",
-      "save_theme": "Write a theme",
+      "save_theme": "Save a theme",
       "search_theme": "Search a theme",
       "get_tasks": "Read your scheduled tasks",
       "get_task_runs": "Read task runs",
-      "save_task": "Write a scheduled task",
+      "save_task": "Save a scheduled task",
       "run_task": "Run a scheduled task",
       "change_watchlist": "Change your watchlist",
       "get_strategy": "Read a strategy",
       "allow_strategy": "Allow a strategy to run",
-      "save_strategy": "Write a strategy",
-      "get_runtimes": "Check what a strategy's code can run on",
+      "save_strategy": "Save a strategy",
+      "get_runtimes": "Check strategy runtimes",
       "read_attachment": "Read an attachment"
     },
     "doing": {
@@ -908,43 +908,43 @@
       "check_order": "Checking an order",
       "propose_order": "Proposing an order",
       "propose_exit": "Proposing a stop and target",
-      "read_skill": "Reading a playbook",
+      "read_skill": "Reading a skill",
       "tool_search": "Searching MCP tools",
       "run_analysis": "Running an analysis",
       "codemode": "Running a tool script",
       "web_search": "Searching the web",
       "read_page": "Reading a page",
-      "recall": "Recalling memories",
+      "recall": "Reading memories",
       "remember": "Saving a memory",
-      "forget": "Forgetting a memory",
+      "forget": "Deleting a memory",
       "get_research": "Reading research",
       "get_fundamentals": "Reading fundamentals",
-      "get_estimates": "Reading analysts' estimates",
-      "get_company": "Reading the company's profile and industry",
-      "get_base_rates": "Reading base rates",
+      "get_estimates": "Reading analyst estimates",
+      "get_company": "Reading the company profile and industry ranking",
+      "get_base_rates": "Reading historical base rates",
       "get_flows": "Reading investor flows",
-      "get_macro": "Reading economic figures",
+      "get_macro": "Reading economic data",
       "get_sectors": "Reading sectors",
       "get_sector_movers": "Reading sector movers",
       "get_rotation": "Reading sector rotation",
       "revise_report": "Writing the report",
       "submit_forecast": "Making a forecast",
       "search_history": "Searching history",
-      "get_setup": "Reading the setup",
+      "get_setup": "Reading your settings",
       "change_setting": "Changing a setting",
       "bash": "Running a command",
       "get_themes": "Reading your themes",
-      "save_theme": "Writing a theme",
+      "save_theme": "Saving a theme",
       "search_theme": "Searching a theme",
       "get_tasks": "Reading your scheduled tasks",
       "get_task_runs": "Reading task runs",
-      "save_task": "Writing a scheduled task",
+      "save_task": "Saving a scheduled task",
       "run_task": "Running a scheduled task",
       "change_watchlist": "Changing your watchlist",
       "get_strategy": "Reading a strategy",
       "allow_strategy": "Allowing a strategy to run",
-      "save_strategy": "Writing a strategy",
-      "get_runtimes": "Checking what a strategy's code can run on",
+      "save_strategy": "Saving a strategy",
+      "get_runtimes": "Checking strategy runtimes",
       "read_attachment": "Reading an attachment"
     },
     "work": {
@@ -955,37 +955,37 @@
       "calling": "Calling {{name}}"
     },
     "tool-status": {
-      "drafting": "Being written",
+      "drafting": "Writing",
       "running": "Running",
-      "awaiting-approval": "Waiting for you",
+      "awaiting-approval": "Waiting for your approval",
       "ok": "Done",
       "error": "Failed",
       "aborted": "Stopped"
     },
     "link": {
       "title": "Open this link?",
-      "description": "It opens in your browser. The agent wrote it, so check the address first.",
+      "description": "The agent wrote this address, and it opens in your browser. Check it first.",
       "open": "Open",
       "cancel": "Cancel"
     },
     "canvas": {
-      "title": "A canvas the agent drew",
+      "title": "Canvas drawn by the agent",
       "drawing": "Drawing…"
     },
     "approval-mode": {
-      "label": "How should the agent's actions be allowed?",
+      "label": "Should the agent ask before it acts?",
       "modes": {
         "ask": "Ask first",
         "auto": "Allow for me",
         "bypass": "Don't ask"
       },
       "descriptions": {
-        "ask": "Tool calls and shell commands wait for you to allow them",
-        "auto": "Shell commands and strategies judged harmless run on their own, pages this conversation found are read, and the agent adds new notes to memory; everything else still asks",
-        "bypass": "Tool calls and shell commands run without waiting for you"
+        "ask": "Tool calls and shell commands wait for your approval",
+        "auto": "Runs shell commands and strategies judged harmless, reads pages found in this conversation and adds memory notes. Asks before anything else",
+        "bypass": "Tool calls and shell commands run without asking you"
       },
-      "auto-unjudged": "Pages this conversation found are read, and the agent adds new notes to memory; everything else still asks, shell commands and strategies too until you set up a decisions model",
-      "failed": "Couldn't change how tools are allowed"
+      "auto-unjudged": "Reads pages found in this conversation and adds memory notes. Asks before anything else, including shell commands and strategies until you set up a decisions model",
+      "failed": "Couldn't change when the agent asks"
     },
     "model-picker": {
       "label": "Model",
@@ -1001,32 +1001,32 @@
       "output": "Output"
     },
     "approval": {
-      "reason": "Why not (optional), for the agent to read",
+      "reason": "Reason (optional). The agent will read it",
       "title": "Allow this call?",
-      "description": "{{tool}} comes from an MCP server outside Solyx. Check what it's about to send.",
-      "shell-description": "This command runs in a sandbox, in this conversation's folder and off the network. Check it before you allow it.",
-      "shell-description-unsandboxed": "This command runs on your computer with your access to its files and the network. Check it before you allow it.",
-      "read-page-description": "Your web search vendor will fetch this address. One you didn't expect could be a page the agent read trying to send your data out, so check it before you allow it.",
-      "remember-description": "The agent wants to keep this for later conversations, and reads it in every one. Check it says what you mean.",
-      "forget-description": "The agent wants to forget this memory, so later conversations won't know it.",
-      "save-theme-description": "The agent wants the app to watch this theme. Once you allow it, the app searches it on a schedule with your web search key and reads what it finds against its signposts.",
-      "change-setting-description": "The agent wants to change this setting. It applies at once, as if you changed it in Settings.",
-      "save-task-description": "The agent wants to keep this scheduled task. Once you allow it, Solyx sends this message on its own while it's open, each run in a conversation of its own that spends your model's tokens. You can change or remove it in Settings.",
-      "save-task-off": "Switched off",
-      "save-task-calls": "Makes at most {{most}} tool calls a run",
-      "save-task-cost": "Spends at most about US${{cost}} a run",
-      "save-task-no-cost": "Takes off the limit on what a run costs",
-      "run-task-description": "The agent wants to run this scheduled task now, in a conversation of its own that spends your model's tokens. A repeating task counts its next run from this one.",
-      "change-watchlist-description": "The agent wants to change your watchlist. The app collects news for every listing you watch, and tasks that wait on a change run for them.",
+      "description": "{{tool}} comes from an MCP server outside Solyx. Check what it will send.",
+      "shell-description": "This command runs in a sandbox. It can only change files in this conversation's folder and has no network access. Check it before you allow it.",
+      "shell-description-unsandboxed": "This command runs directly on your computer, with access to your files and the network. Check it before you allow it.",
+      "read-page-description": "Your web search provider will fetch this address. If you don't expect it, a page the agent read may be trying to send your data out. Check it before you allow it.",
+      "remember-description": "The agent wants to remember this and read it in every later conversation. Make sure it says what you mean.",
+      "forget-description": "The agent wants to delete this memory. Later conversations won't have it.",
+      "save-theme-description": "The agent wants to track this theme. Once you allow it, Solyx searches for news on a schedule with your web search key and checks it against the signposts.",
+      "change-setting-description": "The agent wants to change this setting. It takes effect as soon as you allow it.",
+      "save-task-description": "The agent wants to save this scheduled task. Once you allow it, Solyx sends this message on schedule while it's open. Each run has its own conversation and uses your model's tokens. You can change or delete it in Settings.",
+      "save-task-off": "Turned off",
+      "save-task-calls": "Up to {{most}} tool calls per run",
+      "save-task-cost": "Up to about US${{cost}} per run",
+      "save-task-no-cost": "Removes the cost limit per run",
+      "run-task-description": "The agent wants to run this scheduled task now. It runs in its own conversation and uses your model's tokens. A repeating task's next run is counted from this one.",
+      "change-watchlist-description": "The agent wants to change your watchlist. Solyx collects news for every listing on it, and that news can trigger scheduled tasks that wait for a change.",
       "allow": "Allow",
       "deny": "Don't allow",
       "auto-allowed": "allowed by the decisions model",
-      "auto-allowed-found": "allowed: an address this conversation found",
-      "auto-allowed-memory": "saved without asking, as this conversation allows",
+      "auto-allowed-found": "allowed automatically: an address found in this conversation",
+      "auto-allowed-memory": "saved without asking, as this conversation is set to do",
       "failed": "Couldn't send your answer",
-      "allow-strategy-description": "Lets this version of {{name}} run. Read what changed before you allow it.",
-      "save-strategy-description": "Writes {{name}}, a new strategy, and lets it run. Read its files before you allow it.",
-      "save-strategy-change-description": "Changes {{name}}'s files and lets the version that makes run. Read what changed before you allow it."
+      "allow-strategy-description": "Lets this version of {{name}} run. Review the changes first.",
+      "save-strategy-description": "Adds {{name}}, a new strategy, and lets it run. Review its files first.",
+      "save-strategy-change-description": "Changes {{name}}'s files and lets the new version run. Review the changes first."
     }
   },
   "onboarding": {
@@ -1049,13 +1049,13 @@
     },
     "welcome": {
       "title": "Welcome to Solyx",
-      "description": "An agent analyzes the market and proposes trades, and every order waits for you to confirm it unless a trading mandate you set covers it. Market data, models and web search use your own keys, and data comes straight from each provider to this computer."
+      "description": "An agent analyzes the market and proposes trades. You confirm every order, unless a trading mandate you set covers it. Market data, models and web search use your own keys, and data comes straight from each provider to this computer."
     },
     "done": {
-      "title": "You're set",
+      "title": "You're all set",
       "title-missing_one": "{{count}} thing left to set up",
       "title-missing_other": "{{count}} things left to set up",
-      "description-missing": "Solyx runs without it all. Finish here now, or later in Settings.",
+      "description-missing": "You can start without them. Finish now, or later in Settings.",
       "set-up": "Set up",
       "set-up-step": "Set up {{step}}",
       "description": "You can change any of this in Settings.",
@@ -1065,21 +1065,21 @@
       "decisions": "Decisions model",
       "ready": "Ready",
       "trading": "Trading",
-      "paper-note": "Orders go to a paper account, so no real money moves. To trade your own account, set up its broker later under Settings → Brokers."
+      "paper-note": "Orders go to a paper account, so no real money is used. To trade with your own account, set up a broker in Settings → Brokers."
     },
     "restart": {
       "label": "Setup guide",
-      "description": "Walk through Solyx's first-run setup again.",
+      "description": "Go through Solyx's first-time setup again.",
       "action": "Open setup guide"
     }
   },
   "inbox": {
-    "title": "To handle",
-    "description": "Proposals to confirm, calls to allow, and research the news or the calendar has overtaken. Each leaves once it's handled.",
-    "proposal": "Waiting for you to confirm: {{summary}}",
-    "approval": "A call waits for you to allow it",
-    "falsifier": "News may say this happened: {{falsifier}}",
-    "event": "{{label}}, on {{date}}, has passed",
+    "title": "Needs your attention",
+    "description": "Proposals to confirm, actions to allow, and research that news or dates may have outdated. Items leave the list once handled.",
+    "proposal": "To confirm: {{summary}}",
+    "approval": "An action needs your approval",
+    "falsifier": "News suggests this may have happened: {{falsifier}}",
+    "event": "{{label}} ({{date}}) has passed",
     "open-proposals": "Open proposals",
     "open-conversation": "Open conversation",
     "open-research": "Open research"
@@ -1093,28 +1093,28 @@
       "shares": "Shares {{before, number}} → {{after, number}}"
     },
     "basis": {
-      "report": "Made under report revision {{revision, number}} ({{stance}}, revised {{date}})",
+      "report": "Based on report revision {{revision, number}} ({{stance}}, revised {{date}})",
       "forecast": "{{direction}} forecast over {{count, number}} sessions, made {{date}}",
-      "no-forecast": "no forecast under it",
-      "none": "Made with no report on this listing",
-      "open": "Open that revision"
+      "no-forecast": "no forecast in this revision",
+      "none": "Proposed without a report on this listing",
+      "open": "View that revision"
     },
     "confirm": "Hold to submit",
     "dismiss": "Dismiss",
-    "reconcile": "Look it up at the broker",
+    "reconcile": "Check with the broker",
     "failure": {
-      "unknown": "Submission failed; check your broker before placing it again",
-      "refused": "The broker refused it; nothing was placed",
-      "interrupted": "Submission failed; check your broker before placing it again",
-      "interrupted-detail": "Solyx closed before the broker replied, so the order may have reached it.",
-      "absent": "The broker never took it",
-      "absent-detail": "Its session is over and the broker lists no order from it."
+      "unknown": "Submission failed. Check with your broker before placing it again",
+      "refused": "The broker refused this order. Nothing was placed",
+      "interrupted": "Submission failed. Check with your broker before placing it again",
+      "interrupted-detail": "Solyx closed before the broker replied, so the order may have reached the broker.",
+      "absent": "The broker never received this order",
+      "absent-detail": "The session has ended, and the broker has no record of this order."
     },
     "propose-failed": "Couldn't create the proposal",
     "violations-title": "Blocked by risk checks",
     "lock": {
       "label": "Lock orders",
-      "on": "Every order is refused until you unlock.",
+      "on": "All orders are refused until you unlock.",
       "off": "Proposals can be confirmed and sent."
     },
     "history": "Past proposals",
@@ -1125,10 +1125,10 @@
       "impact-most": "At most {{amount}} {{currency}} at the limit-up {{price}} (before fees and tax)"
     },
     "mandate": {
-      "checking": "Checking again before sending it under your mandate",
+      "checking": "Checking again before sending under your mandate",
       "sent": "Sent under your mandate",
-      "stopped": "Your mandate covered it, but the checks before sending stopped it",
-      "would-send": "Shadow mode: your mandate would send this",
+      "stopped": "Covered by your mandate, but stopped by the final checks",
+      "would-send": "Shadow mode: your mandate would send this proposal",
       "outside": "Outside your mandate: {{reasons}}",
       "separator": "; "
     },
@@ -1137,29 +1137,29 @@
       "stop": "a fall to {{price, number}}",
       "target": "a rise to {{price, number}}",
       "or": " or ",
-      "broker-hint": "The broker watches the price itself, even while Solyx is closed. A stop sells at the day's lower limit and a target at its price; once one sells, Solyx cancels the other when it next runs.",
-      "paper-hint": "While Solyx runs, the paper account follows the price's live minute bars and sells at the stop or target once one reaches it. A listing the stream doesn't cover is checked once a minute.",
+      "broker-hint": "The broker watches the price, even while Solyx is closed. A stop sells at the limit-down price, and a target sells at its own price. Once one sells, Solyx cancels the other the next time it runs.",
+      "paper-hint": "While Solyx is open, the paper account watches live one-minute bars and sells at the stop or target price once it's reached. Listings without live data are checked once a minute.",
       "watching": "The broker is watching the price, even while Solyx is closed.",
-      "paper-watching": "Solyx follows the price while it runs.",
+      "paper-watching": "Solyx watches the price while it's open.",
       "cancel": "Cancel",
       "cancel-failed": "Couldn't cancel the stop and target",
       "cancelled": "You cancelled it.",
-      "ended": "No longer watched: a price was reached, it expired, or it was removed at the broker. The account's fills show whether it sold.",
+      "ended": "No longer watched. A price was reached, it expired, or it was removed at the broker. Check your account's fills to see whether it sold.",
       "chip-watching": "Watching",
       "chip-ended": "Ended"
     },
-    "pending": "Waiting for you",
-    "none-pending": "Nothing is waiting for you to confirm."
+    "pending": "To confirm",
+    "none-pending": "No proposals to confirm."
   },
   "flows": {
-    "title": "Flows",
+    "title": "Investor flows",
     "through": "Through {{date}}",
     "investor": "Investor",
     "item": "Item",
     "session": "Session",
     "week": "5 sessions",
     "month": "20 sessions",
-    "run": "Run",
+    "run": "Streak",
     "latest": "Latest",
     "bought-run": "Bought {{sessions}}",
     "sold-run": "Sold {{sessions}}",
@@ -1169,37 +1169,37 @@
       "dealer": "Dealers",
       "dealer-hedging": "Dealers, hedging"
     },
-    "net-lots": "Net buying in lots",
-    "net-value": "Net buying in TWD",
-    "balances": "Balances and their change",
-    "hedging-note": "Dealers' hedging follows the warrants they issued rather than a view.",
-    "margin-lots": "Margin purchases, lots",
-    "short-lots": "Short sales, lots",
-    "foreign-holding": "Foreign holding, %",
-    "margin-lending": "Margin lending, TWD",
+    "net-lots": "Net buying (lots)",
+    "net-value": "Net buying (TWD)",
+    "balances": "Balances and changes",
+    "hedging-note": "Dealers hedge the warrants they issue, so these positions aren't a market view.",
+    "margin-lots": "Margin purchases (lots)",
+    "short-lots": "Short sales (lots)",
+    "foreign-holding": "Foreign holding (%)",
+    "margin-lending": "Margin lending (TWD)",
     "of-limit": "{{share}} of the limit",
     "short-to-margin": "{{share}} of margin purchases",
     "holding-limit": "Limit {{share}}",
-    "futures": "TAIEX futures, net open interest in contracts",
-    "listing-empty": "No flows reported for this listing.",
+    "futures": "TAIEX futures net open interest (contracts)",
+    "listing-empty": "No flow data for this listing.",
     "market-title": "Market flows",
-    "market-description": "What foreign investors, investment trusts and dealers bought and sold across Taiwan's market, its margin and their TAIEX futures positions. The exchanges publish a session's figures between 15:00 and 21:00 Taipei.",
-    "market-empty": "No flows reported yet.",
+    "market-description": "Net buying by foreign investors, investment trusts and dealers in Taiwan, with margin balances and TAIEX futures positions. The exchanges publish each session's data between 15:00 and 21:00 Taipei time.",
+    "market-empty": "No flow data yet.",
     "net-chart": "Net buying by session"
   },
   "fundamentals": {
     "trends": {
-      "revenue": "Quarterly revenue, {{currency}}",
-      "eps": "EPS, {{currency}}",
-      "eps-diluted": "Diluted EPS, {{currency}}",
-      "eps-uncompared": "Stock dividends, splits or reductions unavailable, so quarters can't be compared",
-      "monthly": "Monthly revenue on the year, unaudited",
+      "revenue": "Quarterly revenue ({{currency}})",
+      "eps": "EPS ({{currency}})",
+      "eps-diluted": "Diluted EPS ({{currency}})",
+      "eps-uncompared": "Stock dividend, split or capital reduction data is missing, so quarters can't be compared",
+      "monthly": "Monthly revenue YoY, unaudited",
       "quarter": "{{year}} Q{{quarter}}",
-      "on-year": "{{change}} on the year",
-      "month-revenue": "{{revenue}} in {{month}}",
+      "on-year": "{{change}} YoY",
+      "month-revenue": "{{month}} revenue {{revenue}}",
       "mark": "{{period}}: {{figure}}",
       "margins": "Margins",
-      "unusual-charges": "One-off charges {{amount}}, perhaps not in gross",
+      "unusual-charges": "One-off charges of {{amount}}, possibly not in gross profit",
       "margin": {
         "gross": "Gross",
         "operating": "Operating",
@@ -1207,42 +1207,42 @@
       }
     },
     "valuation": {
-      "title": "Price to earnings",
+      "title": "P/E ratio",
       "fair-prices": "Fair prices",
-      "report-range": "The report's fair range, {{low}} to {{high}}",
-      "target-range": "Analysts' targets, {{low}} to {{high}}",
-      "target-mean": "mean {{mean}} on {{date}}",
+      "report-range": "Report's fair range, {{low}} to {{high}}",
+      "target-range": "Analyst targets, {{low}} to {{high}}",
+      "target-mean": "average {{mean}} on {{date}}",
       "description": {
-        "TW": "Each week's close over the last four quarters' EPS. A past week counts a quarter only from its filing deadline, which can be weeks after its results came out.",
-        "US": "Each week's close over the last four quarters' EPS public by then."
+        "TW": "Each week's close divided by EPS over the last four quarters. Past weeks count a quarter from its filing deadline, which can be weeks after its results came out.",
+        "US": "Each week's close divided by EPS over the last four quarters reported by then."
       },
       "times": "{{multiple}}×",
-      "above": "Above {{share}} of {{weeks, number}} weeks",
-      "basis": "Close of {{close}} on {{date}} ÷ trailing EPS {{eps}} (through {{period}})",
-      "loss": "EPS over the four quarters through {{period}} adds up to {{eps}}, which is no profit, so there is no multiple.",
-      "eps-missing": "The last four quarters' EPS are not all on file, so there is no multiple.",
-      "empty": "No results or prices to work a multiple out from. Funds such as ETFs file no results.",
-      "weekly": "Weekly multiple",
+      "above": "Higher than in {{share}} of {{weeks, number}} weeks",
+      "basis": "Close {{close}} on {{date}} ÷ trailing EPS {{eps}} (through {{period}})",
+      "loss": "EPS for the four quarters through {{period}} totals {{eps}}. Without a profit, there is no P/E ratio.",
+      "eps-missing": "EPS for the last four quarters is incomplete, so the P/E ratio can't be calculated.",
+      "empty": "There are no results or prices to calculate a P/E ratio from. Funds such as ETFs don't file results.",
+      "weekly": "Weekly P/E ratio",
       "median": "Median {{multiple}}",
-      "middle": "Half the weeks fell in {{from}}–{{to}}",
+      "middle": "Half of the weeks were within {{from}}–{{to}}",
       "extremes": "Low {{low}} in the week of {{lowDate}}, high {{high}} in the week of {{highDate}}.",
-      "gaps": "Weeks without a line are those whose last four quarters made no profit or were not all on file."
+      "gaps": "Gaps are weeks when the last four quarters had no profit or incomplete EPS."
     },
     "peers": {
-      "title": "Against its industry",
-      "description": "As the exchanges work them out from the close of {{date}}, against the other listings in {{industry}} ({{listings, number}} with this one).",
-      "multiple": "Multiple",
+      "title": "Industry comparison",
+      "description": "Calculated by the exchanges from the {{date}} close, and compared with {{industry}} ({{listings, number}} listings, including this one).",
+      "multiple": "Metric",
       "median": "Industry median",
-      "above": "Above",
+      "above": "Higher than",
       "above-share": "{{share}} of {{peers, number}}",
-      "price-to-earnings": "Price to earnings",
-      "price-to-book": "Price to book",
+      "price-to-earnings": "P/E ratio",
+      "price-to-book": "P/B ratio",
       "dividend-yield": "Dividend yield"
     },
     "financials": {
-      "unit": "Each quarter alone, in {{currency}}.",
-      "empty": "This listing files no statements, as funds such as ETFs do not.",
-      "unreported": "Not reported, or not given by the source: {{lines}}."
+      "unit": "Single-quarter figures in {{currency}}.",
+      "empty": "No financial statements for this listing. Funds such as ETFs don't file them.",
+      "unreported": "Not reported, or not available from the source: {{lines}}."
     },
     "income": {
       "title": "Income",
@@ -1262,13 +1262,13 @@
         "cost-and-operating": "Cost and operating expenses",
         "below-operating": "Non-operating items, tax and minorities",
         "all-after-cost": "Expenses, non-operating items, tax and minorities",
-        "everything": "Costs, expenses, tax and all else"
+        "everything": "Costs, expenses, non-operating items and tax"
       },
-      "no-revenue": "This quarter was filed without revenue, as Taiwan's insurers have since 2026."
+      "no-revenue": "This quarter was filed without revenue. Taiwan's insurers stopped reporting it in 2026."
     },
     "balance": {
       "title": "Balance sheet",
-      "unit": "At each quarter's end, in {{currency}}.",
+      "unit": "Quarter-end figures in {{currency}}.",
       "assets": "Total assets",
       "liabilities": "Liabilities to assets",
       "cash": "Cash",
@@ -1279,43 +1279,43 @@
       "operating": "Operating cash flow",
       "capital-expenditure": "Capital expenditure",
       "free": "Free cash flow",
-      "over-year": "{{amount}} over four quarters"
+      "over-year": "{{amount}} over the last four quarters"
     },
     "distributions": {
-      "title": "Distributions",
-      "description": "By the day they went ex, cash per share of today's.",
-      "trailing": "Cash of the last year's distributions, per share",
+      "title": "Dividends",
+      "description": "By ex-dividend date. Cash is adjusted to today's share count.",
+      "trailing": "Cash dividends per share over the last year, already ex-dividend",
       "yield": "Yield {{share}}",
-      "against": "on the close of {{close}} on {{date}}",
-      "empty": "No distributions in the last 10 years.",
-      "cash-by-year": "Cash by year, {{currency}}",
-      "stock-by-year": "Stock by year at par, {{currency}}",
+      "against": "at the {{date}} close of {{close}}",
+      "empty": "No dividends in the last 10 years.",
+      "cash-by-year": "Cash dividends by year ({{currency}})",
+      "stock-by-year": "Stock dividends by year, at par ({{currency}})",
       "year-so-far": "{{year}} so far",
-      "ahead": "Still to go ex or be paid",
+      "ahead": "Upcoming",
       "period": "Period",
-      "cash": "Cash, {{currency}}",
+      "cash": "Cash ({{currency}})",
       "stock": "Stock",
-      "ex-day": "Ex day",
-      "paid-on": "Paid on",
+      "ex-day": "Ex-date",
+      "paid-on": "Payment date",
       "not-set": "Not set"
     },
     "estimates": {
-      "next": "Next results",
-      "source": "The analysts' consensus, from Longbridge; not the company's figures.",
-      "empty": "No analyst estimates this listing. Funds such as ETFs have no estimates.",
-      "none-ahead": "No quarter still to come is estimated.",
+      "next": "Next earnings",
+      "source": "Analyst consensus from Longbridge, not the company's own figures.",
+      "empty": "No analyst estimates for this listing. Funds such as ETFs don't have them.",
+      "none-ahead": "No estimates for upcoming quarters.",
       "quarter": "FY{{year}} Q{{quarter}}",
       "expected-on": "Expected around {{date}}",
-      "day-unknown": "Day not known",
-      "line": "Line",
+      "day-unknown": "Date unknown",
+      "line": "Item",
       "estimate": "Estimate",
-      "estimate-in": "Estimate, {{currency}}",
+      "estimate-in": "Estimate ({{currency}})",
       "actual": "Actual",
       "surprise": "Surprise",
-      "on-year": "On the year",
-      "not-out": "Not out",
-      "history": "Estimates and results",
-      "history-description": "By the company's fiscal quarters, in {{currency}}. Adjusted EPS leaves out one-off items, so it does not compare with EPS.",
+      "on-year": "YoY",
+      "not-out": "Not released",
+      "history": "Estimates vs. results",
+      "history-description": "By the company's fiscal quarters, in {{currency}}. Adjusted EPS excludes one-off items, so it can't be compared directly with EPS.",
       "fiscal-quarter": "Fiscal quarter",
       "lines": {
         "revenue": "Revenue",
@@ -1326,10 +1326,10 @@
       }
     },
     "ratings": {
-      "title": "Analysts' ratings",
-      "source": "Compiled by S&P Global, from Longbridge. The columns are each month's last count as shares.",
-      "analysts_one": "{{count, number}} analyst rates it",
-      "analysts_other": "{{count, number}} analysts rate it",
+      "title": "Analyst ratings",
+      "source": "Compiled by S&P Global, provided by Longbridge. Each column shows the month's last count as percentages.",
+      "analysts_one": "{{count, number}} analyst rating",
+      "analysts_other": "{{count, number}} analyst ratings",
       "kinds": {
         "strong-buy": "Strong buy",
         "buy": "Buy",
@@ -1340,12 +1340,12 @@
     },
     "targets": {
       "title": "Price targets",
-      "source": "Compiled by S&P Global, from Longbridge. They are analysts' opinions, not where the price will go.",
-      "from-price": "{{change}} from its price then, {{price}}",
-      "range": "Mean on {{date}}; low {{low}}, high {{high}}",
+      "source": "Compiled by S&P Global, provided by Longbridge. Targets are analysts' opinions, and the price may not reach them.",
+      "from-price": "{{change}} from {{price}} at the time",
+      "range": "Average on {{date}}. Low {{low}}, high {{high}}",
       "lines": {
         "price": "Price",
-        "mean": "Mean target",
+        "mean": "Average target",
         "high": "Highest",
         "low": "Lowest"
       }
@@ -1353,8 +1353,8 @@
     "company": {
       "profile": "Profile",
       "officers": "Management",
-      "none": "No company is on record under this listing, as for a fund such as an ETF or, in Taiwan, a company's preferred shares.",
-      "no-description": "The source has no description of its business.",
+      "none": "No company information for this listing. Funds such as ETFs and Taiwan preferred shares don't have any.",
+      "no-description": "The source has no business description for this company.",
       "facts": {
         "name": "Full name",
         "founded": "Founded",
@@ -1366,33 +1366,33 @@
     },
     "mix": {
       "title": "Revenue mix",
-      "description": "By the segments the company reports, which some draw by region.",
-      "empty": "The company does not break its revenue into parts.",
-      "period": "Quarter to {{date}}",
+      "description": "By the segments the company reports. Some companies report by region.",
+      "empty": "The company doesn't disclose its revenue mix.",
+      "period": "Quarter ended {{date}}",
       "regions": "Revenue by region",
       "region": "Region",
       "revenue": "Revenue",
-      "on-year": "On the year",
+      "on-year": "YoY",
       "share": "Share"
     },
     "industry": {
-      "title": "Place in its industry",
+      "title": "Industry ranking",
       "classed": {
-        "TW": "{{industry}}: the {{count, number}} companies the exchanges class there.",
-        "US": "{{industry}}: the {{count, number}} companies Longbridge classes there that analysts rate."
+        "TW": "The {{count, number}} companies the exchanges classify as {{industry}}.",
+        "US": "The {{count, number}} analyst-rated companies Longbridge classifies as {{industry}}."
       },
-      "figure": "Figure",
+      "figure": "Metric",
       "value": "Value",
-      "place": "Place",
+      "place": "Rank",
       "figures": {
         "market-value": "Market value",
         "net-income": "Net income, last four quarters",
-        "monthly-revenue": "Revenue in {{month}}",
-        "revenue-growth": "That revenue on the year",
+        "monthly-revenue": "{{month}} revenue",
+        "revenue-growth": "YoY growth that month",
         "return-on-equity": "Return on equity, last four quarters",
         "dividend-yield": "Dividend yield"
       },
-      "session": "The industry this session",
+      "session": "Industry performance this session",
       "breadth": "{{up, number}} up, {{down, number}} down, {{flat, number}} unchanged",
       "up": "Up",
       "down": "Down",
@@ -1401,7 +1401,7 @@
       "band-over": "{{from}} or more",
       "companies_one": "{{label}}: {{count, number}} company",
       "companies_other": "{{label}}: {{count, number}} companies",
-      "session-note": "The change is of all its companies' market value together.",
+      "session-note": "The change is based on all companies' combined market value.",
       "largest": "Largest in the industry",
       "company": "Company",
       "move": "Change"
@@ -1411,13 +1411,13 @@
       "part": "Part",
       "source": "Source",
       "as-of": "As of",
-      "reported": "Quarter to {{period}}, reported {{date}}",
+      "reported": "Quarter ended {{period}}, reported {{date}}",
       "of": {
         "profile": {
           "TW": "TWSE and TPEx open data",
-          "US": "Longbridge, on the day it was read"
+          "US": "Longbridge, as of the day it was loaded"
         },
-        "mix": "Longbridge, from the company's filings",
+        "mix": "Longbridge, compiled from the company's filings",
         "industry": {
           "TW": "TWSE and TPEx open data: last closes and monthly revenue",
           "US": "Longbridge quotes and share data"
@@ -1440,7 +1440,7 @@
     "deep-analysis-prompt": "Run a deep analysis of {{symbol}}",
     "empty": "No research yet. Ask the agent for a deep analysis to get a report and a forecast.",
     "list": {
-      "scope-label": "Which reports to list",
+      "scope-label": "Reports to show",
       "scopes": {
         "all": "All",
         "waiting": "To update",
@@ -1450,24 +1450,24 @@
         "listing": "Listing",
         "thesis": "Thesis",
         "since": "View since",
-        "standing": "Since its stance"
+        "standing": "Return since stance"
       },
       "index": "index {{change}}",
       "from": "from {{date}}",
-      "price-within": "Price inside its fair range",
-      "price-below": "Price under its fair range",
-      "price-above": "Price over its fair range",
+      "price-within": "Price within fair range",
+      "price-below": "Price below fair range",
+      "price-above": "Price above fair range",
       "open-forecasts_one": "{{count, number}} open forecast",
       "open-forecasts_other": "{{count, number}} open forecasts",
       "signals_one": "{{count, number}} story may change the view",
       "signals_other": "{{count, number}} stories may change the view",
       "passed-events_one": "{{count, number}} date has passed",
       "passed-events_other": "{{count, number}} dates have passed",
-      "none": "No research yet. Ask the agent for a deep analysis in a listing's research tab and it shows here.",
+      "none": "No research yet. Open a listing's Research tab and ask the agent for a deep analysis.",
       "empty": {
         "all": "No research in this market yet.",
-        "waiting": "No report waits for an update.",
-        "changed": "No view changed in the last {{count, number}} days."
+        "waiting": "No reports to update.",
+        "changed": "No views changed in the last {{count, number}} days."
       }
     },
     "stance": {
@@ -1482,70 +1482,70 @@
     },
     "report": {
       "revision": "Revision {{revision, number}} · revised {{date}}",
-      "stance": "View",
+      "stance": "Stance",
       "since": "{{count, number}} sessions since {{date}}",
-      "meanwhile": "{{index}} meanwhile",
+      "meanwhile": "{{index}} in the same period",
       "arguments": "Drivers and risks",
       "sources": "Show sources",
-      "drivers": "What carries the view",
+      "drivers": "What supports the view",
       "risks": "Risks",
       "falsifiers": "What would change the view",
-      "falsifier-stated": "News may say this happened, read as stated at {{share}}:",
+      "falsifier-stated": "News suggests this may have happened ({{share}} likely):",
       "valuation": "Fair range {{low}} to {{high}}",
-      "price-within": "Last {{price}} on {{date}}, inside it: {{low}} from its low and {{high}} from its high",
-      "price-below": "Last {{price}} on {{date}}, under it: {{low}} from its low",
-      "price-above": "Last {{price}} on {{date}}, over it: {{high}} from its high",
-      "events": "Dates ahead",
-      "event-passed": "Passed. The agent says what came of it when it next revises the report.",
+      "price-within": "Last price {{price}} on {{date}} is within the range, {{low}} from the low and {{high}} from the high",
+      "price-below": "Last price {{price}} on {{date}} is below the range, {{low}} from the low",
+      "price-above": "Last price {{price}} on {{date}} is above the range, {{high}} from the high",
+      "events": "Upcoming dates",
+      "event-passed": "Passed. The agent will cover the outcome in its next revision.",
       "prose": "In detail",
       "updated": "updated in this revision",
       "carried": "carried over from {{date}}",
       "none": "No report yet.",
-      "stale": "A newer quarter, ending {{date}}, came out after this report was revised. The agent revises it before its next forecast.",
-      "quote-read": "Quote read as stating it: {{share}} likely ({{model}})",
+      "stale": "Results for the quarter ended {{date}} came out after this revision. The agent must revise the report before it makes another forecast.",
+      "quote-read": "{{share}} likely that the quote supports this ({{model}})",
       "quote-unread": "Quote not checked",
       "stance-history": "Stance history",
-      "stance-history-caption": "Height: return over the {{index}}",
+      "stance-history-caption": "Height shows the return relative to the {{index}}",
       "stance-now": "now",
       "stance-spell": "{{stance}} from {{date}}, {{count, number}} sessions: {{change}}, the {{index}} {{benchmark}}"
     },
     "history": {
       "title": "Revisions",
-      "description": "Each revision that changed the stance, thesis or fair range has a row; routine updates are folded under it.",
+      "description": "Revisions that changed the stance, thesis or fair range are listed. Routine updates are collapsed below them.",
       "first": "First revision",
-      "unchanged": "Nothing changed",
+      "unchanged": "No changes",
       "revision": "Revision {{revision, number}}",
       "turned": "{{from}} → {{to}}",
       "updates_one": "{{count, number}} routine update since",
       "updates_other": "{{count, number}} routine updates since",
       "joiner": ", ",
       "all": "All revisions",
-      "missing": "There is no revision {{revision, number}}.",
+      "missing": "Revision {{revision, number}} doesn't exist.",
       "parts": {
         "stance": "Stance",
         "thesis": "Thesis",
         "valuation": "Fair range",
-        "drivers": "What carries the view",
+        "drivers": "What supports the view",
         "risks": "Risks",
         "falsifiers": "What would change the view",
-        "events": "Dates ahead"
+        "events": "Upcoming dates"
       }
     },
     "watch": {
-      "off": "News is not read against these, so no signal here says nothing of the news.",
+      "off": "News isn't being checked against these conditions, so having no signal doesn't mean there was no news.",
       "gaps": {
-        "no-local-embedder": "It takes grouping news by meaning, with vectors from Ollama.",
-        "unmeasured": "The Ollama model has no floor measured for it; {{models}} has one.",
-        "no-auditor": "It takes a decisions model."
+        "no-local-embedder": "Requires Group by meaning, with Ollama as the vector source.",
+        "unmeasured": "This Ollama model has no measured matching threshold. {{models}} has one.",
+        "no-auditor": "Requires a decisions model."
       },
-      "settings": "Settings",
-      "pending": "Not read against the news yet; the listing's next news collection reads them.",
-      "failed": "Reading them against the news failed {{time}}: {{failure}}. The next collection tries again.",
-      "read_one": "Last read {{time}}, against {{count, number}} news item of the week before.",
-      "read_other": "Last read {{time}}, against {{count, number}} news items of the week before.",
-      "quiet": "None has read as stating one.",
-      "unread_one": "{{count, number}} item near one could not be read; the next collection reads it again.",
-      "unread_other": "{{count, number}} items near one could not be read; the next collection reads them again."
+      "settings": "Open settings",
+      "pending": "Not checked against the news yet. This happens the next time this listing's news is collected.",
+      "failed": "Checking the news failed {{time}}: {{failure}}. It will retry at the next collection.",
+      "read_one": "Last checked {{time}} against {{count, number}} story from the week before.",
+      "read_other": "Last checked {{time}} against {{count, number}} stories from the week before.",
+      "quiet": "No news suggests that any of these has happened.",
+      "unread_one": "{{count, number}} related story couldn't be checked. It will retry at the next collection.",
+      "unread_other": "{{count, number}} related stories couldn't be checked. They will retry at the next collection."
     },
     "sections": {
       "business": "Business",
@@ -1558,26 +1558,26 @@
       "title": "Forecasts",
       "open": "Open",
       "settled": "Settled",
-      "held": "“{{label}}” held, given {{given}}",
-      "under": "Read report revision {{revision, number}}",
+      "held": "“{{label}}” came true, forecast at {{given}}",
+      "under": "View report revision {{revision, number}}",
       "none": "No forecasts yet.",
       "record": "{{settled, number}} of {{count, number}} settled · mean Brier {{brier}}",
       "record-open": "{{count, number}} made, none settled yet",
       "mean-r": "mean {{r}} R",
-      "skill": "{{skill}} against history's base rates",
-      "motions": "MAGI: {{held, number}} of the {{calls, number}} scenarios it carried held, {{expected}} expected of history",
-      "evidence": "decisions model: the close landed on the side it read the facts towards {{held, number}} of {{calls, number}} times, {{expected}} expected of history",
-      "strip": "What each forecast gave the band that held, oldest first; the line is history's share. {{led, number}} of the {{settled, number}} settled gave it the most.",
-      "mark": "{{date}}: gave the band that held {{given}}",
-      "mark-history": "{{date}}: gave the band that held {{given}}, history {{history}}",
+      "skill": "{{skill}} vs. historical base rates",
+      "motions": "Of {{calls, number}} scenarios MAGI carried, {{held, number}} came true. Historical base rates would predict {{expected}}",
+      "evidence": "The price closed on the side the decisions model leaned toward {{held, number}} of {{calls, number}} times. Historical base rates would predict {{expected}}",
+      "strip": "The probability each forecast gave to the actual outcome, oldest first. The line is the historical rate. Of {{settled, number}} settled forecasts, {{led, number}} ranked the actual outcome most likely.",
+      "mark": "{{date}}: gave the actual outcome {{given}}",
+      "mark-history": "{{date}}: gave the actual outcome {{given}}, historical rate {{history}}",
       "mark-open": "{{date}}: still open",
-      "calibration": "How often what was given came true; on the dashed line, just as often as given.",
-      "calibration-bucket": "{{scenarios, number}} scenarios given {{from}}–{{to}}%: {{held, number}} came true ({{rate}})",
+      "calibration": "How often forecasts came true at each probability. On the dashed line, the two match.",
+      "calibration-bucket": "Of {{scenarios, number}} scenarios forecast at {{from}}–{{to}}%, {{held, number}} came true ({{rate}})",
       "calibration-label": "Calibration",
-      "calibration-given": "Given"
+      "calibration-given": "Forecast"
     },
     "forecast": {
-      "horizon": "{{count, number}}-session horizon from {{date}} at {{price}}",
+      "horizon": "{{count, number}} sessions from {{date}}, starting at {{price}}",
       "open": "Open",
       "settled": "Settled",
       "entry": "Entry",
@@ -1586,13 +1586,13 @@
       "band-below": "Below {{high}}",
       "band-above": "{{low}} and above",
       "band-between": "{{low}} to {{high}}",
-      "held": "Held",
+      "held": "Came true",
       "history": "history {{share}}",
       "closed": "Closed at {{close}} on {{date}}",
       "adjusted": "{{close}} adjusted for splits and payouts",
-      "evidence": "Its {{count, number}} facts as a decisions model read them: good news {{good}} · mixed {{mixed}} · bad news {{bad}}",
+      "evidence": "The decisions model read {{count, number}} cited facts: good news {{good}} · mixed {{mixed}} · bad news {{bad}}",
       "plan-result": {
-        "not-entered": "Never entered",
+        "not-entered": "Not entered",
         "hit-target": "Reached the target",
         "hit-stop": "Stopped out",
         "expired": "Still open at the horizon"
@@ -1602,33 +1602,33 @@
   },
   "backtests": {
     "title": "Backtest",
-    "idle": "Pick a strategy and a span, then run it. Backtests run on this computer, not through the agent, and spend no model tokens.",
+    "idle": "Choose a strategy and a span, then run it. Backtests run on this computer without the agent and use no model tokens.",
     "form": {
       "strategy": "Strategy",
       "rules": "Written rules",
-      "rules-hint": "Written as the agent's backtest.rules takes them: entry and exit, with stopLoss and takeProfit if you like.",
+      "rules-hint": "Same format as the agent's backtest.rules: entry and exit, with optional stopLoss and takeProfit.",
       "rules-label": "Rules (JSON)",
       "rules-json": "This is not valid JSON.",
-      "rules-invalid": "The rules do not read: {{reason}}",
+      "rules-invalid": "Couldn't read the rules: {{reason}}",
       "required": "Enter a number.",
-      "positive": "Enter more than zero.",
+      "positive": "Enter a number greater than zero.",
       "stopLoss": "Stop loss",
       "takeProfit": "Take profit",
-      "exit-hint": "Empty for none.",
+      "exit-hint": "Leave empty for none.",
       "interval": "Bars",
       "years": "Span",
       "years-option_one": "{{count}} year",
       "years-option_other": "{{count}} years",
       "split": "In-sample",
-      "split-hint": "The earlier sessions to fit on; the rest test it.",
+      "split-hint": "The earlier part is for choosing parameters. The rest is for testing them.",
       "capital": "Capital",
       "commission": "Commission",
       "slippage": "Slippage (ticks)",
       "dividend-tax": "Dividend tax withheld",
       "own": "My strategies",
       "own-pick": "Your strategy",
-      "own-hint": "Code you wrote in the strategies folder; its rules trade on the lines it works out.",
-      "own-none": "No strategies yet. Write one with the agent, or add a folder with a STRATEGY.md to strategies in the app's config folder.",
+      "own-hint": "Code you wrote in the strategies folder. It calculates lines, and its rules trade on them.",
+      "own-none": "No strategies yet. Write one with the agent, or add a folder with a STRATEGY.md to strategies in Solyx's config folder.",
       "own-manage": "Manage your strategies"
     },
     "params": {
@@ -1674,8 +1674,8 @@
     "report": {
       "span": "{{from}} to {{to}} · {{bars}} {{interval}} bars",
       "split": "out of sample from {{date}}",
-      "no-earlier": "no earlier bars to read",
-      "metrics-label": "Figures by stretch",
+      "no-earlier": "no earlier bars available",
+      "metrics-label": "Results by stretch",
       "metric": "Figure",
       "stretches": {
         "inSample": "In-sample",
@@ -1687,7 +1687,7 @@
         "buyAndHold": "Buy and hold",
         "annualReturn": "Annual return",
         "maxDrawdown": "Max drawdown",
-        "buyAndHoldDrawdown": "Holding's drawdown",
+        "buyAndHoldDrawdown": "Buy-and-hold drawdown",
         "sharpe": "Sharpe ratio",
         "pValue": "p-value",
         "trades": "Trades",
@@ -1700,24 +1700,24 @@
         "stretch-trades_one": "{{stretch}} has {{count}} trade",
         "stretch-trades_other": "{{stretch}} has {{count}} trades",
         "separator": ", ",
-        "few-trades": "{{stretches}}: under {{enough}}, too few to tell whether the rules work.",
-        "read-longer_one": "Read {{count}} year",
-        "read-longer_other": "Read {{count}} years",
-        "untested": "Out of sample it held nothing to test, so whether its timing beat chance is unknown.",
-        "chance": "Out of sample, its timing did no better than random orderings of the bars (p = {{p}}).",
-        "behind-holding": "Out of sample it made {{strategy}}, behind buying and holding's {{holding}}.",
-        "look-ahead": "The strategy's code read later bars for its {{line}} line, from {{time}} on, so its figures rest on prices it could not have known."
+        "few-trades": "Too few trades to tell whether the rules work: {{stretches}}, under {{enough}}.",
+        "read-longer_one": "Use {{count}} year",
+        "read-longer_other": "Use {{count}} years",
+        "untested": "Nothing was held out of sample, so there is no telling whether its timing beat chance.",
+        "chance": "Out of sample, its timing did no better than chance (p = {{p}}).",
+        "behind-holding": "Out of sample it returned {{strategy}}, less than buy and hold's {{holding}}.",
+        "look-ahead": "The strategy's code used later bars to calculate {{line}} from {{time}} on, so these figures rely on prices it couldn't have known."
       },
-      "costs_one": "Costs: commission {{commission}} (at least {{minimum}}), tax and fees on sales {{tax}}, slippage of {{count}} tick",
-      "costs_other": "Costs: commission {{commission}} (at least {{minimum}}), tax and fees on sales {{tax}}, slippage of {{count}} ticks",
+      "costs_one": "Costs: commission {{commission}} (minimum {{minimum}}), tax and fees on sales {{tax}}, slippage of {{count}} tick",
+      "costs_other": "Costs: commission {{commission}} (minimum {{minimum}}), tax and fees on sales {{tax}}, slippage of {{count}} ticks",
       "withheld": "{{rate}} of dividends withheld",
-      "equity": "Return on capital",
+      "equity": "Return curve",
       "strategy": "Strategy",
       "holding": "Buy and hold",
       "out-of-sample": "Out of sample",
       "trades_one": "{{count}} trade",
       "trades_other": "{{count}} trades",
-      "no-trades": "No trades over this span.",
+      "no-trades": "No trades in this span.",
       "trade": {
         "entry": "Bought",
         "exit": "Sold",
@@ -1755,65 +1755,65 @@
       "columns": "Across",
       "from": "From",
       "to": "To",
-      "step": "By",
-      "size_one": "{{count}} setup · {{series}} of {{max}} series",
-      "size_other": "{{count}} setups · {{series}} of {{max}} series",
+      "step": "Step",
+      "size_one": "{{count}} combination · {{series}} of {{max}} series",
+      "size_other": "{{count}} combinations · {{series}} of {{max}} series",
       "problems": {
-        "unknownParam": "Pick numbers this template takes.",
-        "sameParam": "Pick a different number for each way.",
-        "offBounds": "A value falls outside its number's range or steps.",
-        "axisSize": "Each way takes 1 to {{values}} values.",
-        "tooManySeries": "These setups read more than {{series}} series; narrow the grid."
+        "unknownParam": "Choose parameters this template supports.",
+        "sameParam": "Choose a different parameter for each axis.",
+        "offBounds": "A value is outside its parameter's range or steps.",
+        "axisSize": "Each axis needs 1 to {{values}} values.",
+        "tooManySeries": "These combinations need more than {{series}} series. Narrow the grid."
       },
-      "size-own_one": "{{count}} setup",
-      "size-own_other": "{{count}} setups"
+      "size-own_one": "{{count}} combination",
+      "size-own_other": "{{count}} combinations"
     },
     "scan": {
-      "span_one": "{{count}} setup over {{bars}} {{interval}} bars",
-      "span_other": "{{count}} setups over {{bars}} {{interval}} bars",
+      "span_one": "{{count}} combination over {{bars}} {{interval}} bars",
+      "span_other": "{{count}} combinations over {{bars}} {{interval}} bars",
       "heat-map": "In-sample Sharpe ratio: {{row}} down, {{column}} across",
       "cell": "{{row}} {{rowValue}} · {{column}} {{columnValue}}",
       "cell-sharpe": "In-sample Sharpe {{sharpe}}",
       "cell-figures": "Return {{total}} · {{trades}} trades · drawdown {{drawdown}}",
-      "plateau": "Plateau: best with its neighbours",
-      "no-plateau": "No setup made enough trades for a Sharpe ratio; read further back or widen the grid.",
-      "edge": "The plateau is on the grid's edge, so the best may lie past it; extend the grid that way and scan again.",
+      "plateau": "Plateau: best together with its neighbors",
+      "no-plateau": "No combination made enough trades to calculate a Sharpe ratio. Use a longer span or widen the grid.",
+      "edge": "The plateau is at the edge of the grid, so the best parameters may lie outside it. Extend the grid that way and scan again.",
       "show-out-of-sample": "Show out of sample",
-      "out-of-sample-hint": "Pick on the in-sample figures first. Picking again after seeing out of sample fits the setup to it.",
-      "run-cell": "Backtest this setup"
+      "out-of-sample-hint": "Choose from the in-sample figures first. Changing your choice after seeing out of sample fits it to that data.",
+      "run-cell": "Backtest this combination"
     },
     "walk": {
       "train": "Training sessions",
-      "train-hint": "Empty for two fifths of the sessions.",
+      "train-hint": "Leave empty for two fifths of the sessions.",
       "test": "Test sessions",
-      "test-hint": "Empty for a quarter of training.",
+      "test-hint": "Leave empty for a quarter of the training sessions.",
       "span_one": "{{count}} window, tested {{from}} to {{to}} on {{interval}} bars",
       "span_other": "{{count}} windows, tested {{from}} to {{to}} on {{interval}} bars",
-      "efficiency": "Efficiency: out-of-sample Sharpe over training's. Well under 1 says the picks were fitted.",
-      "fitted": "Out of sample it kept {{efficiency}} of its training's Sharpe ratio, so the picks look fitted to their training.",
-      "lost-in-training": "On average the picks had no positive Sharpe ratio even in training, so there is no efficiency to read.",
-      "no-picks": "No window had a setup with a Sharpe ratio to pick.",
+      "efficiency": "Efficiency is the out-of-sample Sharpe ratio divided by the training one. Well below 1 suggests overfitting.",
+      "fitted": "The out-of-sample Sharpe ratio is only {{efficiency}} of the training one, so the chosen parameters may be overfitted.",
+      "lost-in-training": "The chosen parameters' average Sharpe ratio wasn't positive even in training, so efficiency can't be calculated.",
+      "no-picks": "No window had parameters with a Sharpe ratio to choose from.",
       "windows": "Windows",
       "training": "Training",
       "testing": "Test",
       "window": "Trained {{trainFrom}} to {{trainTo}}, tested {{testFrom}} to {{testTo}}",
-      "no-pick": "Nothing picked",
+      "no-pick": "None chosen",
       "train-sharpe": "training Sharpe {{sharpe}}"
     },
     "rolling": {
       "months": "Window",
-      "months-hint": "Each starts holding nothing.",
+      "months-hint": "Each window starts with no position.",
       "months-option_one": "{{count}} month",
       "months-option_other": "{{count}} months",
       "step": "Start every",
       "step-option_one": "{{count}} month",
       "step-option_other": "{{count}} months",
-      "span_one": "{{count}} window of {{months}}, starting {{from}} to {{to}} on {{interval}} bars · about {{apart}} apart",
-      "span_other": "{{count}} windows of {{months}}, starting {{from}} to {{to}} on {{interval}} bars · about {{apart}} apart",
+      "span_one": "{{count}} window of {{months}}, starting {{from}} to {{to}} on {{interval}} bars · equal to about {{apart}} without overlap",
+      "span_other": "{{count}} windows of {{months}}, starting {{from}} to {{to}} on {{interval}} bars · equal to about {{apart}} without overlap",
       "headlines": {
-        "beat-holding": "Starts that beat holding",
-        "gained": "Starts that gained",
-        "worst-drawdown": "Deepest fall in a window"
+        "beat-holding": "Starts that beat buy and hold",
+        "gained": "Profitable starts",
+        "worst-drawdown": "Largest drawdown in a window"
       },
       "spread-label": "Returns across windows",
       "p10": "10th percentile",
@@ -1822,7 +1822,7 @@
       "spreads": {
         "returns": "Strategy",
         "holding": "Buy and hold",
-        "excess": "Strategy less holding"
+        "excess": "Strategy minus buy and hold"
       },
       "chart_one": "Return over {{count}} month, by start",
       "chart_other": "Return over {{count}} months, by start",
@@ -1830,10 +1830,10 @@
       "window_one": "{{total}} · holding {{holding}} · drawdown {{drawdown}} · {{count}} trade",
       "window_other": "{{total}} · holding {{holding}} · drawdown {{drawdown}} · {{count}} trades",
       "warnings": {
-        "thin": "{{count}} of {{total}} windows closed under {{enough}} trades, so each of their returns rests on a few trades.",
-        "few-apart_one": "The windows overlap, so they stand for about {{count}} period apart and their shares rest on little.",
-        "few-apart_other": "The windows overlap, so they stand for about {{count}} periods apart and their shares rest on little.",
-        "behind-holding": "Most starts trailed holding: the median window made {{excess}} against it."
+        "thin": "{{count}} of {{total}} windows had fewer than {{enough}} trades, so each return depends on only a few.",
+        "few-apart_one": "The windows overlap and amount to only about {{count}} separate period, so the percentages say little.",
+        "few-apart_other": "The windows overlap and amount to only about {{count}} separate periods, so the percentages say little.",
+        "behind-holding": "Most starts trailed buy and hold. The median excess return was {{excess}}."
       }
     },
     "history": {
@@ -1841,7 +1841,7 @@
       "axis": "{{param}} {{from}}–{{to}}",
       "reach": "{{mode}} · {{interval}} bars · {{years}}",
       "windows": "windows of {{months}}",
-      "no-headline": "No figures to judge it by",
+      "no-headline": "No figures to evaluate",
       "out-of-sample_one": "Out of sample {{total}} · holding {{holding}} · Sharpe {{sharpe}} · {{count}} trade",
       "out-of-sample_other": "Out of sample {{total}} · holding {{holding}} · Sharpe {{sharpe}} · {{count}} trades",
       "plateau_one": "Plateau in-sample {{total}} · Sharpe {{sharpe}} · {{count}} trade",
@@ -1852,27 +1852,27 @@
       "open": "Open",
       "remove": "Remove",
       "clear": "Clear all",
-      "clear-confirm": "Clear every run?",
-      "remove-failed": "Couldn't remove it",
+      "clear-confirm": "Clear all runs?",
+      "remove-failed": "Couldn't remove the run",
       "every-listing": "Every listing",
-      "pick-hint": "Tick up to {{count}} single backtests to compare.",
-      "empty": "Backtests you run here are kept in this list."
+      "pick-hint": "Select up to {{count}} single backtests to compare.",
+      "empty": "Backtests you run appear here."
     },
     "compare": {
-      "idle": "Tick single backtests in the list to compare them side by side.",
-      "returns": "Return on capital",
+      "idle": "Select single backtests in the list to compare them side by side.",
+      "returns": "Return curve",
       "out-of-sample": "{{index}} · out of sample",
       "all": "{{index}} · whole span",
-      "again": "Compared on today's bars, so a figure can differ from the one the run had when it was kept."
+      "again": "Comparisons are recalculated on today's bars, so figures can differ slightly from the original run."
     },
     "bridge": {
       "ran": "Backtests this script ran",
       "open": "Open {{symbol}} #{{index}} in the backtest panel",
-      "nearest": "The panel reads whole years back and splits by share, so it runs the nearest it offers.",
+      "nearest": "The panel uses whole years and splits by percentage, so it runs the closest match.",
       "ask": "Ask the agent about this run",
-      "ask-prompt": "/backtest Read the backtest on my panel: what do its figures say, and how far can I trust them?",
+      "ask-prompt": "/backtest Explain the backtest on my panel: what do its figures mean, and how far can I trust them?",
       "keep": "Keep as my strategy",
-      "keep-prompt": "/strategy Write the backtest on my panel as one of my strategies, taking the same numbers, so I can keep it and change it.",
+      "keep-prompt": "/strategy Write the backtest on my panel as one of my strategies with the same parameters, so I can keep it and change it.",
       "write": "Write one with the agent",
       "write-prompt": "/strategy Help me write a strategy to backtest on {{symbol}}: "
     }
@@ -1886,9 +1886,9 @@
     "rejected": "Rejected",
     "undecided": "Undecided",
     "deliberating": "Deliberating",
-    "held": "The MAGI are deliberating",
+    "held": "MAGI is deliberating",
     "tally": "{{approved, number}} to {{rejected, number}}",
-    "question": "Is each scenario more likely than its history says?",
+    "question": "Is each scenario more likely than its historical base rate?",
     "personas": {
       "melchior": "The scientist",
       "balthasar": "The mother",
@@ -1925,19 +1925,19 @@
       "shares": "Shares"
     },
     "all": "All {{count, number}}",
-    "odd-left_one": "{{count, number}} odd share is left over; sell it as an odd-lot order.",
-    "odd-left_other": "{{count, number}} odd shares are left over; sell them as an odd-lot order.",
+    "odd-left_one": "{{count, number}} odd share is left over. Sell it in an odd-lot order.",
+    "odd-left_other": "{{count, number}} odd shares are left over. Sell them in an odd-lot order.",
     "costs": {
       "value": "Value",
-      "value-buy-market": "Value at most",
-      "value-sell-market": "Value at least",
+      "value-buy-market": "Maximum value",
+      "value-sell-market": "Minimum value",
       "commission": "Commission",
       "tax": "Tax",
       "total-buy": "To pay",
       "total-sell": "To receive"
     },
     "check": "Check order",
-    "hint": "This is a draft. Checking makes it a proposal; nothing is sent until you confirm it.",
+    "hint": "This is a draft. Checking it creates a proposal, and nothing is sent until you confirm.",
     "errors": {
       "required": "Required",
       "whole": "Use a whole number",
@@ -1947,7 +1947,7 @@
     "symbol": "Symbol",
     "symbol-placeholder": "e.g. 2330",
     "market": "Market",
-    "no-listing": "Enter a symbol to start an order; a listing's page fills it in.",
+    "no-listing": "Enter a symbol to start an order. On a listing's page, it's filled in for you.",
     "count": {
       "lots_one": "{{count, number}} lot",
       "lots_other": "{{count, number}} lots",
@@ -1956,10 +1956,10 @@
     },
     "draft": "{{side}} {{quantity}} of {{name}} at {{price}}",
     "draft-market": "{{side}} {{quantity}} of {{name}} at market",
-    "waiting": "Hold to submit the proposal below, or dismiss it. Changing the order dismisses it.",
-    "pick-on-chart-hint": "Click a price on the chart to put it on the order.",
-    "not-found": "No {{symbol}} in {{market}}. Check the code and the market.",
-    "no-source": "Set up market data for {{market}} to trade there."
+    "waiting": "Hold to submit the proposal below, or dismiss it. Changing the order also dismisses it.",
+    "pick-on-chart-hint": "Click a price on the chart to use it in the order.",
+    "not-found": "Couldn't find {{symbol}} in {{market}}. Check the symbol and the market.",
+    "no-source": "Set up market data for {{market}} to place orders there."
   },
   "exit-form": {
     "quantity": "Shares",
@@ -1976,72 +1976,72 @@
     "draft": "Sell {{quantity}} of {{name}} at a stop of {{stop}} or a target of {{target}}, for {{days}}"
   },
   "risk": {
-    "premise-stale": "Proposed for the {{date}} session, which has passed; propose it again",
-    "premise-unknown": "The market as it was proposed wasn't kept; propose it again",
-    "price-moved": "The price has moved from {{proposedAt, number}} to {{price, number}} since it was proposed, more than {{max, number}}%; propose it again",
-    "orders-locked": "Orders are locked; unlock them to trade",
-    "daily-loss-reached": "Today's sales lost {{loss, number}} {{currency}}, reaching your {{max, number}} {{currency}} limit; only sales can go",
-    "daily-loss-unknown": "A sale of today's has yet to be reckoned, so whether today's sales reached your {{max, number}} {{currency}} limit is not known; only sales can go for now",
+    "premise-stale": "The {{date}} session this was proposed for has ended. Propose it again",
+    "premise-unknown": "This proposal has no record of the market at the time. Propose it again",
+    "price-moved": "The price has moved from {{proposedAt, number}} to {{price, number}} since the proposal, more than {{max, number}}%. Propose it again",
+    "orders-locked": "Orders are locked. Unlock them to trade",
+    "daily-loss-reached": "Today's sales lost {{loss, number}} {{currency}}, reaching your {{max, number}} {{currency}} limit. You can only sell",
+    "daily-loss-unknown": "The broker hasn't reported the result of one of today's sales, so Solyx can't tell whether you reached your {{max, number}} {{currency}} loss limit. You can only sell for now",
     "invalid-quantity-tw": "Taiwan orders must be 1–999 odd-lot shares or a multiple of 1,000",
-    "invalid-quantity-us": "US orders must be a positive whole number of shares",
+    "invalid-quantity-us": "US orders must be a whole number of shares above zero",
     "invalid-price": "Price {{price, number(maximumFractionDigits: 4)}} is not a multiple of the {{tick, number(maximumFractionDigits: 4)}} tick size",
     "odd-lot-market-order": "Odd-lot orders must be limit orders",
     "outside-price-band": "Price is outside the daily limit band {{low, number}}–{{high, number}}",
-    "missing-reference-price": "Market orders are sized at the session's limit-up price, which is not known for this listing",
+    "missing-reference-price": "Market orders are sized at the limit-up price, which isn't available for this listing",
     "order-too-large": "Order value {{notional, number}} {{currency}} exceeds the {{max, number}} limit",
-    "session-not-allowed": "Orders are not allowed in the {{session}} session",
-    "unsupported-market": "The account does not trade {{market}} listings",
-    "unknown-listing": "No listing has the code {{symbol}}, so it can't be bought",
+    "session-not-allowed": "Orders aren't allowed in the {{session}} session",
+    "unsupported-market": "This account can't trade {{market}} listings",
+    "unknown-listing": "No listing has the symbol {{symbol}}, so it can't be bought",
     "insufficient-cash": "Order value {{notional, number}} {{currency}} exceeds the {{cash, number}} {{currency}} in the account",
-    "cash-unknown": "The broker can't tell how much {{currency}} the account can spend, so buys are refused",
-    "insufficient-shares": "Selling {{quantity, number}} shares, but the account can sell only {{held, number}}",
-    "exits-unsupported": "This broker doesn't watch prices for a stop or target",
+    "cash-unknown": "The broker can't provide how much {{currency}} the account can spend, so you can't buy",
+    "insufficient-shares": "You're selling {{quantity, number}} shares, but the account has only {{held, number}} available to sell",
+    "exits-unsupported": "This broker doesn't support stop and target orders",
     "exit-without-price": "Set a stop, a target or both",
-    "exit-price-unknown": "The last price can't be read, so whether the stop or target is already reached can't be told",
-    "stop-not-below-price": "The stop {{stop, number}} isn't below the last price {{price, number}}, so it would sell at once",
-    "target-not-above-price": "The target {{target, number}} isn't above the last price {{price, number}}, so it would sell at once",
-    "exit-until-out-of-range": "It can be watched until a day from {{first}} to {{last}}"
+    "exit-price-unknown": "The last price is unavailable, so Solyx can't tell whether the stop or target has already been reached",
+    "stop-not-below-price": "The stop {{stop, number}} isn't below the last price {{price, number}}, so it would sell immediately",
+    "target-not-above-price": "The target {{target, number}} isn't above the last price {{price, number}}, so it would sell immediately",
+    "exit-until-out-of-range": "The last day to watch must be between {{first}} and {{last}}"
   },
   "mandate": {
     "title": "Trading mandate",
-    "description": "Within these bounds, the agent's proposals go to the broker without waiting for you. Only you can set it.",
+    "description": "Within these limits, the agent's proposals go to the broker without your confirmation. Only you can set this.",
     "set": "Set a mandate",
     "edit": "Change",
     "revoke": "Revoke",
     "save": "Save mandate",
     "listings": "Listings",
     "listings-hint": "Taiwan codes, separated by commas.",
-    "sides": "Orders",
+    "sides": "Sides",
     "side-options": {
       "sales": "Sales only",
       "both": "Buys and sales"
     },
-    "max-order-value": "Most per order ({{currency}})",
-    "max-day-value": "Most per day ({{currency}})",
-    "max-day-orders": "Most orders per day",
-    "days": "Lasts for days (up to {{max}})",
+    "max-order-value": "Maximum per order ({{currency}})",
+    "max-day-value": "Maximum per day ({{currency}})",
+    "max-day-orders": "Maximum orders per day",
+    "days": "Valid for days (up to {{max}})",
     "shadow": "Shadow mode",
-    "shadow-description": "Only marks the proposals it would send; you still confirm each.",
-    "live": "Sending",
+    "shadow-description": "Only marks the proposals it would send. You still confirm each one.",
+    "live": "Sending automatically",
     "until": "Until {{date}}",
-    "expired": "Expired; it sends nothing",
+    "expired": "Expired. It no longer sends orders",
     "covers": "{{sides}} of {{listings}}, limit orders only",
-    "bounds": "Up to {{order}} {{currency}} an order, {{day}} {{currency}} and {{orders}} orders a day",
-    "other-account": "It was set for the {{account}}, so it covers nothing here.",
+    "bounds": "Up to {{order}} {{currency}} per order, {{day}} {{currency}} and {{orders}} orders per day",
+    "other-account": "This mandate was set for the {{account}}, so it doesn't apply to the current account.",
     "errors": {
       "days": "1 to {{max}} days"
     },
     "violations": {
       "expired": "the mandate expired",
-      "other-broker": "the mandate is another account's",
-      "listing": "not a listing it covers",
-      "side": "not a side it covers",
-      "market-order": "a market order",
-      "order-value": "{{value, number}} {{currency}} is past its {{max, number}} an order",
-      "day-value": "today's {{value, number}} {{currency}} would pass its {{max, number}} a day",
-      "day-orders": "today's orders already reach its {{max}}",
-      "day-unknown": "today's orders could not be read from the broker",
-      "currency": "it covers no {{currency}} orders"
+      "other-broker": "the mandate is for another account",
+      "listing": "the listing isn't covered",
+      "side": "the side isn't covered",
+      "market-order": "market orders aren't covered",
+      "order-value": "{{value, number}} {{currency}} exceeds the limit of {{max, number}} per order",
+      "day-value": "today's total of {{value, number}} {{currency}} would exceed the daily limit of {{max, number}}",
+      "day-orders": "today's orders have reached the limit of {{max}}",
+      "day-unknown": "today's orders couldn't be read from the broker",
+      "currency": "{{currency}} orders aren't covered"
     }
   },
   "settings": {
@@ -2095,16 +2095,16 @@
     "save": "Save",
     "use-default": "Use default",
     "language": "Language",
-    "language-description": "System follows your computer's language, or English when there's no translation for it.",
+    "language-description": "System uses your computer's language, or English if there's no translation.",
     "time-zone": "Time zone",
-    "time-zone-description": "For the app's own times, such as messages and memories. Charts and market hours keep each exchange's.",
+    "time-zone-description": "Used for times such as messages and memories. Charts and market hours use each exchange's time zone.",
     "not-set-up": "Not set up",
     "advanced": "Advanced",
     "provider-use": {
       "in-use": "In use",
       "use": "Use this",
-      "ready": "Ready to use in place of the current one.",
-      "not-ready": "Finish setting it up to use it."
+      "ready": "Ready. You can switch to it.",
+      "not-ready": "Finish setup to use it."
     },
     "general": {
       "appearance": "Appearance",
@@ -2114,9 +2114,9 @@
     "theme-description": "System follows your computer's light or dark appearance.",
     "background": "Background",
     "background-descriptions": {
-      "classic": "The palette's own background, solid.",
-      "glass": "Your desktop, blurred, shows behind the left column. Reducing transparency on your computer turns it off.",
-      "picture": "Your picture shows behind the window, faintly under the page."
+      "classic": "Uses the palette's solid background.",
+      "glass": "Shows your desktop, blurred, behind the left column. Turned off when your computer reduces transparency.",
+      "picture": "Shows your picture behind the window, and faintly behind the page."
     },
     "backgrounds": {
       "classic": "Classic",
@@ -2124,19 +2124,19 @@
       "picture": "Picture"
     },
     "picture": "Your picture",
-    "picture-description": "Solyx keeps a copy, which backups hold too.",
+    "picture-description": "Solyx keeps a copy and includes it in backups.",
     "picture-pick": "Choose a picture",
     "picture-replace": "Choose another",
     "picture-remove": "Remove",
     "picture-look": {
-      "cover": "Cover behind the left column",
+      "cover": "Left column overlay",
       "cover-value": "{{value}}%",
-      "pageCover": "Cover behind the page",
+      "pageCover": "Page overlay",
       "pageCover-value": "{{value}}%",
-      "pageBlur": "Blur behind the page",
+      "pageBlur": "Page blur",
       "pageBlur-value": "{{value}} px"
     },
-    "picture-unreadable": "This picture could not be read. Choose a PNG, JPEG, WebP, AVIF or GIF.",
+    "picture-unreadable": "Couldn't read this picture. Choose a PNG, JPEG, WebP, AVIF or GIF.",
     "corner-radius": "Corner radius",
     "corner-radius-description": "Applies to buttons, fields and panels unless a custom palette sets its own radius.",
     "palette-radius": "Palette corner radius",
@@ -2150,7 +2150,7 @@
       "dark": "Dark"
     },
     "palette": "Palette",
-    "palette-description": "Pick one for light and one for dark; the theme decides which one shows.",
+    "palette-description": "Pick one for light and one for dark. The theme decides which one shows.",
     "palette-swatch": "{{palette}}, {{scheme}}",
     "palette-unfold": "Choose from {{count}}",
     "palette-fold": "Done",
@@ -2175,7 +2175,7 @@
       "done": "Done",
       "name": "Name",
       "name-required": "Enter a name",
-      "based-on": "Starts from {{name}}; colors you haven't changed follow it.",
+      "based-on": "Based on {{name}}. Colors you haven't changed follow it.",
       "scheme": "Colors for",
       "groups": {
         "surfaces": "Surfaces",
@@ -2189,11 +2189,11 @@
       "reset": "Reset",
       "reset-named": "Reset {{token}}",
       "preview-title": "Sample panel",
-      "preview-body": "Muted text, such as hints and labels, reads like this.",
+      "preview-body": "Muted text, such as hints and labels, looks like this.",
       "preview-action": "Confirm",
       "delete": "Delete palette",
       "delete-title": "Delete {{name}}?",
-      "delete-body": "A light or dark appearance that uses it goes back to {{base}}.",
+      "delete-body": "Light or dark appearances that use it switch back to {{base}}.",
       "delete-confirm": "Delete"
     },
     "palette-tokens": {
@@ -2213,7 +2213,7 @@
       "accentForeground": "Text on accent"
     },
     "price-colors": "Price colors",
-    "price-colors-description": "By market follows each market's own convention: red for a rise in Taiwan, green in the US.",
+    "price-colors-description": "By market uses each market's convention: red for gains in Taiwan, green for gains in the US.",
     "price-colors-options": {
       "market": "By market",
       "red-up": "Red up, green down",
@@ -2221,36 +2221,36 @@
     },
     "market-data": {
       "source-title": "Taiwan market data",
-      "description": "Keys and sign-ins are encrypted by your operating system and never shown again.",
-      "source-description": "Where charts and live bars for Taiwan listings come from.",
+      "description": "Your operating system encrypts keys and sign-ins. They're never shown again once saved.",
+      "source-description": "Provides charts and live bars for Taiwan listings.",
       "us-title": "US market data",
-      "us-description": "Where charts and quotes for US listings come from.",
+      "us-description": "Provides charts and quotes for US listings.",
       "sources": {
         "fugle": "Fugle",
         "fubon": "Fubon Neo",
         "longbridge": "Longbridge"
       },
       "source-hints": {
-        "fugle": "With your own Fugle API key.",
-        "fubon": "Through your Fubon Securities account."
+        "fugle": "Uses your own Fugle API key.",
+        "fubon": "Uses your Fubon Securities account."
       },
-      "limits": "{{subscriptions, number}} live subscriptions; {{intraday, number}} intraday and {{historical, number}} history requests a minute",
+      "limits": "{{subscriptions, number}} live subscriptions; {{intraday, number}} intraday and {{historical, number}} history requests per minute",
       "open-brokers": "Open Brokers",
-      "fubon-in-brokers": "Fubon's sign-in is set up under Brokers, and orders to a Fubon account use it too."
+      "fubon-in-brokers": "Set up the Fubon sign-in under Brokers. Orders use the same sign-in."
     },
     "brokers": {
       "fubon": "Fubon Securities",
-      "fubon-description": "Signs in to Fubon Securities with an API key and the certificate exported from Fubon's website. Market data and orders share this sign-in; a key limited to market data can't place orders."
+      "fubon-description": "Sign in with an API key and the certificate exported from Fubon's website. Market data and orders share this sign-in. A key limited to market data can't place orders."
     },
     "longbridge": {
       "label": "Longbridge account",
-      "hint": "Signs in on Longbridge's page. A paper account gets real-time US quotes without opening a brokerage account.",
+      "hint": "Sign in on Longbridge's website. You don't need a brokerage account: a paper account also gets real-time US quotes.",
       "sign-in": "Sign in with Longbridge",
       "sign-in-failed": "Couldn't sign in with Longbridge"
     },
     "fundamentals": {
       "title": "Fundamentals",
-      "description": "Statements, monthly revenue and dividends of Taiwan listings come from FinMind, which works without a token. Trading restrictions come from the exchanges' open data."
+      "description": "Taiwan financial statements, monthly revenue and dividends come from FinMind, which works without a token. Trading restrictions come from TWSE and TPEx open data."
     },
     "finmind": {
       "plan": "Plan",
@@ -2260,11 +2260,11 @@
         "sponsor": "Sponsor",
         "sponsor-pro": "Sponsor Pro"
       },
-      "limit": "Up to {{requests, number}} requests an hour with the token."
+      "limit": "Up to {{requests, number}} requests per hour with the token."
     },
     "secrets": {
       "unavailable": "This computer has no secure storage, so keys and sign-in details can't be saved. On Linux, install and unlock GNOME Keyring or KWallet, then restart Solyx.",
-      "unreadable": "The saved value can't be decrypted on this computer anymore, for example after moving to another computer or user account. Enter it again.",
+      "unreadable": "The saved value can't be decrypted on this computer, possibly because you changed computers or user accounts. Enter it again.",
       "replace-placeholder": "Enter a new value to replace the saved one",
       "save": "Save",
       "set": "Set",
@@ -2285,7 +2285,7 @@
       },
       "fubon-personal-id": {
         "label": "ID number",
-        "hint": "The ID number your account is under, e.g. A123456789."
+        "hint": "The ID number you opened the account with, e.g. A123456789."
       },
       "fubon-api-key": {
         "label": "API key",
@@ -2293,7 +2293,7 @@
       },
       "fubon-cert-password": {
         "label": "Certificate password",
-        "hint": "Leave it unset if it's your ID number."
+        "hint": "Leave empty if it's the same as your ID number."
       },
       "decisions-api-key": {
         "label": "API key",
@@ -2305,35 +2305,35 @@
       },
       "openai-decisions-api-key": {
         "label": "API key",
-        "hint": "An API key from the OpenAI platform; signing in with ChatGPT doesn't cover the Decisions API."
+        "hint": "An API key from the OpenAI platform. Signing in with ChatGPT doesn't cover the Decisions API."
       },
       "embeddings-api-key": {
         "label": "API key",
-        "hint": "An API key from the OpenAI platform; signing in with ChatGPT doesn't cover embeddings."
+        "hint": "An API key from the OpenAI platform. Signing in with ChatGPT doesn't cover embeddings."
       },
       "ollama-embeddings-api-key": {
         "label": "API key",
-        "hint": "Only if your Ollama sits behind a proxy that checks a bearer token."
+        "hint": "Only needed if a proxy in front of Ollama checks a bearer token."
       },
       "finmind-token": {
         "label": "FinMind token",
-        "hint": "FinMind answers without one, up to 300 requests an hour; a free account's token raises that to 600."
+        "hint": "Optional. The limit is 300 requests per hour without a token, and 600 with a free account's token."
       },
       "otlp-headers": {
         "label": "OTLP headers",
-        "hint": "In the format of OTEL_EXPORTER_OTLP_HEADERS, such as the authorization Grafana Cloud shows. Leave it empty if your collector needs none."
+        "hint": "Same format as OTEL_EXPORTER_OTLP_HEADERS, such as the authorization header from Grafana Cloud. Leave empty if your collector doesn't need one."
       },
       "backup-access-key-id": {
         "label": "Access key ID",
-        "hint": "The ID of an access key that may read and write the bucket, such as an R2 API token's."
+        "hint": "The ID of an access key that can read and write the bucket, such as an R2 API token's."
       },
       "backup-secret-access-key": {
         "label": "Secret access key",
-        "hint": "The secret that goes with the access key ID."
+        "hint": "The secret paired with the access key ID."
       },
       "backup-passphrase": {
         "label": "Passphrase",
-        "hint": "Encrypts each backup, which opens only with the passphrase it was made with. Solyx can't recover it, so keep a copy elsewhere."
+        "hint": "Encrypts your backups. Each one opens only with the passphrase it was made with. Solyx can't recover it, so keep a copy elsewhere."
       }
     },
     "sign-in": {
@@ -2341,7 +2341,7 @@
       "signed-out": "Not signed in",
       "waiting": "Waiting for your browser",
       "sign-out": "Sign out",
-      "continue-in-browser": "Finish signing in in your browser; this page updates once it returns.",
+      "continue-in-browser": "Finish signing in in your browser. This page then updates automatically.",
       "enter-code": "Enter this code on the page your browser opened:",
       "copy-code": "Copy code",
       "code-copied": "Copied",
@@ -2349,7 +2349,7 @@
       "sign-out-failed": "Couldn't sign out"
     },
     "fugle": {
-      "description": "Market data on your own Fugle API key. Pick the plan the key belongs to, and Solyx paces its requests to it.",
+      "description": "Gets market data with your own Fugle API key. Choose the key's plan so Solyx stays within its request limits.",
       "plan": "Plan",
       "plans": {
         "basic": "Basic (free)",
@@ -2358,7 +2358,7 @@
       }
     },
     "fubon": {
-      "description": "Market data through your Fubon Securities account, signed in with an API key and the certificate exported from Fubon's website. A key limited to market data can't place orders.",
+      "description": "Gets market data through your Fubon Securities account. Sign in with an API key and the certificate exported from Fubon's website. A key limited to market data can't place orders.",
       "files": {
         "sdk": {
           "label": "SDK folder",
@@ -2372,7 +2372,7 @@
       "connection": "Connection",
       "not-chosen": "Not chosen",
       "sdk-missing": "There's no Fubon SDK in this folder.",
-      "sdk-untested": "Solyx hasn't been checked with fubon-neo {{version}} yet, only with {{tested}}.",
+      "sdk-untested": "Solyx hasn't been tested with fubon-neo {{version}} yet, only with {{tested}}.",
       "choose": "Choose…",
       "change": "Change…",
       "sign-in": "Sign in",
@@ -2380,37 +2380,37 @@
       "signed-in_one": "Signed in to {{count, number}} account",
       "signed-in_other": "Signed in to {{count, number}} accounts",
       "signed-out": "Not signed in",
-      "signed-out-hint": "Solyx signs in when charts or orders first need Fubon.",
+      "signed-out-hint": "Solyx signs in automatically when charts or orders need Fubon.",
       "incomplete": "Setup incomplete",
       "sign-in-failed": "Couldn't sign in to Fubon"
     },
     "agent": {
-      "description": "Switch on the providers you want, each on your own API key or subscription. Every conversation can pick its own model.",
+      "description": "Turn on the providers you want, each with your own API key or subscription. Every conversation can use its own model.",
       "providers-description": "Providers",
       "add-provider": "Add provider",
       "search-providers": "Search providers",
       "no-provider-found": "No provider matches",
-      "provider-is-default": "The default model's provider, so it stays on",
+      "provider-is-default": "The default model uses this provider, so it stays on",
       "provider-default": "Default",
       "provider-states": {
         "off": "Off",
         "ready": "Ready",
         "needs-key": "Needs an API key",
-        "needs-sign-in": "Needs a sign-in",
-        "no-models": "No model to run",
-        "unreachable": "Not answering"
+        "needs-sign-in": "Needs sign-in",
+        "no-models": "No models available",
+        "unreachable": "Not responding"
       },
       "enable-provider": "Use {{provider}}'s models",
       "key-label": "{{provider}} API key",
       "key-hint": "A key from your {{provider}} account.",
       "auth": "Pay with",
-      "auth-description": "A subscription runs the agent on your plan's allowance instead of billing each request.",
+      "auth-description": "A subscription uses your plan's allowance instead of billing each request.",
       "endpoint": "API endpoint",
-      "endpoint-description": "Change it only for a gateway that speaks this provider's own API. Your key is sent there too.",
-      "server-endpoint-description": "Where {{provider}} listens. On another machine, your conversations are sent there.",
-      "server-key-hint": "Only if a proxy in front of {{provider}} checks a bearer token.",
+      "endpoint-description": "Change it only if you use a gateway that supports this provider's native API. Your key is sent there too.",
+      "server-endpoint-description": "{{provider}}'s address. If it points to another machine, your conversations are sent there.",
+      "server-key-hint": "Only needed if a proxy in front of {{provider}} checks a bearer token.",
       "server-models": "Models",
-      "server-models-description": "Ones that call tools and hold 64K tokens or more. Pull one with ollama pull.",
+      "server-models-description": "Models must support tool calls and a context of at least 64K tokens. Download one with ollama pull.",
       "server-models-checking": "Checking…",
       "server-models-count_one": "{{count}} model",
       "server-models-count_other": "{{count}} models",
@@ -2424,22 +2424,22 @@
       },
       "subscription": {
         "label": "{{provider}} account",
-        "hint": "Signs in through your browser, on {{provider}}'s own page.",
+        "hint": "Sign in on {{provider}}'s page in your browser.",
         "sign-in": "Sign in with {{plan}}",
         "sign-in-failed": "Couldn't sign in with {{plan}}"
       },
       "key-sign-in": {
         "label": "{{provider}} account",
-        "hint": "Signs in through your browser, where {{provider}} creates a key for Solyx in your account, and saves it here.",
+        "hint": "After you sign in through your browser, {{provider}} creates a key for Solyx, which is saved here.",
         "sign-in": "Sign in with {{provider}}",
         "sign-in-failed": "Couldn't sign in with {{provider}}"
       },
       "model": "Model",
-      "model-description": "One of {{provider}}'s. Larger models reason better and cost more per message.",
+      "model-description": "A model from {{provider}}. Larger models reason better and cost more per message.",
       "make-default": "Make default",
       "default-title": "New conversations",
       "thinking": "Thinking",
-      "thinking-description": "How long the model thinks before it answers. Models that don't reason ignore it.",
+      "thinking-description": "How long the model thinks before it answers. Models without reasoning ignore this setting.",
       "thinkings": {
         "off": "Off",
         "low": "Low",
@@ -2447,9 +2447,9 @@
         "high": "High"
       },
       "title-model": "Model that names conversations",
-      "title-model-description": "Writes each conversation's name after its first answer. A smaller model costs less.",
+      "title-model-description": "Names each conversation after its first answer. A smaller model costs less.",
       "decision-mode": "Decision mode",
-      "decision-mode-description": "Who judges the agent's forecasts and order proposals. The MAGI are three units that vote, and two votes carry: an order they reject isn't proposed, and a forecast keeps their votes. Each vote costs three more requests.",
+      "decision-mode-description": "Who reviews the agent's forecasts and order proposals. MAGI is three units that vote, and two votes decide. Orders they reject aren't proposed, and forecasts show their votes. Each vote uses three more requests.",
       "decision-modes": {
         "single": "The agent alone",
         "magi": "MAGI"
@@ -2463,19 +2463,19 @@
         },
         "personas": {
           "melchior": "The scientist: what the data and the evidence show.",
-          "balthasar": "The mother: what could be lost, and whether standing aside is what the evidence called for.",
-          "casper": "The woman: what the crowd wants now, and what standing aside gives up."
+          "balthasar": "The mother: what could be lost, and whether the evidence supports standing aside.",
+          "casper": "The woman: what the market wants now, and what standing aside would miss."
         }
       }
     },
     "web-search": {
-      "description": "Finds news and posts for the news sources, and lets the agent search the web and read pages, on your own key.",
-      "providers-description": "Vendors",
+      "description": "Uses your own key to find news and posts, and lets the agent search the web and read pages.",
+      "providers-description": "Providers",
       "provider-states": {
         "ready": "Ready",
         "needs-key": "Needs an API key"
       },
-      "in-use-description": "News and the agent search through it.",
+      "in-use-description": "News collection and the agent both search with it.",
       "providers": {
         "firecrawl": "Firecrawl",
         "exa": "Exa",
@@ -2483,63 +2483,63 @@
       },
       "key": "API key",
       "key-hints": {
-        "firecrawl": "A key from your Firecrawl dashboard. Firecrawl searches Google.",
-        "exa": "A key from your Exa dashboard. Exa searches its own index.",
-        "tavily": "A key from your Tavily dashboard. Tavily's news searches can't favor a market's country."
+        "firecrawl": "A key from your Firecrawl dashboard. Firecrawl returns Google results.",
+        "exa": "A key from your Exa dashboard. Exa uses its own search index.",
+        "tavily": "A key from your Tavily dashboard. Tavily's news search can't prioritize a country."
       }
     },
     "news": {
       "title": "News",
-      "description": "The agent reads Taiwan companies' material announcements and PTT's Stock board. With web search set up, it also searches news and posts on Threads in Taiwan and X in the US, using the vendor's credits."
+      "description": "The agent reads Taiwan companies' material announcements and PTT's Stock board. With web search set up, it also searches news, Threads posts for Taiwan and X posts for the US, which uses your provider's credits."
     },
     "decisions": {
-      "description": "Answers typed questions with probabilities, on your own key: it scores news and posts, checks the quotes in the agent's research, and judges shell commands in conversations set to Allow for me. These stay off until it is set up.",
+      "description": "Uses your own key to answer specific questions with probabilities. It scores news and posts, checks quotes in the agent's research, and judges shell commands in conversations set to Allow for me. These features stay off until you set it up.",
       "providers-description": "Providers",
       "provider-states": {
         "ready": "Ready",
         "needs-key": "Needs an API key",
         "needs-account": "Needs an account ID"
       },
-      "in-use-description": "Its model scores news, checks quotes and judges commands.",
+      "in-use-description": "Scores news, checks quotes and judges commands.",
       "providers": {
         "typesafe": "TypeSafe",
         "cloudflare": "Cloudflare Workers AI",
         "openai": "OpenAI"
       },
       "account-id": "Account ID",
-      "account-id-description": "The Cloudflare account that runs Workers AI, shown on its overview page.",
+      "account-id-description": "The Cloudflare account that runs Workers AI. Its ID is on the account's overview page.",
       "account-id-required": "Enter an account ID",
       "model": "Model",
       "model-descriptions": {
-        "typesafe": "The model's id. The questions were evaluated on the default, so another version may judge differently.",
-        "cloudflare": "The model's id: clef, or the faster clef-flash. The questions were evaluated on the default.",
-        "openai": "The model's id; gpt-6-luna is the only decisions model OpenAI offers so far."
+        "typesafe": "The model ID. Solyx's questions were evaluated on the default version, and others may judge differently.",
+        "cloudflare": "The model ID: clef, or the faster clef-flash. Solyx's questions were evaluated on the default.",
+        "openai": "The model ID. gpt-6-luna is OpenAI's only decisions model so far."
       },
-      "model-required": "Enter a model id",
+      "model-required": "Enter a model ID",
       "base-url": "Endpoint",
-      "base-url-description": "Where requests go. Change it only for a proxy or a compatible service.",
+      "base-url-description": "Change it only if you use a proxy or a compatible service.",
       "base-url-invalid": "Enter an http or https URL"
     },
     "embeddings": {
       "title": "Group news by meaning (experimental)",
-      "description": "Groups stories from different outlets about one event, even when their titles are worded differently.",
+      "description": "Groups stories about the same event from different outlets, even when their headlines differ.",
       "enabled": "Group by meaning",
-      "enabled-description": "Off, stories are told apart by their titles alone.",
+      "enabled-description": "When off, stories are matched by headline only.",
       "provider": "Vectors from",
       "providers": {
         "local": "Ollama",
         "openai": "OpenAI"
       },
       "provider-descriptions": {
-        "local": "A model Ollama runs on this computer; nothing leaves it.",
-        "local-host": "Ollama on {{host}}. News, your reports, memories and searches are sent there.",
-        "openai": "OpenAI's model, on the key below. Titles and the start of snippets are sent to OpenAI."
+        "local": "Uses Ollama on this computer. Nothing leaves it.",
+        "local-host": "Uses Ollama on {{host}}. News, your reports, memories and searches are sent there.",
+        "openai": "Uses OpenAI's model and the key below. Headlines and the start of each snippet are sent to OpenAI."
       },
       "model": "Model",
-      "measured": "Measured: Solyx knows how alike this model reads one story.",
-      "unmeasured": "Not measured: vectors are kept but don't group stories until a threshold is measured for this model.",
+      "measured": "Measured. This model can group news.",
+      "unmeasured": "Not measured. Vectors are saved, but they won't group news until a threshold is measured for this model.",
       "base-url": "Endpoint",
-      "base-url-description": "Where Ollama listens. Change it to use Ollama on another machine.",
+      "base-url-description": "Ollama's address. Change it only to use Ollama on another machine.",
       "base-url-invalid": "Enter an http or https URL",
       "local-model": {
         "title": "Model in Ollama",
@@ -2551,19 +2551,19 @@
           "pulling": "Downloading…",
           "ready": "Ready"
         },
-        "unreachable": "Nothing answers at {{host}}. Open Ollama, or install it first; Solyx finds it on its own.",
+        "unreachable": "{{host}} isn't responding. Open or install Ollama, and Solyx will detect it.",
         "get-ollama": "Get Ollama",
         "missing": "Download {{model}} into Ollama, or run {{command}} in a terminal.",
         "pull": "Download",
         "pull-failed": "Download failed",
-        "pulling": "Keeps going if you leave this page.",
+        "pulling": "The download continues if you leave this page.",
         "pulling-model": "Downloading {{model}}",
         "starting": "Starting…",
         "progress": "{{completed}} of {{total}}"
       }
     },
     "skills": {
-      "description": "Playbooks the agent reads when a task calls for one. Your own go in {{skills}} and come ahead of the built-ins; those in {{shared}} are offered once you switch them on.",
+      "description": "Playbooks the agent reads for related tasks. Your own go in {{skills}} and take priority over built-in ones. Those in {{shared}} are offered to the agent only once you turn them on.",
       "open-folder": "Open skills folder",
       "sources": {
         "solyx": "Yours",
@@ -2579,26 +2579,26 @@
       "no-matches": "No skills match “{{query}}”.",
       "offer": "Offer {{name}} to the agent",
       "instructions": "Standing instructions",
-      "instructions-description": "Rules the agent keeps in every conversation, such as your risk budget, written in {{path}}. The whole file is sent with every message.",
+      "instructions-description": "Rules the agent follows in every conversation, such as your risk budget, written in {{path}}. The whole file is sent with every message.",
       "instructions-found": "{{count, number}} characters",
-      "instructions-missing": "Not written",
+      "instructions-missing": "Not created yet",
       "warnings-title": "Some skill files don't follow the Agent Skills format"
     },
     "code-execution": {
       "shell": "Shell",
-      "shell-description": "Lets the agent run commands on this computer, which skills need for their scripts. Each one waits for you unless a conversation is set not to ask. Paper accounts only.",
+      "shell-description": "Lets the agent run commands on this computer, which skills need for their scripts. Whether it asks you first depends on the conversation's setting. Paper accounts only.",
       "shell-label": "Let the agent use the shell",
       "sandbox": "Sandbox",
-      "sandbox-description": "Keeps each command, and the code of your strategies, to a folder of its own, away from your other files and off the network. Off, what you allow can read and change your files and reach the network.",
+      "sandbox-description": "Commands and your strategies' code can change only their own folder, and can't reach your other files or the network. When off, what you allow can read and change your files and use the network.",
       "sandbox-label": "Run commands and strategies in a sandbox",
-      "sandbox-problems": "The sandbox can't start, so no command or strategy runs: {{problems}}. Fix that, or switch the sandbox off.",
-      "sandbox-unsupported": "Not available on Windows yet. Commands and strategies run with your access, so each waits for you unless the decisions model judges it harmless in Allow for me; beside a live account, a strategy runs only once you allow it yourself."
+      "sandbox-problems": "The sandbox can't start, so no commands or strategies run: {{problems}}. Fix the problem, or turn the sandbox off.",
+      "sandbox-unsupported": "The sandbox isn't available on Windows yet, so commands and strategies run with your permissions. Each one waits for your approval unless the decisions model judges it harmless in Allow for me. With a live account, a strategy runs only if you allow it yourself."
     },
     "memory": {
-      "description-text": "What the agent remembers about you and how you trade, read in every conversation. Deleting a conversation keeps what it saved.",
+      "description-text": "What the agent remembers about you and how you trade. It reads this in every conversation. Deleting a conversation keeps the memories it saved.",
       "enabled": "Use memory",
-      "enabled-description": "Off, memories stay saved but go unused.",
-      "empty": "No memories yet. The agent saves one as it learns about you.",
+      "enabled-description": "When off, memories are kept but not used.",
+      "empty": "No memories yet. The agent saves them as it learns about you.",
       "filter": "Filter memories",
       "no-matches": "No memory matches “{{query}}”.",
       "kinds": {
@@ -2606,50 +2606,50 @@
         "feedback": "How to work",
         "note": "Note"
       },
-      "forget": "Forget",
+      "forget": "Delete",
       "edit-title": "Edit memory",
       "description": "Description",
       "body": "Details",
-      "description-required": "Describe what the memory holds",
+      "description-required": "Enter a description",
       "too-long": "Keep it under {{count, number}} characters",
       "secret": "A memory can't hold a key, token, password or ID number",
       "change-failed": "Couldn't change the memory"
     },
     "schedules": {
       "collections": {
-        "title": "What the app collects",
-        "description": "Work the app does on its own while it's open, without a model. The overview shows what it collects, and the agent's tasks read it.",
+        "title": "What Solyx collects",
+        "description": "Collected automatically while Solyx is open, without the agent. The overview shows it, and the agent's tasks read it.",
         "news": {
-          "title": "News of what you hold and watch",
-          "description": "Each listing is collected when its time comes, unless the agent already did. With web search set up, each collection uses the vendor's credits; announcements only reach back a day, so longer spans miss some."
+          "title": "News for your positions and watchlist",
+          "description": "Collects news for each listing when it's due, unless the agent already has. With web search set up, each collection uses your provider's credits. Announcements only go back a day, so longer intervals miss some."
         },
         "themes": {
           "title": "News for your themes",
-          "description": "Searches each theme's queries through your web search vendor, and a decisions model reads what they find against its signposts. Nothing is searched until the vendor's key is saved."
+          "description": "Searches each theme's keywords through your web search provider, then a decisions model checks the results against its signposts. Searching starts once the provider's key is saved."
         },
         "collect-now": "Collect now",
         "last": "Last collected {{time}}.",
         "never": "Not collected yet.",
         "enabled": "Collect {{name}} on its schedule",
-        "change-failed": "Couldn't change when it is collected",
+        "change-failed": "Couldn't change the collection schedule",
         "collect-failed": "Couldn't collect"
       },
       "title": "Scheduled tasks",
-      "description-text": "Messages sent to the agent while Solyx is open, each run in a conversation of its own. An order it proposes still waits for you unless your trading mandate covers it, and each run spends your model's tokens.",
+      "description-text": "Messages sent to the agent automatically while Solyx is open. Each run has its own conversation and uses your model's tokens. You still confirm any order it proposes, unless your trading mandate covers it.",
       "empty": "No scheduled tasks yet.",
       "add": "Add a task",
       "name": "Name",
       "prompt": "What to send",
-      "prompt-description": "Sent as you would write it. Start with /watchlist-upkeep for a round over what you hold and watch.",
+      "prompt-description": "Write it as you would in a conversation. Start with /watchlist-upkeep to go through your positions and watchlist.",
       "kind": "When",
       "kinds": {
-        "interval": "Every so often",
-        "fixed-time": "At a time of day",
-        "on-change": "When something changed"
+        "interval": "At an interval",
+        "fixed-time": "At a fixed time",
+        "on-change": "When something changes"
       },
       "every": "How often",
       "at-most": "At most",
-      "on-change-description": "Runs when news suggests something a report or theme below watches for has happened, or a report's event date has passed. Checked every half hour.",
+      "on-change-description": "Runs when news suggests that something a report or theme below watches for may have happened, or when a report's event date has passed. Checked every half hour.",
       "every-minutes_one": "Every {{count}} minute",
       "every-minutes_other": "Every {{count}} minutes",
       "every-hours_one": "Every {{count}} hour",
@@ -2657,89 +2657,89 @@
       "every-days_one": "Every {{count}} day",
       "every-days_other": "Every {{count}} days",
       "time": "Time",
-      "time-description": "On your clock, {{timeZone}}.",
-      "on-days": "On",
+      "time-description": "In your time zone, {{timeZone}}.",
+      "on-days": "Days",
       "days": {
         "every-day": "Every day",
-        "TW": "Days Taiwan trades",
-        "US": "Days the US trades"
+        "TW": "Taiwan trading days",
+        "US": "US trading days"
       },
       "at-time": "{{time}} {{timeZone}} · {{days}}",
-      "on-change-minutes_one": "When something changed, at most every {{count}} minute",
-      "on-change-minutes_other": "When something changed, at most every {{count}} minutes",
-      "on-change-hours_one": "When something changed, at most every {{count}} hour",
-      "on-change-hours_other": "When something changed, at most every {{count}} hours",
+      "on-change-minutes_one": "When something changes, at most every {{count}} minute",
+      "on-change-minutes_other": "When something changes, at most every {{count}} minutes",
+      "on-change-hours_one": "When something changes, at most every {{count}} hour",
+      "on-change-hours_other": "When something changes, at most every {{count}} hours",
       "scope": {
-        "kinds": "Runs for",
+        "kinds": "Changes to run on",
         "kind-names": {
-          "falsifier-met": "News may say what would change a report's view happened",
-          "event-passed": "A date a report holds has gone by",
-          "signpost-met": "News may say one of a theme's signposts happened"
+          "falsifier-met": "News suggests that something that would change a report's view may have happened",
+          "event-passed": "A report's event date has passed",
+          "signpost-met": "News suggests that a theme's signpost may have happened"
         },
         "kind-short": {
           "falsifier-met": "what would change the view",
-          "event-passed": "dates gone by",
+          "event-passed": "event dates",
           "signpost-met": "theme signposts"
         },
         "separator": ", ",
         "listings": "Listings",
-        "every-listing": "Every listing you hold and watch",
-        "named-listings": "Listings you pick",
-        "no-listings": "You hold and watch no listings yet.",
+        "every-listing": "All positions and watchlist",
+        "named-listings": "Selected listings",
+        "no-listings": "No positions or watchlist yet.",
         "themes": "Themes",
-        "every-theme": "Every theme",
-        "named-themes": "Themes you pick",
+        "every-theme": "All themes",
+        "named-themes": "Selected themes",
         "named": "themes {{themes}}",
-        "no-themes": "There are no themes yet.",
+        "no-themes": "No themes yet.",
         "kinds-required": "Pick at least one kind of change",
         "listings-required": "Pick at least one listing",
         "themes-required": "Pick at least one theme",
         "too-many": "Pick at most {{count}}",
-        "ran-for": "Its last run was for:",
+        "ran-for": "Last run because of:",
         "changes": {
-          "falsifier-met": "{{listing}}: news may say “{{falsifier}}” happened",
-          "event-passed": "{{listing}}: “{{label}}” of {{date}} has gone by",
-          "signpost-met": "Theme “{{theme}}”: news may say “{{signpost}}” happened"
+          "falsifier-met": "{{listing}}: news suggests “{{falsifier}}” may have happened",
+          "event-passed": "{{listing}}: “{{label}}” ({{date}}) has passed",
+          "signpost-met": "Theme “{{theme}}”: news suggests “{{signpost}}” may have happened"
         }
       },
-      "approval": "Calls that must ask",
+      "approval": "Actions that need approval",
       "approvals": {
         "ask": "Wait for me",
         "auto": "Allow what is judged harmless"
       },
       "approval-descriptions": {
-        "ask": "The run rests at the first such call until you answer it in its conversation.",
-        "auto": "Reads pages the run found, runs shell commands and strategies judged harmless and adds new notes to memory; everything else waits for you."
+        "ask": "The run pauses at the first action that needs approval until you answer in its conversation.",
+        "auto": "Reads pages found in the run, runs shell commands and strategies judged harmless, and adds memory notes. Everything else waits for you."
       },
-      "max-tool-calls": "Most tool calls a run makes",
-      "max-tool-calls-description": "A run that reaches it answers with what it has. Lower it for a model that repeats its calls.",
+      "max-tool-calls": "Tool call limit per run",
+      "max-tool-calls-description": "Once it reaches the limit, the agent answers with what it has. Lower it if your model repeats its calls.",
       "max-tool-calls-range": "Enter a whole number from 1 to {{max}}",
-      "max-run-cost": "Most a run may cost (US$)",
-      "max-run-cost-description": "A run that reaches it answers with what it has, so it may go slightly over. Models without listed prices don't count.",
+      "max-run-cost": "Cost limit per run (US$)",
+      "max-run-cost-description": "Once it reaches the limit, the agent answers with what it has, so the cost may go slightly over. Models without listed prices aren't counted.",
       "no-max-run-cost": "No limit",
-      "required": "Fill this in",
+      "required": "Required",
       "too-long": "Keep it within {{count}} characters",
-      "secret": "This looks like a key, token or ID number, which a task never holds",
+      "secret": "This looks like a key, token or ID number. Tasks can't contain these",
       "time-required": "Pick a time",
       "enabled": "Run {{name}} on its schedule",
       "run-now": "Run now",
       "delete": "Delete",
       "next-run": "next {{time}}",
-      "waits": "waits for a change",
+      "waits": "waiting for a change",
       "running": "Running now.",
       "last-run": "Last ran {{time}}.",
       "last-failed": "Couldn't start {{time}}: {{reason}}",
-      "missed": "Missed its run of {{time}}.",
-      "open-run": "Open its conversation",
+      "missed": "Missed its run at {{time}}.",
+      "open-run": "Open conversation",
       "change-failed": "Couldn't change the task",
       "run-failed": "Couldn't run the task"
     },
     "mcp": {
       "title": "MCP servers",
-      "description": "Servers listed in {{path}}, in the mcpServers format Claude, Cursor and pi use. Write keys as secret:NAME and save them here. Each call asks first unless you let a read-only tool run on its own.",
+      "description": "Servers listed in {{path}}, in the same mcpServers format as Claude, Cursor and pi. Write keys as secret:NAME and save them here. Every call asks first, but you can let read-only tools run automatically.",
       "open-file": "Open mcp.json",
-      "empty": "No servers yet. Add one to mcp.json and it connects here.",
-      "file-error": "mcp.json couldn't be read",
+      "empty": "No servers yet. Add one to mcp.json and it connects automatically.",
+      "file-error": "Couldn't read mcp.json",
       "states": {
         "connecting": "Connecting",
         "connected": "Connected",
@@ -2754,11 +2754,11 @@
       "missing-secret": "Key not saved",
       "tool-count_one": "{{count}} tool",
       "tool-count_other": "{{count}} tools",
-      "tally": "{{off}} off, {{ask}} ask each time, {{auto}} run on their own",
+      "tally": "{{off}} off, {{ask}} ask each time, {{auto}} run automatically",
       "legend": {
         "off": "Off",
         "ask": "Asks each time",
-        "auto": "Runs on its own"
+        "auto": "Runs automatically"
       },
       "connection": "Connection",
       "tools": "Tools",
@@ -2769,7 +2769,7 @@
       "set-label": "When the agent uses any of these {{count}} tools",
       "sign-in": {
         "label": "Account",
-        "hint": "Signs in through your browser, where the server asks you to allow Solyx.",
+        "hint": "Sign in through your browser and allow Solyx on the server's page.",
         "sign-in": "Sign in",
         "sign-in-failed": "Couldn't sign in"
       },
@@ -2785,40 +2785,40 @@
     "storage": {
       "candles": {
         "title": "Candle cache",
-        "description": "Closed sessions kept on this computer so charts don't download them again. Once cleared, charts fetch them as needed, using your plan's requests.",
+        "description": "Closed sessions are stored on this computer so charts don't download them again. If you clear them, charts download them again when needed, using your plan's requests.",
         "bars": "{{count, number}} bars",
         "series": "{{count, number}} symbol and interval pairs",
         "clear": "Clear cache",
         "confirm-title": "Clear the candle cache?",
-        "confirm-body": "Charts will download closed sessions again as they need them. Your watchlist, proposals and settings stay.",
+        "confirm-body": "Charts will download closed sessions again when needed. Your watchlist, proposals and settings are kept.",
         "confirm": "Clear",
         "clear-failed": "Couldn't clear the cache"
       },
       "conversations": {
         "title": "Conversations",
-        "description": "Your conversations with the agent, and the folders their shell commands work in.",
+        "description": "Your conversations with the agent, and the folders their shell commands use.",
         "count": "Conversations",
         "clear": "Delete all conversations",
-        "confirm-title": "Delete every conversation?",
-        "confirm-body": "Their messages and the files their shell commands left are deleted, and any still running stops. This can't be undone. Orders they suggested stay in proposals.",
+        "confirm-title": "Delete all conversations?",
+        "confirm-body": "All messages and the files left by shell commands are deleted, and running conversations stop. This can't be undone. Proposals they made are kept.",
         "confirm": "Delete all",
         "clear-failed": "Couldn't delete the conversations"
       },
       "memory": {
         "title": "Memory",
-        "description": "What the agent keeps across conversations about you and your listings.",
+        "description": "What the agent remembers across conversations about you and your listings.",
         "count": "Memories",
-        "clear": "Forget all memories",
-        "confirm-title": "Forget every memory?",
-        "confirm-body": "The agent starts its next conversation knowing nothing from earlier ones. This can't be undone. Your conversations stay.",
-        "confirm": "Forget all",
-        "clear-failed": "Couldn't forget the memories"
+        "clear": "Delete all memories",
+        "confirm-title": "Delete all memories?",
+        "confirm-body": "The agent won't remember anything from earlier conversations. This can't be undone. Your conversations are kept.",
+        "confirm": "Delete all",
+        "clear-failed": "Couldn't delete the memories"
       },
       "news": {
         "title": "News",
-        "description": "Stories collected for your listings, with their scores. Sources only reach back a few days, so older stories can't be collected again.",
+        "description": "News collected for your listings, with its scores. Sources only go back a few days, so older news can't be collected again.",
         "count": "Stories",
-        "retention-title": "How long news is kept",
+        "retention-title": "Keep news for",
         "kept": {
           "press": "News",
           "crowd": "Social posts"
@@ -2839,33 +2839,33 @@
           "crowd": "posts"
         },
         "shorten-title": "Keep news for less time?",
-        "shorten-body": "Stored {{kind}} older than {{days}} days are deleted now. Sources only reach back a few days, so they can't be collected again.",
-        "shorten": "Delete older ones",
+        "shorten-body": "Stored {{kind}} older than {{days}} days are deleted now. Sources only go back a few days, so they can't be collected again.",
+        "shorten": "Delete older news",
         "keep-failed": "Couldn't change how long news is kept",
         "clear": "Clear news",
         "confirm-title": "Clear all news?",
-        "confirm-body": "Stories and their scores are deleted, and older ones can't be collected again. Watched listings collect recent news at their next refresh.",
+        "confirm-body": "All news and scores are deleted, and older news can't be collected again. Recent news for your watchlist is collected at the next update.",
         "confirm": "Clear",
         "clear-failed": "Couldn't clear the news"
       },
       "research": {
         "title": "Research",
-        "description": "The agent's reports on your listings and its forecasts, with how each came out. None of it can be made again.",
+        "description": "The agent's reports and forecasts on your listings, with each forecast's outcome. They can't be recreated once deleted.",
         "reports": "Listings with a report",
         "forecasts": "Forecasts",
         "clear": "Delete all research",
         "confirm-title": "Delete all research?",
-        "confirm-body": "Every report and forecast is deleted, with how the forecasts came out. This can't be undone. Your conversations stay.",
+        "confirm-body": "All reports, forecasts and their outcomes are deleted. This can't be undone. Your conversations are kept.",
         "confirm": "Delete all",
         "clear-failed": "Couldn't delete the research"
       },
       "watchlist": {
         "title": "Watchlist",
-        "description": "The listings you watch, whose news is collected on a schedule.",
+        "description": "The listings you watch. Solyx collects their news on a schedule.",
         "count": "Watched listings",
         "clear": "Clear watchlist",
         "confirm-title": "Clear the watchlist?",
-        "confirm-body": "Every listing leaves the watchlist, and their news stops being collected on a schedule. This can't be undone. Their news and cached candles stay.",
+        "confirm-body": "All listings are removed from the watchlist, and scheduled news collection for them stops. This can't be undone. Collected news and cached candles are kept.",
         "confirm": "Clear",
         "clear-failed": "Couldn't clear the watchlist"
       }
@@ -2873,29 +2873,29 @@
     "backup": {
       "destination": {
         "title": "Where backups go",
-        "description": "A bucket of your own on any S3-compatible service, such as Cloudflare R2, AWS, Backblaze B2 or MinIO. Backups are encrypted with your passphrase before they leave this computer.",
+        "description": "Your own bucket on any S3-compatible service, such as Cloudflare R2, AWS, Backblaze B2 or MinIO. Backups are encrypted with your passphrase before they're uploaded.",
         "endpoint": "Server",
-        "endpoint-description": "The server's S3 endpoint, such as https://<account>.r2.cloudflarestorage.com. AWS needs none.",
-        "endpoint-invalid": "Enter an http or https address",
+        "endpoint-description": "The service's S3 endpoint, such as https://<account>.r2.cloudflarestorage.com. Not needed for AWS.",
+        "endpoint-invalid": "Enter an http or https URL",
         "endpoint-reset": "Use AWS",
         "region": "Region",
-        "region-description": "AWS and Backblaze B2 need the bucket's own region. Cloudflare R2 and MinIO take the default.",
+        "region-description": "For AWS and Backblaze B2, enter the bucket's region. Cloudflare R2 and MinIO can use the default.",
         "region-invalid": "Enter a region such as us-east-1",
         "bucket": "Bucket",
-        "bucket-description": "A bucket you made, which the access key below may read and write.",
+        "bucket-description": "A bucket you created. The access key below must be able to read and write it.",
         "bucket-invalid": "Enter the bucket's name: 3 to 63 letters, digits, dots and hyphens",
         "bucket-reset": "Remove",
         "prefix": "Folder",
-        "prefix-description": "The folder in the bucket that backups go into.",
+        "prefix-description": "The folder in the bucket where backups are stored.",
         "prefix-invalid": "Enter folder names of letters, digits, dots, hyphens and underscores, with a slash between them"
       },
       "now": {
         "title": "Back up",
-        "description": "Holds everything Solyx keeps, with your settings and skills, except keys, sign-ins and cached candles.",
-        "automatic": "Back up on its own",
-        "automatic-description": "While Solyx runs, backs up once one is due and something has changed. Older backups are thinned out, so the bucket holds 39 at most.",
+        "description": "Includes all of Solyx's data, settings and skills, but not keys, sign-ins or cached candles.",
+        "automatic": "Back up automatically",
+        "automatic-description": "While Solyx is open, it backs up when a backup is due and something has changed. Older backups are removed automatically, and the bucket keeps 39 at most.",
         "every": "How often",
-        "every-description": "Each backup uploads everything again, so a shorter span uses more bandwidth but no more of the bucket.",
+        "every-description": "Each backup uploads everything. A shorter interval uses more bandwidth but no more space in the bucket.",
         "every-options": {
           "15m": "Every 15 minutes",
           "1h": "Every hour",
@@ -2907,28 +2907,28 @@
         "stored": "In the bucket",
         "stored-value_one": "{{count}} backup, {{size}}",
         "stored-value_other": "{{count}} backups, {{size}}",
-        "background-failed": "The last backup made on its own didn't go through",
-        "not-ready": "Set the bucket, both parts of its access key and a passphrase first.",
+        "background-failed": "The last automatic backup failed",
+        "not-ready": "Set the bucket, the access key's ID and secret, and a passphrase first.",
         "action": "Back up now",
         "done": "Backed up {{size}} at {{time}}",
         "failed": "Couldn't back up"
       },
       "restore": {
         "title": "Restore",
-        "description": "Replaces what Solyx keeps on this computer with a backup. On another computer, set the same bucket, access key and passphrase first, and enter your keys again after.",
+        "description": "Replaces Solyx's data on this computer with a backup. To restore on another computer, set the same bucket, access key and passphrase first, then enter your other keys again afterward.",
         "show": "Show backups",
         "empty": "No backups in this folder yet",
         "own": "This installation",
         "other": "Another installation",
         "action": "Restore",
         "confirm-title": "Restore the backup from {{time}}?",
-        "confirm-body": "Your data, settings and skills go back to the backup, and Solyx restarts. What's here now is moved aside, not deleted. Proposals waiting in the backup are dismissed. Keys and sign-ins stay as they are.",
+        "confirm-body": "Your data, settings and skills return to the backup, and Solyx restarts. Your current data is moved aside, not deleted. Proposals waiting in the backup are dismissed. Keys and sign-ins don't change.",
         "confirm": "Restore and restart",
         "failed": "Couldn't restore the backup"
       },
       "restored": {
         "title": "Restored from the backup of {{time}}",
-        "body": "Proposals that were waiting then were dismissed. What this computer held before is in the restore folder of Solyx's data until the next restore."
+        "body": "Proposals waiting in the backup were dismissed. Your previous data stays in the restore folder inside Solyx's data folder until the next restore."
       },
       "restore-stuck": {
         "title": "Solyx couldn't finish restoring your backup",
@@ -2944,84 +2944,84 @@
       "node": "Node.js",
       "os": "Operating system",
       "data": "Data folder",
-      "data-hint": "Keys, databases and caches are kept here.",
+      "data-hint": "Where keys, databases and caches are stored.",
       "config": "Config file",
-      "config-hint": "You can also edit it by hand; saving applies the change.",
+      "config-hint": "You can also edit it by hand. Changes apply when you save.",
       "reveal-mac": "Show in Finder",
       "reveal": "Show in folder",
       "license": "License"
     },
     "telemetry": {
       "title": "OpenTelemetry",
-      "description": "Sends traces and logs to an OpenTelemetry endpoint you choose, such as Grafana Cloud's. They hold models, token counts, timings and failures, never what a conversation says. Nothing is sent until an endpoint is set.",
+      "description": "Sends traces and logs to an OpenTelemetry endpoint you choose, such as Grafana Cloud. They contain models, token counts, timings and failures, never the content of conversations. Nothing is sent until you set an endpoint.",
       "endpoint": "OTLP endpoint",
-      "endpoint-description": "As OTEL_EXPORTER_OTLP_ENDPOINT names it; traces go to /v1/traces and logs to /v1/logs.",
-      "endpoint-invalid": "Enter an http or https address",
+      "endpoint-description": "Same format as OTEL_EXPORTER_OTLP_ENDPOINT. Traces go to /v1/traces and logs to /v1/logs.",
+      "endpoint-invalid": "Enter an http or https URL",
       "stop": "Stop sending"
     },
     "theme-watch": {
       "title": "Themes",
-      "description-text": "Events in the world the app watches for you, such as an outbreak, a conflict or a rule in the making. Each is searched on a schedule and stays quiet until news matches one of its signposts.",
+      "description-text": "World events Solyx tracks for you, such as an outbreak, a conflict or a planned regulation. Each theme is searched on a schedule and shows an update only when news matches one of its signposts.",
       "empty": "No themes yet.",
       "add": "Add a theme",
-      "name": "What is watched",
+      "name": "What to track",
       "thesis": "Why it may matter",
-      "queries": "News searches",
-      "queries-description": "One a line, a few words each, in the languages its news is written in. Up to {{count}}.",
+      "queries": "Search keywords",
+      "queries-description": "One set per line, a few words each, in the languages its news is written in. Up to {{count}}.",
       "signposts": "Signposts",
-      "signposts-description": "One a line: something that happens and that a headline could state. Up to {{count}}.",
-      "listings": "Listings it could reach",
-      "listings-description": "One a line, as market, code, a colon and how: TW 2603: port closures cut its sailings.",
-      "required": "Fill this in",
+      "signposts-description": "One per line. Describe a specific event that a headline could report. Up to {{count}}.",
+      "listings": "Listings it could affect",
+      "listings-description": "One per line: market, symbol, a colon and the effect. For example, TW 2603: port closures cut its sailings.",
+      "required": "Required",
       "too-long": "Keep it within {{count}} characters",
       "too-many": "At most {{count}} lines",
       "line-too-long": "Keep each line within {{count}} characters",
-      "listing-format": "Write each line as market, code, a colon and how, such as TW 2603: fewer sailings",
-      "secret": "This looks like a key, token or ID number, which a theme never holds",
+      "listing-format": "Write each line as market, symbol, a colon and the effect, such as TW 2603: fewer sailings",
+      "secret": "This looks like a key, token or ID number. Themes can't contain these",
       "found_one": "{{count}} item found",
       "found_other": "{{count}} items found",
       "check": "Search now",
-      "check-failed": "Couldn't search for the theme",
+      "check-failed": "Couldn't search this theme",
       "delete": "Delete",
       "change-failed": "Couldn't change the theme"
     },
     "trading": {
-      "broker": "Orders go to",
-      "broker-description": "Only you can switch it. A switch takes effect once Solyx restarts.",
+      "broker": "Trading account",
+      "broker-description": "Only you can change this. It takes effect after Solyx restarts.",
       "brokers": {
         "paper": "Paper account",
         "fubon": "Fubon Securities"
       },
       "broker-account": "{{broker}} {{account}}",
       "broker-hints": {
-        "paper": "Pretend money; every order fills at once.",
-        "fubon": "Fubon's accounts are the ones its sign-in under Brokers lists. Buys need a settlement account at Taipei Fubon Bank or LINE Bank; with another bank, only sales go."
+        "paper": "Uses virtual money. Every order fills immediately.",
+        "fubon": "Accounts come from your Fubon sign-in under Brokers. To buy, you need a settlement account at Taipei Fubon Bank or LINE Bank. With other banks, you can only sell."
       },
-      "fubon-sign-in": "Sign in to Fubon under Brokers to pick one of its accounts.",
+      "fubon-sign-in": "Sign in to Fubon under Brokers to choose one of its accounts.",
       "set-up-fubon": "Set up Fubon",
-      "account-gone": "Fubon's sign-in no longer lists account {{account}}, so nothing can go to it. Pick another account.",
+      "account-gone": "Your Fubon sign-in no longer includes account {{account}}, so orders can't be sent to it. Choose another account.",
       "restart-title": "Restart to switch accounts",
-      "restart-description": "Orders go to the {{account}} until Solyx restarts, and proposals waiting for you are dismissed then.",
+      "restart-description": "Orders go to the {{account}} until Solyx restarts. Proposals waiting for you are dismissed at that point.",
       "restart": "Restart",
-      "lock-description": "Refuses every order until you switch it off. The agent cannot change it.",
+      "lock-description": "Refuses every order while on. The agent can't change this setting.",
       "max-daily-loss": "Daily loss limit ({{currency}})",
-      "max-daily-loss-description": "Once a day's sales lose this much, buys in this currency are refused; sales still go.",
+      "max-daily-loss-description": "Once the day's sales lose this much, you can't buy in this currency. You can still sell.",
       "no-limit": "No limit"
     },
     "tray": {
       "title": "Background",
       "show-menu-bar": "Keep Solyx in the menu bar",
       "show-system-tray": "Keep Solyx in the system tray",
-      "show-description": "Solyx keeps running there after its last window closes, so scheduled work goes on.",
-      "hide-dock": "Leave the Dock while no window is open",
-      "hide-dock-description": "The icon in the menu bar opens Solyx again."
+      "show-description": "After you close every window, Solyx keeps running scheduled work in the background.",
+      "hide-dock": "Hide the Dock icon when no window is open",
+      "hide-dock-description": "You can reopen Solyx from its menu bar icon."
     },
     "devices": {
-      "enabled": "Serve to paired browsers",
-      "enabled-description": "Serves the workspace on this computer's own address to browsers you pair. They can read and propose, and submit orders only with a passkey. They can't change settings.",
-      "listen-failed": "Couldn't start serving",
+      "enabled": "Allow paired browsers to connect",
+      "enabled-description": "Paired browsers can use Solyx through this computer's local address. They can view and propose, need a passkey to submit orders, and can't change settings.",
+      "listen-failed": "Couldn't start accepting browsers",
       "address": "Address",
-      "address-description": "From another computer, forward it over SSH with ssh -L {{port}}:127.0.0.1:{{port}} and this computer's name, then open this address there.",
+      "address-description": "To connect from another computer, run ssh -L {{port}}:127.0.0.1:{{port}} on it, followed by this computer's name, then open this address there.",
       "pair": "Pair a browser",
       "pair-description": "Open the address in that browser and enter the code. Each code works once.",
       "show-code": "Show a code",
@@ -3035,27 +3035,27 @@
   "updates": {
     "title": "Updates",
     "automatic": "Check for updates",
-    "automatic-description": "Asks download.usesolyx.trade for a newer version a minute after Solyx starts and every six hours.",
+    "automatic-description": "Checks download.usesolyx.trade for a new version one minute after Solyx starts, then every six hours.",
     "check-now": "Check now",
     "restart": "Restart to update",
     "download": "Download update",
     "status": {
-      "unsupported": "This build doesn't update",
+      "unsupported": "This build doesn't support updates",
       "idle": "Not checked yet",
       "checking": "Checking…",
       "current": "Up to date",
       "downloading": "Downloading {{version}}…",
-      "ready": "{{version}} installs when Solyx restarts",
-      "available": "{{version}} is out",
+      "ready": "{{version}} will be installed when Solyx restarts",
+      "available": "{{version}} is available",
       "failed": "Couldn't check for updates"
     }
   },
   "app": {
     "backend-stopped": {
       "title": "Solyx stopped unexpectedly",
-      "body": "The part of Solyx that keeps your data and runs your work stopped, so Solyx quits. Open it again to go on.",
+      "body": "Solyx's background service stopped, so Solyx will quit. Open it again to continue.",
       "ended": "Exit code {{ending}}",
-      "record": "A record of it, free of your data, is in {{file}}."
+      "record": "An error record, without any of your data, is in {{file}}."
     }
   },
   "tray": {
@@ -3064,7 +3064,7 @@
     "waiting": "Waiting for you",
     "proposals_one": "{{count}} proposal to confirm",
     "proposals_other": "{{count}} proposals to confirm",
-    "approval": "{{title}}: a call to allow",
+    "approval": "{{title}}: needs your approval",
     "tasks": "Scheduled tasks",
     "task-running": "{{name}} · running",
     "task-next": "{{name}} · {{time}}",
@@ -3074,15 +3074,15 @@
   },
   "crash-reports": {
     "title": "Help improve Solyx",
-    "description": "When Solyx crashes or hits an error it didn't expect, it can send a report through Sentry so the bug gets fixed. Nothing is sent until you switch this on, and you can change it in Settings → About.",
+    "description": "When Solyx crashes or hits an unexpected error, it can send a report through Sentry to help fix the problem. Nothing is sent until you turn this on, and you can change it later in Settings → About.",
     "send": "Send crash reports",
-    "send-description": "What went wrong and where in the code, with the versions of Solyx, Electron and your operating system. Reports leave out your keys, conversations, holdings and orders.",
+    "send-description": "Includes the error, where in the code it happened, and the versions of Solyx, Electron and your operating system. Your keys, conversations, holdings and orders are left out.",
     "unavailable": "This build doesn't send reports"
   },
   "legal": {
     "title": "Terms and privacy",
-    "description": "The terms you use Solyx under, and what leaves your computer and where it goes.",
-    "notice": "Using Solyx means you accept its terms of use. Its privacy policy says what leaves your computer and where it goes.",
+    "description": "The terms for using Solyx, and what data leaves your computer and where it goes.",
+    "notice": "By using Solyx, you accept its terms of use. The privacy policy explains what data leaves your computer and where it goes.",
     "terms": "Terms of use",
     "privacy": "Privacy policy"
   },
@@ -3103,7 +3103,7 @@
         "body": "You can close this tab and return to Solyx."
       },
       "failed": {
-        "title": "ChatGPT was not connected",
+        "title": "Couldn't connect ChatGPT",
         "body": "Return to Solyx and try signing in again."
       }
     },
@@ -3114,7 +3114,7 @@
         "body": "You can close this tab. Solyx saves the key OpenRouter created for it."
       },
       "failed": {
-        "title": "OpenRouter was not connected",
+        "title": "Couldn't connect OpenRouter",
         "body": "Return to Solyx and try signing in again."
       }
     },
@@ -3125,7 +3125,7 @@
         "body": "You can close this tab. Solyx finishes connecting the MCP server."
       },
       "failed": {
-        "title": "The MCP server was not connected",
+        "title": "Couldn't connect the MCP server",
         "body": "Return to Solyx and try signing in again."
       }
     },
@@ -3136,7 +3136,7 @@
         "body": "You can close this tab and return to Solyx."
       },
       "failed": {
-        "title": "Longbridge was not connected",
+        "title": "Couldn't connect Longbridge",
         "body": "Return to Solyx and try signing in again."
       }
     }
@@ -3153,12 +3153,12 @@
     "default-name": "My browser",
     "submit": "Pair",
     "failed": "Couldn't pair",
-    "refused": "That code isn't the one Solyx shows, or it has expired. Show a new one and try again.",
-    "required": "Fill this in",
+    "refused": "That code is incorrect or has expired. Show a new one on your computer and try again.",
+    "required": "Required",
     "too-long": "Keep it within {{count}} characters",
     "passkey": {
       "title": "Submit orders from this browser?",
-      "description": "Add a passkey and this browser can submit and cancel orders, each after you unlock it. You can add one only now.",
+      "description": "With a passkey, this browser can submit and cancel orders, and you unlock it each time. You can add one only while pairing.",
       "add": "Add passkey",
       "skip": "Not now",
       "failed": "Couldn't add the passkey"
@@ -3168,19 +3168,19 @@
     "changes": {
       "folded_one": "{{count}} unchanged line",
       "folded_other": "{{count}} unchanged lines",
-      "moved-on": "The files changed after this was asked, so ask again on what they hold now.",
-      "since_one": "{{count}} file changed since version {{version}}, the last allowed:",
-      "since_other": "{{count}} files changed since version {{version}}, the last allowed:",
-      "first_one": "No version was allowed before. Its {{count}} file:",
-      "first_other": "No version was allowed before. Its {{count}} files:",
-      "not-text": "{{path}} is not text, so it is not shown."
+      "moved-on": "The files have changed since this was asked. Ask again.",
+      "since_one": "{{count}} file changed since version {{version}}, the last one allowed:",
+      "since_other": "{{count}} files changed since version {{version}}, the last one allowed:",
+      "first_one": "No version has been allowed yet. {{count}} file:",
+      "first_other": "No version has been allowed yet. {{count}} files:",
+      "not-text": "{{path}} isn't a text file, so it isn't shown."
     },
     "allow": {
       "title": "Version {{version}} hasn't been allowed to run",
-      "sandboxed": "Its code runs in the sandbox, which reads only its own files and reaches no network.",
-      "outside": "Its code runs outside the sandbox, with your access to your files and the network.",
-      "read": "Read what changed",
-      "hide": "Hide the changes",
+      "sandboxed": "Its code runs in the sandbox, can read only its own files and has no network access.",
+      "outside": "Its code runs outside the sandbox, with access to your files and the network.",
+      "read": "Review changes",
+      "hide": "Hide changes",
       "allow": "Allow this version",
       "on-computer": "Allow it on the computer.",
       "failed": "Couldn't allow it"
@@ -3219,9 +3219,9 @@
         "check": "Allowed by the decisions model, {{at}}",
         "mode": "Allowed by a conversation's setting, {{at}}"
       },
-      "elsewhere-only": "This version is allowed, but not where its code runs now",
-      "elsewhere-only-live": "Beside a live account outside the sandbox, only a version you allowed yourself runs",
-      "changed": "Changed since the version allowed",
+      "elsewhere-only": "Allowed in another environment, but not where its code runs now",
+      "elsewhere-only-live": "With a live account and no sandbox, only versions you allowed yourself run",
+      "changed": "Changed since the last allowed version",
       "new": "Not allowed yet"
     },
     "approver": {
@@ -3231,7 +3231,7 @@
     },
     "page": {
       "list": "Your strategies",
-      "list-description": "Kept in strategies in the app's config folder. Any change to a file is a new version, which runs only once allowed.",
+      "list-description": "Stored in strategies in Solyx's config folder. Any change to a file makes a new version, which runs only once you allow it.",
       "list-joiner": "; ",
       "param": "{{name}} {{min}}–{{max}} by {{step}}, from {{initial}}",
       "last-run": "Last backtest",
@@ -3239,7 +3239,7 @@
       "details-allow": "Review and allow",
       "backtest": "Backtest",
       "backtest-on": "Backtest on",
-      "backtest-code": "Code",
+      "backtest-code": "Symbol",
       "backtest-blocked": "Allow this version to backtest it.",
       "change": "Change with the agent",
       "change-prompt": "/strategy Change my strategy {{name}}: ",
@@ -3247,48 +3247,48 @@
       "write-prompt": "/strategy Help me write a strategy: ",
       "reveal": "Open folder",
       "reveal-failed": "Couldn't open the folder",
-      "revoke": "Take back every version",
-      "revoke-confirm": "Press again to take them back",
-      "revoke-failed": "Couldn't take the versions back",
+      "revoke": "Revoke all versions",
+      "revoke-confirm": "Press again to revoke",
+      "revoke-failed": "Couldn't revoke the versions",
       "trash": "Move to Trash",
-      "trash-confirm": "Press again to move it to the Trash",
-      "trash-failed": "Couldn't move it to the Trash",
-      "empty-lines": "A strategy is code you write, in any language your computer runs, that works out lines from a listing's bars.",
-      "empty-engine": "Solyx's engine trades on its rules over those lines, filling and costing every trade as it does for a template.",
-      "problems": "Folders that don't read",
-      "problems-description": "These folders in strategies hold no strategy Solyx can run, for the reason given.",
-      "runtimes": "What its code runs on",
-      "runtimes-description": "The interpreters a strategy's code finds on its PATH where it runs.",
-      "sandboxed": "A strategy's code runs in the sandbox: it reads its own files and the tools on its PATH, writes only its run's folder and reaches no network.",
-      "outside": "A strategy's code runs outside the sandbox, with your access to your files and the network.",
-      "outside-live": "A strategy's code runs outside the sandbox, with your access to your files and the network, and beside a live account only a version you allowed yourself runs.",
+      "trash-confirm": "Press again to move to Trash",
+      "trash-failed": "Couldn't move it to Trash",
+      "empty-lines": "A strategy is code you write that calculates lines from a listing's bars, in any language your computer can run.",
+      "empty-engine": "Solyx trades on the strategy's rules and these lines, and works out fills and costs the same way as for the built-in templates.",
+      "problems": "Folders that couldn't be read",
+      "problems-description": "These folders in strategies don't contain a strategy Solyx can run, for the reasons shown.",
+      "runtimes": "Runtimes",
+      "runtimes-description": "The interpreters found on the PATH where strategies run.",
+      "sandboxed": "Strategies run in the sandbox. They can read only their own files and the tools on the PATH, write only to the run's folder, and have no network access.",
+      "outside": "Strategies run outside the sandbox, with access to your files and the network.",
+      "outside-live": "Strategies run outside the sandbox, with access to your files and the network. With a live account, only versions you allowed yourself run.",
       "sandbox-setting": "Sandbox setting",
-      "no-runtimes": "No interpreter was found. Install one, such as Python, before a strategy can run.",
-      "runtimes-on-computer": "What the code runs on is read on the computer.",
-      "missing": "No strategy is named {{name}}",
+      "no-runtimes": "No interpreter found. Install one, such as Python, to run strategies.",
+      "runtimes-on-computer": "Runtimes can only be viewed on the computer.",
+      "missing": "No strategy named {{name}}",
       "missing-description": "It may have moved to the Trash or been renamed.",
       "back": "Back to your strategies",
       "version": "Version {{version}}",
-      "run": "Runs by",
+      "run": "Command",
       "rules": "Rules",
-      "params": "Numbers",
-      "no-params": "It takes no numbers.",
+      "params": "Parameters",
+      "no-params": "No adjustable parameters.",
       "files": "Files",
-      "files-description": "Each file as it is now.",
-      "files-on-computer": "A file's text is read on the computer.",
+      "files-description": "The files as they are now.",
+      "files-on-computer": "File contents can only be viewed on the computer.",
       "bytes_one": "{{count, number}} byte",
       "bytes_other": "{{count, number}} bytes",
-      "versions": "Versions allowed",
-      "versions-description": "The newest versions allowed are kept, newest first, so editing back to one runs it again without asking.",
+      "versions": "Allowed versions",
+      "versions-description": "The most recently allowed versions, newest first. If the files return to one of them, it runs without asking again.",
       "no-versions": "No version has been allowed yet.",
-      "current": "the files now",
+      "current": "current files",
       "version-sandboxed": "{{by}}, {{at}}, in the sandbox",
       "version-outside": "{{by}}, {{at}}, outside the sandbox",
       "runs": "Backtests",
-      "runs-description": "The runs the backtest panel kept of it, on every listing, newest first.",
-      "no-runs": "No backtest of it is kept yet.",
-      "live-title": "Trading on it",
-      "live-description": "A scheduled task can read its signal after each session and have the agent propose the order, which you still confirm unless your trading mandate covers it.",
+      "runs-description": "This strategy's backtests on every listing, newest first.",
+      "no-runs": "No backtests yet.",
+      "live-title": "Trade with this strategy",
+      "live-description": "A scheduled task can read its signal after each session and have the agent propose an order. You still confirm it, unless your trading mandate covers it.",
       "live": "Trade on its signals",
       "live-prompt": "/strategy Set up a scheduled task that reads {{name}}'s signal after each session on the listings I hold and watch, and proposes the order when it says to buy or sell."
     }

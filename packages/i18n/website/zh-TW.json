@@ -34,7 +34,7 @@
     "market-closed": "台股休市",
     "market": "台股",
     "daily": "日線，虛構價格",
-    "no-proposals": "目前沒有等你確認的提案。Agent 起草的提案會出現在這裡。",
+    "no-proposals": "目前沒有待確認的提案。Agent 起草的提案會出現在這裡。",
     "composer": "這個示範只回答上面的問題",
     "paper": "模擬",
     "ask": {

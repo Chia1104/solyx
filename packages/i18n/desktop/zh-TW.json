@@ -53,7 +53,7 @@
   },
   "broker-mode": {
     "paper": "模擬交易",
-    "live": "真實交易"
+    "live": "實盤交易"
   },
   "common": {
     "loading": "載入中…",
@@ -66,7 +66,7 @@
     "show-less": "收合",
     "not-found": {
       "title": "找不到這個頁面",
-      "description": "Solyx 裡沒有這個位址對應的內容。",
+      "description": "Solyx 沒有這個位址的頁面。",
       "action": "回到總覽"
     }
   },
@@ -122,15 +122,15 @@
     "symbol": "代號",
     "shares": "股數",
     "avg-price": "均價",
-    "no-positions": "尚無庫存",
-    "no-positions-market": "尚無{{market}}庫存",
+    "no-positions": "還沒有庫存",
+    "no-positions-market": "還沒有{{market}}庫存",
     "cash": "現金",
-    "cash-unknown": "讀不到",
+    "cash-unknown": "無法讀取",
     "unrealized-gain": "未實現損益",
     "gain-in": "未實現損益（{{currency}}）",
     "twd-total": "總資產（TWD）",
     "twd-total-rate": "美元匯率 {{rate}}，央行 {{date}}",
-    "twd-total-unrated": "讀不到匯率",
+    "twd-total-unrated": "無法讀取匯率",
     "working": "委託中",
     "order": "委託",
     "filled": "已成交",
@@ -146,7 +146,7 @@
     "last": "現價",
     "return": "報酬率",
     "exits": "停損／停利",
-    "exits-unknown": "讀不到",
+    "exits-unknown": "無法讀取",
     "actions": "動作",
     "sell": "賣出",
     "set-exit": "停損停利",
@@ -156,22 +156,22 @@
     "price": "價格",
     "realized": "已實現損益",
     "no-fills": "還沒有成交",
-    "no-working": "沒有委託中的單",
-    "working-failed": "讀不到委託中的單",
-    "recent-fills": "只列出最新 {{count, number}} 筆；交易檢討會計入所有成交。",
+    "no-working": "沒有進行中的委託",
+    "working-failed": "無法讀取進行中的委託",
+    "recent-fills": "只顯示最新 {{count, number}} 筆，交易檢討會計入所有成交。",
     "held": "這檔的庫存",
     "orders": "委託與成交",
     "market-value": "市值",
     "cost": "成本",
-    "cost-unknown": "讀不到",
-    "realized-trend": "已實現損益的累積與每一趟",
+    "cost-unknown": "無法讀取",
+    "realized-trend": "累積已實現損益與每筆交易的損益",
     "realized-trip": "{{date}} {{symbol}}：{{realized}}"
   },
   "review": {
     "title": "交易檢討",
-    "description": "已平倉的部位（從第一筆買進到賣光），依第一筆買進時研究報告的立場分組。未含手續費與稅。",
-    "empty": "還沒有平倉的部位。",
-    "table": "{{currency}} 的來回交易",
+    "description": "已平倉的交易，依第一筆買進時研究報告的立場分組。未含手續費與稅。",
+    "empty": "還沒有平倉的交易。",
+    "table": "{{currency}} 的已平倉交易",
     "stance": "立場（{{currency}}）",
     "all": "全部",
     "no-report": "無報告",
@@ -181,13 +181,13 @@
     "average-loss": "平均虧損",
     "payoff-ratio": "賺賠比",
     "realized": "已實現",
-    "unreckoned_one": "{{count}} 筆未計入，券商尚未結算損益",
-    "unreckoned_other": "{{count}} 筆未計入，券商尚未結算損益"
+    "unreckoned_one": "{{count}} 筆未計入，券商還沒有提供損益",
+    "unreckoned_other": "{{count}} 筆未計入，券商還沒有提供損益"
   },
   "watchlist": {
     "title": "自選",
     "market-list": "{{market}}自選",
-    "empty": "搜尋代號後，在圖表上方加入自選。",
+    "empty": "搜尋股票後，可以在圖表上方把它加入自選。",
     "empty-market": "自選裡還沒有{{market}}。",
     "add": "加入自選",
     "remove": "移出自選",
@@ -196,13 +196,13 @@
   },
   "heat-map": {
     "title": "今日漲跌",
-    "description": "庫存依市值分配面積，自選股等大。漲跌幅達 ±5% 時顏色最深。",
+    "description": "庫存的面積依市值大小，自選股的面積相同。漲跌幅達 ±5% 時顏色最深。",
     "empty": "搜尋股票並加入自選，即可查看今日漲跌。",
     "zoom-in": "放大{{group}}",
     "zoom-out": "顯示全部分類",
     "sectors": {
       "title": "上市類股",
-      "description": "面積是今日成交值，顏色是指數漲跌幅，±3% 為最深。點一格，下方的產業主力與類股輪動會跟著切換；點分類名稱可放大。",
+      "description": "面積是今日成交值，顏色是指數漲跌幅，±3% 時最深。點一格可切換下方的產業主力與類股輪動，點分類名稱可放大。",
       "figures": {
         "index": "指數",
         "fund": "基金",
@@ -210,7 +210,7 @@
         "value": "成交值",
         "share": "成交比重"
       },
-      "unavailable": "到設定完成行情來源後，這裡會顯示上市類股。",
+      "unavailable": "在設定中設好行情來源後，就能看到上市類股。",
       "refresh-failed": "無法更新類股：{{reason}}"
     },
     "index-funds": {
@@ -219,15 +219,15 @@
     },
     "us-sectors": {
       "title": "S&P 500 類股",
-      "description": "每格是一檔 SPDR 類股 ETF，面積是今日成交值，顏色是漲跌幅，±3% 為最深。",
-      "hint": "每檔 ETF 持有一個 S&P 500 類股；面積是這檔 ETF 的成交值，不是整個類股的。點分類名稱或格子可放大該分類。",
-      "unavailable": "到設定登入長橋後，這裡會顯示美股類股。",
-      "rotation-description": "各 SPDR 類股 ETF 相對 SPY 的位置與動能，用還原價計算。線是最近 {{trail}} 個交易日，點是最新一日。",
-      "rotation-hint": "依期間標準化：橫軸是兩者比值離自身平均幾個標準差，縱軸是這個位置的最新變化離其平均幾個標準差。橫軸大於零是比值高於自身近期平均，不代表贏過 SPY。"
+      "description": "每格是一檔 SPDR 類股 ETF。面積是今日成交值，顏色是漲跌幅，±3% 時最深。",
+      "hint": "每檔 ETF 持有一個 S&P 500 類股。面積是 ETF 本身的成交值，不是整個類股的。點分類名稱或格子可以放大該分類。",
+      "unavailable": "在設定中登入長橋後，就能看到美股類股。",
+      "rotation-description": "各 SPDR 類股 ETF 相對 SPY 的位置與動能，以還原價計算。線是最近 {{trail}} 個交易日，點是最新一日。",
+      "rotation-hint": "兩軸的單位都是所選期間內的標準差。橫軸是 ETF 與 SPY 的比值離自身平均多遠，縱軸是這個位置的最新變化離其平均多遠。橫軸大於零代表比值高於自身近期平均，不代表贏過 SPY。"
     },
     "movers": {
       "title": "產業主力",
-      "description": "上一個交易日推動產業市值最多的公司：各自的已發行股數乘以漲跌。和類股指數一樣只算上市公司。",
+      "description": "上一個交易日對產業市值影響最大的公司，以已發行股數乘以漲跌計算。和類股指數一樣只算上市公司。",
       "sector": "產業",
       "summary": "{{date}} 交易日：前一收盤市值 {{value}} {{currency}}，變動 {{change}}（{{percent}}）",
       "symbol": "代號",
@@ -235,12 +235,12 @@
       "value-change": "市值變動",
       "contribution": "貢獻",
       "rest": "其他 {{count}} 檔",
-      "none": "交易所公布的交易日還沒有這個產業的公司。"
+      "none": "交易所還沒有公布這個產業的資料。"
     },
     "rotation": {
       "title": "類股輪動",
       "description": "各類股指數相對加權指數的位置與動能。線是最近 {{trail}} 個交易日，點是最新一日。",
-      "hint": "依期間標準化：橫軸是兩者比值離自身平均幾個標準差，縱軸是這個位置的最新變化離其平均幾個標準差。橫軸大於零是比值高於自身近期平均，不代表贏過大盤。",
+      "hint": "兩軸的單位都是所選期間內的標準差。橫軸是類股與大盤的比值離自身平均多遠，縱軸是這個位置的最新變化離其平均多遠。橫軸大於零代表比值高於自身近期平均，不代表贏過大盤。",
       "period": "期間",
       "group": "分組",
       "level": "相對位置",
@@ -248,9 +248,9 @@
       "crossed": "進入",
       "crossed-from": "{{date}}，自{{from}}",
       "mark": "{{name}}：{{quadrant}}，相對位置 {{level}}，動能 {{momentum}}",
-      "none": "交易日還不夠，尚無法讀出位置。",
-      "unavailable": "到設定完成這個市場的行情來源後，這裡會顯示輪動。",
-      "older": "較早的 K 線讀取中，較長的期間稍後補齊。",
+      "none": "交易日數不足，還無法計算位置。",
+      "unavailable": "在設定中設好這個市場的行情來源後，就能看到輪動。",
+      "older": "正在讀取較早的 K 線，較長的期間稍後補上。",
       "quadrants": {
         "leading": "領先",
         "weakening": "轉弱",
@@ -258,7 +258,7 @@
         "improving": "改善"
       },
       "followed-title": "庫存與自選的輪動",
-      "followed-description": "庫存與自選相對各自市場指數，用還原價計算，讀法和類股相同；線是最近 {{trail}} 個交易日。",
+      "followed-description": "庫存與自選相對各自市場指數的位置與動能，以還原價計算。線是最近 {{trail}} 個交易日。",
       "listing-title": "輪動",
       "against": "對{{name}}",
       "sector-index": "{{sector}}類股指數",
@@ -292,7 +292,7 @@
     },
     "rates": {
       "title": "波動與利率",
-      "description": "VIX，以及財政部公布的每日美債收盤殖利率。",
+      "description": "VIX 指數，以及美國財政部每日公布的公債收盤殖利率。",
       "vix": "波動率指數",
       "two-year": "2 年期公債",
       "ten-year": "10 年期公債",
@@ -373,7 +373,7 @@
       "1mo": "月"
     },
     "adjusted": "還原",
-    "adjusted-hint": "補回除權息與分割的價差",
+    "adjusted-hint": "補回除權息與分割造成的價差",
     "indicators-label": "技術指標",
     "indicators": {
       "ma": "短期均線",
@@ -466,7 +466,7 @@
       "average": "均量 20",
       "ratio": "量比"
     },
-    "setup-required": "請先到設定完成{{source}}的設定，才能載入這張圖。",
+    "setup-required": "在設定中設好{{source}}後，就能載入這張圖。",
     "open-settings": "前往設定",
     "quote": {
       "last": "最新價",
@@ -487,13 +487,13 @@
   },
   "search": {
     "trigger": "搜尋代號或名稱",
-    "title": "搜尋商品",
-    "results": "找到的商品",
+    "title": "搜尋個股",
+    "results": "搜尋結果",
     "recent": "最近開啟",
-    "hint": "可以用代號或名稱搜尋台股和美股。",
-    "none": "找不到符合「{{query}}」的商品。",
-    "us-signed-out": "登入長橋後才找得到美股。",
-    "unread": "{{markets}}的商品清單暫時讀不到，請稍後再試。",
+    "hint": "輸入代號或名稱，搜尋台股和美股。",
+    "none": "找不到符合「{{query}}」的個股。",
+    "us-signed-out": "登入長橋後才能搜尋美股。",
+    "unread": "暫時無法讀取{{markets}}的個股清單，請稍後再試。",
     "open-settings": "前往設定"
   },
   "depth": {
@@ -545,11 +545,11 @@
       "voices": "新聞 {{press}} / 社群 {{crowd}}",
       "stories_one": "{{count}} 則",
       "stories_other": "{{count}} 則",
-      "hint": "近 {{days}} 天的新聞與貼文，經決策模型評分，50 為中性。越新的權重越高，近期資料不足時顯示 —。新聞是公司、媒體與主管機關發布的內容，社群是投資人的貼文。同一件事重複出現只算一則。",
+      "hint": "決策模型為近 {{days}} 天的新聞與貼文評分，50 為中性，越新的權重越高。近期資料不足時顯示 —。「新聞」包含公司公告、媒體報導與主管機關發布的內容，「社群」是投資人的貼文。同一件事只算一則。",
       "stale": "近期資料不足",
       "latest": "最新一則 {{time}}",
       "off": "情緒評分未啟用",
-      "unscored": "設定決策模型後即可評分情緒",
+      "unscored": "設定決策模型後，就能為情緒評分",
       "daily": "每日情緒",
       "day_one": "{{date}}：{{score}}，{{count}} 則",
       "day_other": "{{date}}：{{score}}，{{count}} 則",
@@ -565,39 +565,39 @@
       "failure_one": "{{source}}：連續失敗 {{count}} 次",
       "failure_other": "{{source}}：連續失敗 {{count}} 次",
       "last-worked": "上次正常 {{time}}",
-      "never-worked": "還沒成功過",
-      "missing": "這段期間它該找到的內容可能缺漏。自動收集會每隔幾小時重試持續失敗的來源；請 Agent 查詢則會立刻重試。"
+      "never-worked": "從未成功",
+      "missing": "這段期間的內容可能有缺漏。自動收集每隔幾小時會重試失敗的來源，請 Agent 查詢則會立刻重試。"
     },
     "votes": "推文 {{votes}}",
-    "alike": "另 {{count}} 則相同",
+    "alike": "另有 {{count}} 則相同報導",
     "undated": "無日期",
     "approximate": "約 {{time}}",
-    "empty": "近 7 天還沒有收集到內容。新聞會依設定頁的頻率自動收集，也可以請 Agent 查詢。",
+    "empty": "近 7 天沒有收集到內容。新聞會依設定的頻率自動收集，也可以請 Agent 查詢。",
     "headlines": {
       "title": "近期重大消息",
-      "description": "近 {{days}} 天關於庫存與自選、份量最重的消息，依來源、關聯度、報導廣度與新舊排序。",
-      "unfollowed": "加入自選或有庫存後，這裡會顯示它們份量最重的消息。",
-      "empty": "近 {{days}} 天還沒有收集到庫存與自選的消息。新聞會依設定頁的頻率自動收集，也可以請 Agent 查詢。"
+      "description": "近 {{days}} 天與庫存、自選相關的重大消息，依來源、關聯度、報導量與時間排序。",
+      "unfollowed": "加入自選或有庫存後，這裡會顯示相關的重大消息。",
+      "empty": "近 {{days}} 天沒有收集到庫存與自選的消息。新聞會依設定的頻率自動收集，也可以請 Agent 查詢。"
     }
   },
   "calendar": {
     "title": "接下來",
     "description": "未來 {{days}} 天庫存與自選的重要日期。",
-    "hint": "包括除權息與股利發放、股東會、財報截止日、交易限制、Agent 報告記下的日期、總經數據公布與休市日。美股的總經數據來自長橋，約可看到三週內的公布；休市日目前僅支援台股。",
-    "unfollowed": "加入自選或有庫存後，這裡會顯示它們的除權息、財報與報告日期，以及所屬市場的總經數據公布日。",
+    "hint": "包括除權息與股利發放、股東會、財報截止日、交易限制、Agent 報告中的日期、總經數據公布日與休市日。美股總經數據來自長橋，約可看到未來三週。休市日目前只有台股。",
+    "unfollowed": "加入自選或有庫存後，這裡會顯示相關的除權息、財報與報告日期，以及所屬市場的總經數據公布日。",
     "empty": "未來 {{days}} 天沒有排定的事件。",
-    "listing-gaps": "部分日期讀不到，這裡可能有缺漏。",
-    "unread": "無法讀取 {{symbols}} 的基本面資料，它們的日期可能缺漏。",
-    "still-reading": "仍在讀取 {{names}}…",
-    "research-unread": "無法讀取研究報告裡的日期，部分日期可能缺漏。",
+    "listing-gaps": "部分日期無法讀取，這裡可能有缺漏。",
+    "unread": "無法讀取 {{symbols}} 的基本面資料，相關日期可能缺漏。",
+    "still-reading": "正在讀取 {{names}}…",
+    "research-unread": "無法讀取研究報告中的日期，部分日期可能缺漏。",
     "by": "{{date}} 前",
     "around": "約 {{date}}",
     "deadline-hint": "法規規定的最晚日期，公司可能提早公布。",
     "from-report": "來自 Agent 報告",
     "report-hints": {
       "set": "來源表示日期已確定。",
-      "deadline": "來源給的最晚日期，可能提早。",
-      "expected": "來源只是預期這一天，尚未有人確定。"
+      "deadline": "來源提供的最晚日期，可能提早。",
+      "expected": "來源預期的日期，尚未確定。"
     },
     "kinds": {
       "quarterly-report": "{{year}} 年第 {{quarter}} 季財報公布",
@@ -613,7 +613,7 @@
       "disposition": "處置股票",
       "halt": "暫停交易",
       "attention": "注意股票",
-      "near-disposition": "注意累計，可能被處置",
+      "near-disposition": "多次列為注意股票，可能被處置",
       "altered-trading": "變更交易（全額交割）"
     },
     "noticed": {
@@ -653,7 +653,7 @@
       "consumer-sentiment": "{{value}}"
     },
     "no-figure": "—",
-    "figures-unread": "無法讀取{{markets}}的總經數據，發布列暫時不顯示數值。",
+    "figures-unread": "無法讀取{{markets}}的總經數據，因此暫時不顯示數值。",
     "economy": "總經",
     "exchange": "交易所",
     "closed": "休市",
@@ -691,7 +691,7 @@
     "marked_one": "{{count}} 個日期",
     "marked_other": "{{count}} 個日期",
     "legend": {
-      "set": "日期已定",
+      "set": "日期已確定",
       "open": "最晚或預期的日期"
     },
     "empty-day": "這一天沒有排定的事件。",
@@ -700,20 +700,20 @@
   },
   "themes": {
     "title": "主題",
-    "description": "長期可能波及庫存的國際時事。每個主題會依排程搜尋，在新聞符合某個觀察訊號之前都保持安靜。",
-    "empty": "還沒有主題。請 Agent 追蹤一個議題，或自己寫一個。",
+    "description": "可能長期影響庫存的國際事件。每個主題會依排程搜尋新聞，符合觀察訊號時才會顯示進展。",
+    "empty": "還沒有主題。可以請 Agent 追蹤一個議題，或自己新增。",
     "manage": "管理主題",
-    "developments_one": "{{count}} 個訊號可能已發生",
-    "developments_other": "{{count}} 個訊號可能已發生",
+    "developments_one": "{{count}} 個觀察訊號可能已發生",
+    "developments_other": "{{count}} 個觀察訊號可能已發生",
     "quiet-since": "自 {{date}} 起無進展",
-    "read-as-stated": "判讀為已發生 {{share}}",
+    "read-as-stated": "已發生的可能性 {{share}}",
     "not-searched": "尚未搜尋。",
     "searched": "上次搜尋 {{time}}。",
-    "no-web-search": "儲存網路搜尋供應商的金鑰之前，主題不會被搜尋。",
-    "no-decisions": "設定決策模型之前，搜尋到的新聞不會對照觀察訊號判讀。",
+    "no-web-search": "儲存網路搜尋供應商的金鑰後，才會開始搜尋主題。",
+    "no-decisions": "設定決策模型後，才會用搜尋到的新聞比對觀察訊號。",
     "settings": "前往設定",
-    "unread_one": "{{count, number}} 則找到的新聞尚未對照所有觀察訊號判讀。",
-    "unread_other": "{{count, number}} 則找到的新聞尚未對照所有觀察訊號判讀。"
+    "unread_one": "還有 {{count, number}} 則新聞尚未比對完所有觀察訊號。",
+    "unread_other": "還有 {{count, number}} 則新聞尚未比對完所有觀察訊號。"
   },
   "agent": {
     "title": "Agent",
@@ -724,7 +724,7 @@
     },
     "new-chat": "新對話",
     "conversations": "對話紀錄",
-    "origin": "誰開始的對話",
+    "origin": "由誰開始",
     "origins": {
       "user": "我的",
       "schedule": "排程"
@@ -735,10 +735,10 @@
     "delete": "刪除對話",
     "delete-named": "刪除「{{title}}」",
     "delete-title": "要刪除這段對話嗎？",
-    "delete-description": "對話中的訊息會從這台電腦刪除，無法復原。它提出的下單建議仍會留在提案中。",
+    "delete-description": "對話中的訊息會從這台電腦刪除，無法復原。這段對話提出的提案會保留。",
     "delete-failed": "無法刪除對話",
     "empty-title": "問問個股或你的帳戶",
-    "empty-description": "Agent 會讀取 K 線、技術指標和你的帳戶，也能提出下單建議；除非你的交易授權涵蓋，否則都要你確認才會送出。",
+    "empty-description": "Agent 會讀取 K 線、技術指標和你的帳戶，也能提出下單提案。除非交易授權涵蓋，每筆提案都要你確認才會送出。",
     "placeholder": "問 Agent…",
     "send": "送出",
     "stop": "停止",
@@ -746,12 +746,12 @@
     "stop-failed": "無法停止 Agent",
     "store-failed": {
       "title": "Solyx 無法存取對話",
-      "description": "讀取或儲存對話時發生錯誤，Agent 已停止。請重新啟動 Solyx：已儲存的內容都還在，被中斷的執行會接著進行。",
+      "description": "讀取或儲存對話時發生錯誤，Agent 已停止。重新啟動 Solyx 後，已儲存的內容都還在，中斷的工作會繼續執行。",
       "restart": "重新啟動 Solyx"
     },
-    "model-unavailable": "無法使用 {{model}}：{{provider}} 尚未設定金鑰或登入，或已關閉。請改選其他模型，或完成設定。",
+    "model-unavailable": "無法使用 {{model}}：{{provider}} 尚未設定金鑰或登入，或已關閉。請完成設定，或改選其他模型。",
     "setup-title": "設定 Agent",
-    "setup-description": "選擇供應商並儲存它的 API 金鑰，或登入它的訂閱後即可開始。",
+    "setup-description": "選擇供應商，儲存 API 金鑰或登入訂閱帳號，就能開始使用。",
     "open-settings": "開啟設定",
     "context": {
       "attachments": "附件",
@@ -766,25 +766,25 @@
       "remove": "移除 {{name}}",
       "preview": "開啟 {{name}}",
       "preview-failed": "無法開啟這個檔案",
-      "gone": "這個檔案在附加後被移除了，Agent 也讀不到。要用的話請重新附加。",
+      "gone": "這個檔案在附加後被移除了，Agent 無法讀取。要使用的話請重新附加。",
       "preview-cut": "只顯示前 {{shown, number}} 字，共 {{total, number}} 字。",
-      "pdf-text": "從這份 PDF 讀出的文字，也是 Agent 讀到的全部內容。",
+      "pdf-text": "從 PDF 讀出的文字，Agent 只會讀到這些內容。",
       "text": "文字",
-      "unreadable": "這個模型看不到圖片",
-      "no-images": "{{model}} 看不到圖片。請移除圖片，或換一個能讀圖的模型。",
+      "unreadable": "這個模型無法讀取圖片",
+      "no-images": "{{model}} 無法讀取圖片。請移除圖片，或改用支援圖片的模型。",
       "refused": {
         "too-large": "{{name}} 超過 20 MB。",
         "unsupported": "{{name}} 不是圖片（PNG、JPEG、GIF、WebP）、PDF 或文字檔。",
         "read-failed": "無法讀取 {{name}}，檔案可能已移動或尚未下載。",
         "too-many-pixels": "{{name}} 超過 5,000 萬像素。",
         "secret": "{{name}} 含有私鑰或憑證，不能附加。",
-        "too-many": "{{name}} 沒有附加：一則訊息最多 5 個檔案。",
+        "too-many": "{{name}} 沒有附加，一則訊息最多 5 個檔案。",
         "elsewhere": "{{name}} 是在別處附加的，請重新附加。"
       }
     },
     "composer-menu": {
-      "listings": "標的",
-      "skills": "指令與技能",
+      "listings": "個股",
+      "skills": "指令與 skills",
       "on-screen": "畫面上",
       "held": "庫存",
       "watched": "自選"
@@ -800,7 +800,7 @@
     "take-back": "收回到輸入框",
     "take-back-failed": "無法收回訊息",
     "waiting": {
-      "next-step": "Agent 做完目前這一步就會讀到。",
+      "next-step": "Agent 完成目前的步驟後就會讀取。",
       "after-run": "Agent 完成後送出。",
       "next-run": "下次執行時一併送出。"
     },
@@ -810,14 +810,14 @@
       "label": "已用的上下文",
       "title": "上下文用量",
       "used": "{{used}} / {{window}} tokens（{{percent}}）",
-      "summarized": "快滿時，較早的訊息會整理成摘要。",
+      "summarized": "接近上限時，較早的訊息會整理成摘要。",
       "compact": "整理較早的訊息",
-      "hint": "輸入 /compact 也能整理，後面可以接摘要要保留的重點。"
+      "hint": "也可以輸入 /compact，並在後面寫下摘要要保留的重點。"
     },
     "compaction": {
       "summarized": "較早的訊息已整理成摘要",
       "failed": "無法整理這段對話",
-      "nothing-old": "目前沒有可整理的內容：最近的訊息一律保留原文。"
+      "nothing-old": "目前沒有可整理的內容，最近的訊息會保留原文。"
     },
     "commands": {
       "compact": "把較早的訊息整理成摘要，騰出上下文空間"
@@ -835,34 +835,34 @@
       "aborted": "已停止。",
       "error": "Agent 因錯誤而停止",
       "interrupted": "Agent 完成前 Solyx 就關閉了。",
-      "nothing-to-answer": "Agent 已經回答過，沒有可以接著做的。",
+      "nothing-to-answer": "Agent 已經回答完，沒有需要繼續的工作。",
       "summary-failed": "無法整理較早的訊息：{{error}}",
-      "turn-limit": "Agent 超過這個任務的上限後仍繼續呼叫工具，所以停在這裡。"
+      "turn-limit": "Agent 達到這個任務的工具呼叫上限後仍繼續呼叫，因此已停止。"
     },
     "tools": {
       "get_market_status": "查看市場狀態",
       "get_candles": "讀取 K 線",
       "get_indicators": "讀取技術指標",
       "get_news": "讀取新聞",
-      "get_headlines": "讀取頭條",
+      "get_headlines": "讀取重大消息",
       "get_watchlist": "讀取自選股",
-      "search_listings": "搜尋商品",
+      "search_listings": "搜尋個股",
       "get_calendar": "讀取行事曆",
       "get_account": "讀取帳戶",
       "get_quotes": "讀取報價",
       "list_proposals": "讀取提案",
       "check_order": "檢查委託",
-      "propose_order": "提出下單建議",
-      "propose_exit": "提出停損停利建議",
-      "read_skill": "讀取操作手冊",
+      "propose_order": "提出下單提案",
+      "propose_exit": "提出停損停利提案",
+      "read_skill": "讀取 skill",
       "tool_search": "搜尋 MCP 工具",
       "run_analysis": "執行分析",
       "codemode": "執行工具腳本",
       "web_search": "搜尋網路",
       "read_page": "讀取網頁",
-      "recall": "回想記憶",
-      "remember": "存下記憶",
-      "forget": "遺忘記憶",
+      "recall": "讀取記憶",
+      "remember": "儲存記憶",
+      "forget": "刪除記憶",
       "get_research": "讀取研究",
       "get_fundamentals": "讀取財報",
       "get_estimates": "讀取分析師預估",
@@ -880,17 +880,17 @@
       "change_setting": "變更設定",
       "bash": "執行指令",
       "get_themes": "讀取主題",
-      "save_theme": "寫入主題",
+      "save_theme": "儲存主題",
       "search_theme": "搜尋主題",
       "get_tasks": "讀取排程任務",
       "get_task_runs": "讀取排程執行結果",
-      "save_task": "寫入排程任務",
+      "save_task": "儲存排程任務",
       "run_task": "執行排程任務",
       "change_watchlist": "變更自選",
       "get_strategy": "讀取策略",
       "allow_strategy": "允許策略執行",
-      "save_strategy": "寫入策略",
-      "get_runtimes": "檢查策略程式的執行環境",
+      "save_strategy": "儲存策略",
+      "get_runtimes": "檢查策略的執行環境",
       "read_attachment": "讀取附件"
     },
     "doing": {
@@ -898,25 +898,25 @@
       "get_candles": "正在讀取 K 線",
       "get_indicators": "正在讀取技術指標",
       "get_news": "正在讀取新聞",
-      "get_headlines": "正在讀取頭條",
+      "get_headlines": "正在讀取重大消息",
       "get_watchlist": "正在讀取自選股",
-      "search_listings": "正在搜尋商品",
+      "search_listings": "正在搜尋個股",
       "get_calendar": "正在讀取行事曆",
       "get_account": "正在讀取帳戶",
       "get_quotes": "正在讀取報價",
       "list_proposals": "正在讀取提案",
       "check_order": "正在檢查委託",
-      "propose_order": "正在提出下單建議",
-      "propose_exit": "正在提出停損停利建議",
-      "read_skill": "正在讀取操作手冊",
+      "propose_order": "正在提出下單提案",
+      "propose_exit": "正在提出停損停利提案",
+      "read_skill": "正在讀取 skill",
       "tool_search": "正在搜尋 MCP 工具",
       "run_analysis": "正在執行分析",
       "codemode": "正在執行工具腳本",
       "web_search": "正在搜尋網路",
       "read_page": "正在讀取網頁",
-      "recall": "正在回想記憶",
-      "remember": "正在存下記憶",
-      "forget": "正在遺忘記憶",
+      "recall": "正在讀取記憶",
+      "remember": "正在儲存記憶",
+      "forget": "正在刪除記憶",
       "get_research": "正在讀取研究",
       "get_fundamentals": "正在讀取財報",
       "get_estimates": "正在讀取分析師預估",
@@ -934,23 +934,23 @@
       "change_setting": "正在變更設定",
       "bash": "正在執行指令",
       "get_themes": "正在讀取主題",
-      "save_theme": "正在寫入主題",
+      "save_theme": "正在儲存主題",
       "search_theme": "正在搜尋主題",
       "get_tasks": "正在讀取排程任務",
       "get_task_runs": "正在讀取排程執行結果",
-      "save_task": "正在寫入排程任務",
+      "save_task": "正在儲存排程任務",
       "run_task": "正在執行排程任務",
       "change_watchlist": "正在變更自選",
       "get_strategy": "正在讀取策略",
       "allow_strategy": "正在允許策略執行",
-      "save_strategy": "正在寫入策略",
-      "get_runtimes": "正在檢查策略程式的執行環境",
+      "save_strategy": "正在儲存策略",
+      "get_runtimes": "正在檢查策略的執行環境",
       "read_attachment": "正在讀取附件"
     },
     "work": {
       "done_one": "{{count}} 個步驟",
       "done_other": "{{count}} 個步驟",
-      "waiting": "等待你的許可",
+      "waiting": "等待你允許",
       "answering": "正在撰寫回覆",
       "calling": "正在呼叫 {{name}}"
     },
@@ -964,7 +964,7 @@
     },
     "link": {
       "title": "要開啟這個連結嗎？",
-      "description": "連結會在瀏覽器開啟。這是 Agent 寫出的網址，請先確認。",
+      "description": "這個網址由 Agent 提供，會在瀏覽器開啟。請先確認網址。",
       "open": "開啟",
       "cancel": "取消"
     },
@@ -973,19 +973,19 @@
       "drawing": "繪製中…"
     },
     "approval-mode": {
-      "label": "Agent 的動作要怎麼放行？",
+      "label": "Agent 執行動作前要先詢問嗎？",
       "modes": {
         "ask": "先詢問",
         "auto": "自動判斷",
         "bypass": "不詢問"
       },
       "descriptions": {
-        "ask": "工具呼叫與 shell 指令都先等你允許",
-        "auto": "判斷為無害的 shell 指令與策略直接執行，本對話找到的網頁直接讀取，Agent 也會直接新增記憶筆記，其餘仍先詢問",
-        "bypass": "工具呼叫與 shell 指令直接執行，不等你允許"
+        "ask": "工具呼叫與 shell 指令都要你允許才會執行",
+        "auto": "自動執行判斷為無害的 shell 指令與策略、讀取本對話找到的網頁，並新增記憶筆記。其餘動作仍會先詢問",
+        "bypass": "工具呼叫與 shell 指令直接執行，不會先詢問你"
       },
-      "auto-unjudged": "本對話找到的網頁直接讀取，Agent 也會直接新增記憶筆記，其餘仍先詢問；設定決策模型前，shell 指令與策略也一律先詢問",
-      "failed": "無法變更工具的允許方式"
+      "auto-unjudged": "自動讀取本對話找到的網頁，並新增記憶筆記，其餘動作仍會先詢問。設定決策模型前，shell 指令與策略也會先詢問",
+      "failed": "無法變更詢問方式"
     },
     "model-picker": {
       "label": "模型",
@@ -1003,30 +1003,30 @@
     "approval": {
       "reason": "不允許的理由（選填），Agent 會讀到",
       "title": "要允許這次呼叫嗎？",
-      "description": "{{tool}} 來自 Solyx 以外的 MCP server，請先確認它要送出的內容。",
-      "shell-description": "這個指令會在沙箱裡執行，只能動這段對話的資料夾，也連不上網路。允許前請先確認內容。",
-      "shell-description-unsandboxed": "這個指令會在你的電腦上執行，能存取你的檔案與網路。允許前請先確認內容。",
-      "read-page-description": "你的網路搜尋供應商會讀取這個網址。如果不是你預期的網址，可能是 Agent 讀過的網頁想藉此把你的資料送出去，允許前請先確認。",
-      "remember-description": "Agent 想把這段內容留到之後的對話，而且每次對話都會讀取。允許前請確認它寫的是你的意思。",
-      "forget-description": "Agent 想遺忘這筆記憶，之後的對話將不再知道它。",
-      "save-theme-description": "Agent 想讓 App 觀察這個主題。你允許後，App 會依排程用你的網路搜尋金鑰搜尋，並對照觀察訊號判讀。",
-      "change-setting-description": "Agent 想變更這項設定。允許後會立即生效，如同你在設定頁變更。",
-      "save-task-description": "Agent 想保留這個排程任務。你允許後，Solyx 開著時會自動傳送這則訊息，每次執行都是獨立的對話，並會消耗模型 token。你可以在設定頁修改或移除它。",
+      "description": "{{tool}} 由 Solyx 以外的 MCP server 提供，請先確認要送出的內容。",
+      "shell-description": "這個指令會在沙箱中執行，只能修改這段對話的資料夾，無法連上網路。允許前請先確認內容。",
+      "shell-description-unsandboxed": "這個指令會直接在你的電腦上執行，可以存取你的檔案與網路。允許前請先確認內容。",
+      "read-page-description": "你的網路搜尋供應商會讀取這個網址。如果不是你預期的網址，可能是 Agent 讀過的網頁想藉此傳出你的資料，允許前請先確認。",
+      "remember-description": "Agent 想記住這段內容，之後每次對話都會讀取。允許前請確認它符合你的意思。",
+      "forget-description": "Agent 想刪除這筆記憶，之後的對話將無法再使用。",
+      "save-theme-description": "Agent 想追蹤這個主題。允許後，Solyx 會依排程用你的網路搜尋金鑰搜尋新聞，並比對觀察訊號。",
+      "change-setting-description": "Agent 想變更這項設定，允許後立即生效。",
+      "save-task-description": "Agent 想儲存這個排程任務。允許後，Solyx 開著時會依排程傳送這則訊息，每次都在獨立的對話中執行，並消耗模型 token。你可以在設定頁修改或刪除它。",
       "save-task-off": "已關閉",
       "save-task-calls": "每次執行最多 {{most}} 次工具呼叫",
       "save-task-cost": "每次執行最多花費約 US${{cost}}",
-      "save-task-no-cost": "取消每次執行的花費上限",
-      "run-task-description": "Agent 想現在執行這個排程任務，會在獨立的對話中執行並消耗模型 token。重複執行的任務，下一次會從這次重新起算。",
-      "change-watchlist-description": "Agent 想變更你的自選。App 會為每一檔自選收集新聞，等待變化的排程任務也會因它們而執行。",
+      "save-task-no-cost": "移除每次執行的花費上限",
+      "run-task-description": "Agent 想立即執行這個排程任務，會在獨立的對話中執行並消耗模型 token。重複執行的任務會從這次重新計算下次執行時間。",
+      "change-watchlist-description": "Agent 想變更你的自選。Solyx 會為每檔自選收集新聞，新聞也可能觸發等待變化的排程任務。",
       "allow": "允許",
       "deny": "不允許",
-      "auto-allowed": "由決策模型放行",
-      "auto-allowed-found": "已放行：本對話找到的網址",
-      "auto-allowed-memory": "未經詢問即存下，本對話允許這麼做",
+      "auto-allowed": "由決策模型允許",
+      "auto-allowed-found": "已自動允許：本對話找到的網址",
+      "auto-allowed-memory": "依本對話的設定，未經詢問即儲存",
       "failed": "無法送出你的回覆",
-      "allow-strategy-description": "讓 {{name}} 的這個版本執行。允許前請先看改了什麼。",
-      "save-strategy-description": "寫入新策略 {{name}}，並讓它執行。允許前請先看它的檔案。",
-      "save-strategy-change-description": "修改 {{name}} 的檔案，並讓改好的版本執行。允許前請先看改了什麼。"
+      "allow-strategy-description": "允許 {{name}} 的這個版本執行。請先查看變更內容。",
+      "save-strategy-description": "新增策略 {{name}}，並允許它執行。請先查看檔案內容。",
+      "save-strategy-change-description": "修改 {{name}} 的檔案，並允許修改後的版本執行。請先查看變更內容。"
     }
   },
   "onboarding": {
@@ -1049,13 +1049,13 @@
     },
     "welcome": {
       "title": "歡迎使用 Solyx",
-      "description": "Agent 分析行情並提出交易提案；除非在你設定的交易授權範圍內，每一筆下單都要等你確認。行情、模型與網路搜尋都用你自己的金鑰，資料直接從各供應商送到這台電腦。"
+      "description": "Agent 分析行情並提出交易提案，每筆下單都要你確認，除非在你設定的交易授權範圍內。行情、模型與網路搜尋都使用你自己的金鑰，資料直接從供應商傳到這台電腦。"
     },
     "done": {
       "title": "準備好了",
       "title-missing_one": "還有 {{count}} 項沒設定",
       "title-missing_other": "還有 {{count}} 項沒設定",
-      "description-missing": "沒設定也能開始使用。現在就補上，或之後到設定頁再處理。",
+      "description-missing": "沒設定也能開始使用。你可以現在完成，或之後到設定頁處理。",
       "set-up": "去設定",
       "set-up-step": "設定{{step}}",
       "description": "這些都可以隨時在設定頁調整。",
@@ -1065,20 +1065,20 @@
       "decisions": "決策模型",
       "ready": "已就緒",
       "trading": "交易模式",
-      "paper-note": "下單都送到模擬帳戶，不會動到真實資金。要交易自己的帳戶，之後到「設定 → 券商」設定。"
+      "paper-note": "委託會送到模擬帳戶，不會動用真實資金。要用自己的帳戶交易，請到「設定 → 券商」設定。"
     },
     "restart": {
       "label": "設定導覽",
-      "description": "再走一次 Solyx 的初始設定。",
+      "description": "重新進行一次 Solyx 的初始設定。",
       "action": "開啟設定導覽"
     }
   },
   "inbox": {
     "title": "待處理",
-    "description": "待確認的提案、等你允許的動作，以及被新聞或日期追過的研究。處理後就會從這裡消失。",
+    "description": "待確認的提案、等你允許的動作，以及因新聞或日期而需要更新的研究。處理後就會從這裡移除。",
     "proposal": "待確認：{{summary}}",
     "approval": "有動作等你允許",
-    "falsifier": "新聞可能顯示已發生：{{falsifier}}",
+    "falsifier": "新聞顯示這件事可能已發生：{{falsifier}}",
     "event": "「{{label}}」（{{date}}）已過",
     "open-proposals": "前往提案",
     "open-conversation": "前往對話",
@@ -1095,27 +1095,27 @@
     "basis": {
       "report": "依據第 {{revision, number}} 版報告（{{stance}}，{{date}} 修訂）",
       "forecast": "{{direction}}預測，{{count, number}} 個交易日，{{date}} 提出",
-      "no-forecast": "這版報告下尚無預測",
-      "none": "提出時這檔沒有研究報告",
-      "open": "看這一版"
+      "no-forecast": "這版報告還沒有預測",
+      "none": "提出時沒有這檔的研究報告",
+      "open": "查看這一版"
     },
     "confirm": "按住送出",
     "dismiss": "取消",
     "reconcile": "向券商查詢",
     "failure": {
-      "unknown": "送單失敗；再次下單前請先到券商確認",
+      "unknown": "送單失敗，再次下單前請先向券商確認",
       "refused": "券商拒絕了這筆委託，沒有送出任何單",
-      "interrupted": "送單失敗；再次下單前請先到券商確認",
-      "interrupted-detail": "券商回覆前 Solyx 就關閉了，這筆委託可能已經送達券商。",
+      "interrupted": "送單失敗，再次下單前請先向券商確認",
+      "interrupted-detail": "Solyx 在券商回覆前關閉，這筆委託可能已經送達券商。",
       "absent": "券商沒有收到這筆委託",
-      "absent-detail": "它的交易時段已經結束，券商查無這筆委託。"
+      "absent-detail": "交易時段已經結束，券商沒有這筆委託的紀錄。"
     },
     "propose-failed": "無法建立提案",
     "violations-title": "未通過風控檢查",
     "lock": {
       "label": "鎖定下單",
-      "on": "所有下單都會被拒絕，直到你解除鎖定。",
-      "off": "提案可以確認送出。"
+      "on": "解除鎖定前，所有下單都會被拒絕。",
+      "off": "可以確認並送出提案。"
     },
     "history": "提案紀錄",
     "premise": {
@@ -1125,11 +1125,11 @@
       "impact-most": "最多約 {{amount}} {{currency}}，以漲停 {{price}} 計（未含手續費與稅）"
     },
     "mandate": {
-      "checking": "依交易授權送出前，正在重新檢查",
+      "checking": "依交易授權送出前，正在再次檢查",
       "sent": "依交易授權自動送出",
-      "stopped": "在交易授權範圍內，但送出前的檢查擋下了",
-      "would-send": "影子模式：授權會自動送出這筆",
-      "outside": "不在授權範圍：{{reasons}}",
+      "stopped": "在交易授權範圍內，但未通過送出前的檢查",
+      "would-send": "影子模式：交易授權會自動送出這筆提案",
+      "outside": "不在交易授權範圍內：{{reasons}}",
       "separator": "；"
     },
     "exit": {
@@ -1137,19 +1137,19 @@
       "stop": "跌到 {{price, number}}",
       "target": "漲到 {{price, number}}",
       "or": " 或",
-      "broker-hint": "券商自己盯價，Solyx 關著也會觸發。停損以跌停價送出，停利以停利價送出；其中一筆賣出後，Solyx 下次執行時會取消另一筆。",
-      "paper-hint": "Solyx 開著時，模擬帳戶會跟著即時 1 分 K 盯價，碰到停損或停利價就以該價成交。即時行情沒涵蓋的股票改成每分鐘查一次。",
-      "watching": "券商盯價中，Solyx 關著也會觸發。",
-      "paper-watching": "Solyx 開著時會跟著即時行情盯價。",
+      "broker-hint": "券商會持續盯價，Solyx 關閉時也會觸發。停損以跌停價送出，停利以停利價送出。其中一筆賣出後，Solyx 下次執行時會取消另一筆。",
+      "paper-hint": "Solyx 開著時，模擬帳戶會依即時 1 分 K 盯價，碰到停損或停利價就以該價成交。沒有即時行情的股票每分鐘檢查一次。",
+      "watching": "券商盯價中，Solyx 關閉時也會觸發。",
+      "paper-watching": "Solyx 開著時會依即時行情盯價。",
       "cancel": "取消",
       "cancel-failed": "無法取消停損停利",
       "cancelled": "你已取消。",
-      "ended": "已停止盯價：可能已觸價、到期，或在券商端被刪除。是否已賣出請看帳戶的成交紀錄。",
+      "ended": "已停止盯價，可能是觸價、到期，或在券商端被刪除。是否已賣出，請查看帳戶的成交紀錄。",
       "chip-watching": "盯價中",
       "chip-ended": "已結束"
     },
     "pending": "待確認",
-    "none-pending": "沒有等你確認的提案。"
+    "none-pending": "沒有待確認的提案。"
   },
   "flows": {
     "title": "籌碼",
@@ -1172,7 +1172,7 @@
     "net-lots": "買賣超（張）",
     "net-value": "買賣超（新台幣）",
     "balances": "餘額與增減",
-    "hedging-note": "自營商避險是發行權證的避險部位，不代表看法。",
+    "hedging-note": "自營商的避險部位來自發行權證，不代表看多或看空。",
     "margin-lots": "融資餘額（張）",
     "short-lots": "融券餘額（張）",
     "foreign-holding": "外資持股（%）",
@@ -1183,7 +1183,7 @@
     "futures": "台指期淨未平倉（口）",
     "listing-empty": "沒有這檔的籌碼資料。",
     "market-title": "大盤籌碼",
-    "market-description": "外資、投信、自營商在台股的買賣超、融資融券，以及他們的台指期部位。交易所在台北時間 15:00 到 21:00 之間陸續公布當日資料。",
+    "market-description": "外資、投信、自營商在台股的買賣超、融資融券與台指期部位。交易所在台北時間 15:00 到 21:00 之間陸續公布當日資料。",
     "market-empty": "還沒有籌碼資料。",
     "net-chart": "每日法人買賣超"
   },
@@ -1192,14 +1192,14 @@
       "revenue": "季營收（{{currency}}）",
       "eps": "每股盈餘（{{currency}}）",
       "eps-diluted": "稀釋每股盈餘（{{currency}}）",
-      "eps-uncompared": "讀不到配股、分割或減資資料，無法跨季比較",
+      "eps-uncompared": "缺少配股、分割或減資資料，無法跨季比較",
       "monthly": "月營收年增率（自結）",
       "quarter": "{{year}} Q{{quarter}}",
       "on-year": "年增率 {{change}}",
       "month-revenue": "{{month}} 營收 {{revenue}}",
       "mark": "{{period}}：{{figure}}",
       "margins": "利潤率",
-      "unusual-charges": "一次性費用 {{amount}}，毛利可能未計入",
+      "unusual-charges": "一次性費用 {{amount}}，可能未計入毛利",
       "margin": {
         "gross": "毛利",
         "operating": "營益",
@@ -1213,24 +1213,24 @@
       "target-range": "分析師目標價 {{low}} 至 {{high}}",
       "target-mean": "{{date}} 平均 {{mean}}",
       "description": {
-        "TW": "每週收盤價除以近四季每股盈餘。過去各週從申報期限起才計入該季，可能比實際公布晚幾週。",
+        "TW": "每週收盤價除以近四季每股盈餘。歷史資料從財報申報期限起才計入該季，可能比實際公布晚幾週。",
         "US": "每週收盤價除以當時已公布的近四季每股盈餘。"
       },
       "times": "{{multiple}} 倍",
-      "above": "高於 {{weeks, number}} 週中 {{share}} 的週",
+      "above": "高於 {{weeks, number}} 週中的 {{share}}",
       "basis": "{{date}} 收盤 {{close}} ÷ 近四季每股盈餘 {{eps}}（至 {{period}}）",
-      "loss": "至 {{period}} 的近四季每股盈餘合計 {{eps}}，沒有獲利，所以沒有本益比。",
-      "eps-missing": "近四季的每股盈餘不齊，算不出本益比。",
-      "empty": "沒有財報或股價可以算本益比；ETF 等基金不申報財報。",
+      "loss": "近四季（至 {{period}}）每股盈餘合計 {{eps}}，沒有獲利，所以沒有本益比。",
+      "eps-missing": "近四季的每股盈餘資料不齊，無法計算本益比。",
+      "empty": "沒有財報或股價，無法計算本益比。ETF 等基金不申報財報。",
       "weekly": "每週本益比",
       "median": "中位數 {{multiple}}",
-      "middle": "半數的週落在 {{from}}–{{to}}",
+      "middle": "一半的時間落在 {{from}}–{{to}}",
       "extremes": "最低 {{low}}（{{lowDate}} 當週），最高 {{high}}（{{highDate}} 當週）。",
-      "gaps": "沒有線的各週，當時近四季沒有獲利，或每股盈餘不齊。"
+      "gaps": "線條中斷處，代表當時近四季沒有獲利，或每股盈餘資料不齊。"
     },
     "peers": {
       "title": "同業比較",
-      "description": "交易所依 {{date}} 收盤價計算，與「{{industry}}」的其他上市櫃公司相比（含這檔共 {{listings, number}} 檔）。",
+      "description": "交易所依 {{date}} 收盤價計算，與「{{industry}}」的其他上市櫃公司比較（含這檔共 {{listings, number}} 檔）。",
       "multiple": "指標",
       "median": "同業中位數",
       "above": "高於同業",
@@ -1240,9 +1240,9 @@
       "dividend-yield": "殖利率"
     },
     "financials": {
-      "unit": "各季單季數字，單位 {{currency}}。",
-      "empty": "這檔沒有申報財報；ETF 等基金不申報財報。",
-      "unreported": "公司沒有申報或資料來源沒有提供：{{lines}}。"
+      "unit": "單季數字，單位 {{currency}}。",
+      "empty": "這檔沒有財報。ETF 等基金不申報財報。",
+      "unreported": "公司未申報，或資料來源未提供：{{lines}}。"
     },
     "income": {
       "title": "損益",
@@ -1264,11 +1264,11 @@
         "all-after-cost": "營業費用、業外、稅與非控制權益",
         "everything": "成本、費用、業外、稅與非控制權益"
       },
-      "no-revenue": "這一季的財報沒有營收科目；台灣的保險公司自 2026 年起不再申報營收。"
+      "no-revenue": "這一季的財報沒有營收科目。台灣的保險公司自 2026 年起不再申報營收。"
     },
     "balance": {
       "title": "資產負債",
-      "unit": "各季季底數字，單位 {{currency}}。",
+      "unit": "季底數字，單位 {{currency}}。",
       "assets": "總資產",
       "liabilities": "負債占資產",
       "cash": "現金",
@@ -1283,10 +1283,10 @@
     },
     "distributions": {
       "title": "股利",
-      "description": "依除權息日計算；現金股利換算成今日的股數。",
+      "description": "依除權息日計算，現金股利已換算成目前的股數。",
       "trailing": "近一年每股現金股利（已除息）",
       "yield": "殖利率 {{share}}",
-      "against": "以 {{date}} 收盤 {{close}} 計",
+      "against": "以 {{date}} 收盤價 {{close}} 計算",
       "empty": "近 10 年沒有配發股利。",
       "cash-by-year": "每年現金股利（{{currency}}）",
       "stock-by-year": "每年股票股利（面額 {{currency}}）",
@@ -1301,8 +1301,8 @@
     },
     "estimates": {
       "next": "下次財報預估",
-      "source": "分析師的共識預估，由長橋提供；不是公司的數字。",
-      "empty": "沒有分析師預估這檔；ETF 等基金沒有預估。",
+      "source": "分析師的共識預估，由長橋提供，不是公司公布的數字。",
+      "empty": "這檔沒有分析師預估。ETF 等基金也沒有預估。",
       "none-ahead": "目前沒有未來季度的預估。",
       "quarter": "FY{{year}} Q{{quarter}}",
       "expected-on": "預計 {{date}} 前後公布",
@@ -1315,7 +1315,7 @@
       "on-year": "較去年同季",
       "not-out": "未公布",
       "history": "預估與實際",
-      "history-description": "依公司的會計年度分季，單位 {{currency}}。調整後每股盈餘不計一次性項目，不能和每股盈餘互比。",
+      "history-description": "依公司的會計年度分季，單位 {{currency}}。調整後每股盈餘不計一次性項目，不能與每股盈餘直接比較。",
       "fiscal-quarter": "會計季度",
       "lines": {
         "revenue": "營收",
@@ -1327,7 +1327,7 @@
     },
     "ratings": {
       "title": "分析師評級",
-      "source": "由標普全球彙整、長橋提供。下圖是每月最後一次的比例。",
+      "source": "由標普全球彙整、長橋提供。圖表是每月最後一次統計的比例。",
       "analysts_one": "{{count, number}} 位分析師給予評級",
       "analysts_other": "{{count, number}} 位分析師給予評級",
       "kinds": {
@@ -1340,7 +1340,7 @@
     },
     "targets": {
       "title": "目標價",
-      "source": "由標普全球彙整、長橋提供；是分析師的看法，不是預測會到的價格。",
+      "source": "由標普全球彙整、長橋提供。目標價是分析師的看法，股價不一定會到。",
       "from-price": "較當時股價 {{price}} {{change}}",
       "range": "{{date}} 的平均；最低 {{low}}，最高 {{high}}",
       "lines": {
@@ -1353,8 +1353,8 @@
     "company": {
       "profile": "公司簡介",
       "officers": "經營團隊",
-      "none": "這檔沒有公司資料。ETF 等基金與台股的特別股都沒有。",
-      "no-description": "資料來源沒有這家公司的業務說明。",
+      "none": "這檔沒有公司資料。ETF 等基金與台股的特別股不提供。",
+      "no-description": "資料來源沒有這家公司的業務介紹。",
       "facts": {
         "name": "全名",
         "founded": "成立",
@@ -1366,7 +1366,7 @@
     },
     "mix": {
       "title": "營收組成",
-      "description": "依公司財報揭露的部門，有些公司以地區劃分部門。",
+      "description": "依公司財報揭露的部門劃分，部分公司以地區劃分部門。",
       "empty": "這家公司沒有揭露營收組成。",
       "period": "截至 {{date}} 的一季",
       "regions": "各地區營收",
@@ -1378,8 +1378,8 @@
     "industry": {
       "title": "產業排名",
       "classed": {
-        "TW": "交易所歸在「{{industry}}」的 {{count, number}} 家上市櫃公司。",
-        "US": "長橋歸在「{{industry}}」、有分析師評級的 {{count, number}} 家公司。"
+        "TW": "交易所歸類為「{{industry}}」的 {{count, number}} 家上市櫃公司。",
+        "US": "長橋歸類為「{{industry}}」，且有分析師評級的 {{count, number}} 家公司。"
       },
       "figure": "項目",
       "value": "數值",
@@ -1401,7 +1401,7 @@
       "band-over": "{{from}} 以上",
       "companies_one": "{{label}}：{{count, number}} 家",
       "companies_other": "{{label}}：{{count, number}} 家",
-      "session-note": "漲跌幅以所有公司的市值合計。",
+      "session-note": "漲跌幅依產業內所有公司的總市值計算。",
       "largest": "產業內市值前十大",
       "company": "公司",
       "move": "漲跌幅"
@@ -1417,7 +1417,7 @@
           "TW": "證交所與櫃買中心開放資料",
           "US": "長橋（讀取當天）"
         },
-        "mix": "長橋整理的公司財報",
+        "mix": "長橋整理自公司財報",
         "industry": {
           "TW": "證交所與櫃買中心開放資料：最近收盤價與月營收",
           "US": "長橋報價與股本資料"
@@ -1438,19 +1438,19 @@
     },
     "deep-analysis": "深度分析",
     "deep-analysis-prompt": "幫我深度分析 {{symbol}}",
-    "empty": "尚無研究。請 Agent 做一次深度分析，就會有報告和預測。",
+    "empty": "還沒有研究。請 Agent 做一次深度分析，就會產生報告和預測。",
     "list": {
-      "scope-label": "列出哪些報告",
+      "scope-label": "要顯示的報告",
       "scopes": {
         "all": "全部",
         "waiting": "待更新",
         "changed": "近期觀點改變"
       },
       "columns": {
-        "listing": "標的",
+        "listing": "個股",
         "thesis": "論點",
         "since": "觀點自",
-        "standing": "立場以來"
+        "standing": "立場以來漲跌"
       },
       "index": "大盤 {{change}}",
       "from": "自 {{date}}",
@@ -1459,11 +1459,11 @@
       "price-above": "現價高於合理區間",
       "open-forecasts_one": "{{count, number}} 筆預測進行中",
       "open-forecasts_other": "{{count, number}} 筆預測進行中",
-      "signals_one": "{{count, number}} 則新聞可能改變看法",
-      "signals_other": "{{count, number}} 則新聞可能改變看法",
+      "signals_one": "{{count, number}} 則新聞可能改變觀點",
+      "signals_other": "{{count, number}} 則新聞可能改變觀點",
       "passed-events_one": "{{count, number}} 個事件已過",
       "passed-events_other": "{{count, number}} 個事件已過",
-      "none": "尚無研究。到個股的研究分頁請 Agent 做一次深度分析，就會列在這裡。",
+      "none": "還沒有研究。到個股的「研究」分頁，請 Agent 做一次深度分析。",
       "empty": {
         "all": "這個市場還沒有研究。",
         "waiting": "沒有待更新的報告。",
@@ -1482,36 +1482,36 @@
     },
     "report": {
       "revision": "第 {{revision, number}} 版 · {{date}} 修訂",
-      "stance": "觀點",
+      "stance": "立場",
       "since": "{{date}} 起 {{count, number}} 個交易日",
       "meanwhile": "同期 {{index}}",
       "arguments": "論點與風險",
       "sources": "顯示出處",
-      "drivers": "論點支撐",
+      "drivers": "論點依據",
       "risks": "風險",
-      "falsifiers": "什麼會改變看法",
-      "falsifier-stated": "新聞可能顯示這件事已發生（判讀為 {{share}}）：",
+      "falsifiers": "什麼會改變觀點",
+      "falsifier-stated": "新聞顯示這件事可能已發生（可能性 {{share}}）：",
       "valuation": "合理區間 {{low}} 至 {{high}}",
-      "price-within": "{{date}} 最新價 {{price}} 在區間內：距下緣 {{low}}、距上緣 {{high}}",
-      "price-below": "{{date}} 最新價 {{price}} 低於區間：距下緣 {{low}}",
-      "price-above": "{{date}} 最新價 {{price}} 高於區間：距上緣 {{high}}",
+      "price-within": "{{date}} 最新價 {{price}} 在區間內，距下緣 {{low}}、距上緣 {{high}}",
+      "price-below": "{{date}} 最新價 {{price}} 低於區間，距下緣 {{low}}",
+      "price-above": "{{date}} 最新價 {{price}} 高於區間，距上緣 {{high}}",
       "events": "未來事件",
-      "event-passed": "已過。Agent 下次修訂報告時會交代結果。",
+      "event-passed": "已過。Agent 下次修訂報告時會說明結果。",
       "prose": "各節內容",
       "updated": "本版更新",
       "carried": "沿用 {{date}} 的內容",
-      "none": "尚無報告。",
-      "stale": "這份報告修訂後，截至 {{date}} 的新一季財報已公布。Agent 會先修訂報告才能再提出預測。",
-      "quote-read": "引文支撐這項主張的可能性：{{share}}（{{model}}）",
-      "quote-unread": "引文未經查核",
-      "stance-history": "立場的歷史",
-      "stance-history-caption": "高低是相對{{index}}的超額報酬",
+      "none": "還沒有報告。",
+      "stale": "這份報告修訂後，截至 {{date}} 的新一季財報已公布。Agent 必須先修訂報告，才能提出新的預測。",
+      "quote-read": "引文支持這項主張的可能性：{{share}}（{{model}}）",
+      "quote-unread": "引文尚未查核",
+      "stance-history": "立場紀錄",
+      "stance-history-caption": "高度是相對{{index}}的超額報酬",
       "stance-now": "至今",
       "stance-spell": "{{stance}}，自 {{date}} 起 {{count, number}} 個交易日：{{change}}，同期 {{index}} {{benchmark}}"
     },
     "history": {
       "title": "版本紀錄",
-      "description": "立場、論點或合理區間有變的版本各列一行，其餘例行更新收在下方。",
+      "description": "立場、論點或合理區間有變動的版本各自列出，例行更新收合在下方。",
       "first": "第一版",
       "unchanged": "內容未變",
       "revision": "第 {{revision, number}} 版",
@@ -1525,27 +1525,27 @@
         "stance": "立場",
         "thesis": "論點",
         "valuation": "合理區間",
-        "drivers": "論點支撐",
+        "drivers": "論點依據",
         "risks": "風險",
-        "falsifiers": "什麼會改變看法",
+        "falsifiers": "什麼會改變觀點",
         "events": "未來事件"
       }
     },
     "watch": {
-      "off": "新聞沒有與這些條件比對，所以這裡沒有訊號，不代表新聞沒提到。",
+      "off": "目前沒有用新聞比對這些條件，所以沒有訊號不代表沒有相關新聞。",
       "gaps": {
-        "no-local-embedder": "需要開啟「依語意合併新聞」，並以 Ollama 產生向量。",
-        "unmeasured": "Ollama 的模型還沒量測比對門檻；{{models}} 已量測。",
+        "no-local-embedder": "需要開啟「依語意合併」，並使用 Ollama 作為向量來源。",
+        "unmeasured": "這個 Ollama 模型還沒有測定比對門檻，{{models}} 已測定。",
         "no-auditor": "需要設定決策模型。"
       },
       "settings": "前往設定",
-      "pending": "尚未與新聞比對；下次收集這檔的新聞時會比對。",
-      "failed": "{{time}} 與新聞比對失敗：{{failure}}。下次收集時會再試。",
-      "read_one": "上次比對 {{time}}：一週內 {{count, number}} 則新聞。",
-      "read_other": "上次比對 {{time}}：一週內 {{count, number}} 則新聞。",
-      "quiet": "沒有新聞被判讀為已發生。",
-      "unread_one": "{{count, number}} 則相近的新聞未能判讀，下次收集時重讀。",
-      "unread_other": "{{count, number}} 則相近的新聞未能判讀，下次收集時重讀。"
+      "pending": "尚未與新聞比對，下次收集這檔的新聞時會進行。",
+      "failed": "{{time}} 與新聞比對失敗：{{failure}}。下次收集時會重試。",
+      "read_one": "上次比對 {{time}}，共 {{count, number}} 則一週內的新聞。",
+      "read_other": "上次比對 {{time}}，共 {{count, number}} 則一週內的新聞。",
+      "quiet": "沒有新聞顯示這些條件已發生。",
+      "unread_one": "{{count, number}} 則相關新聞無法判讀，下次收集時會重試。",
+      "unread_other": "{{count, number}} 則相關新聞無法判讀，下次收集時會重試。"
     },
     "sections": {
       "business": "業務",
@@ -1558,26 +1558,26 @@
       "title": "預測",
       "open": "進行中",
       "settled": "已結算",
-      "held": "「{{label}}」成真，當時給 {{given}}",
-      "under": "看第 {{revision, number}} 版報告",
-      "none": "尚無預測。",
+      "held": "「{{label}}」成真，當時預測機率 {{given}}",
+      "under": "查看第 {{revision, number}} 版報告",
+      "none": "還沒有預測。",
       "record": "{{count, number}} 筆中 {{settled, number}} 筆已結算 · 平均 Brier {{brier}}",
       "record-open": "{{count, number}} 筆，尚未結算",
       "mean-r": "平均 {{r}} R",
       "skill": "相對歷史基準 {{skill}}",
-      "motions": "MAGI 可決的 {{calls, number}} 個走勢中 {{held, number}} 個成真，歷史基準預期 {{expected}} 個",
-      "evidence": "決策模型讀數偏向的一側 {{calls, number}} 次中 {{held, number}} 次成真，歷史基準預期 {{expected}} 次",
-      "strip": "每次預測給成真區間的機率，由舊到新；橫線是歷史機率。已結算的 {{settled, number}} 筆中，{{led, number}} 筆給它的機率最高。",
-      "mark": "{{date}}：給成真區間 {{given}}",
-      "mark-history": "{{date}}：給成真區間 {{given}}，歷史 {{history}}",
+      "motions": "MAGI 可決的 {{calls, number}} 個走勢中有 {{held, number}} 個成真，依歷史基準預期為 {{expected}} 個",
+      "evidence": "決策模型偏向的一側，{{calls, number}} 次中有 {{held, number}} 次成真，依歷史基準預期為 {{expected}} 次",
+      "strip": "每次預測給實際結果的機率，由舊到新，橫線是歷史機率。已結算的 {{settled, number}} 筆中，有 {{led, number}} 筆給實際結果的機率最高。",
+      "mark": "{{date}}：給實際結果的機率 {{given}}",
+      "mark-history": "{{date}}：給實際結果的機率 {{given}}，歷史機率 {{history}}",
       "mark-open": "{{date}}：進行中",
-      "calibration": "給的機率實際成真的比例；落在虛線上表示給得剛好。",
-      "calibration-bucket": "給 {{from}}–{{to}}% 的情境 {{scenarios, number}} 個，成真 {{held, number}} 個（{{rate}}）",
+      "calibration": "預測機率與實際成真比例的對照。落在虛線上代表兩者一致。",
+      "calibration-bucket": "預測機率 {{from}}–{{to}}% 的 {{scenarios, number}} 個情境中，{{held, number}} 個成真（{{rate}}）",
       "calibration-label": "預測校準",
-      "calibration-given": "給的機率"
+      "calibration-given": "預測機率"
     },
     "forecast": {
-      "horizon": "{{count, number}} 個交易日，自 {{date}} 的 {{price}} 起算",
+      "horizon": "自 {{date}} 的 {{price}} 起算，共 {{count, number}} 個交易日",
       "open": "進行中",
       "settled": "已結算",
       "entry": "進場",
@@ -1589,8 +1589,8 @@
       "held": "成真",
       "history": "歷史 {{share}}",
       "closed": "{{date}} 收在 {{close}}",
-      "adjusted": "還原權值後 {{close}}",
-      "evidence": "決策模型讀 {{count, number}} 則引用事實：利多 {{good}} · 中性 {{mixed}} · 利空 {{bad}}",
+      "adjusted": "還原後 {{close}}",
+      "evidence": "決策模型判讀了 {{count, number}} 則引用事實：利多 {{good}} · 中性 {{mixed}} · 利空 {{bad}}",
       "plan-result": {
         "not-entered": "未進場",
         "hit-target": "達到目標",
@@ -1602,33 +1602,33 @@
   },
   "backtests": {
     "title": "回測",
-    "idle": "選好策略和期間後執行。回測在這台電腦上跑，不經過 Agent，也不花模型 token。",
+    "idle": "選好策略和期間後執行。回測在這台電腦上進行，不經過 Agent，也不消耗模型 token。",
     "form": {
       "strategy": "策略",
       "rules": "自訂規則",
-      "rules-hint": "寫法和 Agent 的 backtest.rules 相同：entry、exit，可另加 stopLoss、takeProfit。",
+      "rules-hint": "格式和 Agent 的 backtest.rules 相同：必填 entry 和 exit，可另加 stopLoss、takeProfit。",
       "rules-label": "規則（JSON）",
       "rules-json": "這不是有效的 JSON。",
-      "rules-invalid": "規則讀不懂：{{reason}}",
+      "rules-invalid": "無法解析規則：{{reason}}",
       "required": "請輸入數字。",
       "positive": "請輸入大於零的數字。",
       "stopLoss": "停損",
       "takeProfit": "停利",
-      "exit-hint": "留空表示不設。",
+      "exit-hint": "留空表示不設定。",
       "interval": "K 線",
       "years": "期間",
       "years-option_one": "{{count}} 年",
       "years-option_other": "{{count}} 年",
       "split": "樣本內",
-      "split-hint": "前段用來挑參數，其餘用來驗證。",
+      "split-hint": "前段用來挑選參數，其餘用來驗證。",
       "capital": "本金",
       "commission": "手續費率",
       "slippage": "滑價（檔）",
       "dividend-tax": "股利預扣稅率",
       "own": "我的策略",
       "own-pick": "你的策略",
-      "own-hint": "你寫在策略資料夾裡的程式；依它算出的線、照它的規則交易。",
-      "own-none": "還沒有策略。可以請 Agent 一起寫，或在 App 設定資料夾的 strategies 裡加一個含 STRATEGY.md 的資料夾。",
+      "own-hint": "你寫在 strategies 資料夾裡的程式。程式算出線，再依它的規則交易。",
+      "own-none": "還沒有策略。可以請 Agent 一起寫，或在 Solyx 設定資料夾的 strategies 裡新增一個含 STRATEGY.md 的資料夾。",
       "own-manage": "管理你的策略"
     },
     "params": {
@@ -1696,17 +1696,17 @@
         "exposure": "持有時間"
       },
       "warnings": {
-        "title": "這些數字要小心讀",
+        "title": "解讀這些數字時請注意",
         "stretch-trades_one": "{{stretch}} {{count}} 筆",
         "stretch-trades_other": "{{stretch}} {{count}} 筆",
         "separator": "、",
-        "few-trades": "交易太少（{{stretches}}，不到 {{enough}} 筆），看不出規則有沒有用。",
-        "read-longer_one": "改讀 {{count}} 年",
-        "read-longer_other": "改讀 {{count}} 年",
-        "untested": "樣本外沒有持有可以檢定，看不出進出時機有沒有勝過隨機。",
-        "chance": "樣本外的進出時機沒有勝過隨機排列的 K 線（p = {{p}}）。",
-        "behind-holding": "樣本外報酬 {{strategy}}，輸給買進持有的 {{holding}}。",
-        "look-ahead": "策略程式在算 {{line}} 這條線時讀了之後的 K 棒，從 {{time}} 起，所以這些數字建立在當時不可能知道的價格上。"
+        "few-trades": "交易太少（{{stretches}}，不到 {{enough}} 筆），無法判斷規則是否有效。",
+        "read-longer_one": "改用 {{count}} 年資料",
+        "read-longer_other": "改用 {{count}} 年資料",
+        "untested": "樣本外沒有持有任何部位，無法判斷進出時機是否勝過隨機。",
+        "chance": "樣本外的進出時機沒有勝過隨機（p = {{p}}）。",
+        "behind-holding": "樣本外報酬 {{strategy}}，低於買進持有的 {{holding}}。",
+        "look-ahead": "策略程式計算 {{line}} 時，從 {{time}} 起用到了之後的 K 線，因此這些數字用到了當時不可能知道的價格。"
       },
       "costs_one": "成本：手續費 {{commission}}（最低 {{minimum}}）、賣出稅費 {{tax}}、滑價 {{count}} 檔",
       "costs_other": "成本：手續費 {{commission}}（最低 {{minimum}}）、賣出稅費 {{tax}}、滑價 {{count}} 檔",
@@ -1722,7 +1722,7 @@
         "entry": "買進",
         "exit": "賣出",
         "return": "報酬",
-        "bars": "K 數",
+        "bars": "K 線數",
         "held": "持有中"
       }
     },
@@ -1738,7 +1738,7 @@
         "action": "執行回測"
       },
       "scan": {
-        "label": "掃參數",
+        "label": "參數掃描",
         "action": "執行掃描"
       },
       "walkForward": {
@@ -1759,11 +1759,11 @@
       "size_one": "{{count}} 組參數 · {{series}} 條線（上限 {{max}}）",
       "size_other": "{{count}} 組參數 · {{series}} 條線（上限 {{max}}）",
       "problems": {
-        "unknownParam": "請選這個範本有的參數。",
+        "unknownParam": "請選擇這個範本支援的參數。",
         "sameParam": "縱軸和橫軸要選不同的參數。",
         "offBounds": "有數值超出參數的範圍或間隔。",
         "axisSize": "每一軸要有 1 到 {{values}} 個數值。",
-        "tooManySeries": "這些參數要讀超過 {{series}} 條線，請縮小網格。"
+        "tooManySeries": "這些參數需要超過 {{series}} 條線，請縮小網格。"
       },
       "size-own_one": "{{count}} 組參數",
       "size-own_other": "{{count}} 組參數"
@@ -1776,33 +1776,33 @@
       "cell-sharpe": "樣本內 Sharpe {{sharpe}}",
       "cell-figures": "報酬 {{total}} · {{trades}} 筆 · 回撤 {{drawdown}}",
       "plateau": "平台：連同周圍的格子表現最好",
-      "no-plateau": "沒有一組參數有足夠的交易算出 Sharpe，請讀更久或放寬網格。",
-      "edge": "平台落在網格邊上，最好的參數可能在範圍外，請往那一側延伸再掃一次。",
+      "no-plateau": "沒有一組參數的交易次數足以計算 Sharpe。請拉長期間，或放寬網格。",
+      "edge": "平台落在網格邊緣，最好的參數可能在範圍外。請往那一側延伸，再掃描一次。",
       "show-out-of-sample": "顯示樣本外",
-      "out-of-sample-hint": "先只看樣本內挑定參數；看過樣本外再換參數，就等於用樣本外挑參數。",
-      "run-cell": "用這組跑單次回測"
+      "out-of-sample-hint": "請先只用樣本內的數字選定參數。看過樣本外再換參數，等於用樣本外挑參數。",
+      "run-cell": "用這組參數執行單次回測"
     },
     "walk": {
       "train": "訓練交易日",
-      "train-hint": "留空為全部交易日的 2/5。",
+      "train-hint": "留空則使用全部交易日的 2/5。",
       "test": "測試交易日",
-      "test-hint": "留空為訓練的 1/4。",
+      "test-hint": "留空則使用訓練交易日的 1/4。",
       "span_one": "{{count}} 個視窗，測試期 {{from}} 至 {{to}}（{{interval}} K）",
       "span_other": "{{count}} 個視窗，測試期 {{from}} 至 {{to}}（{{interval}} K）",
-      "efficiency": "效率：樣本外 Sharpe 除以訓練期的。遠低於 1 表示參數是配適出來的。",
-      "fitted": "樣本外只保留訓練期 Sharpe 的 {{efficiency}}，挑出的參數像是配適訓練期的結果。",
-      "lost-in-training": "挑出的參數在訓練期的平均 Sharpe 就不是正數，所以算不出效率。",
-      "no-picks": "沒有一個視窗挑得出有 Sharpe 的參數。",
+      "efficiency": "效率是樣本外 Sharpe 除以訓練期 Sharpe。遠低於 1 代表參數可能過度配適。",
+      "fitted": "樣本外的 Sharpe 只有訓練期的 {{efficiency}}，選出的參數可能過度配適。",
+      "lost-in-training": "選出的參數在訓練期的平均 Sharpe 不是正數，無法計算效率。",
+      "no-picks": "所有視窗都沒有能計算 Sharpe 的參數。",
       "windows": "視窗",
       "training": "訓練",
       "testing": "測試",
       "window": "訓練 {{trainFrom}} 至 {{trainTo}}，測試 {{testFrom}} 至 {{testTo}}",
-      "no-pick": "沒有挑出參數",
+      "no-pick": "沒有選出參數",
       "train-sharpe": "訓練 Sharpe {{sharpe}}"
     },
     "rolling": {
       "months": "視窗長度",
-      "months-hint": "每段都從空手開始。",
+      "months-hint": "每段開始時都沒有持股。",
       "months-option_one": "{{count}} 個月",
       "months-option_other": "{{count}} 個月",
       "step": "起點間隔",
@@ -1811,9 +1811,9 @@
       "span_one": "{{count}} 段，每段 {{months}}，起點 {{from}} 至 {{to}}（{{interval}} K）· 約等於 {{apart}} 段不重疊的區間",
       "span_other": "{{count}} 段，每段 {{months}}，起點 {{from}} 至 {{to}}（{{interval}} K）· 約等於 {{apart}} 段不重疊的區間",
       "headlines": {
-        "beat-holding": "贏過持有的起點",
-        "gained": "賺錢的起點",
-        "worst-drawdown": "單段最深回撤"
+        "beat-holding": "勝過買進持有的起點",
+        "gained": "獲利的起點",
+        "worst-drawdown": "單段最大回撤"
       },
       "spread-label": "各段報酬分布",
       "p10": "第 10 百分位",
@@ -1822,7 +1822,7 @@
       "spreads": {
         "returns": "策略報酬",
         "holding": "買進持有",
-        "excess": "策略減持有"
+        "excess": "策略減買進持有"
       },
       "chart_one": "各起點的 {{count}} 個月報酬",
       "chart_other": "各起點的 {{count}} 個月報酬",
@@ -1830,10 +1830,10 @@
       "window_one": "{{total}} · 持有 {{holding}} · 回撤 {{drawdown}} · {{count}} 筆",
       "window_other": "{{total}} · 持有 {{holding}} · 回撤 {{drawdown}} · {{count}} 筆",
       "warnings": {
-        "thin": "{{total}} 段中有 {{count}} 段交易不到 {{enough}} 筆，這些段的報酬只取決於少數幾筆交易。",
-        "few-apart_one": "各段彼此重疊，只相當於約 {{count}} 段不重疊的區間，比例的依據很少。",
-        "few-apart_other": "各段彼此重疊，只相當於約 {{count}} 段不重疊的區間，比例的依據很少。",
-        "behind-holding": "多數起點輸給買進持有：中位數那段的超額報酬是 {{excess}}。"
+        "thin": "{{total}} 段中有 {{count}} 段的交易不到 {{enough}} 筆，報酬只取決於少數交易。",
+        "few-apart_one": "各段彼此重疊，只相當於約 {{count}} 段不重疊的區間，因此比例的參考價值有限。",
+        "few-apart_other": "各段彼此重疊，只相當於約 {{count}} 段不重疊的區間，因此比例的參考價值有限。",
+        "behind-holding": "多數起點落後買進持有，超額報酬的中位數是 {{excess}}。"
       }
     },
     "history": {
@@ -1846,33 +1846,33 @@
       "out-of-sample_other": "樣本外 {{total}} · 持有 {{holding}} · Sharpe {{sharpe}} · {{count}} 筆",
       "plateau_one": "平台樣本內 {{total}} · Sharpe {{sharpe}} · {{count}} 筆",
       "plateau_other": "平台樣本內 {{total}} · Sharpe {{sharpe}} · {{count}} 筆",
-      "rolling_one": "{{share}} 的起點贏過持有 · 中位超額 {{excess}} · {{count}} 段",
-      "rolling_other": "{{share}} 的起點贏過持有 · 中位超額 {{excess}} · {{count}} 段",
+      "rolling_one": "{{share}} 的起點勝過持有 · 超額中位數 {{excess}} · {{count}} 段",
+      "rolling_other": "{{share}} 的起點勝過持有 · 超額中位數 {{excess}} · {{count}} 段",
       "pick": "比較",
       "open": "開啟",
       "remove": "刪除",
       "clear": "全部清除",
-      "clear-confirm": "確定清除全部？",
+      "clear-confirm": "要清除全部紀錄嗎？",
       "remove-failed": "無法刪除",
       "every-listing": "所有個股",
-      "pick-hint": "勾選最多 {{count}} 筆單次回測來比較。",
-      "empty": "在這裡跑過的回測會留在這個清單。"
+      "pick-hint": "最多可以勾選 {{count}} 筆單次回測來比較。",
+      "empty": "執行過的回測會顯示在這裡。"
     },
     "compare": {
-      "idle": "在清單勾選單次回測，就能並排比較。",
+      "idle": "在清單中勾選單次回測，就能並排比較。",
       "returns": "報酬曲線",
       "out-of-sample": "{{index}} · 樣本外",
       "all": "{{index}} · 全期",
-      "again": "比較時用今天的 K 線重跑，數字可能和當初記錄的略有不同。"
+      "again": "比較時會用目前的 K 線重新計算，數字可能和當初記錄的略有不同。"
     },
     "bridge": {
       "ran": "這段程式跑過的回測",
       "open": "在回測面板開啟 {{symbol}} 第 {{index}} 組",
-      "nearest": "面板以整年回溯、按比例切分，會用最接近的設定重跑。",
+      "nearest": "面板的期間以整年為單位，並按比例切分，因此會用最接近的設定重新執行。",
       "ask": "請 Agent 解讀",
-      "ask-prompt": "/backtest 幫我解讀面板上的這次回測：數字代表什麼？可信度如何？",
+      "ask-prompt": "/backtest 幫我解讀面板上的這次回測：這些數字代表什麼？可信度如何？",
       "keep": "存成我的策略",
-      "keep-prompt": "/strategy 把面板上這次回測寫成我的策略，參數照舊，讓我之後能保留和修改。",
+      "keep-prompt": "/strategy 把面板上的這次回測寫成我的策略，參數不變，方便我之後保留和修改。",
       "write": "請 Agent 一起寫",
       "write-prompt": "/strategy 幫我寫一個策略，在 {{symbol}} 上回測："
     }
@@ -1881,7 +1881,7 @@
     "title": "MAGI",
     "motion": "提訴",
     "resolution": "決議",
-    "order": "下單建議",
+    "order": "下單提案",
     "carried": "可決",
     "rejected": "否決",
     "undecided": "未決",
@@ -1925,19 +1925,19 @@
       "shares": "股數"
     },
     "all": "全部 {{count, number}}",
-    "odd-left_one": "另有 {{count, number}} 股零股，需另以零股委託賣出。",
-    "odd-left_other": "另有 {{count, number}} 股零股，需另以零股委託賣出。",
+    "odd-left_one": "另有 {{count, number}} 股零股，需要另外以零股委託賣出。",
+    "odd-left_other": "另有 {{count, number}} 股零股，需要另外以零股委託賣出。",
     "costs": {
       "value": "價金",
-      "value-buy-market": "價金最多",
-      "value-sell-market": "價金最少",
+      "value-buy-market": "最高價金",
+      "value-sell-market": "最低價金",
       "commission": "手續費",
       "tax": "交易稅",
       "total-buy": "應付",
       "total-sell": "應收"
     },
     "check": "檢查委託",
-    "hint": "這是草稿。檢查後才會成為提案，確認後才會送出。",
+    "hint": "這是草稿。檢查後會成為提案，你確認後才會送出。",
     "errors": {
       "required": "必填",
       "whole": "請輸入整數",
@@ -1947,7 +1947,7 @@
     "symbol": "代號",
     "symbol-placeholder": "例如 2330",
     "market": "市場",
-    "no-listing": "輸入代號開始下單；在個股頁會自動帶入。",
+    "no-listing": "輸入代號即可開始下單。在個股頁面會自動帶入。",
     "count": {
       "lots_one": "{{count, number}} 張",
       "lots_other": "{{count, number}} 張",
@@ -1956,10 +1956,10 @@
     },
     "draft": "{{side}} {{quantity}} {{name}} @ {{price}}",
     "draft-market": "{{side}} {{quantity}} {{name}}，市價",
-    "waiting": "按住送出下面這筆提案，或取消它；改任何欄位會放棄它。",
-    "pick-on-chart-hint": "在圖上點一個價位，帶入下單單據。",
+    "waiting": "按住送出下方的提案，或取消它。修改任何欄位也會取消這筆提案。",
+    "pick-on-chart-hint": "點一下圖表上的價位，帶入委託價格。",
     "not-found": "{{market}}找不到 {{symbol}}，請確認代號與市場。",
-    "no-source": "先設定{{market}}的行情來源，才能下單。"
+    "no-source": "設定{{market}}的行情來源後才能下單。"
   },
   "exit-form": {
     "quantity": "股數",
@@ -1973,45 +1973,45 @@
     },
     "days-count_one": "{{count, number}} 天",
     "days-count_other": "{{count, number}} 天",
-    "draft": "賣出 {{name}} {{quantity}}：跌到 {{stop}} 或漲到 {{target}} 時，{{days}}內有效"
+    "draft": "{{days}}內，跌到 {{stop}} 或漲到 {{target}} 時賣出 {{name}} {{quantity}}"
   },
   "risk": {
-    "premise-stale": "提案時的交易時段（{{date}}）已經過了，請重新提案",
-    "premise-unknown": "這筆提案沒有記下當時的行情，請重新提案",
+    "premise-stale": "提案時的交易時段（{{date}}）已經結束，請重新提案",
+    "premise-unknown": "這筆提案沒有當時的行情紀錄，請重新提案",
     "price-moved": "提案後價格從 {{proposedAt, number}} 變為 {{price, number}}，變動超過 {{max, number}}%，請重新提案",
-    "orders-locked": "下單已鎖定，解除後才能下單",
-    "daily-loss-reached": "今日賣出已虧損 {{loss, number}} {{currency}}，達到上限 {{max, number}} {{currency}}，只能賣出",
-    "daily-loss-unknown": "今日有筆賣出券商尚未結算，還不知道是否已達虧損上限 {{max, number}} {{currency}}；目前只能賣出",
+    "orders-locked": "下單已鎖定，請先解除鎖定",
+    "daily-loss-reached": "今日賣出已虧損 {{loss, number}} {{currency}}，達到上限 {{max, number}} {{currency}}，目前只能賣出",
+    "daily-loss-unknown": "券商還沒有提供今日某筆賣出的損益，無法確認是否達到虧損上限 {{max, number}} {{currency}}，目前只能賣出",
     "invalid-quantity-tw": "台股數量須為 1–999 股零股，或 1,000 股的整數倍",
-    "invalid-quantity-us": "美股數量須為正整數股",
+    "invalid-quantity-us": "美股數量須為正整數",
     "invalid-price": "價格 {{price, number(maximumFractionDigits: 4)}} 不符合升降單位 {{tick, number(maximumFractionDigits: 4)}}",
     "odd-lot-market-order": "零股只能下限價單",
     "outside-price-band": "價格超出漲跌停範圍 {{low, number}}–{{high, number}}",
-    "missing-reference-price": "市價單以當日漲停價估算金額，但這檔目前沒有已知的漲停價",
+    "missing-reference-price": "市價單以當日漲停價估算金額，但目前沒有這檔的漲停價",
     "order-too-large": "單筆金額 {{notional, number}} {{currency}} 超過上限 {{max, number}}",
-    "session-not-allowed": "目前時段（{{session}}）不允許下單",
-    "unsupported-market": "此帳戶不交易{{market}}標的",
-    "unknown-listing": "查無代號 {{symbol}}，所以不能買進",
+    "session-not-allowed": "目前時段（{{session}}）不能下單",
+    "unsupported-market": "這個帳戶不能交易{{market}}",
+    "unknown-listing": "找不到代號 {{symbol}}，無法買進",
     "insufficient-cash": "單筆金額 {{notional, number}} {{currency}} 超過帳戶現金 {{cash, number}} {{currency}}",
-    "cash-unknown": "券商讀不到帳戶可動用的 {{currency}}，所以不能買進",
-    "insufficient-shares": "欲賣出 {{quantity, number}} 股，但帳戶只有 {{held, number}} 股可賣",
+    "cash-unknown": "無法從券商取得帳戶可動用的 {{currency}}，因此不能買進",
+    "insufficient-shares": "要賣出 {{quantity, number}} 股，但帳戶只有 {{held, number}} 股可賣",
     "exits-unsupported": "這個券商不支援停損停利盯價",
     "exit-without-price": "停損價和停利價至少填一個",
-    "exit-price-unknown": "讀不到現價，無法判斷停損或停利價是否已經到了",
+    "exit-price-unknown": "無法讀取現價，因此無法判斷是否已達停損或停利價",
     "stop-not-below-price": "停損價 {{stop, number}} 沒有低於現價 {{price, number}}，會立刻賣出",
     "target-not-above-price": "停利價 {{target, number}} 沒有高於現價 {{price, number}}，會立刻賣出",
-    "exit-until-out-of-range": "盯價的最後一天要在 {{first}} 到 {{last}} 之間"
+    "exit-until-out-of-range": "盯價的最後一天必須在 {{first}} 到 {{last}} 之間"
   },
   "mandate": {
     "title": "交易授權",
-    "description": "在這些範圍內，Agent 的提案不等你確認就會送往券商。只有你能設定。",
+    "description": "在這個範圍內，Agent 的提案不需要你確認就會送往券商。只有你能設定。",
     "set": "設定授權",
     "edit": "修改",
-    "revoke": "撤回",
+    "revoke": "撤銷",
     "save": "儲存授權",
-    "listings": "標的",
+    "listings": "個股",
     "listings-hint": "台股代號，以逗號分隔。",
-    "sides": "委託",
+    "sides": "買賣方向",
     "side-options": {
       "sales": "只賣出",
       "both": "買進與賣出"
@@ -2021,26 +2021,26 @@
     "max-day-orders": "單日筆數上限",
     "days": "有效天數（最多 {{max}} 天）",
     "shadow": "影子模式",
-    "shadow-description": "只標出會自動送出的提案，仍由你逐筆確認。",
+    "shadow-description": "只標示原本會自動送出的提案，仍由你逐筆確認。",
     "live": "自動送出中",
     "until": "有效至 {{date}}",
-    "expired": "已過期，不會送出任何委託",
+    "expired": "已過期，不會再送出委託",
     "covers": "{{listings}}：{{sides}}，僅限價單",
     "bounds": "單筆最多 {{order}} {{currency}}，每日最多 {{day}} {{currency}}、{{orders}} 筆",
-    "other-account": "這份授權是為{{account}}設定的，不適用目前的帳戶。",
+    "other-account": "這份授權是為{{account}}設定的，不適用於目前的帳戶。",
     "errors": {
       "days": "1 到 {{max}} 天"
     },
     "violations": {
       "expired": "授權已過期",
       "other-broker": "授權屬於另一個帳戶",
-      "listing": "標的不在授權內",
+      "listing": "個股不在授權內",
       "side": "買賣方向不在授權內",
       "market-order": "市價單不在授權內",
       "order-value": "金額 {{value, number}} {{currency}} 超過單筆上限 {{max, number}}",
       "day-value": "今日累計 {{value, number}} {{currency}} 會超過單日上限 {{max, number}}",
-      "day-orders": "今日委託已達 {{max}} 筆",
-      "day-unknown": "無法向券商讀取今日的委託",
+      "day-orders": "今日委託已達上限 {{max}} 筆",
+      "day-unknown": "無法從券商讀取今日的委託",
       "currency": "授權不涵蓋 {{currency}} 的委託"
     }
   },
@@ -2095,15 +2095,15 @@
     "save": "儲存",
     "use-default": "還原預設",
     "language": "語言",
-    "language-description": "「跟隨系統」會使用電腦的語言，沒有對應翻譯時改用英文。",
+    "language-description": "選「跟隨系統」會使用電腦的語言，沒有翻譯時改用英文。",
     "time-zone": "時區",
-    "time-zone-description": "用於訊息、記憶等 App 本身的時間；圖表與交易時段仍依各交易所的時區。",
+    "time-zone-description": "用於訊息、記憶等 Solyx 本身的時間。圖表與交易時段使用各交易所的時區。",
     "not-set-up": "未設定",
     "advanced": "進階",
     "provider-use": {
       "in-use": "使用中",
       "use": "改用這個",
-      "ready": "已可使用，可以換成它。",
+      "ready": "已可使用，可以切換。",
       "not-ready": "完成設定後才能使用。"
     },
     "general": {
@@ -2111,12 +2111,12 @@
       "regional": "語言與時間"
     },
     "theme": "主題",
-    "theme-description": "「跟隨系統」會依電腦的淺色或深色外觀切換。",
+    "theme-description": "選「跟隨系統」會依電腦的淺色或深色外觀切換。",
     "background": "背景",
     "background-descriptions": {
-      "classic": "使用配色本身的底色。",
+      "classic": "使用配色的底色。",
       "glass": "左欄會透出模糊的桌面。電腦開啟「減少透明度」時會停用。",
-      "picture": "視窗後面會顯示你的圖片，內容區底下則隱約可見。"
+      "picture": "在視窗背景顯示你的圖片，內容區會隱約透出。"
     },
     "backgrounds": {
       "classic": "經典",
@@ -2124,7 +2124,7 @@
       "picture": "圖片"
     },
     "picture": "你的圖片",
-    "picture-description": "Solyx 會保存一份，備份也會包含它。",
+    "picture-description": "Solyx 會保存一份副本，備份也會包含它。",
     "picture-pick": "選擇圖片",
     "picture-replace": "換一張",
     "picture-remove": "移除",
@@ -2175,7 +2175,7 @@
       "done": "完成",
       "name": "名稱",
       "name-required": "請輸入名稱",
-      "based-on": "以「{{name}}」為基礎，沒改過的顏色會跟著它。",
+      "based-on": "以「{{name}}」為基礎，沒改過的顏色會隨它變動。",
       "scheme": "編輯的外觀",
       "groups": {
         "surfaces": "底色",
@@ -2189,11 +2189,11 @@
       "reset": "還原",
       "reset-named": "還原{{token}}",
       "preview-title": "範例面板",
-      "preview-body": "提示、標籤這類次要文字長這樣。",
+      "preview-body": "提示、標籤等次要文字會這樣顯示。",
       "preview-action": "確認",
       "delete": "刪除配色",
-      "delete-title": "刪除「{{name}}」？",
-      "delete-body": "使用它的淺色或深色外觀會改回「{{base}}」。",
+      "delete-title": "要刪除「{{name}}」嗎？",
+      "delete-body": "使用這套配色的淺色或深色外觀會改回「{{base}}」。",
       "delete-confirm": "刪除"
     },
     "palette-tokens": {
@@ -2213,7 +2213,7 @@
       "accentForeground": "強調色上的文字"
     },
     "price-colors": "漲跌顏色",
-    "price-colors-description": "「依市場慣例」會照各市場的習慣上色：台股紅漲綠跌、美股綠漲紅跌。",
+    "price-colors-description": "「依市場慣例」會分別上色：台股紅漲綠跌，美股綠漲紅跌。",
     "price-colors-options": {
       "market": "依市場慣例",
       "red-up": "紅漲綠跌",
@@ -2222,9 +2222,9 @@
     "market-data": {
       "source-title": "台股行情來源",
       "description": "金鑰與登入資料由作業系統加密保存，儲存後不會再顯示。",
-      "source-description": "台股圖表與即時 K 線的來源。",
+      "source-description": "提供台股圖表與即時 K 線。",
       "us-title": "美股行情來源",
-      "us-description": "美股圖表與報價的來源。",
+      "us-description": "提供美股圖表與報價。",
       "sources": {
         "fugle": "富果",
         "fubon": "富邦新一代 API",
@@ -2236,21 +2236,21 @@
       },
       "limits": "即時訂閱 {{subscriptions, number}} 個；每分鐘盤中 {{intraday, number}} 次、歷史 {{historical, number}} 次",
       "open-brokers": "前往券商設定",
-      "fubon-in-brokers": "富邦的登入在「券商」設定，送到富邦帳戶的委託也用同一個登入。"
+      "fubon-in-brokers": "富邦的登入在「券商」設定，下單也使用同一個登入。"
     },
     "brokers": {
       "fubon": "富邦證券",
-      "fubon-description": "以 API 金鑰和富邦網站匯出的憑證登入富邦證券。行情和下單共用這個登入；只開行情權限的金鑰無法下單。"
+      "fubon-description": "使用 API 金鑰和從富邦網站匯出的憑證登入，行情和下單共用。只有行情權限的金鑰無法下單。"
     },
     "longbridge": {
       "label": "長橋帳號",
-      "hint": "在長橋的頁面登入。沒有開證券戶，用模擬帳戶也能取得美股即時報價。",
+      "hint": "在長橋的網頁登入。不用開證券戶，使用模擬帳戶也能取得美股即時報價。",
       "sign-in": "使用長橋登入",
       "sign-in-failed": "無法使用長橋登入"
     },
     "fundamentals": {
       "title": "財報",
-      "description": "台股的財報、月營收與股利來自 FinMind，不填 token 也能用。交易限制來自證交所與櫃買中心的開放資料。"
+      "description": "台股的財報、月營收與股利來自 FinMind，不填 token 也能使用。交易限制來自證交所與櫃買中心的開放資料。"
     },
     "finmind": {
       "plan": "方案",
@@ -2260,12 +2260,12 @@
         "sponsor": "Sponsor",
         "sponsor-pro": "Sponsor Pro"
       },
-      "limit": "填入 token 後每小時最多 {{requests, number}} 次請求。"
+      "limit": "填入 token 後，每小時最多 {{requests, number}} 次請求。"
     },
     "secrets": {
-      "unavailable": "這台電腦沒有可用的安全儲存，無法儲存金鑰與登入資料。Linux 請安裝並解鎖 GNOME Keyring 或 KWallet，再重新啟動 Solyx。",
-      "unreadable": "已儲存的內容無法在這台電腦上解密，例如換了電腦或使用者帳號。請重新輸入。",
-      "replace-placeholder": "輸入新的內容以取代已儲存的值",
+      "unavailable": "這台電腦沒有可用的安全儲存空間，無法儲存金鑰與登入資料。在 Linux 上，請安裝並解鎖 GNOME Keyring 或 KWallet，再重新啟動 Solyx。",
+      "unreadable": "無法在這台電腦上解密已儲存的內容，可能是因為換了電腦或使用者帳號。請重新輸入。",
+      "replace-placeholder": "輸入新的內容以取代已儲存的內容",
       "save": "儲存",
       "set": "設定",
       "replace": "取代",
@@ -2285,7 +2285,7 @@
       },
       "fubon-personal-id": {
         "label": "身分證字號",
-        "hint": "開戶使用的身分證字號，例如 A123456789。"
+        "hint": "開戶時使用的身分證字號，例如 A123456789。"
       },
       "fubon-api-key": {
         "label": "API 金鑰",
@@ -2293,7 +2293,7 @@
       },
       "fubon-cert-password": {
         "label": "憑證密碼",
-        "hint": "與身分證字號相同時免填。"
+        "hint": "和身分證字號相同時不用填。"
       },
       "decisions-api-key": {
         "label": "API 金鑰",
@@ -2305,35 +2305,35 @@
       },
       "openai-decisions-api-key": {
         "label": "API 金鑰",
-        "hint": "在 OpenAI 平台建立的 API 金鑰；用 ChatGPT 登入無法使用 Decisions API。"
+        "hint": "在 OpenAI 平台建立的 API 金鑰。用 ChatGPT 登入無法使用 Decisions API。"
       },
       "embeddings-api-key": {
         "label": "API 金鑰",
-        "hint": "OpenAI 平台的 API 金鑰；用 ChatGPT 登入無法使用 embeddings。"
+        "hint": "在 OpenAI 平台建立的 API 金鑰。用 ChatGPT 登入無法使用 embeddings。"
       },
       "ollama-embeddings-api-key": {
         "label": "API 金鑰",
-        "hint": "只有 Ollama 架在會檢查 bearer token 的代理後面時才需要。"
+        "hint": "只有 Ollama 前面的代理會檢查 bearer token 時才需要。"
       },
       "finmind-token": {
         "label": "FinMind token",
-        "hint": "不填也能用，每小時 300 次請求；免費註冊的 token 可提高到 600 次。"
+        "hint": "不填也能使用，每小時上限 300 次請求。免費註冊取得 token 後，可提高到 600 次。"
       },
       "otlp-headers": {
         "label": "OTLP headers",
-        "hint": "格式同 OTEL_EXPORTER_OTLP_HEADERS，例如 Grafana Cloud 提供的授權。collector 不需要時留空。"
+        "hint": "格式與 OTEL_EXPORTER_OTLP_HEADERS 相同，例如 Grafana Cloud 提供的授權標頭。collector 不需要時留空。"
       },
       "backup-access-key-id": {
         "label": "Access key ID",
-        "hint": "可讀寫這個 bucket 的存取金鑰 ID，例如 R2 API token 的。"
+        "hint": "可讀寫這個 bucket 的存取金鑰 ID，例如 R2 API token 的 ID。"
       },
       "backup-secret-access-key": {
         "label": "Secret access key",
-        "hint": "與 Access key ID 成對的密鑰。"
+        "hint": "與 Access key ID 配對的密鑰。"
       },
       "backup-passphrase": {
         "label": "密語",
-        "hint": "用來加密每份備份，備份只能用建立當時的密語開啟。Solyx 無法找回密語，請另外保存一份。"
+        "hint": "用來加密備份，每份備份只能用建立時的密語開啟。Solyx 無法找回密語，請另外保存一份。"
       }
     },
     "sign-in": {
@@ -2349,7 +2349,7 @@
       "sign-out-failed": "無法登出"
     },
     "fugle": {
-      "description": "用你自己的富果 API 金鑰取得行情。請選擇金鑰所屬方案，Solyx 會依方案控制請求頻率。",
+      "description": "使用你的富果 API 金鑰取得行情。請選擇金鑰所屬的方案，Solyx 會依方案控制請求頻率。",
       "plan": "方案",
       "plans": {
         "basic": "基本用戶（免費）",
@@ -2358,7 +2358,7 @@
       }
     },
     "fubon": {
-      "description": "透過你的富邦證券帳戶取得行情，以 API 金鑰與富邦網站匯出的憑證登入。只開行情權限的金鑰無法下單。",
+      "description": "使用你的富邦證券帳戶取得行情，以 API 金鑰和從富邦網站匯出的憑證登入。只有行情權限的金鑰無法下單。",
       "files": {
         "sdk": {
           "label": "SDK 資料夾",
@@ -2372,7 +2372,7 @@
       "connection": "連線",
       "not-chosen": "尚未選擇",
       "sdk-missing": "這個資料夾裡沒有富邦 SDK。",
-      "sdk-untested": "Solyx 還沒用 fubon-neo {{version}} 測試過，只測過 {{tested}}。",
+      "sdk-untested": "Solyx 尚未測試 fubon-neo {{version}}，目前只測試過 {{tested}}。",
       "choose": "選擇…",
       "change": "變更…",
       "sign-in": "登入",
@@ -2380,17 +2380,17 @@
       "signed-in_one": "已登入，{{count, number}} 個帳戶",
       "signed-in_other": "已登入，{{count, number}} 個帳戶",
       "signed-out": "尚未登入",
-      "signed-out-hint": "圖表或下單第一次需要富邦時會自動登入。",
+      "signed-out-hint": "圖表或下單需要富邦時會自動登入。",
       "incomplete": "尚未完成設定",
       "sign-in-failed": "無法登入富邦"
     },
     "agent": {
-      "description": "啟用要使用的供應商，各自使用你的 API 金鑰或訂閱。每個對話都可以選自己的模型。",
+      "description": "啟用要使用的供應商，並設定 API 金鑰或登入訂閱。每個對話都可以選擇自己的模型。",
       "providers-description": "供應商",
       "add-provider": "新增供應商",
       "search-providers": "搜尋供應商",
       "no-provider-found": "沒有符合的供應商",
-      "provider-is-default": "預設模型的供應商，所以維持啟用",
+      "provider-is-default": "預設模型使用這個供應商，因此維持啟用",
       "provider-default": "預設",
       "provider-states": {
         "off": "未啟用",
@@ -2404,13 +2404,13 @@
       "key-label": "{{provider}} API 金鑰",
       "key-hint": "在你的 {{provider}} 帳號建立的金鑰。",
       "auth": "付費方式",
-      "auth-description": "訂閱會用你方案內的額度執行 Agent，不按每次請求計費。",
+      "auth-description": "訂閱會使用方案內的額度，不按請求計費。",
       "endpoint": "API 端點",
-      "endpoint-description": "只在使用支援這個供應商原生 API 的閘道時更改，你的金鑰也會送到那裡。",
-      "server-endpoint-description": "{{provider}} 的位址。指向另一台主機時，對話內容會送到那台主機。",
-      "server-key-hint": "只有 {{provider}} 架在會檢查 bearer token 的代理後面時才需要。",
+      "endpoint-description": "只有使用支援這個供應商原生 API 的閘道時才需要更改。你的金鑰也會送到這個位址。",
+      "server-endpoint-description": "{{provider}} 的位址。如果指向另一台主機，對話內容會送到那裡。",
+      "server-key-hint": "只有 {{provider}} 前面的代理會檢查 bearer token 時才需要。",
       "server-models": "可用模型",
-      "server-models-description": "需要支援工具、context 至少 64K 的模型，可用 ollama pull 下載。",
+      "server-models-description": "需要支援工具呼叫、上下文至少 64K 的模型。可以用 ollama pull 下載。",
       "server-models-checking": "檢查中…",
       "server-models-count_one": "{{count}} 個",
       "server-models-count_other": "{{count}} 個",
@@ -2424,18 +2424,18 @@
       },
       "subscription": {
         "label": "{{provider}} 帳號",
-        "hint": "透過瀏覽器在 {{provider}} 自己的頁面登入。",
+        "hint": "在瀏覽器開啟 {{provider}} 的頁面登入。",
         "sign-in": "使用 {{plan}} 登入",
         "sign-in-failed": "無法使用 {{plan}} 登入"
       },
       "key-sign-in": {
         "label": "{{provider}} 帳號",
-        "hint": "透過瀏覽器登入，{{provider}} 會在你的帳號為 Solyx 建立一把金鑰，並存到這裡。",
+        "hint": "在瀏覽器登入後，{{provider}} 會為 Solyx 建立一把金鑰，並儲存在這裡。",
         "sign-in": "使用 {{provider}} 登入",
         "sign-in-failed": "無法使用 {{provider}} 登入"
       },
       "model": "模型",
-      "model-description": "{{provider}} 的模型。較大的推理較好，每則訊息的費用也較高。",
+      "model-description": "{{provider}} 的模型。較大的模型推理能力較好，每則訊息的費用也較高。",
       "make-default": "設為預設",
       "default-title": "新對話",
       "thinking": "思考",
@@ -2447,9 +2447,9 @@
         "high": "高"
       },
       "title-model": "為對話命名的模型",
-      "title-model-description": "在第一次回答後為對話取名。選較小的模型比較省。",
+      "title-model-description": "在第一次回答後為對話命名。選較小的模型可以節省費用。",
       "decision-mode": "決策模式",
-      "decision-mode-description": "由誰評斷 Agent 的預測與下單建議。MAGI 由三個單元投票，兩票即通過：被否決的下單不會提出，預測則附上表決結果。每次表決多花三次請求。",
+      "decision-mode-description": "由誰審核 Agent 的預測與下單提案。MAGI 由三個單元投票，兩票即通過。被否決的下單不會提出，預測則會附上表決結果。每次表決多用三次請求。",
       "decision-modes": {
         "single": "Agent 自行決定",
         "magi": "MAGI"
@@ -2463,19 +2463,19 @@
         },
         "personas": {
           "melchior": "科學家：數據和證據怎麼說。",
-          "balthasar": "母親：可能失去什麼，以及按兵不動是不是證據要求的。",
-          "casper": "女人：市場現在想要什麼，站在場外要付出什麼。"
+          "balthasar": "母親：可能失去什麼，證據是否支持按兵不動。",
+          "casper": "女人：市場現在想要什麼，不進場會錯過什麼。"
         }
       }
     },
     "web-search": {
-      "description": "用你自己的金鑰為新聞來源搜尋新聞與貼文，也讓 Agent 能上網搜尋、讀取網頁。",
+      "description": "使用你自己的金鑰搜尋新聞與貼文，也讓 Agent 搜尋網路、讀取網頁。",
       "providers-description": "供應商",
       "provider-states": {
         "ready": "可以使用",
         "needs-key": "需要 API 金鑰"
       },
-      "in-use-description": "新聞與 Agent 透過它搜尋。",
+      "in-use-description": "新聞收集與 Agent 都用它搜尋。",
       "providers": {
         "firecrawl": "Firecrawl",
         "exa": "Exa",
@@ -2483,63 +2483,63 @@
       },
       "key": "API 金鑰",
       "key-hints": {
-        "firecrawl": "在 Firecrawl 後台建立的金鑰。Firecrawl 搜尋的是 Google。",
-        "exa": "在 Exa 後台建立的金鑰。Exa 搜尋的是它自己的索引。",
-        "tavily": "在 Tavily 後台建立的金鑰。Tavily 搜尋新聞時無法偏重特定國家。"
+        "firecrawl": "在 Firecrawl 後台建立的金鑰。Firecrawl 提供 Google 的搜尋結果。",
+        "exa": "在 Exa 後台建立的金鑰。Exa 使用自己的搜尋索引。",
+        "tavily": "在 Tavily 後台建立的金鑰。Tavily 搜尋新聞時無法優先顯示特定國家。"
       }
     },
     "news": {
       "title": "新聞",
-      "description": "Agent 會讀取台股重大訊息與 PTT 股票板。設定網路搜尋後，也會搜尋新聞與台股的 Threads、美股的 X 貼文，並用掉供應商額度。"
+      "description": "Agent 會讀取台股重大訊息與 PTT 股票板。設定網路搜尋後，也會搜尋新聞、台股的 Threads 貼文與美股的 X 貼文，並消耗供應商額度。"
     },
     "decisions": {
-      "description": "用你自己的金鑰回答結構化問題並給出機率：為新聞與貼文評分、查核 Agent 研究引用的原文，並在「自動判斷」的對話中判斷 shell 指令。設定前這些功能不會啟用。",
+      "description": "使用你自己的金鑰，以機率回答特定問題：為新聞與貼文評分、查核 Agent 研究引用的原文，並在「自動判斷」的對話中判斷 shell 指令是否無害。設定前，這些功能不會啟用。",
       "providers-description": "供應商",
       "provider-states": {
         "ready": "可以使用",
         "needs-key": "需要 API 金鑰",
         "needs-account": "需要帳號 ID"
       },
-      "in-use-description": "由它的模型評分新聞、查核引文與判斷指令。",
+      "in-use-description": "用來為新聞評分、查核引文與判斷指令。",
       "providers": {
         "typesafe": "TypeSafe",
         "cloudflare": "Cloudflare Workers AI",
         "openai": "OpenAI"
       },
       "account-id": "帳號 ID",
-      "account-id-description": "執行 Workers AI 的 Cloudflare 帳號，可在帳號總覽頁找到。",
+      "account-id-description": "執行 Workers AI 的 Cloudflare 帳號。可以在帳號總覽頁找到 ID。",
       "account-id-required": "請輸入帳號 ID",
       "model": "模型",
       "model-descriptions": {
-        "typesafe": "模型 ID。題目以預設版本評測，換成其他版本可能判斷不同。",
-        "cloudflare": "模型 ID：clef，或較快的 clef-flash。題目以預設模型評測。",
-        "openai": "模型 ID；目前 OpenAI 的決策模型只有 gpt-6-luna。"
+        "typesafe": "模型 ID。Solyx 的問題以預設版本評測，其他版本的判斷可能不同。",
+        "cloudflare": "模型 ID：clef，或較快的 clef-flash。Solyx 的問題以預設模型評測。",
+        "openai": "模型 ID。目前 OpenAI 的決策模型只有 gpt-6-luna。"
       },
       "model-required": "請輸入模型 ID",
       "base-url": "端點",
-      "base-url-description": "請求送往的位址。只有使用代理或相容服務時才需要更改。",
+      "base-url-description": "只有使用代理或相容服務時才需要更改。",
       "base-url-invalid": "請輸入 http 或 https 網址"
     },
     "embeddings": {
       "title": "依語意合併新聞（實驗功能）",
-      "description": "把不同媒體報導同一件事的新聞合併成一個故事，即使標題寫法不同。",
+      "description": "把不同媒體對同一件事的報導合併成一則，即使標題寫法不同。",
       "enabled": "依語意合併",
-      "enabled-description": "關閉時只靠標題判斷是不是同一個故事。",
+      "enabled-description": "關閉時，只依標題判斷是否為同一則。",
       "provider": "向量來源",
       "providers": {
         "local": "Ollama",
         "openai": "OpenAI"
       },
       "provider-descriptions": {
-        "local": "用這台電腦上的 Ollama 執行模型，資料不會離開這台電腦。",
-        "local-host": "用 {{host}} 上的 Ollama；新聞、你的報告、記憶和搜尋內容都會送到那台主機。",
-        "openai": "使用 OpenAI 的模型與下方的金鑰；新聞標題與摘要開頭會送到 OpenAI。"
+        "local": "使用這台電腦上的 Ollama，資料不會離開這台電腦。",
+        "local-host": "使用 {{host}} 上的 Ollama。新聞、你的報告、記憶和搜尋內容都會送到那台主機。",
+        "openai": "使用 OpenAI 的模型與下方的金鑰。新聞標題與摘要開頭會送到 OpenAI。"
       },
       "model": "模型",
-      "measured": "已量測：Solyx 知道這個模型怎樣算是同一個故事。",
-      "unmeasured": "尚未量測：向量會保存，但量出這個模型的門檻前不會用來合併新聞。",
+      "measured": "已測定：可以用這個模型合併新聞。",
+      "unmeasured": "尚未測定：會儲存向量，但測定這個模型的門檻前不會用來合併新聞。",
       "base-url": "端點",
-      "base-url-description": "Ollama 的位址。要用另一台主機上的 Ollama 時再更改。",
+      "base-url-description": "Ollama 的位址。使用另一台主機上的 Ollama 時才需要更改。",
       "base-url-invalid": "請輸入 http 或 https 網址",
       "local-model": {
         "title": "Ollama 模型",
@@ -2551,19 +2551,19 @@
           "pulling": "下載中…",
           "ready": "已就緒"
         },
-        "unreachable": "{{host}} 沒有回應。開啟 Ollama，或先安裝；Solyx 會自動偵測。",
+        "unreachable": "{{host}} 沒有回應。請開啟或安裝 Ollama，Solyx 會自動偵測。",
         "get-ollama": "取得 Ollama",
         "missing": "把 {{model}} 下載到 Ollama，或在終端機執行 {{command}}。",
         "pull": "下載",
         "pull-failed": "下載失敗",
-        "pulling": "離開這頁也會繼續下載。",
+        "pulling": "離開這個頁面也會繼續下載。",
         "pulling-model": "正在下載 {{model}}",
         "starting": "準備中…",
         "progress": "{{completed}} / {{total}}"
       }
     },
     "skills": {
-      "description": "Agent 遇到相關任務時讀取的操作手冊。你自己的放在 {{skills}}，優先於內建；{{shared}} 裡的要開啟後才會提供。",
+      "description": "Agent 遇到相關任務時讀取的操作手冊。你自己的 skills 放在 {{skills}}，優先於內建的。{{shared}} 裡的 skills 要開啟後才會提供給 Agent。",
       "open-folder": "打開 skills 資料夾",
       "sources": {
         "solyx": "你的",
@@ -2579,26 +2579,26 @@
       "no-matches": "沒有符合「{{query}}」的 skill。",
       "offer": "將 {{name}} 提供給 Agent",
       "instructions": "固定指示",
-      "instructions-description": "Agent 在每次對話都會遵守的規則，例如你的風險預算，寫在 {{path}}。每則訊息都會送出整份檔案。",
-      "instructions-found": "{{count, number}} 字元",
+      "instructions-description": "Agent 在每次對話都會遵守的規則，例如你的風險預算，寫在 {{path}}。每則訊息都會附上整份檔案。",
+      "instructions-found": "{{count, number}} 個字",
       "instructions-missing": "尚未建立",
       "warnings-title": "有些 skill 檔案不符合 Agent Skills 格式"
     },
     "code-execution": {
       "shell": "Shell",
-      "shell-description": "讓 Agent 在這台電腦上執行指令，skill 需要它來執行腳本。除非對話設為不詢問，每個指令都會先等你允許。僅限模擬帳戶。",
+      "shell-description": "讓 Agent 在這台電腦上執行指令，skills 的腳本也需要它。執行前是否先詢問你，依對話的設定而定。僅限模擬帳戶。",
       "shell-label": "允許 Agent 使用 shell",
       "sandbox": "沙箱",
-      "sandbox-description": "讓每個指令和你的策略程式只能動自己的資料夾，碰不到你其他的檔案，也連不上網路。關閉後，你允許的東西可以讀寫你的檔案並連上網路。",
+      "sandbox-description": "指令和你的策略程式只能修改自己的資料夾，無法存取你的其他檔案，也無法連上網路。關閉後，你允許的指令和策略可以讀寫你的檔案並連上網路。",
       "sandbox-label": "在沙箱中執行指令與策略",
-      "sandbox-problems": "沙箱無法啟動，所以指令與策略都不會執行：{{problems}}。請排除問題，或關閉沙箱。",
-      "sandbox-unsupported": "Windows 暫不支援。指令與策略會以你的權限執行，所以除非在「自動判斷」下由決策模型判斷為無害，每次都會先等你允許；搭配實盤帳戶時，策略只有你親自允許才會執行。"
+      "sandbox-problems": "沙箱無法啟動，因此不會執行任何指令與策略：{{problems}}。請排除問題，或關閉沙箱。",
+      "sandbox-unsupported": "Windows 暫不支援沙箱，指令與策略會以你的權限執行。除非在「自動判斷」下由決策模型判斷為無害，每次都會先等你允許。使用實盤帳戶時，策略只有你親自允許才會執行。"
     },
     "memory": {
-      "description-text": "Agent 記住的關於你與你交易方式的內容，每次對話都會讀取。刪除對話不會刪掉它存下的記憶。",
+      "description-text": "Agent 記住的內容，關於你和你的交易方式，每次對話都會讀取。刪除對話不會刪除它存下的記憶。",
       "enabled": "使用記憶",
-      "enabled-description": "關閉後記憶仍會保留，只是不再使用。",
-      "empty": "還沒有記憶。Agent 會在了解你的過程中存下記憶。",
+      "enabled-description": "關閉後會保留記憶，但不再使用。",
+      "empty": "還沒有記憶。Agent 會在了解你的過程中儲存記憶。",
       "filter": "篩選記憶",
       "no-matches": "沒有符合「{{query}}」的記憶。",
       "kinds": {
@@ -2606,26 +2606,26 @@
         "feedback": "工作方式",
         "note": "筆記"
       },
-      "forget": "遺忘",
+      "forget": "刪除",
       "edit-title": "編輯記憶",
       "description": "描述",
       "body": "細節",
-      "description-required": "請描述這筆記憶的內容",
+      "description-required": "請輸入這筆記憶的描述",
       "too-long": "請少於 {{count, number}} 個字",
       "secret": "記憶不能包含金鑰、權杖、密碼或身分證字號",
       "change-failed": "無法變更這筆記憶"
     },
     "schedules": {
       "collections": {
-        "title": "App 自己收集的資料",
-        "description": "Solyx 開著時自動進行的工作，不經過模型。收集到的內容會顯示在總覽，也供 Agent 任務讀取。",
+        "title": "Solyx 自動收集的資料",
+        "description": "Solyx 開著時自動收集，不經過 Agent。收集到的內容會顯示在總覽，也供 Agent 的任務讀取。",
         "news": {
           "title": "庫存與自選的新聞",
-          "description": "每檔在時間到時收集，Agent 已收過就略過。設定網路搜尋後，每次收集都會用掉供應商額度；重大訊息只回溯一天，間隔太長會漏。"
+          "description": "依頻率收集每一檔的新聞，Agent 已收集過的會略過。設定網路搜尋後，每次收集都會消耗供應商額度。重大訊息只能回溯一天，間隔太長會有遺漏。"
         },
         "themes": {
           "title": "主題的新聞",
-          "description": "透過網路搜尋供應商搜尋每個主題的關鍵字，再由決策模型對照觀察訊號判讀。儲存供應商金鑰前不會搜尋。"
+          "description": "透過網路搜尋供應商搜尋每個主題的關鍵字，再由決策模型比對觀察訊號。儲存供應商的金鑰後才會開始搜尋。"
         },
         "collect-now": "立即收集",
         "last": "上次收集 {{time}}。",
@@ -2635,12 +2635,12 @@
         "collect-failed": "無法收集"
       },
       "title": "排程任務",
-      "description-text": "Solyx 開著時自動傳給 Agent 的訊息，每次執行都在獨立的對話中。除非你的交易授權涵蓋，它提出的下單仍要你確認。每次執行都會用掉模型 token。",
+      "description-text": "Solyx 開著時自動傳給 Agent 的訊息，每次都在獨立的對話中執行，並消耗模型 token。除非交易授權涵蓋，它提出的提案仍要你確認。",
       "empty": "還沒有排程任務。",
       "add": "新增任務",
       "name": "名稱",
       "prompt": "要送出的內容",
-      "prompt-description": "照你平常會寫的方式送出。以 /watchlist-upkeep 開頭，可以巡一輪庫存與自選。",
+      "prompt-description": "和平常在對話中輸入的內容一樣。以 /watchlist-upkeep 開頭，可以檢視一輪庫存與自選。",
       "kind": "何時",
       "kinds": {
         "interval": "每隔一段時間",
@@ -2649,7 +2649,7 @@
       },
       "every": "頻率",
       "at-most": "最多",
-      "on-change-description": "當新聞顯示下方報告或主題在留意的事可能已發生，或報告的事件日期已過時執行。每半小時檢查一次。",
+      "on-change-description": "新聞顯示下方報告或主題觀察的事可能已發生，或報告的事件日期已過時執行。每半小時檢查一次。",
       "every-minutes_one": "每 {{count}} 分鐘",
       "every-minutes_other": "每 {{count}} 分鐘",
       "every-hours_one": "每 {{count}} 小時",
@@ -2658,7 +2658,7 @@
       "every-days_other": "每 {{count}} 天",
       "time": "時間",
       "time-description": "以你的時區 {{timeZone}} 為準。",
-      "on-days": "日子",
+      "on-days": "執行日",
       "days": {
         "every-day": "每天",
         "TW": "台股交易日",
@@ -2672,20 +2672,20 @@
       "scope": {
         "kinds": "在這些變化時執行",
         "kind-names": {
-          "falsifier-met": "新聞可能顯示報告「什麼會改變看法」已發生",
-          "event-passed": "報告記下的事件日期已過",
-          "signpost-met": "新聞可能顯示主題的觀察訊號已發生"
+          "falsifier-met": "新聞顯示報告的「什麼會改變觀點」可能已發生",
+          "event-passed": "報告的事件日期已過",
+          "signpost-met": "新聞顯示主題的觀察訊號可能已發生"
         },
         "kind-short": {
-          "falsifier-met": "改變看法的條件",
+          "falsifier-met": "改變觀點的條件",
           "event-passed": "事件日期已過",
-          "signpost-met": "主題觀察訊號"
+          "signpost-met": "主題的觀察訊號"
         },
         "separator": "、",
         "listings": "個股",
         "every-listing": "全部庫存與自選",
         "named-listings": "指定個股",
-        "no-listings": "庫存與自選裡還沒有個股。",
+        "no-listings": "還沒有庫存或自選。",
         "themes": "主題",
         "every-theme": "全部主題",
         "named-themes": "指定主題",
@@ -2695,31 +2695,31 @@
         "listings-required": "至少選一檔個股",
         "themes-required": "至少選一個主題",
         "too-many": "最多選 {{count}} 個",
-        "ran-for": "上次因為這些變化執行：",
+        "ran-for": "上次執行的原因：",
         "changes": {
-          "falsifier-met": "{{listing}}：新聞可能顯示「{{falsifier}}」已發生",
+          "falsifier-met": "{{listing}}：新聞顯示「{{falsifier}}」可能已發生",
           "event-passed": "{{listing}}：{{date}} 的「{{label}}」已過",
-          "signpost-met": "主題「{{theme}}」：新聞可能顯示「{{signpost}}」已發生"
+          "signpost-met": "主題「{{theme}}」：新聞顯示「{{signpost}}」可能已發生"
         }
       },
-      "approval": "需要詢問的呼叫",
+      "approval": "需要允許的動作",
       "approvals": {
         "ask": "等我回答",
-        "auto": "判定無害的直接放行"
+        "auto": "自動允許無害的動作"
       },
       "approval-descriptions": {
-        "ask": "執行會停在第一個這類呼叫，直到你在它的對話中回答。",
-        "auto": "直接讀取本次執行找到的網頁、執行判定無害的 shell 指令與策略並新增記憶筆記，其餘仍等你回答。"
+        "ask": "執行會停在第一個需要允許的動作，等你在對話中回覆。",
+        "auto": "自動讀取本次執行找到的網頁、執行判斷為無害的 shell 指令與策略，並新增記憶筆記。其餘動作仍會等你回覆。"
       },
       "max-tool-calls": "每次執行的工具呼叫上限",
-      "max-tool-calls-description": "達到上限後，Agent 會用手上的資料作答。模型若會重複呼叫，可以調低。",
+      "max-tool-calls-description": "達到上限後，Agent 會用現有資料回答。模型如果會重複呼叫，可以調低。",
       "max-tool-calls-range": "請輸入 1 到 {{max}} 的整數",
       "max-run-cost": "每次執行的花費上限（美元）",
-      "max-run-cost-description": "達到上限後，Agent 會用手上的資料作答，所以可能略為超過。沒有標價的模型不會計入。",
+      "max-run-cost-description": "達到上限後，Agent 會用現有資料回答，所以可能略為超過。沒有標價的模型不計入。",
       "no-max-run-cost": "不限制",
       "required": "請填寫",
-      "too-long": "請控制在 {{count}} 個字元內",
-      "secret": "這看起來像金鑰、權杖或身分證號，任務不會保存這類內容",
+      "too-long": "請控制在 {{count}} 個字內",
+      "secret": "這看起來像金鑰、權杖或身分證字號，任務不能包含這類內容",
       "time-required": "請選擇時間",
       "enabled": "依排程執行 {{name}}",
       "run-now": "立即執行",
@@ -2736,9 +2736,9 @@
     },
     "mcp": {
       "title": "MCP server",
-      "description": "列在 {{path}} 的 server，格式與 Claude、Cursor、pi 的 mcpServers 相同。金鑰寫成 secret:NAME 後在這裡儲存。每次呼叫都會先詢問，除非你讓唯讀 tool 自動執行。",
+      "description": "列在 {{path}} 的 server，格式與 Claude、Cursor、pi 的 mcpServers 相同。金鑰請寫成 secret:NAME，再到這裡儲存。每次呼叫都會先詢問，唯讀工具可以改為自動執行。",
       "open-file": "打開 mcp.json",
-      "empty": "還沒有 server。在 mcp.json 加入後就會在這裡連線。",
+      "empty": "還沒有 server。加入 mcp.json 後會自動連線。",
       "file-error": "無法讀取 mcp.json",
       "states": {
         "connecting": "連線中",
@@ -2752,8 +2752,8 @@
       },
       "reconnect": "重新連線",
       "missing-secret": "金鑰未儲存",
-      "tool-count_one": "{{count}} 個 tool",
-      "tool-count_other": "{{count}} 個 tool",
+      "tool-count_one": "{{count}} 個工具",
+      "tool-count_other": "{{count}} 個工具",
       "tally": "{{off}} 個關閉、{{ask}} 個每次詢問、{{auto}} 個自動執行",
       "legend": {
         "off": "關閉",
@@ -2761,19 +2761,19 @@
         "auto": "自動執行"
       },
       "connection": "連線",
-      "tools": "Tool",
-      "filter": "篩選 tool",
-      "no-matches": "沒有符合「{{query}}」的 tool。",
-      "set-all": "全部 {{count}} 個 tool 設為",
-      "set-matching": "符合的 {{count}} 個 tool 設為",
-      "set-label": "Agent 使用這 {{count}} 個 tool 時",
+      "tools": "工具",
+      "filter": "篩選工具",
+      "no-matches": "沒有符合「{{query}}」的工具。",
+      "set-all": "全部 {{count}} 個工具設為",
+      "set-matching": "符合的 {{count}} 個工具設為",
+      "set-label": "Agent 使用這 {{count}} 個工具時",
       "sign-in": {
         "label": "帳號",
-        "hint": "透過瀏覽器登入，在 server 的頁面允許 Solyx。",
+        "hint": "在瀏覽器登入，並在 server 的頁面允許 Solyx。",
         "sign-in": "登入",
         "sign-in-failed": "無法登入"
       },
-      "no-tools": "這個 server 沒有提供 tool。",
+      "no-tools": "這個 server 沒有提供工具。",
       "read-only": "唯讀",
       "policy-label": "Agent 使用 {{tool}} 時",
       "policies": {
@@ -2785,38 +2785,38 @@
     "storage": {
       "candles": {
         "title": "K 線快取",
-        "description": "已收盤的 K 線存在這台電腦，圖表不必重新下載。清除後需要時會重新下載，並用掉方案的請求額度。",
+        "description": "已收盤的 K 線會存在這台電腦，圖表不必重新下載。清除後會在需要時重新下載，並消耗方案的請求額度。",
         "bars": "{{count, number}} 根 K 線",
         "series": "{{count, number}} 組代號與週期",
         "clear": "清除快取",
-        "confirm-title": "清除 K 線快取？",
-        "confirm-body": "圖表之後需要時會重新下載已收盤的 K 線。自選、提案與設定都會保留。",
+        "confirm-title": "要清除 K 線快取嗎？",
+        "confirm-body": "圖表會在需要時重新下載已收盤的 K 線。自選、提案與設定都會保留。",
         "confirm": "清除",
         "clear-failed": "無法清除快取"
       },
       "conversations": {
         "title": "對話紀錄",
-        "description": "你和 AI Agent 的對話，以及各對話執行 shell 指令的資料夾。",
+        "description": "你和 Agent 的對話，以及對話中的 shell 指令使用的資料夾。",
         "count": "對話數",
         "clear": "刪除所有對話",
         "confirm-title": "要刪除所有對話嗎？",
-        "confirm-body": "對話訊息與 shell 指令留下的檔案都會刪除，執行中的對話也會停止，無法復原。它們提出的下單建議會留在提案中。",
+        "confirm-body": "所有訊息與 shell 指令留下的檔案都會刪除，執行中的對話也會停止，無法復原。對話中提出的提案會保留。",
         "confirm": "全部刪除",
         "clear-failed": "無法刪除對話"
       },
       "memory": {
         "title": "記憶",
-        "description": "Agent 跨對話保留的內容，關於你與你的標的。",
+        "description": "Agent 跨對話記住的內容，關於你和你的個股。",
         "count": "記憶數",
-        "clear": "遺忘所有記憶",
-        "confirm-title": "要遺忘所有記憶嗎？",
-        "confirm-body": "Agent 下一次對話將不再記得先前的任何內容，無法復原。你的對話紀錄會保留。",
-        "confirm": "全部遺忘",
-        "clear-failed": "無法遺忘這些記憶"
+        "clear": "刪除所有記憶",
+        "confirm-title": "要刪除所有記憶嗎？",
+        "confirm-body": "Agent 在之後的對話中將不記得先前的任何內容，無法復原。你的對話紀錄會保留。",
+        "confirm": "全部刪除",
+        "clear-failed": "無法刪除記憶"
       },
       "news": {
         "title": "新聞",
-        "description": "為你的標的收集的新聞與評分。來源只回溯幾天，較舊的新聞無法再收集。",
+        "description": "為你的個股收集的新聞與評分。來源只能回溯幾天，較舊的新聞無法重新收集。",
         "count": "新聞則數",
         "retention-title": "新聞保留期限",
         "kept": {
@@ -2839,19 +2839,19 @@
           "crowd": "社群貼文"
         },
         "shorten-title": "要縮短保留期限嗎？",
-        "shorten-body": "已存的{{kind}}中，超過 {{days}} 天的會立即刪除。來源只回溯幾天，刪除後無法再收集。",
-        "shorten": "刪除較舊的",
+        "shorten-body": "超過 {{days}} 天的{{kind}}會立即刪除。來源只能回溯幾天，刪除後無法重新收集。",
+        "shorten": "刪除較舊的新聞",
         "keep-failed": "無法變更新聞的保留期限",
         "clear": "清除新聞",
         "confirm-title": "要清除所有新聞嗎？",
-        "confirm-body": "新聞與評分都會刪除，較舊的新聞無法再收集。自選股會在下次更新時重新收集近期新聞。",
+        "confirm-body": "所有新聞與評分都會刪除，較舊的新聞無法重新收集。自選股會在下次更新時重新收集近期新聞。",
         "confirm": "清除",
         "clear-failed": "無法清除新聞"
       },
       "research": {
         "title": "研究",
-        "description": "Agent 為你的標的寫的研究報告與預測，以及每筆預測的結果。這些內容無法重新產生。",
-        "reports": "有報告的標的",
+        "description": "Agent 為你的個股寫的研究報告與預測，以及每筆預測的結果。刪除後無法重新產生。",
+        "reports": "有報告的個股",
         "forecasts": "預測數",
         "clear": "刪除所有研究",
         "confirm-title": "要刪除所有研究嗎？",
@@ -2861,11 +2861,11 @@
       },
       "watchlist": {
         "title": "自選",
-        "description": "你的自選，會定時收集它們的新聞。",
+        "description": "你的自選。Solyx 會定時收集它們的新聞。",
         "count": "自選股",
         "clear": "清空自選",
         "confirm-title": "要清空自選嗎？",
-        "confirm-body": "所有標的都會移出自選，也不再定時收集它們的新聞，無法復原。已收集的新聞與 K 線快取會保留。",
+        "confirm-body": "所有個股都會移出自選，並停止定時收集新聞，無法復原。已收集的新聞與 K 線快取會保留。",
         "confirm": "清空",
         "clear-failed": "無法清空自選"
       }
@@ -2873,16 +2873,16 @@
     "backup": {
       "destination": {
         "title": "備份位置",
-        "description": "你自己的 bucket，任何相容 S3 的服務都可以，例如 Cloudflare R2、AWS、Backblaze B2 或 MinIO。備份離開這台電腦前會先用你的密語加密。",
+        "description": "你自己的 bucket，支援任何相容 S3 的服務，例如 Cloudflare R2、AWS、Backblaze B2 或 MinIO。備份會先用你的密語加密再上傳。",
         "endpoint": "伺服器",
         "endpoint-description": "服務的 S3 端點，例如 https://<account>.r2.cloudflarestorage.com。使用 AWS 時不用填。",
         "endpoint-invalid": "請輸入 http 或 https 網址",
         "endpoint-reset": "改用 AWS",
         "region": "區域",
-        "region-description": "AWS 與 Backblaze B2 要填 bucket 所在的區域；Cloudflare R2 與 MinIO 用預設值即可。",
+        "region-description": "使用 AWS 或 Backblaze B2 時，填入 bucket 所在的區域。Cloudflare R2 與 MinIO 使用預設值即可。",
         "region-invalid": "請輸入區域，例如 us-east-1",
         "bucket": "Bucket",
-        "bucket-description": "你建立的 bucket，下方的存取金鑰必須能讀寫它。",
+        "bucket-description": "你建立的 bucket。下方的存取金鑰必須有讀寫權限。",
         "bucket-invalid": "請輸入 bucket 名稱：3 到 63 個英數字、句點或連字號",
         "bucket-reset": "移除",
         "prefix": "資料夾",
@@ -2891,11 +2891,11 @@
       },
       "now": {
         "title": "備份",
-        "description": "包含 Solyx 保存的所有內容與設定、技能，但不含金鑰、登入資訊與 K 線快取。",
+        "description": "包含 Solyx 的所有資料、設定與 skills，但不含金鑰、登入資訊與 K 線快取。",
         "automatic": "自動備份",
-        "automatic-description": "Solyx 執行期間，時間到且內容有變動才備份。較舊的備份會自動清理，bucket 最多保留 39 份。",
+        "automatic-description": "Solyx 開著時，到了備份時間且內容有變動才會備份。較舊的備份會自動清理，bucket 最多保留 39 份。",
         "every": "頻率",
-        "every-description": "每次備份都會重新上傳全部內容，間隔越短越耗流量，但不會多佔 bucket 空間。",
+        "every-description": "每次備份都會上傳全部內容。間隔越短，流量用得越多，但不會多佔 bucket 空間。",
         "every-options": {
           "15m": "每 15 分鐘",
           "1h": "每小時",
@@ -2907,28 +2907,28 @@
         "stored": "Bucket 內",
         "stored-value_one": "{{count}} 份備份，{{size}}",
         "stored-value_other": "{{count}} 份備份，{{size}}",
-        "background-failed": "上一次自動備份沒有成功",
-        "not-ready": "請先設定 bucket、存取金鑰的兩個部分與密語。",
+        "background-failed": "上次自動備份失敗",
+        "not-ready": "請先設定 bucket、存取金鑰的 ID 與密鑰，以及密語。",
         "action": "立即備份",
         "done": "已於 {{time}} 備份 {{size}}",
         "failed": "無法備份"
       },
       "restore": {
         "title": "還原",
-        "description": "用備份取代 Solyx 在這台電腦上的內容。在另一台電腦還原時，先設定相同的 bucket、存取金鑰與密語，還原後再重新輸入金鑰。",
+        "description": "用備份取代這台電腦上的 Solyx 資料。要在另一台電腦還原，請先設定相同的 bucket、存取金鑰與密語，還原後再重新輸入其他金鑰。",
         "show": "顯示備份",
         "empty": "這個資料夾還沒有備份",
         "own": "這個安裝",
         "other": "其他安裝",
         "action": "還原",
         "confirm-title": "要還原 {{time}} 的備份嗎？",
-        "confirm-body": "你的資料、設定與技能會回到備份當時的狀態，Solyx 會重新啟動。目前的內容會移到一旁保留，不會刪除。備份中等待確認的提案會被取消。金鑰與登入資訊維持不變。",
+        "confirm-body": "資料、設定與 skills 會回到備份時的狀態，Solyx 會重新啟動。目前的資料會移到別處保留，不會刪除。備份中待確認的提案會取消。金鑰與登入資訊不變。",
         "confirm": "還原並重新啟動",
         "failed": "無法還原備份"
       },
       "restored": {
         "title": "已從 {{time}} 的備份還原",
-        "body": "當時等待確認的提案已取消。先前的內容保留在 Solyx 資料夾內的 restore 資料夾，直到下次還原。"
+        "body": "備份中待確認的提案已取消。還原前的資料保留在 Solyx 資料夾的 restore 裡，直到下次還原。"
       },
       "restore-stuck": {
         "title": "Solyx 無法完成備份的還原",
@@ -2944,7 +2944,7 @@
       "node": "Node.js",
       "os": "作業系統",
       "data": "資料夾",
-      "data-hint": "金鑰、資料庫與快取都存在這裡。",
+      "data-hint": "存放金鑰、資料庫與快取的位置。",
       "config": "設定檔",
       "config-hint": "也可以直接編輯，存檔後立即生效。",
       "reveal-mac": "在 Finder 中顯示",
@@ -2953,31 +2953,31 @@
     },
     "telemetry": {
       "title": "OpenTelemetry",
-      "description": "把 traces 與 logs 送到你指定的 OpenTelemetry 端點，例如 Grafana Cloud。內容只有模型、token 數、耗時與失敗項目，不含對話內容。設定端點前不會傳送任何東西。",
+      "description": "把 traces 與 logs 傳送到你指定的 OpenTelemetry 端點，例如 Grafana Cloud。內容只有模型、token 數、耗時與失敗項目，不含對話內容。設定端點前不會傳送任何資料。",
       "endpoint": "OTLP 端點",
-      "endpoint-description": "格式同 OTEL_EXPORTER_OTLP_ENDPOINT；traces 送到 /v1/traces，logs 送到 /v1/logs。",
+      "endpoint-description": "格式與 OTEL_EXPORTER_OTLP_ENDPOINT 相同。traces 送到 /v1/traces，logs 送到 /v1/logs。",
       "endpoint-invalid": "請輸入 http 或 https 網址",
       "stop": "停止傳送"
     },
     "theme-watch": {
       "title": "主題",
-      "description-text": "App 替你觀察的國際時事，例如疫情、衝突或醞釀中的法規。每個主題會依排程搜尋，在新聞符合某個觀察訊號之前都保持安靜。",
+      "description-text": "Solyx 替你追蹤的國際事件，例如疫情、衝突或研擬中的法規。每個主題會依排程搜尋新聞，符合觀察訊號時才會顯示進展。",
       "empty": "還沒有主題。",
       "add": "新增主題",
-      "name": "觀察什麼",
+      "name": "追蹤什麼",
       "thesis": "為什麼可能有影響",
       "queries": "新聞搜尋關鍵字",
-      "queries-description": "一行一組，每組幾個字，用這類新聞會使用的語言。最多 {{count}} 組。",
+      "queries-description": "每行一組，每組幾個詞，使用相關新聞的語言。最多 {{count}} 組。",
       "signposts": "觀察訊號",
-      "signposts-description": "一行一個：一件會發生、而且新聞標題說得出來的事。最多 {{count}} 個。",
-      "listings": "可能波及的標的",
-      "listings-description": "一行一檔，依序寫市場、代號、冒號與影響方式，例如 TW 2603：港口關閉會減少航班。",
+      "signposts-description": "每行一個，寫下新聞標題可能報導的具體事件。最多 {{count}} 個。",
+      "listings": "可能受影響的個股",
+      "listings-description": "每行一檔，依序寫市場、代號、冒號與影響方式，例如 TW 2603：港口關閉會減少航班。",
       "required": "請填寫",
-      "too-long": "請控制在 {{count}} 個字元內",
+      "too-long": "請控制在 {{count}} 個字內",
       "too-many": "最多 {{count}} 行",
-      "line-too-long": "每行請控制在 {{count}} 個字元內",
+      "line-too-long": "每行請控制在 {{count}} 個字內",
       "listing-format": "每行請依序寫市場、代號、冒號與影響方式，例如 TW 2603：航班減少",
-      "secret": "這看起來像金鑰、權杖或身分證號，主題不會保存這類內容",
+      "secret": "這看起來像金鑰、權杖或身分證字號，主題不能包含這類內容",
       "found_one": "找到 {{count}} 則",
       "found_other": "找到 {{count}} 則",
       "check": "立即搜尋",
@@ -2994,34 +2994,34 @@
       },
       "broker-account": "{{broker}} {{account}}",
       "broker-hints": {
-        "paper": "虛擬資金，每筆委託立即成交。",
-        "fubon": "富邦帳戶來自「券商」裡的登入。交割銀行是台北富邦或 LINE Bank 才能買進，其他銀行只能賣出。"
+        "paper": "使用虛擬資金，每筆委託立即成交。",
+        "fubon": "帳戶來自「券商」中的富邦登入。交割銀行是台北富邦或 LINE Bank 才能買進，其他銀行只能賣出。"
       },
-      "fubon-sign-in": "先在「券商」登入富邦，才能選它的帳戶。",
+      "fubon-sign-in": "先在「券商」登入富邦，才能選擇它的帳戶。",
       "set-up-fubon": "設定富邦",
-      "account-gone": "富邦這次登入沒有列出帳戶 {{account}}，委託送不到這個帳戶。請改選其他帳戶。",
+      "account-gone": "目前的富邦登入沒有帳戶 {{account}}，委託無法送到這個帳戶。請改選其他帳戶。",
       "restart-title": "重新啟動以切換帳戶",
-      "restart-description": "重新啟動前委託仍送往{{account}}；重新啟動時，等待確認的提案會作廢。",
+      "restart-description": "重新啟動前，委託仍會送往{{account}}。重新啟動時，待確認的提案會取消。",
       "restart": "重新啟動",
-      "lock-description": "關閉前所有下單都會被拒絕。Agent 無法變更。",
+      "lock-description": "開啟時會拒絕所有下單。Agent 無法變更這項設定。",
       "max-daily-loss": "每日虧損上限（{{currency}}）",
-      "max-daily-loss-description": "當天賣出的虧損達到這個金額後，就不能再買進這個幣別的股票；賣出不受影響。",
+      "max-daily-loss-description": "當天賣出的虧損達到這個金額後，就不能再買進這個幣別的股票，但仍可賣出。",
       "no-limit": "不限"
     },
     "tray": {
       "title": "背景執行",
       "show-menu-bar": "讓 Solyx 常駐選單列",
       "show-system-tray": "讓 Solyx 常駐系統匣",
-      "show-description": "關閉最後一個視窗後 Solyx 仍在背景執行，排程工作不會中斷。",
-      "hide-dock": "沒有視窗時離開 Dock",
-      "hide-dock-description": "從選單列的圖示可以再開啟 Solyx。"
+      "show-description": "關閉所有視窗後，Solyx 仍會在背景執行排程工作。",
+      "hide-dock": "沒有視窗時隱藏 Dock 圖示",
+      "hide-dock-description": "可以從選單列的圖示重新開啟 Solyx。"
     },
     "devices": {
-      "enabled": "提供給已配對的瀏覽器",
-      "enabled-description": "在這台電腦自己的位址上，把工作區提供給你配對的瀏覽器。它們可以檢視和提案，有通行金鑰才能送出委託，且不能變更設定。",
-      "listen-failed": "無法開始提供",
+      "enabled": "允許已配對的瀏覽器連線",
+      "enabled-description": "已配對的瀏覽器可以透過這台電腦的本機位址使用 Solyx。它們可以檢視和提案，有通行金鑰才能送出委託，不能變更設定。",
+      "listen-failed": "無法開放瀏覽器連線",
       "address": "位址",
-      "address-description": "從另一台電腦用 SSH 轉送：ssh -L {{port}}:127.0.0.1:{{port}} 加上這台電腦的名稱，再在那台電腦開啟這個位址。",
+      "address-description": "要從另一台電腦連線，請在那台電腦執行 ssh -L {{port}}:127.0.0.1:{{port}}，後面加上這台電腦的名稱，再開啟這個位址。",
       "pair": "配對瀏覽器",
       "pair-description": "在那個瀏覽器開啟位址並輸入代碼。每組代碼只能用一次。",
       "show-code": "顯示代碼",
@@ -3035,7 +3035,7 @@
   "updates": {
     "title": "更新",
     "automatic": "自動檢查更新",
-    "automatic-description": "Solyx 啟動一分鐘後及每六小時向 download.usesolyx.trade 查詢是否有新版本。",
+    "automatic-description": "Solyx 啟動一分鐘後會向 download.usesolyx.trade 查詢新版本，之後每六小時查詢一次。",
     "check-now": "立即檢查",
     "restart": "重新啟動以更新",
     "download": "下載更新",
@@ -3046,16 +3046,16 @@
       "current": "已是最新版本",
       "downloading": "正在下載 {{version}}…",
       "ready": "{{version}} 將在 Solyx 重新啟動時安裝",
-      "available": "{{version}} 已推出",
+      "available": "有新版本 {{version}}",
       "failed": "無法檢查更新"
     }
   },
   "app": {
     "backend-stopped": {
       "title": "Solyx 意外停止",
-      "body": "Solyx 負責保存資料與執行工作的部分停止了，因此 Solyx 會結束。重新開啟即可繼續。",
+      "body": "Solyx 的背景服務停止了，因此 Solyx 即將結束。重新開啟即可繼續。",
       "ended": "結束代碼 {{ending}}",
-      "record": "這次的紀錄不含你的資料，保存在 {{file}}。"
+      "record": "錯誤紀錄保存在 {{file}}，不含你的資料。"
     }
   },
   "tray": {
@@ -3074,15 +3074,15 @@
   },
   "crash-reports": {
     "title": "協助改善 Solyx",
-    "description": "Solyx 當機或遇到預期外的錯誤時，可以透過 Sentry 回報，讓問題得以修正。你開啟前不會傳送任何東西，之後可在「設定 → 關於」更改。",
+    "description": "Solyx 當機或發生未預期的錯誤時，可以透過 Sentry 傳送報告，協助修正問題。你開啟前不會傳送任何資料，之後可以在「設定 → 關於」更改。",
     "send": "傳送當機報告",
-    "send-description": "內容包括出了什麼錯、發生在程式的哪裡，以及 Solyx、Electron 與作業系統的版本。報告不會包含你的金鑰、對話、持股與委託。",
+    "send-description": "包含錯誤內容、發生錯誤的程式位置，以及 Solyx、Electron 與作業系統的版本。不含你的金鑰、對話、持股與委託。",
     "unavailable": "此版本不會傳送報告"
   },
   "legal": {
     "title": "使用條款與隱私權",
     "description": "使用 Solyx 的條款，以及哪些資料會離開你的電腦、送往哪裡。",
-    "notice": "使用 Solyx 即表示你接受它的使用條款。隱私權政策說明哪些資料會離開你的電腦、送往哪裡。",
+    "notice": "使用 Solyx 即表示你接受使用條款。隱私權政策說明哪些資料會離開你的電腦、送往哪裡。",
     "terms": "使用條款",
     "privacy": "隱私權政策"
   },
@@ -3103,7 +3103,7 @@
         "body": "可以關閉這個分頁，回到 Solyx。"
       },
       "failed": {
-        "title": "ChatGPT 沒有連接成功",
+        "title": "無法連接 ChatGPT",
         "body": "請回到 Solyx 再登入一次。"
       }
     },
@@ -3111,10 +3111,10 @@
       "label": "使用 OpenRouter 登入",
       "signed-in": {
         "title": "已將授權交給 Solyx",
-        "body": "可以關閉這個分頁，Solyx 會存下 OpenRouter 為它建立的金鑰。"
+        "body": "可以關閉這個分頁，Solyx 會儲存 OpenRouter 為它建立的金鑰。"
       },
       "failed": {
-        "title": "OpenRouter 沒有連接成功",
+        "title": "無法連接 OpenRouter",
         "body": "請回到 Solyx 再登入一次。"
       }
     },
@@ -3125,7 +3125,7 @@
         "body": "可以關閉這個分頁，Solyx 會完成 MCP server 的連線。"
       },
       "failed": {
-        "title": "MCP server 沒有連接成功",
+        "title": "無法連接 MCP server",
         "body": "請回到 Solyx 再登入一次。"
       }
     },
@@ -3136,7 +3136,7 @@
         "body": "可以關閉這個分頁，回到 Solyx。"
       },
       "failed": {
-        "title": "長橋沒有連接成功",
+        "title": "無法連接長橋",
         "body": "請回到 Solyx 再登入一次。"
       }
     }
@@ -3153,12 +3153,12 @@
     "default-name": "我的瀏覽器",
     "submit": "配對",
     "failed": "無法配對",
-    "refused": "代碼不正確或已過期，請在電腦上重新顯示一組再試。",
+    "refused": "代碼不正確或已過期。請在電腦上顯示新的代碼，再試一次。",
     "required": "請填寫",
-    "too-long": "請控制在 {{count}} 個字元內",
+    "too-long": "請控制在 {{count}} 個字內",
     "passkey": {
       "title": "要從這個瀏覽器送出委託嗎？",
-      "description": "加入通行金鑰後，這個瀏覽器就能送出和取消委託，每次都要先解鎖金鑰。只能在現在加入。",
+      "description": "加入通行金鑰後，就能從這個瀏覽器送出和取消委託，每次都要先解鎖金鑰。只能在配對時加入。",
       "add": "加入通行金鑰",
       "skip": "先不要",
       "failed": "無法加入通行金鑰"
@@ -3168,19 +3168,19 @@
     "changes": {
       "folded_one": "{{count}} 行未變",
       "folded_other": "{{count}} 行未變",
-      "moved-on": "檔案在這之後又改了，請以現在的內容重新詢問。",
-      "since_one": "自上次允許的版本 {{version}} 以來，改了 {{count}} 個檔案：",
-      "since_other": "自上次允許的版本 {{version}} 以來，改了 {{count}} 個檔案：",
-      "first_one": "之前沒有允許過任何版本。共 {{count}} 個檔案：",
-      "first_other": "之前沒有允許過任何版本。共 {{count}} 個檔案：",
-      "not-text": "{{path}} 不是文字檔，不顯示。"
+      "moved-on": "檔案在這之後又有變更，請重新詢問。",
+      "since_one": "自上次允許的版本 {{version}} 以來，變更了 {{count}} 個檔案：",
+      "since_other": "自上次允許的版本 {{version}} 以來，變更了 {{count}} 個檔案：",
+      "first_one": "還沒有允許過任何版本。共 {{count}} 個檔案：",
+      "first_other": "還沒有允許過任何版本。共 {{count}} 個檔案：",
+      "not-text": "{{path}} 不是文字檔，因此不顯示。"
     },
     "allow": {
       "title": "版本 {{version}} 尚未允許執行",
-      "sandboxed": "程式在沙箱裡執行：只讀得到自己的檔案，也連不上網路。",
-      "outside": "程式在沙箱外執行，能存取你的檔案與網路。",
-      "read": "看改了什麼",
-      "hide": "收起變更",
+      "sandboxed": "程式在沙箱中執行，只能讀取自己的檔案，無法連上網路。",
+      "outside": "程式在沙箱外執行，可以存取你的檔案與網路。",
+      "read": "查看變更",
+      "hide": "收合變更",
       "allow": "允許這個版本",
       "on-computer": "請在電腦上允許。",
       "failed": "無法允許"
@@ -3215,14 +3215,14 @@
     },
     "standing": {
       "allowed": {
-        "user": "你允許，{{at}}",
-        "check": "決策模型允許，{{at}}",
-        "mode": "對話設定允許，{{at}}"
+        "user": "由你允許，{{at}}",
+        "check": "由決策模型允許，{{at}}",
+        "mode": "依對話設定允許，{{at}}"
       },
-      "elsewhere-only": "這個版本允許過，但不是在現在的執行環境",
-      "elsewhere-only-live": "有實盤帳戶又在沙箱外時，只跑你親自允許的版本",
-      "changed": "改過了，這個版本還沒允許",
-      "new": "還沒允許"
+      "elsewhere-only": "這個版本曾在其他執行環境中允許，目前的環境尚未允許",
+      "elsewhere-only-live": "使用實盤帳戶且在沙箱外時，只執行你親自允許的版本",
+      "changed": "有變更，這個版本尚未允許",
+      "new": "尚未允許"
     },
     "approver": {
       "user": "你",
@@ -3231,12 +3231,12 @@
     },
     "page": {
       "list": "你的策略",
-      "list-description": "放在 App 設定資料夾的 strategies 裡。任何檔案一改就是新版本，要允許後才會執行。",
+      "list-description": "存放在 Solyx 設定資料夾的 strategies 裡。檔案有任何變更就是新版本，允許後才會執行。",
       "list-joiner": "；",
       "param": "{{name}} {{min}}–{{max}}，間隔 {{step}}，從 {{initial}} 開始",
       "last-run": "最近一次回測",
       "details": "詳細",
-      "details-allow": "檢查並允許",
+      "details-allow": "查看並允許",
       "backtest": "回測",
       "backtest-on": "回測於",
       "backtest-code": "代號",
@@ -3248,49 +3248,49 @@
       "reveal": "開啟資料夾",
       "reveal-failed": "無法開啟資料夾",
       "revoke": "撤銷所有允許",
-      "revoke-confirm": "再按一次撤銷",
-      "revoke-failed": "無法撤銷允許",
+      "revoke-confirm": "再按一次以撤銷",
+      "revoke-failed": "無法撤銷",
       "trash": "移到垃圾桶",
-      "trash-confirm": "再按一次移到垃圾桶",
+      "trash-confirm": "再按一次以移到垃圾桶",
       "trash-failed": "無法移到垃圾桶",
-      "empty-lines": "策略是你寫的程式，用個股的 K 線算出幾條線，任何你電腦能跑的語言都可以。",
-      "empty-engine": "Solyx 的引擎照它對這些線定的規則交易，和範本一樣由引擎成交並計算成本。",
-      "problems": "讀不了的資料夾",
-      "problems-description": "strategies 裡的這些資料夾，沒有 Solyx 能執行的策略，原因如下。",
+      "empty-lines": "策略是你寫的程式，會用個股的 K 線算出線。你的電腦能執行的語言都可以使用。",
+      "empty-engine": "Solyx 依策略的規則和這些線交易，成交與成本的計算方式和內建範本相同。",
+      "problems": "無法讀取的資料夾",
+      "problems-description": "strategies 裡的這些資料夾沒有 Solyx 能執行的策略，原因如下。",
       "runtimes": "執行環境",
-      "runtimes-description": "策略的程式在它執行的地方，能在 PATH 上找到的直譯器。",
-      "sandboxed": "策略的程式在沙箱裡執行：只讀得到自己的檔案和 PATH 上的工具，只能寫入這次執行的資料夾，也連不上網路。",
-      "outside": "策略的程式在沙箱外執行，能存取你的檔案與網路。",
-      "outside-live": "策略的程式在沙箱外執行，能存取你的檔案與網路；有實盤帳戶時，只跑你親自允許的版本。",
+      "runtimes-description": "策略執行時，可以從 PATH 找到的直譯器。",
+      "sandboxed": "策略在沙箱中執行，只能讀取自己的檔案和 PATH 上的工具，只能寫入該次執行的資料夾，無法連上網路。",
+      "outside": "策略在沙箱外執行，可以存取你的檔案與網路。",
+      "outside-live": "策略在沙箱外執行，可以存取你的檔案與網路。使用實盤帳戶時，只執行你親自允許的版本。",
       "sandbox-setting": "沙箱設定",
-      "no-runtimes": "找不到任何直譯器。請先安裝一個，例如 Python，策略才能執行。",
+      "no-runtimes": "找不到任何直譯器。請先安裝一個，例如 Python，才能執行策略。",
       "runtimes-on-computer": "執行環境只能在電腦上查看。",
-      "missing": "沒有名為 {{name}} 的策略",
-      "missing-description": "它可能已經移到垃圾桶或改了名。",
+      "missing": "找不到名為 {{name}} 的策略",
+      "missing-description": "它可能已移到垃圾桶，或改了名稱。",
       "back": "回到你的策略",
       "version": "版本 {{version}}",
       "run": "執行指令",
       "rules": "規則",
-      "params": "數字",
-      "no-params": "沒有可調的數字。",
+      "params": "參數",
+      "no-params": "沒有可以調整的參數。",
       "files": "檔案",
-      "files-description": "每個檔案現在的內容。",
+      "files-description": "檔案目前的內容。",
       "files-on-computer": "檔案內容只能在電腦上查看。",
       "bytes_one": "{{count, number}} 位元組",
       "bytes_other": "{{count, number}} 位元組",
       "versions": "允許過的版本",
-      "versions-description": "保留最近允許的版本，新的在前；改回其中一個版本時，不必再允許就能執行。",
+      "versions-description": "保留最近允許的版本，由新到舊。檔案改回其中一個版本時，不必再次允許就能執行。",
       "no-versions": "還沒有允許過任何版本。",
       "current": "目前的檔案",
       "version-sandboxed": "{{by}}，{{at}}，沙箱內",
       "version-outside": "{{by}}，{{at}}，沙箱外",
       "runs": "回測紀錄",
-      "runs-description": "回測面板保留的這個策略的紀錄，涵蓋所有個股，新的在前。",
-      "no-runs": "還沒有它的回測紀錄。",
-      "live-title": "用在實盤",
-      "live-description": "排程任務可以在每個交易日收盤後讀它的訊號，再由 Agent 提議下單；除非你的交易授權涵蓋，否則仍要你確認。",
+      "runs-description": "這個策略在所有個股上的回測紀錄，由新到舊。",
+      "no-runs": "還沒有回測紀錄。",
+      "live-title": "用於交易",
+      "live-description": "排程任務可以在每個交易日收盤後讀取它的訊號，再由 Agent 提出下單提案。除非交易授權涵蓋，仍要你確認。",
       "live": "用它的訊號交易",
-      "live-prompt": "/strategy 幫我建一個排程任務：每個交易日收盤後，在我持有和自選的個股上讀 {{name}} 的訊號，該買或該賣時就提議下單。"
+      "live-prompt": "/strategy 幫我建立一個排程任務：每個交易日收盤後，在我持有和自選的個股上讀取 {{name}} 的訊號，該買或該賣時就提出下單提案。"
     }
   }
 }
