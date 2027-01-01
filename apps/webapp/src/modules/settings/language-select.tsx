@@ -18,7 +18,7 @@ export function LanguageRow() {
     <SelectRow
       label={t("settings.language")}
       description={t("settings.language-description")}
-      className="w-56"
+      className="w-64"
       value={data.language}
       isDisabled={save.isPending}
       options={Object.values(LanguagePreference).map((option) => ({

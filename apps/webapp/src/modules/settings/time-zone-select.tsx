@@ -79,8 +79,11 @@ export function TimeZoneRow() {
             if (next.success && next.data !== preference)
               save.mutate(next.data);
           }}>
-          <ComboBox.InputGroup>
-            <Input placeholder={t("time-zone.search")} />
+          <ComboBox.InputGroup className="h-8">
+            <Input
+              className="text-[0.8125rem]"
+              placeholder={t("time-zone.search")}
+            />
             <ComboBox.Trigger />
           </ComboBox.InputGroup>
           {/* The popover takes the input's width: the virtualizer sizes its rows to the list box, so a list box sized to its rows would grow without end. */}

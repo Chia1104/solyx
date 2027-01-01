@@ -50,7 +50,8 @@ export function SliderRow({
             onChangeEnd={(next) => {
               if (!Array.isArray(next)) onSave(next);
             }}>
-            <Slider.Track className="h-3 border-x-2">
+            {/* Its ends are half the thumb wide, so the thumb stops at them and they round off the fill. */}
+            <Slider.Track className="h-3 rounded-full border-x-8">
               <Slider.Fill />
               <Slider.Thumb className="size-4 rounded-full after:size-3 after:rounded-full" />
             </Slider.Track>

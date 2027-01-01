@@ -69,15 +69,14 @@ export function CornerRadiusRow({ palette }: { palette?: string }) {
       onPreview={preview}
       onSave={(next) => save.mutate({ palette, radius: next })}
       action={
-        inherited ? null : (
-          <Button
-            size="sm"
-            variant="tertiary"
-            isDisabled={save.isPending}
-            onPress={() => save.mutate({ palette, radius: null })}>
-            {t(custom ? "settings.radius-inherit" : "settings.radius-reset")}
-          </Button>
-        )
+        // Always there, since one that came and went would move the slider under the pointer.
+        <Button
+          size="sm"
+          variant="tertiary"
+          isDisabled={inherited || save.isPending}
+          onPress={() => save.mutate({ palette, radius: null })}>
+          {t(custom ? "settings.radius-inherit" : "settings.radius-reset")}
+        </Button>
       }>
       <SaveError error={save.error} />
     </SliderRow>
