@@ -335,6 +335,13 @@ export class ResearchDesk {
       .toSorted((a, b) => b.report.revisedAt - a.report.revisedAt);
   }
 
+  /** How the stance a listing's report holds has done since it was taken; `null` before a session has closed on it, or while its bars or index are out of reach. */
+  async standing(symbol: SymbolRef): Promise<StanceSpell | null> {
+    const spells = await this.#stances(symbol);
+
+    return spells.findLast(({ until }) => until === null) ?? null;
+  }
+
   /** Every revision of a listing's report, oldest first, each with what it changed. */
   revisions(symbol: SymbolRef): RevisionSummary[] {
     return revisionSummaries(this.#options.store.reports(symbol));

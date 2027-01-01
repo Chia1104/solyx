@@ -18,6 +18,10 @@ export const researchCoverageQuery = (symbol: SymbolRef) =>
 export const researchEntriesQuery = () =>
   orpc.research.entries.queryOptions({ staleTime: Infinity });
 
+/** How a listing's stance has done since it was taken, never stale for the same reason. */
+export const researchStandingQuery = (symbol: SymbolRef) =>
+  orpc.research.standing.queryOptions({ input: symbol, staleTime: Infinity });
+
 /** Every revision of a listing's report, never stale for the same reason. */
 export const researchRevisionsQuery = (symbol: SymbolRef) =>
   orpc.research.revisions.queryOptions({ input: symbol, staleTime: Infinity });

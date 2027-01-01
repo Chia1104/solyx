@@ -8,6 +8,9 @@ export const researchRouter = contractOS.research.router({
   entries: contractOS.research.entries.handler(({ context }) =>
     context.research.desk.entries()
   ),
+  standing: contractOS.research.standing.handler(({ context, input }) =>
+    context.research.desk.standing(input)
+  ),
   revisions: contractOS.research.revisions.handler(({ context, input }) =>
     context.research.desk.revisions(input)
   ),

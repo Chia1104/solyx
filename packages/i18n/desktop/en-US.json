@@ -1402,8 +1402,17 @@
         "waiting": "To update",
         "changed": "View changed"
       },
-      "revised": "Revised {{date}}",
-      "view-since": "View since {{date}}",
+      "columns": {
+        "listing": "Listing",
+        "thesis": "Thesis",
+        "since": "View since",
+        "standing": "Since its stance"
+      },
+      "index": "index {{change}}",
+      "from": "from {{date}}",
+      "price-within": "Price inside its fair range",
+      "price-below": "Price under its fair range",
+      "price-above": "Price over its fair range",
       "open-forecasts_one": "{{count, number}} open forecast",
       "open-forecasts_other": "{{count, number}} open forecasts",
       "signals_one": "{{count, number}} story may change the view",
