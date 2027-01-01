@@ -11,7 +11,6 @@ export const ChartIndicator = {
   Macd: "macd",
   Rsi: "rsi",
   Kd: "kd",
-  VolumeRatio: "vol-ratio",
   RelativeStrength: "rs",
   YearRange: "year-range",
   Zones: "zones",
@@ -31,14 +30,14 @@ export type ChartIndicator =
 export const chartIndicatorSchema = z.enum(ChartIndicator);
 
 /** Drawn from who traded a listing, which only Taiwan's exchanges report. */
-export const FLOW_INDICATORS: readonly ChartIndicator[] = [
+export const FLOW_INDICATORS = [
   ChartIndicator.ForeignFlow,
   ChartIndicator.TrustFlow,
   ChartIndicator.DealerFlow,
   ChartIndicator.Margin,
   ChartIndicator.Short,
   ChartIndicator.ForeignHolding,
-];
+] satisfies ChartIndicator[];
 
 /** Drawn from sessions, which only daily bars count one by one. */
 export const DAILY_INDICATORS: readonly ChartIndicator[] = [
@@ -61,7 +60,8 @@ export function offeredIndicators(
 ): ChartIndicator[] {
   return Object.values(ChartIndicator).filter(
     (indicator) =>
-      (market === Market.TW || !FLOW_INDICATORS.includes(indicator)) &&
+      (market === Market.TW ||
+        !FLOW_INDICATORS.some((flow) => flow === indicator)) &&
       (interval === Interval.OneDay || !DAILY_INDICATORS.includes(indicator)) &&
       (isIntraday(interval) || !INTRADAY_INDICATORS.includes(indicator))
   );

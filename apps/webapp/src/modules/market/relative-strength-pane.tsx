@@ -2,6 +2,7 @@ import { useMemo } from "react";
 
 import { LineSeries } from "lightweight-charts";
 import type { UTCTimestamp } from "lightweight-charts";
+import { useTranslation } from "react-i18next";
 
 import { alignedCloses, carriedCandles } from "@solyx/core/candles";
 import type { Candle } from "@solyx/core/candles";
@@ -15,12 +16,15 @@ import { Series } from "@solyx/trading-chart/series";
 
 import { MOVING_AVERAGE_COLORS } from "./chart-palette.ts";
 import {
+  LOWER_PANE_SCALE,
   LOWER_PANE_STRETCH,
   level,
   lineOptions,
   toLine,
 } from "./chart-series.ts";
 import { useIndicatorStore } from "./indicator-store.ts";
+import { numberFormats } from "./number-formats.ts";
+import { PaneLegend } from "./pane-legend.tsx";
 import { useDailyBackTo } from "./use-shown-candles.ts";
 
 // Each period takes the colour of the moving average as long: the month, quarter and half-year lines.
@@ -30,14 +34,10 @@ const COLORS = [
   MOVING_AVERAGE_COLORS.long[1],
 ];
 
-// A pane's titles ride its last values on the price scale, since the panes carry no legend.
 const LINES = RELATIVE_STRENGTH_PERIODS.map((period, index) => ({
   period,
-  options: {
-    ...lineOptions(COLORS[index]),
-    title: `RS${period}`,
-    lastValueVisible: true,
-  },
+  color: COLORS[index],
+  options: lineOptions(COLORS[index]),
 }));
 
 // Zero is where the listing kept pace with the index.
@@ -59,6 +59,8 @@ export function RelativeStrengthPane({
   times: UTCTimestamp[];
   pane: number;
 }) {
+  const { t, i18n } = useTranslation();
+  const format = numberFormats(i18n.language).signedIndicator;
   const adjusted = useIndicatorStore((state) => state.adjusted);
   const daily = useDailyBackTo(BENCHMARK[market].symbol, candles[0]?.time);
 
@@ -73,23 +75,40 @@ export function RelativeStrengthPane({
       adjusted ? carriedCandles(daily) : daily
     );
 
-    return LINES.map((line) => ({
-      ...line,
-      data: toLine(times, relativeReturn(closes, benchmark, line.period)),
-    }));
+    return LINES.map((line) => {
+      const values = relativeReturn(closes, benchmark, line.period);
+
+      return { ...line, values, data: toLine(times, values) };
+    });
   }, [daily, adjusted, candles, times]);
 
   if (!lines) return null;
 
-  return lines.map((line, index) => (
-    <Series
-      key={line.period}
-      definition={LineSeries}
-      data={line.data}
-      options={line.options}
-      priceLines={index === 0 ? EVEN : undefined}
-      pane={pane}
-      paneStretch={index === 0 ? LOWER_PANE_STRETCH : undefined}
-    />
-  ));
+  return (
+    <>
+      {lines.map((line, index) => (
+        <Series
+          key={line.period}
+          definition={LineSeries}
+          data={line.data}
+          options={line.options}
+          priceLines={index === 0 ? EVEN : undefined}
+          pane={pane}
+          paneStretch={index === 0 ? LOWER_PANE_STRETCH : undefined}
+          priceScale={index === 0 ? LOWER_PANE_SCALE : undefined}
+        />
+      ))}
+      <PaneLegend
+        pane={pane}
+        candles={candles}
+        title={t("chart.indicators.rs")}
+        lines={lines.map(({ period, color, values }) => ({
+          label: `RS${period}`,
+          color,
+          values,
+          format,
+        }))}
+      />
+    </>
+  );
 }

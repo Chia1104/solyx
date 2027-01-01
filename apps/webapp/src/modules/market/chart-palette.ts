@@ -24,9 +24,9 @@ export const LINE_COLORS = {
   slow: AMBER,
   oscillator: PURPLE,
   level: ZINC,
-  volume: BLUE,
+  /** Volume's 20-bar average, and a volume well over it. */
+  average: ZINC,
   surge: AMBER,
-  lull: ZINC,
   /** A volume profile's busiest slice and the densest trading under the close. */
   control: AMBER,
   vwap: CYAN,

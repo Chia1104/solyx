@@ -34,6 +34,8 @@ export const numberFormats = memoize((locale: string) => ({
     notation: "compact",
     maximumFractionDigits: 2,
   }),
+  /** A count of lots or shares to the last one. */
+  volumeCount: new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }),
   /** A large sum, such as what the whole market traded. */
   compactAmount: new Intl.NumberFormat(locale, {
     notation: "compact",

@@ -1,13 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
-
-import { isUTCTimestamp } from "lightweight-charts";
-import type { MouseEventParams } from "lightweight-charts";
 import { useTranslation } from "react-i18next";
 
 import type { Candle } from "@solyx/core/candles";
-import { useChart } from "@solyx/trading-chart/chart";
 
 import { numberFormats } from "./number-formats.ts";
+import { useLegendBar } from "./use-legend-bar.ts";
 
 interface LegendLine {
   label: string;
@@ -21,7 +17,7 @@ interface LegendNote {
   text: string;
 }
 
-/** OHLCV and overlay values for the bar under the crosshair, or the latest bar, over `notes` on the latest. */
+/** Prices and overlay values for the bar under the crosshair, or the latest bar, over `notes` on the latest. */
 export function ChartLegend({
   candles,
   lines,
@@ -32,27 +28,7 @@ export function ChartLegend({
   notes?: LegendNote[];
 }) {
   const { t, i18n } = useTranslation();
-  const chart = useChart();
-  const [hoveredTime, setHoveredTime] = useState<number | null>(null);
-
-  useEffect(() => {
-    const onMove = ({ time }: MouseEventParams) =>
-      setHoveredTime(time !== undefined && isUTCTimestamp(time) ? time : null);
-
-    chart.subscribeCrosshairMove(onMove);
-
-    return () => chart.unsubscribeCrosshairMove(onMove);
-  }, [chart]);
-
-  const indexByTime = useMemo(
-    () => new Map(candles.map((candle, index) => [candle.time, index])),
-    [candles]
-  );
-
-  const index =
-    (hoveredTime === null ? undefined : indexByTime.get(hoveredTime)) ??
-    candles.length - 1;
-
+  const index = useLegendBar(candles);
   const candle = candles[index];
   const previousClose = candles[index - 1]?.close;
 
@@ -81,9 +57,6 @@ export function ChartLegend({
         <span>
           {t("chart.legend.close")} {format.price.format(candle.close)}
           {change && ` (${change})`}
-        </span>
-        <span>
-          {t("chart.legend.volume")} {format.volume.format(candle.volume)}
         </span>
       </div>
       {lines.length > 0 && (

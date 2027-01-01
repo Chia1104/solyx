@@ -1,6 +1,6 @@
 # `@solyx/trading-chart`
 
-React bindings for Lightweight Charts v5: `<Chart>` owns one chart, `<Series>` adds one series to it with its price lines, markers and price bands, and `exchangeTimeFormat` renders UTC timestamps in an exchange's time zone.
+React bindings for Lightweight Charts v5: `<Chart>` owns one chart, `<Series>` adds one series to it with its price lines, markers and price bands, `<PaneOverlay>` lays React children over one pane, and `exchangeTimeFormat` renders UTC timestamps in an exchange's time zone.
 
 ## Boundaries
 

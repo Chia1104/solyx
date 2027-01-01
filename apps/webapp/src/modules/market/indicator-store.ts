@@ -2,10 +2,8 @@ import * as z from "zod";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-import {
-  ChartIndicator,
-  chartIndicatorSchema,
-} from "@solyx/api/chart-indicator";
+import { ChartIndicator } from "@solyx/api/chart-indicator";
+import { isEnumValue } from "@solyx/utils/is";
 
 import { persistOptions } from "../../app/persist.ts";
 
@@ -28,7 +26,12 @@ const defaultState: IndicatorState = {
 };
 
 const persistedIndicatorsSchema = z.object({
-  enabled: z.array(chartIndicatorSchema),
+  // One the app no longer draws is left out, and the rest stay as the user switched them.
+  enabled: z
+    .array(z.string())
+    .transform((saved) =>
+      saved.filter((each) => isEnumValue(ChartIndicator, each))
+    ),
   // Missing from what was saved before charts could be adjusted.
   adjusted: z.boolean().optional(),
 });

@@ -383,7 +383,6 @@
       "macd": "MACD",
       "rsi": "RSI",
       "kd": "KD",
-      "vol-ratio": "Volume ratio",
       "rs": "Relative strength",
       "year-range": "52-week range",
       "zones": "Support zones",
@@ -397,12 +396,12 @@
       "foreign-holding": "Foreign holding"
     },
     "flow-titles": {
-      "foreign-flow": "Foreign",
-      "trust-flow": "Trusts",
-      "margin": "Margin",
-      "dealer-flow": "Dealers",
-      "short": "Short",
-      "foreign-holding": "Foreign %"
+      "foreign-flow": "Foreign net buying (lots)",
+      "trust-flow": "Trust net buying (lots)",
+      "margin": "Margin balance (lots)",
+      "dealer-flow": "Dealer net buying (lots)",
+      "short": "Short balance (lots)",
+      "foreign-holding": "Foreign holding"
     },
     "levels": {
       "crosses": {
@@ -443,8 +442,15 @@
       "open": "O",
       "high": "H",
       "low": "L",
-      "close": "C",
-      "volume": "Vol"
+      "close": "C"
+    },
+    "volume": {
+      "title": {
+        "TW": "Volume (lots)",
+        "US": "Volume (shares)"
+      },
+      "average": "MA20",
+      "ratio": "Ratio"
     },
     "setup-required": "Set up {{source}} in Settings to load this chart.",
     "open-settings": "Open settings",
