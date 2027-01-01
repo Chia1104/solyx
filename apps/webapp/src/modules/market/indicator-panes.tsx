@@ -2,25 +2,27 @@ import { useMemo } from "react";
 
 import { HistogramSeries, LineSeries } from "lightweight-charts";
 import type {
-  DeepPartial,
   HistogramSeriesPartialOptions,
   LineSeriesPartialOptions,
-  PriceScaleOptions,
   UTCTimestamp,
 } from "lightweight-charts";
+import { useTranslation } from "react-i18next";
 
 import type { Candle } from "@solyx/core/candles";
-import { bollinger, kd, macd, rsi, volumeRatio } from "@solyx/core/indicators";
+import { bollinger, kd, macd, rsi } from "@solyx/core/indicators";
 import { Series } from "@solyx/trading-chart/series";
 
 import { LINE_COLORS } from "./chart-palette.ts";
 import {
+  LOWER_PANE_SCALE,
   LOWER_PANE_STRETCH,
   level,
   lineOptions,
   toHistogram,
   toLine,
 } from "./chart-series.ts";
+import { numberFormats } from "./number-formats.ts";
+import { PaneLegend } from "./pane-legend.tsx";
 import type { DirectionColors } from "./price-colors.ts";
 
 const BOLLINGER_OPTIONS = lineOptions(LINE_COLORS.bollinger);
@@ -28,6 +30,13 @@ const BOLLINGER_OPTIONS = lineOptions(LINE_COLORS.bollinger);
 const FAST_OPTIONS = lineOptions(LINE_COLORS.fast);
 
 const SLOW_OPTIONS = lineOptions(LINE_COLORS.slow);
+
+// As Taiwan's platforms name them, each with the periods it is worked out over.
+const MACD_TITLE = "MACD 12 26 9";
+
+const RSI_TITLE = "RSI 14";
+
+const KD_TITLE = "KD 9 3 3";
 
 const HISTOGRAM_OPTIONS: HistogramSeriesPartialOptions = {
   priceLineVisible: false,
@@ -50,20 +59,9 @@ const K_OPTIONS = boundedLineOptions(LINE_COLORS.fast);
 
 const D_OPTIONS = boundedLineOptions(LINE_COLORS.slow);
 
-const BOUNDED_SCALE: DeepPartial<PriceScaleOptions> = {
-  scaleMargins: { top: 0.1, bottom: 0.1 },
-};
-
 const RSI_LEVELS = [level(30), level(70)];
 
 const KD_LEVELS = [level(20), level(80)];
-
-// A session of half again its usual volume stands out, and so does one of under half of it.
-const VOLUME_SURGE = 1.5;
-
-const VOLUME_LULL = 0.5;
-
-const VOLUME_RATIO_LEVELS = [level(1), level(VOLUME_SURGE)];
 
 export function BollingerBands({
   times,
@@ -94,19 +92,24 @@ export function BollingerBands({
 
 export function MacdPane({
   times,
+  candles,
   closes,
   direction,
   pane,
 }: {
   times: UTCTimestamp[];
+  candles: Candle[];
   closes: number[];
   direction: DirectionColors;
   pane: number;
 }) {
+  const format = numberFormats(useTranslation().i18n.language).indicator;
+
   const lines = useMemo(() => {
     const result = macd(closes);
 
     return {
+      values: result,
       histogram: toHistogram(
         times,
         result.histogram,
@@ -126,6 +129,7 @@ export function MacdPane({
         options={HISTOGRAM_OPTIONS}
         pane={pane}
         paneStretch={LOWER_PANE_STRETCH}
+        priceScale={LOWER_PANE_SCALE}
       />
       <Series
         definition={LineSeries}
@@ -139,31 +143,67 @@ export function MacdPane({
         options={SLOW_OPTIONS}
         pane={pane}
       />
+      <PaneLegend
+        pane={pane}
+        candles={candles}
+        title={MACD_TITLE}
+        lines={[
+          {
+            label: "DIF",
+            color: LINE_COLORS.fast,
+            values: lines.values.macd,
+            format,
+          },
+          {
+            label: "MACD",
+            color: LINE_COLORS.slow,
+            values: lines.values.signal,
+            format,
+          },
+          { label: "OSC", values: lines.values.histogram, format },
+        ]}
+      />
     </>
   );
 }
 
 export function RsiPane({
   times,
+  candles,
   closes,
   pane,
 }: {
   times: UTCTimestamp[];
+  candles: Candle[];
   closes: number[];
   pane: number;
 }) {
-  const data = useMemo(() => toLine(times, rsi(closes)), [times, closes]);
+  const format = numberFormats(useTranslation().i18n.language).indicator;
+
+  const { values, data } = useMemo(() => {
+    const line = rsi(closes);
+
+    return { values: line, data: toLine(times, line) };
+  }, [times, closes]);
 
   return (
-    <Series
-      definition={LineSeries}
-      data={data}
-      options={RSI_OPTIONS}
-      priceLines={RSI_LEVELS}
-      pane={pane}
-      paneStretch={LOWER_PANE_STRETCH}
-      priceScale={BOUNDED_SCALE}
-    />
+    <>
+      <Series
+        definition={LineSeries}
+        data={data}
+        options={RSI_OPTIONS}
+        priceLines={RSI_LEVELS}
+        pane={pane}
+        paneStretch={LOWER_PANE_STRETCH}
+        priceScale={LOWER_PANE_SCALE}
+      />
+      <PaneLegend
+        pane={pane}
+        candles={candles}
+        title={RSI_TITLE}
+        lines={[{ color: LINE_COLORS.oscillator, values, format }]}
+      />
+    </>
   );
 }
 
@@ -176,10 +216,16 @@ export function KdPane({
   candles: Candle[];
   pane: number;
 }) {
-  const lines = useMemo(() => {
-    const { k, d } = kd(candles);
+  const format = numberFormats(useTranslation().i18n.language).indicator;
 
-    return { k: toLine(times, k), d: toLine(times, d) };
+  const lines = useMemo(() => {
+    const values = kd(candles);
+
+    return {
+      values,
+      k: toLine(times, values.k),
+      d: toLine(times, values.d),
+    };
   }, [times, candles]);
 
   return (
@@ -191,7 +237,7 @@ export function KdPane({
         priceLines={KD_LEVELS}
         pane={pane}
         paneStretch={LOWER_PANE_STRETCH}
-        priceScale={BOUNDED_SCALE}
+        priceScale={LOWER_PANE_SCALE}
       />
       <Series
         definition={LineSeries}
@@ -199,46 +245,25 @@ export function KdPane({
         options={D_OPTIONS}
         pane={pane}
       />
+      <PaneLegend
+        pane={pane}
+        candles={candles}
+        title={KD_TITLE}
+        lines={[
+          {
+            label: "K",
+            color: LINE_COLORS.fast,
+            values: lines.values.k,
+            format,
+          },
+          {
+            label: "D",
+            color: LINE_COLORS.slow,
+            values: lines.values.d,
+            format,
+          },
+        ]}
+      />
     </>
-  );
-}
-
-export function VolumeRatioPane({
-  times,
-  candles,
-  pane,
-}: {
-  times: UTCTimestamp[];
-  candles: Candle[];
-  pane: number;
-}) {
-  const data = useMemo(() => {
-    const ratios = volumeRatio(candles.map((candle) => candle.volume));
-
-    return times.map((time, i) => {
-      const value = ratios[i];
-
-      if (value === null) return { time };
-
-      const color =
-        value >= VOLUME_SURGE
-          ? LINE_COLORS.surge
-          : value < VOLUME_LULL
-            ? LINE_COLORS.lull
-            : LINE_COLORS.volume;
-
-      return { time, value, color };
-    });
-  }, [times, candles]);
-
-  return (
-    <Series
-      definition={HistogramSeries}
-      data={data}
-      options={HISTOGRAM_OPTIONS}
-      priceLines={VOLUME_RATIO_LEVELS}
-      pane={pane}
-      paneStretch={LOWER_PANE_STRETCH}
-    />
   );
 }

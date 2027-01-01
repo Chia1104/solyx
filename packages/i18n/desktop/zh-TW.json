@@ -383,7 +383,6 @@
       "macd": "MACD",
       "rsi": "RSI",
       "kd": "KD",
-      "vol-ratio": "量能比",
       "rs": "相對強度",
       "year-range": "52 週高低",
       "zones": "支撐區",
@@ -397,12 +396,12 @@
       "foreign-holding": "外資持股比例"
     },
     "flow-titles": {
-      "foreign-flow": "外資",
-      "trust-flow": "投信",
-      "margin": "融資",
-      "dealer-flow": "自營商",
-      "short": "融券",
-      "foreign-holding": "外資持股"
+      "foreign-flow": "外資買賣超（張）",
+      "trust-flow": "投信買賣超（張）",
+      "margin": "融資餘額（張）",
+      "dealer-flow": "自營商買賣超（張）",
+      "short": "融券餘額（張）",
+      "foreign-holding": "外資持股比例"
     },
     "levels": {
       "crosses": {
@@ -443,8 +442,15 @@
       "open": "開",
       "high": "高",
       "low": "低",
-      "close": "收",
-      "volume": "量"
+      "close": "收"
+    },
+    "volume": {
+      "title": {
+        "TW": "成交量（張）",
+        "US": "成交量（股）"
+      },
+      "average": "均量 20",
+      "ratio": "量比"
     },
     "setup-required": "請先到設定完成{{source}}的設定，才能載入這張圖。",
     "open-settings": "前往設定",

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 
 import { useQuery } from "@tanstack/react-query";
 import { HistogramSeries, LineSeries } from "lightweight-charts";
@@ -8,7 +8,9 @@ import { ChartIndicator, FLOW_INDICATORS } from "@solyx/api/chart-indicator";
 import { candleDate } from "@solyx/core/candles";
 import type { Candle } from "@solyx/core/candles";
 import { Investor, balanceByBar, netBuyingByBar } from "@solyx/core/flows";
-import type { SymbolRef } from "@solyx/core/market";
+import type { ListingFlows } from "@solyx/core/flows";
+import type { IndicatorLine } from "@solyx/core/indicators";
+import type { Market, SymbolRef } from "@solyx/core/market";
 import { twLots } from "@solyx/core/rules/tw";
 import { Series } from "@solyx/trading-chart/series";
 import { utcTimestamp } from "@solyx/trading-chart/time-format";
@@ -16,12 +18,15 @@ import { utcTimestamp } from "@solyx/trading-chart/time-format";
 import { LoadErrorLine } from "../../components/load-error.tsx";
 import { LINE_COLORS } from "../market/chart-palette.ts";
 import {
+  LOWER_PANE_SCALE,
   LOWER_PANE_STRETCH,
   lineOptions,
   toHistogram,
   toLine,
 } from "../market/chart-series.ts";
 import { useIndicatorStore } from "../market/indicator-store.ts";
+import { numberFormats } from "../market/number-formats.ts";
+import { PaneLegend } from "../market/pane-legend.tsx";
 
 import { listingFlowsQuery } from "./flows-query.ts";
 
@@ -34,11 +39,81 @@ const added = (a: (number | null)[], b: (number | null)[]) =>
     value === null && b[index] === null ? null : (value ?? 0) + (b[index] ?? 0)
   );
 
+type FlowIndicator = (typeof FLOW_INDICATORS)[number];
+
+interface FlowPane {
+  indicator: FlowIndicator;
+  /** Net buying stands as bars about zero, a balance as a line. */
+  net: boolean;
+  /** Never a price direction's: a bar's side of zero says whether the group bought or sold. */
+  color: string;
+  values: IndicatorLine;
+}
+
+/** Every flow of a listing, bar by bar of `candles`: in lots, and foreigners' holding as a share of the listing. */
+function flowPanes(
+  { trades, margin, foreign }: ListingFlows,
+  market: Market,
+  candles: Candle[]
+): FlowPane[] {
+  const bars = candles.map((candle) => candleDate(market, candle.time));
+  const net = (investor: Investor) => netBuyingByBar(trades, investor, bars);
+
+  const balance = (days: { date: string; value: number }[]) =>
+    balanceByBar(days, bars);
+
+  return [
+    {
+      indicator: ChartIndicator.ForeignFlow,
+      net: true,
+      color: LINE_COLORS.fast,
+      values: net(Investor.Foreign).map(lots),
+    },
+    {
+      indicator: ChartIndicator.TrustFlow,
+      net: true,
+      color: LINE_COLORS.slow,
+      values: net(Investor.InvestmentTrust).map(lots),
+    },
+    {
+      // Dealers hedge the warrants they issue on top of trading for themselves; both are what they bought.
+      indicator: ChartIndicator.DealerFlow,
+      net: true,
+      color: LINE_COLORS.dealer,
+      values: added(net(Investor.Dealer), net(Investor.DealerHedging)).map(
+        lots
+      ),
+    },
+    {
+      indicator: ChartIndicator.Margin,
+      net: false,
+      color: LINE_COLORS.oscillator,
+      values: balance(
+        margin.map((day) => ({ date: day.date, value: day.margin }))
+      ).map(lots),
+    },
+    {
+      indicator: ChartIndicator.Short,
+      net: false,
+      color: LINE_COLORS.short,
+      values: balance(
+        margin.map((day) => ({ date: day.date, value: day.short }))
+      ).map(lots),
+    },
+    {
+      indicator: ChartIndicator.ForeignHolding,
+      net: false,
+      color: LINE_COLORS.holding,
+      values: balance(
+        foreign.map(({ date, ratio }) => ({ date, value: ratio }))
+      ),
+    },
+  ];
+}
+
 /**
- * A Taiwan listing's flows under its chart, bar by bar: each enabled group's net buying in lots as
- * bars about zero, the margin and short balances in lots and foreigners' share of the listing as
- * lines, each in a pane of its own from `firstPane` on. Nothing is read until one is enabled, and a
- * read that fails says so over the chart.
+ * A Taiwan listing's flows under its chart, each enabled one in a pane of its own from `firstPane`
+ * on. Nothing is read until one is enabled, and a read that fails says so over the chart.
  */
 export function FlowPanes({
   symbol,
@@ -49,105 +124,51 @@ export function FlowPanes({
   candles: Candle[];
   firstPane: number;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const enabled = useIndicatorStore((state) => state.enabled);
 
-  const shown = FLOW_INDICATORS.filter((indicator) =>
+  const drawing = FLOW_INDICATORS.some((indicator) =>
     enabled.includes(indicator)
   );
 
   const { data, error, refetch } = useQuery({
     ...listingFlowsQuery(symbol),
-    enabled: shown.length > 0,
+    enabled: drawing,
   });
 
-  const lines = useMemo(() => {
-    if (!data) return null;
+  const panes = useMemo(() => {
+    if (!data) return [];
 
     const times = candles.map((candle) => utcTimestamp(candle.time));
+    const format = numberFormats(i18n.language);
 
-    const bars = candles.map((candle) =>
-      candleDate(symbol.market, candle.time)
-    );
+    return flowPanes(data, symbol.market, candles).map((pane) => {
+      const share = pane.indicator === ChartIndicator.ForeignHolding;
+      const axis = share ? format.fineShare : format.volume;
 
-    // Neither colour is a price direction's: a bar's side of zero says whether the group bought or sold.
-    const net = (investor: Investor, color: string) =>
-      toHistogram(
-        times,
-        netBuyingByBar(data.trades, investor, bars).map(lots),
-        color,
-        color
-      );
-
-    // Dealers hedge the warrants they issue on top of trading for themselves; both are what they bought.
-    const dealers = added(
-      netBuyingByBar(data.trades, Investor.Dealer, bars),
-      netBuyingByBar(data.trades, Investor.DealerHedging, bars)
-    ).map(lots);
-
-    return {
-      foreign: net(Investor.Foreign, LINE_COLORS.fast),
-      trust: net(Investor.InvestmentTrust, LINE_COLORS.slow),
-      dealer: toHistogram(
-        times,
-        dealers,
-        LINE_COLORS.dealer,
-        LINE_COLORS.dealer
-      ),
-      margin: toLine(
-        times,
-        balanceByBar(
-          data.margin.map(({ date, margin }) => ({ date, value: margin })),
-          bars
-        ).map(lots)
-      ),
-      short: toLine(
-        times,
-        balanceByBar(
-          data.margin.map(({ date, short }) => ({ date, value: short })),
-          bars
-        ).map(lots)
-      ),
-      holding: toLine(
-        times,
-        balanceByBar(
-          data.foreign.map(({ date, ratio }) => ({ date, value: ratio * 100 })),
-          bars
-        )
-      ),
-    };
-  }, [data, candles, symbol.market]);
-
-  const options = useMemo(() => {
-    // A pane's title rides its last value on the price scale, since the panes carry no legend.
-    const labelled = (title: string) => ({
-      title,
-      priceFormat: { type: "volume" as const },
-      priceLineVisible: false,
-      lastValueVisible: true,
+      return {
+        ...pane,
+        legend: share
+          ? format.fineShare
+          : pane.net
+            ? format.signedAmount
+            : format.volumeCount,
+        data: pane.net
+          ? toHistogram(times, pane.values, pane.color, pane.color)
+          : toLine(times, pane.values),
+        options: {
+          ...lineOptions(pane.color),
+          priceFormat: {
+            type: "custom" as const,
+            formatter: (value: number) => axis.format(value),
+            minMove: share ? 0.0001 : 1,
+          },
+        },
+      };
     });
+  }, [data, candles, symbol.market, i18n.language]);
 
-    return {
-      foreign: labelled(t("chart.flow-titles.foreign-flow")),
-      trust: labelled(t("chart.flow-titles.trust-flow")),
-      dealer: labelled(t("chart.flow-titles.dealer-flow")),
-      margin: {
-        ...lineOptions(LINE_COLORS.oscillator),
-        ...labelled(t("chart.flow-titles.margin")),
-      },
-      short: {
-        ...lineOptions(LINE_COLORS.short),
-        ...labelled(t("chart.flow-titles.short")),
-      },
-      holding: {
-        ...lineOptions(LINE_COLORS.holding),
-        ...labelled(t("chart.flow-titles.foreign-holding")),
-        priceFormat: { type: "percent" as const },
-      },
-    };
-  }, [t]);
-
-  if (shown.length === 0) return null;
+  if (!drawing) return null;
 
   return (
     <>
@@ -159,80 +180,32 @@ export function FlowPanes({
           className="absolute bottom-20 left-14 z-20 max-w-[calc(100%-8rem)] rounded-lg bg-surface py-1 pr-1 pl-3"
         />
       ) : null}
-      {lines
-        ? shown.map((indicator, index) => {
-            const pane = firstPane + index;
-
-            switch (indicator) {
-              case ChartIndicator.ForeignFlow:
-                return (
-                  <Series
-                    key={indicator}
-                    definition={HistogramSeries}
-                    data={lines.foreign}
-                    options={options.foreign}
-                    pane={pane}
-                    paneStretch={LOWER_PANE_STRETCH}
-                  />
-                );
-              case ChartIndicator.TrustFlow:
-                return (
-                  <Series
-                    key={indicator}
-                    definition={HistogramSeries}
-                    data={lines.trust}
-                    options={options.trust}
-                    pane={pane}
-                    paneStretch={LOWER_PANE_STRETCH}
-                  />
-                );
-              case ChartIndicator.DealerFlow:
-                return (
-                  <Series
-                    key={indicator}
-                    definition={HistogramSeries}
-                    data={lines.dealer}
-                    options={options.dealer}
-                    pane={pane}
-                    paneStretch={LOWER_PANE_STRETCH}
-                  />
-                );
-              case ChartIndicator.Short:
-                return (
-                  <Series
-                    key={indicator}
-                    definition={LineSeries}
-                    data={lines.short}
-                    options={options.short}
-                    pane={pane}
-                    paneStretch={LOWER_PANE_STRETCH}
-                  />
-                );
-              case ChartIndicator.ForeignHolding:
-                return (
-                  <Series
-                    key={indicator}
-                    definition={LineSeries}
-                    data={lines.holding}
-                    options={options.holding}
-                    pane={pane}
-                    paneStretch={LOWER_PANE_STRETCH}
-                  />
-                );
-              default:
-                return (
-                  <Series
-                    key={indicator}
-                    definition={LineSeries}
-                    data={lines.margin}
-                    options={options.margin}
-                    pane={pane}
-                    paneStretch={LOWER_PANE_STRETCH}
-                  />
-                );
-            }
-          })
-        : null}
+      {panes
+        .filter(({ indicator }) => enabled.includes(indicator))
+        .map((shown, index) => (
+          <Fragment key={shown.indicator}>
+            <Series
+              definition={shown.net ? HistogramSeries : LineSeries}
+              data={shown.data}
+              options={shown.options}
+              pane={firstPane + index}
+              paneStretch={LOWER_PANE_STRETCH}
+              priceScale={LOWER_PANE_SCALE}
+            />
+            <PaneLegend
+              pane={firstPane + index}
+              candles={candles}
+              title={t(`chart.flow-titles.${shown.indicator}`)}
+              lines={[
+                {
+                  color: shown.color,
+                  values: shown.values,
+                  format: shown.legend,
+                },
+              ]}
+            />
+          </Fragment>
+        ))}
     </>
   );
 }

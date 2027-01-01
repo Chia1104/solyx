@@ -26,7 +26,6 @@ const INDICATOR_WORDS: Record<ChartIndicator, string> = {
   [ChartIndicator.Macd]: "MACD",
   [ChartIndicator.Rsi]: "RSI",
   [ChartIndicator.Kd]: "KD",
-  [ChartIndicator.VolumeRatio]: "volume over its average",
   [ChartIndicator.RelativeStrength]: "relative strength",
   [ChartIndicator.YearRange]: "52-week range",
   [ChartIndicator.Zones]: "support zones",

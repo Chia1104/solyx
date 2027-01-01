@@ -25,11 +25,15 @@ The interval button above the chart offers 1, 5, 15, 30 and 60 minutes, days, we
 | Lines          | Short MAs (5, 10, 20), Long MAs (60, 120, 240), BOLL                             | Every interval                |
 | Session        | VWAP, Session levels                                                             | Intraday bars                 |
 | Levels         | 52-week range, Support zones, Volume profile                                     | Daily bars                    |
-| Panes          | MACD, RSI, KD, Volume ratio                                                      | Every interval                |
+| Panes          | MACD, RSI, KD                                                                    | Every interval                |
 | Strength       | Relative strength                                                                | Daily bars                    |
 | Investor flows | Foreign, trust and dealer net buying, margin and short balances, foreign holding | Taiwan, daily and longer bars |
 
-Short MAs and KD are on until you turn them off. The panes stack in the order MACD, RSI, KD, volume ratio, relative strength. The long averages also mark where the close crossed the quarter or year line and held for three sessions. An average the bars are too few for is left out. [Every formula](/docs/data/indicators) and [how levels are found](/docs/data/levels).
+Short MAs and KD are on until you turn them off. The panes stack in the order MACD, RSI, KD, relative strength. Each pane names itself and its lines at its top, with their values for the bar under the pointer, or else the newest one.
+
+**Volume** is always under the price: in lots for a Taiwan listing and in shares for a US one, over its 20-bar average and with its ratio to it.
+
+The long averages also mark where the close crossed the quarter or year line and held for three sessions. An average the bars are too few for is left out. [Every formula](/docs/data/indicators) and [how levels are found](/docs/data/levels).
 
 ## What the account draws
 

@@ -2,12 +2,7 @@ import { useEffect, useMemo } from "react";
 import type { ReactNode } from "react";
 
 import { useQuery } from "@tanstack/react-query";
-import {
-  BaselineSeries,
-  HistogramSeries,
-  LineSeries,
-  LineStyle,
-} from "lightweight-charts";
+import { BaselineSeries, LineSeries, LineStyle } from "lightweight-charts";
 import type {
   AutoscaleInfo,
   BaselineSeriesPartialOptions,
@@ -34,15 +29,14 @@ import { usePaletteColors } from "../../app/theme.ts";
 import { ChartLegend } from "./chart-legend.tsx";
 import { LINE_COLORS } from "./chart-palette.ts";
 import {
-  LOWER_PANE_STRETCH,
   PRICE_PANE_STRETCH,
-  VOLUME_OPTIONS,
   VWAP_OPTIONS,
   chartTheme,
   toLine,
 } from "./chart-series.ts";
 import { sessionHoursQuery } from "./market-sessions-query.ts";
 import { useDirectionColors } from "./price-colors.ts";
+import { VolumePane } from "./volume-pane.tsx";
 
 const MINUTE_S = 60;
 
@@ -213,6 +207,8 @@ export function SessionChart({
 
     return {
       bars,
+      times,
+      rest,
       close,
       average,
       price: [
@@ -220,14 +216,8 @@ export function SessionChart({
         ...rest,
       ],
       vwap: [...toLine(times, average), ...rest],
-      volume: bars.map((bar, i) => ({
-        time: times[i],
-        value: bar.volume,
-        color:
-          bar.close >= bar.open ? direction.rise.faded : direction.fall.faded,
-      })),
     };
-  }, [session, market, hours, direction]);
+  }, [session, market, hours]);
 
   if (!session || !series || !priceOptions) return null;
 
@@ -246,12 +236,12 @@ export function SessionChart({
         options={VWAP_OPTIONS}
       />
       {overlay?.(series.bars, series.bars)}
-      <Series
-        definition={HistogramSeries}
-        data={series.volume}
-        options={VOLUME_OPTIONS}
-        pane={1}
-        paneStretch={LOWER_PANE_STRETCH}
+      <VolumePane
+        market={market}
+        candles={series.bars}
+        times={series.times}
+        direction={direction}
+        rest={series.rest}
       />
       <FitSession close={series.close} />
       <ChartLegend

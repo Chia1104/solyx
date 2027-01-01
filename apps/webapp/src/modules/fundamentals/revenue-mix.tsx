@@ -90,7 +90,7 @@ function Regions({ regions }: { regions: readonly RevenuePart[] }) {
                   {share === null ? null : (
                     <WashBar
                       share={share}
-                      color={LINE_COLORS.volume}
+                      color={LINE_COLORS.fast}
                       className="inset-y-1.5"
                     />
                   )}

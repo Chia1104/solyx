@@ -1,11 +1,7 @@
 import { useMemo } from "react";
 import type { ReactNode } from "react";
 
-import {
-  CandlestickSeries,
-  HistogramSeries,
-  LineSeries,
-} from "lightweight-charts";
+import { CandlestickSeries, LineSeries } from "lightweight-charts";
 import type {
   CandlestickSeriesPartialOptions,
   ChartOptions,
@@ -32,9 +28,7 @@ import { usePaletteColors } from "../../app/theme.ts";
 import { ChartLegend } from "./chart-legend.tsx";
 import { LINE_COLORS, MOVING_AVERAGE_COLORS } from "./chart-palette.ts";
 import {
-  LOWER_PANE_STRETCH,
   PRICE_PANE_STRETCH,
-  VOLUME_OPTIONS,
   VWAP_OPTIONS,
   chartTheme,
   lineOptions,
@@ -45,19 +39,18 @@ import {
   KdPane,
   MacdPane,
   RsiPane,
-  VolumeRatioPane,
 } from "./indicator-panes.tsx";
 import { useIndicatorStore } from "./indicator-store.ts";
 import { useDirectionColors } from "./price-colors.ts";
 import { RelativeStrengthPane } from "./relative-strength-pane.tsx";
 import { useLevels } from "./use-levels.ts";
+import { VolumePane } from "./volume-pane.tsx";
 
 // Indicators drawn apart from price each get a pane below volume, in this order.
 const PANE_INDICATORS: readonly ChartIndicator[] = [
   ChartIndicator.Macd,
   ChartIndicator.Rsi,
   ChartIndicator.Kd,
-  ChartIndicator.VolumeRatio,
   ChartIndicator.RelativeStrength,
 ];
 
@@ -149,24 +142,15 @@ export function PriceChart({
   );
 
   const bars = useMemo(
-    () => ({
-      candles: candles.map((candle, i) => ({
+    () =>
+      candles.map(({ open, high, low, close }, i) => ({
         time: times[i],
-        open: candle.open,
-        high: candle.high,
-        low: candle.low,
-        close: candle.close,
+        open,
+        high,
+        low,
+        close,
       })),
-      volume: candles.map((candle, i) => ({
-        time: times[i],
-        value: candle.volume,
-        color:
-          candle.close >= candle.open
-            ? direction.rise.faded
-            : direction.fall.faded,
-      })),
-    }),
-    [candles, times, direction]
+    [candles, times]
   );
 
   const daily = interval === Interval.OneDay;
@@ -232,7 +216,7 @@ export function PriceChart({
       }}>
       <Series
         definition={CandlestickSeries}
-        data={bars.candles}
+        data={bars}
         options={candleOptions}
         priceLines={levels.priceLines}
         markers={levels.markers}
@@ -258,16 +242,17 @@ export function PriceChart({
         <BollingerBands times={times} closes={closes} />
       ) : null}
       {children}
-      <Series
-        definition={HistogramSeries}
-        data={bars.volume}
-        options={VOLUME_OPTIONS}
-        pane={1}
-        paneStretch={LOWER_PANE_STRETCH}
+      <VolumePane
+        averaged
+        market={market}
+        candles={candles}
+        times={times}
+        direction={direction}
       />
       {oscillators.includes(ChartIndicator.Macd) ? (
         <MacdPane
           times={times}
+          candles={candles}
           closes={closes}
           direction={direction}
           pane={paneOf(ChartIndicator.Macd)}
@@ -276,6 +261,7 @@ export function PriceChart({
       {oscillators.includes(ChartIndicator.Rsi) ? (
         <RsiPane
           times={times}
+          candles={candles}
           closes={closes}
           pane={paneOf(ChartIndicator.Rsi)}
         />
@@ -285,13 +271,6 @@ export function PriceChart({
           times={times}
           candles={candles}
           pane={paneOf(ChartIndicator.Kd)}
-        />
-      ) : null}
-      {oscillators.includes(ChartIndicator.VolumeRatio) ? (
-        <VolumeRatioPane
-          times={times}
-          candles={candles}
-          pane={paneOf(ChartIndicator.VolumeRatio)}
         />
       ) : null}
       {oscillators.includes(ChartIndicator.RelativeStrength) ? (

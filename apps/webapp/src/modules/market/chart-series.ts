@@ -4,9 +4,9 @@ import type {
   CreatePriceLineOptions,
   DeepPartial,
   HistogramData,
-  HistogramSeriesPartialOptions,
   LineData,
   LineSeriesPartialOptions,
+  PriceScaleOptions,
   UTCTimestamp,
   WhitespaceData,
 } from "lightweight-charts";
@@ -19,6 +19,11 @@ import { LINE_COLORS } from "./chart-palette.ts";
 export const PRICE_PANE_STRETCH = 3;
 
 export const LOWER_PANE_STRETCH = 1;
+
+/** Leaves a lower pane's top clear for its legend. */
+export const LOWER_PANE_SCALE: DeepPartial<PriceScaleOptions> = {
+  scaleMargins: { top: 0.25, bottom: 0.05 },
+};
 
 /** Thin lines without price labels, so overlays do not crowd the price scale. */
 export function lineOptions(color: string): LineSeriesPartialOptions {
@@ -35,12 +40,6 @@ export function lineOptions(color: string): LineSeriesPartialOptions {
 export const VWAP_OPTIONS = {
   ...lineOptions(LINE_COLORS.vwap),
   lineWidth: 2 as const,
-};
-
-export const VOLUME_OPTIONS: HistogramSeriesPartialOptions = {
-  priceFormat: { type: "volume" },
-  priceLineVisible: false,
-  lastValueVisible: false,
 };
 
 /** The palette's ground, grid and labels, which every chart lays its series on. */
