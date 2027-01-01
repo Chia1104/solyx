@@ -18,8 +18,8 @@ import {
   openingRange,
   pointOfControl,
   previousSession,
+  priceZones,
   readLine,
-  supportZones,
   volumeProfile,
   yearRange,
 } from "@solyx/core/levels";
@@ -50,16 +50,20 @@ const ZONE_COLORS: Record<ZoneKind, string> = {
   [ZoneKind.Volume]: LINE_COLORS.control,
 };
 
-const ZONE_OPACITY = 0.12;
+const ZONE_OPACITY = 0.15;
+
+// A zone is where it is now, so it is shaded over the newer half of the bars alone.
+const ZONE_WIDTH = 0.5;
 
 // The busiest slice of the profile reaches this share of the pane in from its right edge.
 const PROFILE_WIDTH = 0.2;
 
 /**
- * What a chart marks on its bars as the user switched it on. Daily bars mark where closes
- * crossed the quarter and year lines and held, which comes with the long moving averages and
- * says in `notes` of a cross that has yet to hold, the 52-week range, the support zones and the volume profile; intraday bars mark the session before's
- * high, low and close and the opening range. Every part is `undefined` while it is off.
+ * What a chart marks on its bars as the user switched it on. Daily bars mark where closes crossed
+ * the quarter and year lines and held, which comes with the long moving averages, the 52-week
+ * range, the zones a price tends to turn in and the volume profile; intraday bars mark the session
+ * before's high, low and close and the opening range. Every part is `undefined` while it is off,
+ * and `notes` are what the legend says of them: a cross that has yet to hold, and each zone's prices.
  */
 export function useLevels({
   candles,
@@ -113,20 +117,6 @@ export function useLevels({
         )
         .toSorted((a, b) => a.time - b.time),
     [readings, times, t]
-  );
-
-  const notes = readings?.flatMap(({ id, color, run }) =>
-    run && !run.held
-      ? [
-          {
-            id,
-            color,
-            text: t(`chart.levels.crossing.${id}.${run.side}`, {
-              closes: run.closes,
-            }),
-          },
-        ]
-      : []
   );
 
   const sessionInterval =
@@ -194,43 +184,84 @@ export function useLevels({
     t,
   ]);
 
-  const bands = useMemo(() => {
+  const ranges = useMemo(() => {
     if (!showZones && !showProfile) return undefined;
 
-    const format = numberFormats(i18n.language).indicator;
     const profile = showProfile ? volumeProfile(candles) : [];
-    const control = pointOfControl(profile);
+
+    return {
+      profile,
+      control: pointOfControl(profile),
+      zones: showZones ? priceZones(candles) : [],
+    };
+  }, [showZones, showProfile, candles]);
+
+  const bands = useMemo(() => {
+    if (!ranges) return undefined;
+
+    const { profile, control, zones } = ranges;
     const busiest = control?.volume ?? 0;
 
-    const slices = profile
-      .filter((slice) => slice.volume > 0)
-      .map((slice): PriceBand => ({
-        low: slice.low,
-        high: slice.high,
-        width: (PROFILE_WIDTH * slice.volume) / busiest,
-        ...(slice === control
-          ? {
-              color: faded(LINE_COLORS.control, 0.5),
-              label: t("chart.levels.control"),
-            }
-          : { color: faded(colors.muted, 0.25) }),
-      }));
-
-    const zones = (showZones ? supportZones(candles) : []).map(
-      (zone): PriceBand => ({
+    return [
+      ...profile
+        .filter((slice) => slice.volume > 0)
+        .map((slice): PriceBand => ({
+          low: slice.low,
+          high: slice.high,
+          width: (PROFILE_WIDTH * slice.volume) / busiest,
+          color:
+            slice === control
+              ? faded(LINE_COLORS.control, 0.5)
+              : faded(colors.muted, 0.25),
+        })),
+      ...zones.map((zone): PriceBand => ({
         low: zone.low,
         high: zone.high,
+        width: ZONE_WIDTH,
         color: faded(ZONE_COLORS[zone.kind], ZONE_OPACITY),
-        label: t(`chart.levels.zones.${zone.kind}`, {
-          low: format.format(zone.low),
-          high: format.format(zone.high),
-        }),
-        labelColor: ZONE_COLORS[zone.kind],
-      })
-    );
+      })),
+    ];
+  }, [ranges, colors.muted]);
 
-    return [...slices, ...zones];
-  }, [showZones, showProfile, candles, colors.muted, i18n.language, t]);
+  const format = numberFormats(i18n.language).indicator;
+
+  // Told in the legend, since over the bars their names would run into the bars and each other.
+  const notes = [
+    ...(readings ?? []).flatMap(({ id, color, run }) =>
+      run && !run.held
+        ? [
+            {
+              id,
+              color,
+              text: t(`chart.levels.crossing.${id}.${run.side}`, {
+                closes: run.closes,
+              }),
+            },
+          ]
+        : []
+    ),
+    ...(ranges?.zones ?? []).map(({ kind, role, low, high }) => ({
+      id: `${kind}-${role}`,
+      color: ZONE_COLORS[kind],
+      text: t(`chart.levels.zones.${role}`, {
+        zone: t(`chart.levels.zone-names.${kind}`),
+        low: format.format(low),
+        high: format.format(high),
+      }),
+    })),
+    ...(ranges?.control
+      ? [
+          {
+            id: "control",
+            color: LINE_COLORS.control,
+            text: t("chart.levels.control", {
+              low: format.format(ranges.control.low),
+              high: format.format(ranges.control.high),
+            }),
+          },
+        ]
+      : []),
+  ];
 
   return { markers, notes, priceLines, bands };
 }

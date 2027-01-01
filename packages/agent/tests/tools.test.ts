@@ -354,6 +354,8 @@ test("indicators report the latest and previous values", async () => {
   expect(text).toContain("MA10: 1074.5 (previous 1073.5)");
   expect(text).toContain("52-week range: 996-1082");
   expect(text).toMatch(/support zones: .*MA60 1028\.51-1070\.49/);
+  expect(text).toContain("zones the close is inside: none");
+  expect(text).toContain("resistance zones: none");
 });
 
 test("indicators count closed sessions on one side of a long line, and a cross once it holds", async () => {

@@ -192,10 +192,15 @@ export function NewsList({
         <ToggleMenu
           label={t("news.channels-label")}
           icon={NewsIcon}
-          options={Object.values(NewsChannel).map((channel) => ({
-            id: channel,
-            label: t(`news.channels.${channel}`),
-          }))}
+          sections={[
+            {
+              id: "channels",
+              options: Object.values(NewsChannel).map((channel) => ({
+                id: channel,
+                label: t(`news.channels.${channel}`),
+              })),
+            },
+          ]}
           selected={channels}
           onChange={setChannels}
           disallowEmptySelection

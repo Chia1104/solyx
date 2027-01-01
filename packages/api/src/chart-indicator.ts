@@ -53,6 +53,42 @@ export const INTRADAY_INDICATORS: readonly ChartIndicator[] = [
   ChartIndicator.SessionLevels,
 ];
 
+/** What the indicators fall into where the user picks them, in order. */
+export const IndicatorGroup = {
+  Averages: "averages",
+  Session: "session",
+  Levels: "levels",
+  Panes: "panes",
+  Flows: "flows",
+} as const;
+
+export type IndicatorGroup =
+  (typeof IndicatorGroup)[keyof typeof IndicatorGroup];
+
+export const INDICATOR_GROUPS: Record<
+  IndicatorGroup,
+  readonly ChartIndicator[]
+> = {
+  [IndicatorGroup.Averages]: [
+    ChartIndicator.MovingAverage,
+    ChartIndicator.LongMovingAverage,
+    ChartIndicator.Bollinger,
+  ],
+  [IndicatorGroup.Session]: INTRADAY_INDICATORS,
+  [IndicatorGroup.Levels]: [
+    ChartIndicator.YearRange,
+    ChartIndicator.Zones,
+    ChartIndicator.VolumeProfile,
+  ],
+  [IndicatorGroup.Panes]: [
+    ChartIndicator.Macd,
+    ChartIndicator.Rsi,
+    ChartIndicator.Kd,
+    ChartIndicator.RelativeStrength,
+  ],
+  [IndicatorGroup.Flows]: FLOW_INDICATORS,
+};
+
 /** The indicators a chart of `market` on bars of `interval` can draw. */
 export function offeredIndicators(
   market: Market,

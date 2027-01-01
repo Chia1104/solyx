@@ -1,4 +1,4 @@
-import { maxBy, sumBy } from "es-toolkit";
+import { maxBy, meanBy, sumBy } from "es-toolkit";
 
 import { shiftDate } from "@solyx/utils/date";
 
@@ -37,7 +37,7 @@ const rangeOf = (bars: readonly Candle[]): PriceRange => ({
   high: Math.max(...bars.map((bar) => bar.high)),
 });
 
-/** What a support zone is drawn from. */
+/** What a zone is drawn from. */
 export const ZoneKind = {
   QuarterLine: "quarter-line",
   HalfYearLine: "half-year-line",
@@ -46,8 +46,21 @@ export const ZoneKind = {
 
 export type ZoneKind = (typeof ZoneKind)[keyof typeof ZoneKind];
 
+/** What a zone is to the last close. */
+export const ZoneRole = {
+  /** Under the close, where a fall tends to find buyers. */
+  Support: "support",
+  /** Over the close, where a rise tends to meet sellers. */
+  Resistance: "resistance",
+  /** The close is inside it. */
+  Tested: "tested",
+} as const;
+
+export type ZoneRole = (typeof ZoneRole)[keyof typeof ZoneRole];
+
 export interface Zone extends PriceRange {
   kind: ZoneKind;
+  role: ZoneRole;
 }
 
 export interface VolumeSlice extends PriceRange {
@@ -127,35 +140,42 @@ export function pointOfControl(
 }
 
 /**
- * The run of slices wholly under `price` around the densest of them, while each holds at least
- * `DENSE_SHARE` of its volume.
+ * The run of `slices`, one side of the close, around the densest of them while each holds at least
+ * `DENSE_SHARE` of its volume; `null` where even that one traded less than the profile's `usual`
+ * slice, as the few just under a high do.
  */
 function denseRange(
-  profile: readonly VolumeSlice[],
-  price: number
+  slices: readonly VolumeSlice[],
+  usual: number
 ): PriceRange | null {
-  const under = profile.filter((slice) => slice.high <= price);
-  const densest = pointOfControl(under);
+  const densest = pointOfControl(slices);
 
-  if (!densest || densest.volume === 0) return null;
+  if (!densest || densest.volume === 0 || densest.volume < usual) return null;
 
   const floor = densest.volume * DENSE_SHARE;
-  let first = under.indexOf(densest);
+  let first = slices.indexOf(densest);
   let last = first;
 
-  while (first > 0 && under[first - 1].volume >= floor) first--;
+  while (first > 0 && slices[first - 1].volume >= floor) first--;
 
-  while (last < under.length - 1 && under[last + 1].volume >= floor) last++;
+  while (last < slices.length - 1 && slices[last + 1].volume >= floor) last++;
 
-  return { low: under[first].low, high: under[last].high };
+  return { low: slices[first].low, high: slices[last].high };
+}
+
+function roleOf({ low, high }: PriceRange, close: number): ZoneRole {
+  if (high < close) return ZoneRole.Support;
+
+  return low > close ? ZoneRole.Resistance : ZoneRole.Tested;
 }
 
 /**
- * Where a pullback in an uptrend tends to find buyers, highest first, from daily bars: within
- * 2% of the quarter line and 3% of the half-year line while the last close is above each, and
- * the densest trading of the volume profile under the last close.
+ * Where a price tends to turn, highest first, from daily bars: within 2% of the quarter line and
+ * 3% of the half-year line, and the densest trading of the volume profile under the last close
+ * and
+ * over it, each only where more than usual traded.
  */
-export function supportZones(daily: readonly Candle[]): Zone[] {
+export function priceZones(daily: readonly Candle[]): Zone[] {
   const last = daily.at(-1);
 
   if (!last) return [];
@@ -166,17 +186,36 @@ export function supportZones(daily: readonly Candle[]): Zone[] {
   const around = (kind: ZoneKind, period: number, reach: number) => {
     const line = sma(closes, period).at(-1);
 
-    if (line !== null && line !== undefined && line < last.close) {
-      zones.push({ kind, low: line * (1 - reach), high: line * (1 + reach) });
-    }
+    if (line === null || line === undefined) return;
+
+    const zone = { low: line * (1 - reach), high: line * (1 + reach) };
+
+    zones.push({ kind, role: roleOf(zone, last.close), ...zone });
   };
 
   around(ZoneKind.QuarterLine, QUARTER_LINE, QUARTER_LINE_REACH);
   around(ZoneKind.HalfYearLine, HALF_YEAR_LINE, HALF_YEAR_LINE_REACH);
 
-  const dense = denseRange(volumeProfile(daily), last.close);
+  const profile = volumeProfile(daily);
+  const usual = meanBy(profile, ({ volume }) => volume);
 
-  if (dense) zones.push({ kind: ZoneKind.Volume, ...dense });
+  const under = denseRange(
+    profile.filter(({ high }) => high <= last.close),
+    usual
+  );
+
+  const over = denseRange(
+    profile.filter(({ low }) => low >= last.close),
+    usual
+  );
+
+  if (under) {
+    zones.push({ kind: ZoneKind.Volume, role: ZoneRole.Support, ...under });
+  }
+
+  if (over) {
+    zones.push({ kind: ZoneKind.Volume, role: ZoneRole.Resistance, ...over });
+  }
 
   return zones.toSorted((a, b) => b.high - a.high);
 }

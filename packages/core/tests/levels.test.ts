@@ -8,11 +8,12 @@ import {
   LineSide,
   PROFILE_SESSIONS,
   ZoneKind,
+  ZoneRole,
   openingRange,
   pointOfControl,
   previousSession,
+  priceZones,
   readLine,
-  supportZones,
   volumeProfile,
   yearRange,
 } from "../src/levels.ts";
@@ -84,19 +85,25 @@ describe("volumeProfile", () => {
   });
 });
 
-describe("supportZones", () => {
+describe("priceZones", () => {
+  const roles = (daily: Candle[]) =>
+    priceZones(daily).map(({ kind, role }) => `${kind} ${role}`);
+
   test("rings the quarter and half-year lines and the densest trading under the close", () => {
     const daily = trend(200, 100, 1);
     const closes = daily.map((candle) => candle.close);
     const quarter = sma(closes, 60).at(-1) ?? 0;
     const halfYear = sma(closes, 120).at(-1) ?? 0;
 
-    const zones = supportZones(daily);
+    const zones = priceZones(daily);
     const zone = (kind: ZoneKind) => zones.find((each) => each.kind === kind);
 
     expect(zones).toHaveLength(3);
     expect(zones.map((each) => each.high)).toEqual(
       zones.map((each) => each.high).toSorted((a, b) => b - a)
+    );
+    expect(new Set(zones.map(({ role }) => role))).toEqual(
+      new Set([ZoneRole.Support])
     );
     expect(zone(ZoneKind.QuarterLine)?.low).toBeCloseTo(quarter * 0.98);
     expect(zone(ZoneKind.QuarterLine)?.high).toBeCloseTo(quarter * 1.02);
@@ -105,12 +112,29 @@ describe("supportZones", () => {
     expect(zone(ZoneKind.Volume)?.high).toBeLessThanOrEqual(closes.at(-1) ?? 0);
   });
 
-  test("leaves out a line the close is under", () => {
-    const daily = trend(200, 300, -1);
+  test("reads the same zones over the close as resistance", () => {
+    expect(roles(trend(200, 400, -1))).toEqual([
+      "volume resistance",
+      "half-year-line resistance",
+      "quarter-line resistance",
+    ]);
+  });
 
-    expect(
-      supportZones(daily).some((zone) => zone.kind !== ZoneKind.Volume)
-    ).toBe(false);
+  test("tells a line's zone the close is inside apart", () => {
+    const daily = [...trend(130, 100, 0), bar(100, 102, 101)];
+
+    expect(roles(daily)).toContain("quarter-line tested");
+    expect(roles(daily)).toContain("half-year-line tested");
+  });
+
+  test("leaves out the thin trading just under a high", () => {
+    const daily = [
+      ...Array.from({ length: 119 }, () => bar(100, 110, 105, 1000)),
+      bar(105, 140, 120, 1),
+    ];
+
+    expect(roles(daily)).not.toContain("volume resistance");
+    expect(roles(daily)).toContain("volume support");
   });
 });
 

@@ -1,7 +1,11 @@
 import { ChartAverageIcon } from "@hugeicons/core-free-icons";
 import { useTranslation } from "react-i18next";
 
-import { offeredIndicators } from "@solyx/api/chart-indicator";
+import {
+  INDICATOR_GROUPS,
+  IndicatorGroup,
+  offeredIndicators,
+} from "@solyx/api/chart-indicator";
 import type { Interval } from "@solyx/core/candles";
 import type { Market } from "@solyx/core/market";
 
@@ -26,14 +30,24 @@ export function IndicatorMenu({
 
   const offered = offeredIndicators(market, interval);
 
+  const sections = Object.values(IndicatorGroup).flatMap((group) => {
+    const options = INDICATOR_GROUPS[group]
+      .filter((indicator) => offered.includes(indicator))
+      .map((indicator) => ({
+        id: indicator,
+        label: t(`chart.indicators.${indicator}`),
+      }));
+
+    return options.length === 0
+      ? []
+      : [{ id: group, label: t(`chart.indicator-groups.${group}`), options }];
+  });
+
   return (
     <ToggleMenu
       label={t("chart.indicators-label")}
       icon={ChartAverageIcon}
-      options={offered.map((indicator) => ({
-        id: indicator,
-        label: t(`chart.indicators.${indicator}`),
-      }))}
+      sections={sections}
       selected={enabled.filter((indicator) => offered.includes(indicator))}
       onChange={(next) =>
         setEnabled([

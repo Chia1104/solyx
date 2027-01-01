@@ -1,13 +1,13 @@
 ---
 title: Levels
-description: Support zones, the volume profile, the 52-week range and the session's levels, all read from the bars.
+description: Support and resistance zones, the volume profile, the 52-week range and the session's levels, all read from the bars.
 ---
 
 Levels are marked from the bars themselves, on daily bars unless noted, and the agent cites the same ones the chart draws.
 
-## Support zones
+## Support and resistance [#support-zones]
 
-A zone is a band of prices the bars suggest buyers have defended.
+A zone is a band of prices where the bars suggest the price tends to turn.
 
 | Zone           | Drawn around                      | Width          |
 | -------------- | --------------------------------- | -------------- |
@@ -15,7 +15,7 @@ A zone is a band of prices the bars suggest buyers have defended.
 | Half-year line | the 120-session average           | 3% either side |
 | Dense volume   | the busiest prices of the profile | see below      |
 
-A line's zone is drawn only while the line sits below the last close. The zones are listed from the highest down.
+A zone wholly under the last close is **support,** and one wholly over it is **resistance.** While the close is inside a line's zone, the chart says the line is being tested. The chart shades each zone over the newer half of its bars, and the legend lists their prices from the highest down.
 
 ## Volume profile
 
@@ -29,9 +29,10 @@ The profile covers the last 120 daily bars, about half a year, split into 30 equ
   </Step>
   <Step>**Find the point of control,** the slice with the most volume.</Step>
   <Step>
-    **Grow the dense zone.** Among slices wholly below the last close, start at
+    **Grow the dense zones.** Among slices wholly below the last close, start at
     the busiest and take in each neighbour that holds at least 60% of its
-    volume.
+    volume; then do the same among slices wholly above it. A side whose busiest
+    slice traded less than the profile's average slice has no zone.
   </Step>
 </Steps>
 
