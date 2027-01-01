@@ -1402,8 +1402,17 @@
         "waiting": "待更新",
         "changed": "近期觀點改變"
       },
-      "revised": "{{date}} 修訂",
-      "view-since": "觀點自 {{date}}",
+      "columns": {
+        "listing": "標的",
+        "thesis": "論點",
+        "since": "觀點自",
+        "standing": "立場以來"
+      },
+      "index": "大盤 {{change}}",
+      "from": "自 {{date}}",
+      "price-within": "現價在合理區間內",
+      "price-below": "現價低於合理區間",
+      "price-above": "現價高於合理區間",
       "open-forecasts_one": "{{count, number}} 筆預測進行中",
       "open-forecasts_other": "{{count, number}} 筆預測進行中",
       "signals_one": "{{count, number}} 則新聞可能改變看法",

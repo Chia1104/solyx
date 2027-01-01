@@ -571,11 +571,13 @@ test("coverage measures each stretch of one stance against the market's index on
   });
   expect(spell.change).toBeCloseTo(0.05);
   expect(closes).toHaveBeenCalledWith(Market.TW);
+  expect(await desk.standing(TSMC)).toEqual(spell);
 
   closes.mockRejectedValue(new Error("FinMind answered 402"));
 
   // The report still reads while the index is out of reach.
   expect((await desk.coverage(TSMC)).stances).toEqual([]);
+  expect(await desk.standing(TSMC)).toBeNull();
 });
 
 test("coverage still reads what is kept while bars are out of reach", async () => {
