@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import {
   Button,
@@ -512,6 +512,70 @@ const withPicked = (
 ): ReadonlySet<string> =>
   picked === null ? pinned : new Set([...pinned, picked]);
 
+/** Which groups the graph shows, each switched by its name; the last one shown stays. */
+function GroupToggles({
+  groups,
+  hidden,
+  onChange,
+}: {
+  groups: readonly RotationGroup[];
+  hidden: ReadonlySet<string>;
+  onChange: (hidden: ReadonlySet<string>) => void;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <ToggleButtonGroup
+      aria-label={t("heat-map.rotation.group")}
+      isDetached
+      selectionMode="multiple"
+      disallowEmptySelection
+      size="sm"
+      selectedKeys={groups
+        .filter(({ id }) => !hidden.has(id))
+        .map(({ id }) => id)}
+      onSelectionChange={(keys) =>
+        onChange(
+          new Set(groups.filter(({ id }) => !keys.has(id)).map(({ id }) => id))
+        )
+      }>
+      {groups.map(({ id, label, color }) => (
+        <ToggleButton
+          key={id}
+          id={id}
+          variant="ghost"
+          className={cn(SEGMENT_CHOICE, "not-data-selected:[&_i]:opacity-40")}>
+          <i
+            aria-hidden
+            className="size-2 rounded-full"
+            style={{ backgroundColor: color }}
+          />
+          {label}
+        </ToggleButton>
+      ))}
+    </ToggleButtonGroup>
+  );
+}
+
+/** The timeline the graph is taken back along, once there is more than one bar to take it to. */
+function Timeline({
+  playback,
+  frames,
+  ...shown
+}: {
+  playback: RotationPlayback;
+} & Omit<ComponentProps<typeof RotationTimeline>, "closes">) {
+  return frames.length > 1 ? (
+    <RotationTimeline
+      {...shown}
+      frames={frames}
+      closes={
+        playback.closes && closesOn(playback.sessions, playback.closes, frames)
+      }
+    />
+  ) : null;
+}
+
 /**
  * Entries on a relative rotation graph over a period picked here, in their group's colour, each
  * group shown or hidden by its own toggle where there are several; under the plot, the timeline
@@ -610,40 +674,7 @@ export function RotationGraph({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {groups.length > 1 ? (
-          <ToggleButtonGroup
-            aria-label={t("heat-map.rotation.group")}
-            isDetached
-            selectionMode="multiple"
-            disallowEmptySelection
-            size="sm"
-            selectedKeys={groups
-              .filter(({ id }) => !hidden.has(id))
-              .map(({ id }) => id)}
-            onSelectionChange={(keys) =>
-              setHidden(
-                new Set(
-                  groups.filter(({ id }) => !keys.has(id)).map(({ id }) => id)
-                )
-              )
-            }>
-            {groups.map(({ id, label, color }) => (
-              <ToggleButton
-                key={id}
-                id={id}
-                variant="ghost"
-                className={cn(
-                  SEGMENT_CHOICE,
-                  "not-data-selected:[&_i]:opacity-40"
-                )}>
-                <i
-                  aria-hidden
-                  className="size-2 rounded-full"
-                  style={{ backgroundColor: color }}
-                />
-                {label}
-              </ToggleButton>
-            ))}
-          </ToggleButtonGroup>
+          <GroupToggles groups={groups} hidden={hidden} onChange={setHidden} />
         ) : null}
         <FillingIn playback={playback} loading={loading} />
         {pinned.size > 0 ? (
@@ -669,18 +700,13 @@ export function RotationGraph({
             loading={loading && playback.complete}
             reach={reachOf(stops)}
           />
-          {frames.length > 1 ? (
-            <RotationTimeline
-              frames={frames}
-              closes={
-                playback.closes &&
-                closesOn(playback.sessions, playback.closes, frames)
-              }
-              interval={interval}
-              through={through}
-              onChange={setThrough}
-            />
-          ) : null}
+          <Timeline
+            playback={playback}
+            frames={frames}
+            interval={interval}
+            through={through}
+            onChange={setThrough}
+          />
           <QuadrantLists
             placed={placed}
             focused={focused}
