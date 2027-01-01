@@ -42,6 +42,7 @@ import { createEmbeddings } from "../src/modules/embeddings/embeddings.ts";
 import { createAppearance } from "../src/modules/settings/appearance.ts";
 import { createConfigFile } from "../src/modules/settings/config-file.ts";
 import { createSecretStore } from "../src/modules/settings/secret-store.ts";
+import { createWindowPicture } from "../src/modules/settings/window-picture.ts";
 import { createWebSearch } from "../src/modules/web-search/web-search.ts";
 
 import { fakeCipher } from "./fake-cipher.ts";
@@ -166,6 +167,7 @@ function setup(scheduled: ScheduledTask[] = []) {
     appearance: createAppearance({
       config,
       hasGlass: true,
+      picture: createWindowPicture("none"),
       onChange: vi.fn(),
     }),
     marketData,

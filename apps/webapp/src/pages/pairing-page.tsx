@@ -205,6 +205,7 @@ export function showPairing() {
   applyPalettes({
     background: WindowBackground.Classic,
     hasGlass: false,
+    picture: null,
     palette: { light: Palette.Blueprint, dark: Palette.Blueprint },
     palettes: {},
     cornerRadius: DEFAULT_CORNER_RADIUS,

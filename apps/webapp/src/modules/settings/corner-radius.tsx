@@ -1,4 +1,4 @@
-import { Button, Description, Label, Slider } from "@heroui/react";
+import { Button, Description } from "@heroui/react";
 import {
   useMutation,
   useQueryClient,
@@ -11,6 +11,7 @@ import type { Appearance } from "@solyx/api/settings";
 
 import { orpc } from "../../app/rpc.ts";
 
+import { SettingSlider } from "./setting-slider.tsx";
 import { SaveError } from "./settings-list.tsx";
 import { appearanceQuery } from "./settings-query.ts";
 
@@ -34,9 +35,7 @@ export function CornerRadius({ palette }: { palette?: string }) {
     })
   );
 
-  const preview = (next: number | number[]) => {
-    if (Array.isArray(next)) return;
-
+  const preview = (next: number) => {
     queryClient.setQueryData<Appearance>(
       orpc.settings.appearance.queryKey(),
       (current) => {
@@ -58,27 +57,17 @@ export function CornerRadius({ palette }: { palette?: string }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-4">
-        <Slider
-          className="max-w-xs min-w-0 gap-2"
-          minValue={0}
-          maxValue={MAX_CORNER_RADIUS}
-          step={1}
+        <SettingSlider
+          label={t(
+            custom ? "settings.palette-radius" : "settings.corner-radius"
+          )}
+          output={t("settings.radius-value", { radius })}
+          min={0}
+          max={MAX_CORNER_RADIUS}
           value={radius}
-          onChange={preview}
-          onChangeEnd={(next) => {
-            if (!Array.isArray(next)) save.mutate({ palette, radius: next });
-          }}>
-          <Label>
-            {t(custom ? "settings.palette-radius" : "settings.corner-radius")}
-          </Label>
-          <Slider.Output>
-            {t("settings.radius-value", { radius })}
-          </Slider.Output>
-          <Slider.Track className="h-3 border-x-2">
-            <Slider.Fill />
-            <Slider.Thumb className="size-4 rounded-full after:size-3 after:rounded-full" />
-          </Slider.Track>
-        </Slider>
+          onPreview={preview}
+          onSave={(next) => save.mutate({ palette, radius: next })}
+        />
         <Button
           size="sm"
           variant="ghost"

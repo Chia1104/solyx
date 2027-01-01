@@ -46,6 +46,18 @@ html:not([data-palette]) body {
   html[data-glass][data-palette] body {
     background: color-mix(in oklab, var(--background) 55%, transparent);
   }
+
+  html[data-picture][data-palette] body {
+    --cover: color-mix(
+      in oklab,
+      var(--background) var(--picture-cover),
+      transparent
+    );
+
+    background:
+      linear-gradient(var(--cover), var(--cover)),
+      var(--window-picture) center / cover;
+  }
 }
 
 @theme {
@@ -82,6 +94,40 @@ html:not([data-palette]) body {
   @apply rounded-panel border border-separator bg-surface;
 }
 
+/*
+ * The user's picture on the page's sheet, in the place the window's own shows it, so the two read
+ * as one picture under two covers. It is drawn again, since the sheet over the window's would show
+ * it through both covers, and its fixed layer keeps still and blurred once while the sheet resizes.
+ */
+@utility page-picture {
+  display: none;
+
+  @media not (prefers-reduced-transparency: reduce) {
+    html[data-picture] & {
+      position: absolute;
+      inset: 0;
+      display: block;
+      clip-path: inset(0 round var(--radius-tray));
+    }
+
+    &::before {
+      --cover: color-mix(
+        in oklab,
+        var(--surface) var(--page-cover),
+        transparent
+      );
+
+      content: "";
+      position: fixed;
+      inset: 0;
+      background:
+        linear-gradient(var(--cover), var(--cover)),
+        var(--window-picture) center / cover;
+      filter: blur(var(--page-blur));
+    }
+  }
+}
+
 @utility well {
   @apply rounded-sm bg-surface-secondary;
 }
@@ -97,13 +143,20 @@ html:not([data-palette]) body {
   @apply glass;
 }
 
-/* What opens over the page blurs it under its own colour while the window is glass. */
+/* What opens over the page blurs it under its own colour while the window is glass or lies on a picture. */
 @utility glass {
   @media not (prefers-reduced-transparency: reduce) {
-    html[data-glass] & {
+    html:is([data-glass], [data-picture]) & {
       background: color-mix(in oklab, var(--overlay) 80%, transparent);
       backdrop-filter: blur(24px) saturate(1.5);
     }
+  }
+}
+
+/* What lies on the window's own background, where a picture leaves muted text too little contrast. */
+@utility ground {
+  html[data-picture] & {
+    --muted: color-mix(in oklab, var(--foreground) 80%, var(--background));
   }
 }
 

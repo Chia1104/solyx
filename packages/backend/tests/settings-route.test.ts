@@ -43,6 +43,7 @@ import { createMandateStore } from "../src/modules/settings/mandate-store.ts";
 import { createSecretStore } from "../src/modules/settings/secret-store.ts";
 import { settingsRouter } from "../src/modules/settings/settings.route.ts";
 import type { SettingsContext } from "../src/modules/settings/settings.route.ts";
+import { createWindowPicture } from "../src/modules/settings/window-picture.ts";
 import { createWebSearch } from "../src/modules/web-search/web-search.ts";
 import { ClientKind } from "../src/rpc/context.ts";
 import { keepMessages } from "../src/rpc/messages.ts";
@@ -113,6 +114,7 @@ function setup() {
     appearance: createAppearance({
       config,
       hasGlass: true,
+      picture: createWindowPicture("none"),
       onChange: vi.fn(),
     }),
     marketData: {

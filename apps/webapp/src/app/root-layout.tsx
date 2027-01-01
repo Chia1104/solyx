@@ -186,7 +186,7 @@ function SymbolsPaneViews() {
   const settings = useSettingsOpen();
 
   return (
-    <div className="relative h-full overflow-clip">
+    <div className="relative h-full overflow-clip ground">
       <div
         inert={settings}
         className={cn(
@@ -257,8 +257,9 @@ function Workspace() {
           className={cn(
             "pointer-events-none absolute inset-0 right-2 col-start-2 col-end-4 row-start-2 rounded-tray bg-surface shadow-xs ring-1 ring-foreground/5",
             !shown.symbols && "left-2"
-          )}
-        />
+          )}>
+          <div className="page-picture" />
+        </div>
         <SidePane
           pane={Pane.Symbols}
           label={t(settings ? "settings.title" : "workspace.symbols")}

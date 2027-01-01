@@ -310,6 +310,7 @@ test("the appearance falls back entry by entry until values the app knows are sa
   const defaults = {
     theme: Theme.System,
     background: WindowBackground.Classic,
+    pictureLook: { cover: 80, pageCover: 94, pageBlur: 16 },
     palette: { light: Palette.Blueprint, dark: Palette.Blueprint },
     palettes: {},
     cornerRadius: 6,
@@ -326,6 +327,7 @@ test("the appearance falls back entry by entry until values the app knows are sa
       appearance: {
         theme: "sepia",
         background: "frosted",
+        pictureLook: { cover: 5, pageBlur: "far" },
         cornerRadius: -1,
         palette: { light: "iris", dark: "neon" },
         priceColors: "blue-up",
@@ -343,6 +345,11 @@ test("the appearance falls back entry by entry until values the app knows are sa
 
   config.set(["appearance", "theme"], "dark");
   config.set(["appearance", "background"], "glass");
+  config.set(["appearance", "pictureLook"], {
+    cover: 80,
+    pageCover: 85,
+    pageBlur: 16,
+  });
   config.set(["appearance", "cornerRadius"], 0);
   config.set(["appearance", "palette", "dark"], "lagoon");
   config.set(["appearance", "priceColors"], "red-up");
@@ -352,6 +359,7 @@ test("the appearance falls back entry by entry until values the app knows are sa
   expect(config.read().appearance).toEqual({
     theme: Theme.Dark,
     background: WindowBackground.Glass,
+    pictureLook: { cover: 80, pageCover: 85, pageBlur: 16 },
     palette: { light: Palette.Iris, dark: Palette.Lagoon },
     palettes: {},
     cornerRadius: 0,

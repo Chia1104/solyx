@@ -122,7 +122,7 @@ function BackButton() {
 
 export function WindowControls({ sidebar }: { sidebar: boolean }) {
   return (
-    <header className="relative z-40 col-span-full grid grid-cols-subgrid items-center app-drag">
+    <header className="relative z-40 col-span-full grid grid-cols-subgrid items-center app-drag ground">
       <div className="absolute left-(--window-start) flex items-center gap-1 ps-2">
         <PaneToggle pane={Pane.Symbols} />
         <BackButton />

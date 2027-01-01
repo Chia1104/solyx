@@ -12,21 +12,24 @@ import type {
   PaletteColors,
   PaletteToken,
 } from "@solyx/api/palette";
+import { WindowBackground } from "@solyx/api/settings";
 import type {
   Appearance,
   LanguagePreference,
+  PictureLook,
   PriceColors,
   Theme,
   TimeZonePreference,
-  WindowBackground,
 } from "@solyx/api/settings";
 import { isEnumValue } from "@solyx/utils/is";
 
 import type { ConfigEntry, ConfigFile } from "./config-file.ts";
+import type { WindowPicture } from "./window-picture.ts";
 
 interface AppearanceOptions {
   config: ConfigFile;
   hasGlass: boolean;
+  picture: WindowPicture;
   /** The appearance changed, saved here or by hand in the config file; called once per change. */
   onChange: (appearance: Appearance) => void;
 }
@@ -35,23 +38,28 @@ interface AppearanceOptions {
 export function createAppearance({
   config,
   hasGlass,
+  picture,
   onChange,
 }: AppearanceOptions) {
   const read = (): Appearance => ({
     ...config.read().appearance,
     hasGlass,
+    picture: picture.version(),
   });
 
   let shown = read();
 
-  config.onChange(() => {
+  /** Tells what changed, the picture among it, which the config file does not hold. */
+  function announce() {
     const next = read();
 
     if (isEqual(next, shown)) return;
 
     shown = next;
     onChange(next);
-  });
+  }
+
+  config.onChange(announce);
 
   /** The custom palette `id`, or an error for one that is built in or gone. */
   function customPalette(id: string): CustomPalette {
@@ -79,6 +87,28 @@ export function createAppearance({
 
     setBackground(background: WindowBackground) {
       config.set(["appearance", "background"], background);
+    },
+
+    picture: () => picture.read(),
+
+    async setPicture(saved: Blob) {
+      await picture.save(saved);
+      config.set(["appearance", "background"], WindowBackground.Picture);
+      announce();
+    },
+
+    async deletePicture() {
+      await picture.remove();
+
+      if (read().background === WindowBackground.Picture) {
+        config.set(["appearance", "background"], WindowBackground.Classic);
+      }
+
+      announce();
+    },
+
+    setPictureLook(look: PictureLook) {
+      config.set(["appearance", "pictureLook"], look);
     },
 
     /** Clearing a palette override restores inheritance. Clearing the global value restores the default. */

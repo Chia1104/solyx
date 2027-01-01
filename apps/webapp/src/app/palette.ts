@@ -1,7 +1,7 @@
 import { kebabCase } from "es-toolkit";
 
 import { ColorScheme, resolvePalette } from "@solyx/api/palette";
-import { showsGlass } from "@solyx/api/settings";
+import { WindowBackground, shownBackground } from "@solyx/api/settings";
 import type { Appearance } from "@solyx/api/settings";
 
 import { inWindow } from "./device.ts";
@@ -22,7 +22,12 @@ const paletteSheet = new CSSStyleSheet();
 /** What styles.css and HeroUI draw the app with. */
 type Look = Pick<
   Appearance,
-  "background" | "hasGlass" | "palette" | "palettes" | "cornerRadius"
+  | "background"
+  | "hasGlass"
+  | "picture"
+  | "palette"
+  | "palettes"
+  | "cornerRadius"
 >;
 
 let applied: Look | undefined;
@@ -54,7 +59,7 @@ export function applyPalettes(appearance: Look) {
   applied = appearance;
   document.documentElement.toggleAttribute(
     "data-glass",
-    inWindow && showsGlass(appearance)
+    inWindow && shownBackground(appearance) === WindowBackground.Glass
   );
 
   paletteSheet.replaceSync(

@@ -11,10 +11,11 @@ import { appearanceQuery } from "../modules/settings/settings-query.ts";
 import { applyPalettes, currentScheme, darkScheme } from "./palette.ts";
 import { queryClient } from "./query-client.ts";
 import { client, forEachEvent, orpc } from "./rpc.ts";
+import { followPicture } from "./window-picture.ts";
 
 /**
  * Mirrors the appearance Electron forwards, which is the theme chosen in settings or else the
- * computer's, and the palettes and price colours the backend pushes. Resolves once the saved
+ * computer's, and the palettes, price colours and background the backend pushes. Resolves once the saved
  * palettes apply, so the first render already shows them.
  */
 export async function followAppearance() {
@@ -24,7 +25,10 @@ export async function followAppearance() {
 
   // Whatever the query holds shows, so a palette being edited shows before it is saved.
   new QueryObserver(queryClient, appearanceQuery()).subscribe(({ data }) => {
-    if (data) applyPalettes(data);
+    if (!data) return;
+
+    applyPalettes(data);
+    void followPicture(data);
   });
 
   applyPalettes(await queryClient.query(appearanceQuery()));

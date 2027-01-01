@@ -5,6 +5,7 @@ import { BrowserWindow, app, nativeTheme, shell } from "electron";
 
 import { ColorScheme } from "@solyx/api/palette";
 import { PRODUCT_NAME } from "@solyx/api/product";
+import { WindowBackground } from "@solyx/api/settings";
 import type { WindowPaint } from "@solyx/backend/host";
 
 import { GLASS_VIBRANCY, setGlass } from "./window-glass.ts";
@@ -26,14 +27,16 @@ const CLEAR = "#00000000";
 /** What a window draws itself: the ground the page lies on, and its controls' symbols. */
 interface WindowChrome {
   background: string;
-  /** The system blurs the desktop under the page, which lays the background over it itself. */
-  glass: boolean;
+  /** What the page draws on: its background, or a clear window over the system's blur. */
+  ground: WindowBackground;
   symbols: string;
 }
 
 function titleBarOverlay(chrome: WindowChrome) {
   return {
-    color: chrome.glass ? CLEAR : chrome.background,
+    // A picture or the glass's tint is the page's, so the controls lie on it there.
+    color:
+      chrome.ground === WindowBackground.Classic ? chrome.background : CLEAR,
     symbolColor: chrome.symbols,
     height: TITLE_BAR_HEIGHT,
   };
@@ -44,9 +47,11 @@ function titleBarOverlay(chrome: WindowChrome) {
  * and the window controls Windows and Linux draw on it.
  */
 function paintWindow(win: BrowserWindow, chrome: WindowChrome) {
+  const glass = chrome.ground === WindowBackground.Glass;
+
   // First, since a material sets the window's background too.
-  setGlass(win, chrome.glass);
-  win.setBackgroundColor(chrome.glass ? CLEAR : chrome.background);
+  setGlass(win, glass);
+  win.setBackgroundColor(glass ? CLEAR : chrome.background);
 
   if (process.platform !== "darwin")
     win.setTitleBarOverlay(titleBarOverlay(chrome));
@@ -69,7 +74,7 @@ export function createWindows() {
 
     return {
       background: colors.background,
-      glass: painted.glass,
+      ground: painted.background,
       symbols: colors.foreground,
     };
   }

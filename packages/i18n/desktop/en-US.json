@@ -2078,11 +2078,28 @@
     "theme": "Theme",
     "theme-description": "System follows your computer's light or dark appearance.",
     "background": "Background",
-    "background-description": "Glass shows your desktop, blurred, behind the left column. Reducing transparency on your computer turns it off.",
+    "background-descriptions": {
+      "classic": "The palette's own background, solid.",
+      "glass": "Your desktop, blurred, shows behind the left column. Reducing transparency on your computer turns it off.",
+      "picture": "Your picture shows behind the window, faintly under the page. Solyx keeps a copy, which backups hold too."
+    },
     "backgrounds": {
       "classic": "Classic",
-      "glass": "Glass"
+      "glass": "Glass",
+      "picture": "Picture"
     },
+    "picture-pick": "Choose a picture",
+    "picture-replace": "Choose another",
+    "picture-remove": "Remove",
+    "picture-look": {
+      "cover": "Cover behind the left column",
+      "cover-value": "{{value}}%",
+      "pageCover": "Cover behind the page",
+      "pageCover-value": "{{value}}%",
+      "pageBlur": "Blur behind the page",
+      "pageBlur-value": "{{value}} px"
+    },
+    "picture-unreadable": "This picture could not be read. Choose a PNG, JPEG, WebP, AVIF or GIF.",
     "corner-radius": "Corner radius",
     "corner-radius-description": "Applies to buttons, fields and panels unless a custom palette sets its own radius.",
     "palette-radius": "Palette corner radius",

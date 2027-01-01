@@ -177,12 +177,59 @@ export const WindowBackground = {
   Classic: "classic",
   /** The desktop, blurred, under the palette's background. */
   Glass: "glass",
+  /** The user's picture, under the palette's background. */
+  Picture: "picture",
 } as const;
 
 export type WindowBackground =
   (typeof WindowBackground)[keyof typeof WindowBackground];
 
 export const windowBackgroundSchema = z.enum(WindowBackground);
+
+/** The one form a window saves a picture in, whatever the user picked. */
+export const PICTURE_TYPE = "image/webp";
+
+export const pictureSchema = z
+  .file()
+  .mime(PICTURE_TYPE)
+  .max(20 * 1024 * 1024);
+
+/** What the user sets of how a picture shows. */
+export const PictureSetting = {
+  /** How much of it the palette's background covers, in percent. */
+  Cover: "cover",
+  /** How much of it the page's surface covers, in percent; at 100 the page shows none. */
+  PageCover: "pageCover",
+  /** How far it is blurred under the page, in pixels. */
+  PageBlur: "pageBlur",
+} as const;
+
+export type PictureSetting =
+  (typeof PictureSetting)[keyof typeof PictureSetting];
+
+/**
+ * At the initial covers a black or white picture leaves the default palette's muted text and
+ * prices at about 4.5:1; at the least only its plain text stays above 3.7:1.
+ */
+export const PICTURE_RANGES: Record<
+  PictureSetting,
+  { min: number; max: number; initial: number }
+> = {
+  [PictureSetting.Cover]: { min: 60, max: 95, initial: 80 },
+  [PictureSetting.PageCover]: { min: 75, max: 100, initial: 94 },
+  [PictureSetting.PageBlur]: { min: 0, max: 40, initial: 16 },
+};
+
+const pictureSettingSchema = (setting: PictureSetting) =>
+  z.int().min(PICTURE_RANGES[setting].min).max(PICTURE_RANGES[setting].max);
+
+export const pictureLookSchema = z.object({
+  [PictureSetting.Cover]: pictureSettingSchema(PictureSetting.Cover),
+  [PictureSetting.PageCover]: pictureSettingSchema(PictureSetting.PageCover),
+  [PictureSetting.PageBlur]: pictureSettingSchema(PictureSetting.PageBlur),
+});
+
+export type PictureLook = z.infer<typeof pictureLookSchema>;
 
 /** Which colour marks a rising price: each market's own convention, or the same one for every market. */
 export const PriceColors = {
@@ -201,6 +248,9 @@ export interface Appearance {
   background: WindowBackground;
   /** This computer's windows can blur the desktop; where they cannot, glass shows as classic. */
   hasGlass: boolean;
+  /** Another for each picture the user picks; `null` while there is none, where picture shows as classic. */
+  picture: string | null;
+  pictureLook: PictureLook;
   cornerRadius: number;
   /**
    * The palette each scheme shows, a built-in one or a key of `palettes`; the theme or the
@@ -214,12 +264,23 @@ export interface Appearance {
   timeZone: TimeZonePreference;
 }
 
-/** Whether the windows show glass, which the stylesheet makes solid while the computer reduces transparency. */
-export const showsGlass = ({
+/**
+ * The background the windows show: classic where the one picked needs glass this computer lacks or
+ * a picture the user has not picked.
+ */
+export function shownBackground({
   background,
   hasGlass,
-}: Pick<Appearance, "background" | "hasGlass">) =>
-  hasGlass && background === WindowBackground.Glass;
+  picture,
+}: Pick<Appearance, "background" | "hasGlass" | "picture">): WindowBackground {
+  if (background === WindowBackground.Glass && !hasGlass)
+    return WindowBackground.Classic;
+
+  if (background === WindowBackground.Picture && picture === null)
+    return WindowBackground.Classic;
+
+  return background;
+}
 
 /** The languages the app has catalogs for, as BCP 47 tags. */
 export const Locale = {

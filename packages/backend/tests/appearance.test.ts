@@ -11,15 +11,17 @@ import {
   PaletteToken,
 } from "@solyx/api/palette";
 import {
+  PICTURE_TYPE,
   PriceColors,
   Theme,
   WindowBackground,
-  showsGlass,
+  shownBackground,
 } from "@solyx/api/settings";
 import { FuglePlan } from "@solyx/market-data/fugle";
 
 import { createAppearance } from "../src/modules/settings/appearance.ts";
 import { createConfigFile } from "../src/modules/settings/config-file.ts";
+import { createWindowPicture } from "../src/modules/settings/window-picture.ts";
 
 let directory: string;
 
@@ -35,26 +37,68 @@ function setup() {
 
   config.create();
 
-  const appearance = createAppearance({ config, hasGlass: true, onChange });
+  const picture = createWindowPicture(join(directory, "picture.webp"));
 
-  return { config, appearance, onChange };
+  const appearance = createAppearance({
+    config,
+    hasGlass: true,
+    picture,
+    onChange,
+  });
+
+  return { config, picture, appearance, onChange };
 }
 
 test("glass is kept but not shown on a computer whose windows have none", () => {
-  const { config, appearance } = setup();
+  const { config, picture, appearance } = setup();
 
   appearance.setBackground(WindowBackground.Glass);
 
-  expect(showsGlass(appearance.read())).toBe(true);
+  expect(shownBackground(appearance.read())).toBe(WindowBackground.Glass);
 
   const elsewhere = createAppearance({
     config,
     hasGlass: false,
+    picture,
     onChange: vi.fn(),
   });
 
   expect(elsewhere.read().background).toBe(WindowBackground.Glass);
-  expect(showsGlass(elsewhere.read())).toBe(false);
+  expect(shownBackground(elsewhere.read())).toBe(WindowBackground.Classic);
+});
+
+test("a picture shows as it is saved, tells of one in its place, and leaves classic behind", async () => {
+  const { appearance, onChange } = setup();
+
+  const pick = (text: string) =>
+    appearance.setPicture(new Blob([text], { type: PICTURE_TYPE }));
+
+  appearance.setBackground(WindowBackground.Picture);
+  expect(shownBackground(appearance.read())).toBe(WindowBackground.Classic);
+  expect(await appearance.picture()).toBeNull();
+
+  await pick("sea");
+
+  const sea = appearance.read();
+
+  expect(sea.background).toBe(WindowBackground.Picture);
+  expect(onChange).toHaveBeenLastCalledWith(sea);
+
+  await pick("mountain");
+
+  // The config file says the same as before, so only the picture tells.
+  expect(appearance.read().picture).not.toBe(sea.picture);
+  expect(onChange).toHaveBeenLastCalledWith(appearance.read());
+  expect(await (await appearance.picture())?.text()).toBe("mountain");
+
+  await appearance.deletePicture();
+
+  expect(onChange).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      background: WindowBackground.Classic,
+      picture: null,
+    })
+  );
 });
 
 test("a copy takes the next free id, and a copy of a custom palette keeps its colours", () => {

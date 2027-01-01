@@ -13,7 +13,7 @@ import {
   TradingBroker,
   resolveLocale,
   resolveTimeZone,
-  showsGlass,
+  shownBackground,
 } from "@solyx/api/settings";
 import { createFubonBroker } from "@solyx/brokers/fubon";
 import { createPaperBroker } from "@solyx/brokers/paper";
@@ -59,6 +59,7 @@ import {
   CONVERSION_PROGRESS,
   OLD_AGENT_DATABASE,
   databasePlace,
+  WINDOW_PICTURE,
 } from "./modules/backup/backup-places.ts";
 import { createBackupThreads } from "./modules/backup/backup-threads.ts";
 import { createBackups } from "./modules/backup/backups.ts";
@@ -104,6 +105,7 @@ import type { ConfigFile } from "./modules/settings/config-file.ts";
 import { installationId } from "./modules/settings/installation-id.ts";
 import { createMandateStore } from "./modules/settings/mandate-store.ts";
 import { createSecretStore } from "./modules/settings/secret-store.ts";
+import { createWindowPicture } from "./modules/settings/window-picture.ts";
 import { createStorageApi } from "./modules/storage/storage-api.ts";
 import { createStrategies } from "./modules/strategies/strategies.ts";
 import { createStrategyApprovals } from "./modules/strategies/strategy-approvals.ts";
@@ -533,6 +535,7 @@ export function createServices(config: ConfigFile, host: Host) {
   const appearance = createAppearance({
     config,
     hasGlass: host.hasGlass,
+    picture: createWindowPicture(join(userDataDir, WINDOW_PICTURE)),
     onChange(next) {
       paintWindows();
       void windowEvents.publish("settings:appearance", next);
@@ -542,7 +545,7 @@ export function createServices(config: ConfigFile, host: Host) {
   function paintWindows() {
     host.paintWindows({
       theme: appearance.read().theme,
-      glass: showsGlass(appearance.read()),
+      background: shownBackground(appearance.read()),
       colors: {
         [ColorScheme.Light]: appearance.colors(ColorScheme.Light),
         [ColorScheme.Dark]: appearance.colors(ColorScheme.Dark),
