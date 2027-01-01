@@ -1,9 +1,8 @@
 import * as z from "zod";
 
-/** What the pane under a listing's chart shows, kept in the URL so a link can open the research. */
+/** What the pane under a listing's chart shows, kept in the URL so a link can open one. */
 export const LowerView = {
   News: "news",
-  Research: "research",
   Flows: "flows",
   Orders: "orders",
   Backtest: "backtest",

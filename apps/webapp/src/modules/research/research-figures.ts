@@ -3,6 +3,7 @@ import type {
   ForecastOutcome,
   ForecastScenario,
 } from "@solyx/core/forecast";
+import type { RevisionSummary } from "@solyx/core/report";
 
 /** Which side of a range a price stands on. */
 export const RangeSide = {
@@ -102,4 +103,26 @@ export function forecastMarks(
             : null,
       };
     });
+}
+
+/** A view a report held and the routine updates made while it did. */
+export interface ViewSpan {
+  /** The revision that took the view. */
+  head: RevisionSummary;
+  /** Newest first. */
+  updates: RevisionSummary[];
+}
+
+/** A report's `revisions`, oldest first, gathered under the one that took the view each kept, newest view first. */
+export function viewSpans(revisions: readonly RevisionSummary[]): ViewSpan[] {
+  const spans: ViewSpan[] = [];
+
+  for (const revision of revisions) {
+    const held = spans.at(0);
+
+    if (held && !revision.view) held.updates.unshift(revision);
+    else spans.unshift({ head: revision, updates: [] });
+  }
+
+  return spans;
 }

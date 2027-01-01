@@ -7,6 +7,8 @@ import type { Market } from "@solyx/core/market";
 export const ListingTab = {
   /** Its chart, with the book beside it and `LowerView`'s panes under it. */
   Chart: "chart",
+  /** What the agent holds of it: its report, its forecasts and the report's earlier revisions. */
+  Research: "research",
   /** Its filed statements and distributions. */
   Financials: "financials",
   Valuation: "valuation",

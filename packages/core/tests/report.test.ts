@@ -4,6 +4,7 @@ import { EventTiming } from "../src/calendar.ts";
 import type { Candle } from "../src/candles.ts";
 import { Market } from "../src/market.ts";
 import {
+  ReportPart,
   ReportSection,
   ReportStance,
   ReportViolationCode,
@@ -11,6 +12,7 @@ import {
   passedEvents,
   reportDraftSchema,
   reviseReport,
+  revisionSummaries,
   stanceSpells,
 } from "../src/report.ts";
 import type { Report, ReportEvent } from "../src/report.ts";
@@ -420,4 +422,85 @@ describe("stanceSpells", () => {
       stanceSpells([kept(1, "2026-09-01", ReportStance.Bullish)], DAILY, [])
     ).toEqual([]);
   });
+});
+
+test("each revision tells what it changed, and whether that changed the report's view", () => {
+  const driver = {
+    point: "Demand is still strong.",
+    text: "August revenue rose 53% on the year.",
+    source: "Monthly revenue, 2026-08",
+    quote: "YoY 53.3%",
+  };
+
+  const revise = (
+    previous: Report,
+    draft: Omit<Parameters<typeof reviseReport>[1], "symbol">,
+    supported: number
+  ) => {
+    const revision = reviseReport(
+      previous,
+      { symbol: TSMC, ...draft },
+      { ...NOW, support: () => ({ model: "jev", supported }) }
+    );
+
+    if (!revision.ok) throw new Error("The revision was refused");
+
+    return revision.report;
+  };
+
+  const taken = first();
+
+  const routine = revise(
+    taken,
+    { drivers: [driver], sections: { [ReportSection.Catalysts]: "A call." } },
+    0.9
+  );
+
+  // Sent again word for word, a claim is only read anew and a section only dated anew.
+  const same = revise(
+    routine,
+    { drivers: [driver], sections: { [ReportSection.Catalysts]: "A call." } },
+    0.8
+  );
+
+  const turned = revise(
+    same,
+    { stance: ReportStance.Bearish, valuation: null },
+    0.9
+  );
+
+  expect(revisionSummaries([taken, routine, same, turned])).toEqual([
+    {
+      revision: 1,
+      revisedAt: AT,
+      stance: ReportStance.Bullish,
+      parts: [],
+      sections: [],
+      view: true,
+    },
+    {
+      revision: 2,
+      revisedAt: AT,
+      stance: ReportStance.Bullish,
+      parts: [ReportPart.Drivers],
+      sections: [ReportSection.Catalysts],
+      view: false,
+    },
+    {
+      revision: 3,
+      revisedAt: AT,
+      stance: ReportStance.Bullish,
+      parts: [],
+      sections: [],
+      view: false,
+    },
+    {
+      revision: 4,
+      revisedAt: AT,
+      stance: ReportStance.Bearish,
+      parts: [ReportPart.Stance, ReportPart.Valuation],
+      sections: [],
+      view: true,
+    },
+  ]);
 });

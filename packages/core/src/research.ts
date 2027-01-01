@@ -41,6 +41,7 @@ import {
   passedEvents,
   reportPassages,
   reviseReport,
+  revisionSummaries,
   stanceSpells,
 } from "./report.ts";
 import type {
@@ -52,6 +53,7 @@ import type {
   ReportDraft,
   ReportEvent,
   Revision,
+  RevisionSummary,
   StanceSpell,
 } from "./report.ts";
 import type { TradingDays } from "./session.ts";
@@ -297,6 +299,18 @@ export class ResearchDesk {
   /** A listing's report in force; `undefined` while it has none. */
   report(symbol: SymbolRef): Report | undefined {
     return this.#options.store.report(symbol);
+  }
+
+  /** Every revision of a listing's report, oldest first, each with what it changed. */
+  revisions(symbol: SymbolRef): RevisionSummary[] {
+    return revisionSummaries(this.#options.store.reports(symbol));
+  }
+
+  /** A listing's report as its `revision` kept it; `undefined` where it has none of that number. */
+  revision(symbol: SymbolRef, revision: number): Report | undefined {
+    return this.#options.store
+      .reports(symbol)
+      .find((report) => report.revision === revision);
   }
 
   /** What a proposal for the listing is kept with: its report in force and the newest forecast made under it, read from the store alone. */

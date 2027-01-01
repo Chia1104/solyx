@@ -131,6 +131,9 @@ test("the screen reaches the context in words: a listing's chart, or a page of t
     "the financials of TW 2317 (鴻海): its filed income, balance sheets and cash flows, which a fund files none of, and its distributions"
   );
   expect(
+    viewing({ ...daily, tab: ListingTab.Research, adjusted: true })
+  ).toContain("the research of TW 2317 (鴻海): your report on it");
+  expect(
     viewing({
       ...daily,
       symbol: listing(Market.US, "AAPL"),

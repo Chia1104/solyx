@@ -1,9 +1,12 @@
 import { expect, test } from "vite-plus/test";
 
+import { ReportStance } from "@solyx/core/report";
+
 import {
   RangeSide,
   forecastMarks,
   rangePlace,
+  viewSpans,
 } from "../src/modules/research/research-figures.ts";
 
 test("a price inside a range is placed between its ends, which keep clear of the scale's edges", () => {
@@ -98,4 +101,34 @@ test("only the newest forecasts are marked, oldest first", () => {
   );
 
   expect(marks.map(({ id }) => id)).toEqual(["08", "15"]);
+});
+
+test("routine updates gather under the revision whose view they kept, newest first", () => {
+  const summary = (revision: number, view: boolean) => ({
+    revision,
+    revisedAt: revision,
+    stance: ReportStance.Neutral,
+    parts: [],
+    sections: [],
+    view,
+  });
+
+  const spans = viewSpans([
+    summary(1, true),
+    summary(2, false),
+    summary(3, false),
+    summary(4, true),
+  ]);
+
+  expect(
+    spans.map(({ head, updates }) => [
+      head.revision,
+      updates.map(({ revision }) => revision),
+    ])
+  ).toEqual([
+    [4, []],
+    [1, [3, 2]],
+  ]);
+
+  expect(viewSpans([])).toEqual([]);
 });

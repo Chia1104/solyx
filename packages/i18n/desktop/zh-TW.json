@@ -37,8 +37,10 @@
   },
   "listing": {
     "tabs-label": "個股頁面",
+    "panes-label": "圖表下方",
     "tabs": {
       "chart": "圖表",
+      "research": "研究",
       "financials": "財務",
       "valuation": "估值",
       "estimates": "預估",
@@ -1028,7 +1030,7 @@
       "forecast": "{{direction}}預測，{{count, number}} 個交易日，{{date}} 提出",
       "no-forecast": "這版報告下尚無預測",
       "none": "提出時這檔沒有研究報告",
-      "open": "看研究"
+      "open": "看這一版"
     },
     "confirm": "按住送出",
     "dismiss": "取消",
@@ -1354,7 +1356,12 @@
   },
   "research": {
     "title": "研究",
-    "views-label": "圖表下方",
+    "parts-label": "研究內容",
+    "parts": {
+      "view": "目前觀點",
+      "forecasts": "預測",
+      "history": "版本紀錄"
+    },
     "deep-analysis": "深度分析",
     "deep-analysis-prompt": "幫我深度分析 {{symbol}}",
     "empty": "尚無研究。請 Agent 做一次深度分析，就會有報告和預測。",
@@ -1371,6 +1378,8 @@
     "report": {
       "revision": "第 {{revision, number}} 版 · {{date}} 修訂",
       "stance-since": "自 {{date}} 起 {{count, number}} 個交易日：{{change}}，同期 {{index}} {{benchmark}}",
+      "arguments": "論點與風險",
+      "sources": "顯示出處",
       "drivers": "論點支撐",
       "risks": "風險",
       "falsifiers": "什麼會改變看法",
@@ -1381,7 +1390,9 @@
       "price-above": "{{date}} 最新價 {{price}} 高於區間：距上緣 {{high}}",
       "events": "未來事件",
       "event-passed": "已過。Agent 下次修訂報告時會交代結果。",
-      "written": "{{date}} 撰寫",
+      "prose": "各節內容",
+      "updated": "本版更新",
+      "carried": "沿用 {{date}} 的內容",
       "none": "尚無報告。",
       "stale": "這份報告修訂後，截至 {{date}} 的新一季財報已公布。Agent 會先修訂報告才能再提出預測。",
       "quote-read": "引文支撐這項主張的可能性：{{share}}（{{model}}）",
@@ -1390,6 +1401,28 @@
       "stance-history-caption": "高低是相對{{index}}的超額報酬",
       "stance-now": "至今",
       "stance-spell": "{{stance}}，自 {{date}} 起 {{count, number}} 個交易日：{{change}}，同期 {{index}} {{benchmark}}"
+    },
+    "history": {
+      "title": "版本紀錄",
+      "description": "立場、論點或合理區間有變的版本各列一行，其餘例行更新收在下方。",
+      "first": "第一版",
+      "unchanged": "內容未變",
+      "revision": "第 {{revision, number}} 版",
+      "turned": "{{from}} → {{to}}",
+      "updates_one": "之後 {{count, number}} 次例行更新",
+      "updates_other": "之後 {{count, number}} 次例行更新",
+      "joiner": "、",
+      "all": "所有版本",
+      "missing": "找不到第 {{revision, number}} 版。",
+      "parts": {
+        "stance": "立場",
+        "thesis": "論點",
+        "valuation": "合理區間",
+        "drivers": "論點支撐",
+        "risks": "風險",
+        "falsifiers": "什麼會改變看法",
+        "events": "未來事件"
+      }
     },
     "watch": {
       "off": "新聞沒有與這些條件比對，所以這裡沒有訊號，不代表新聞沒提到。",
@@ -1416,6 +1449,10 @@
     },
     "forecasts": {
       "title": "預測",
+      "open": "進行中",
+      "settled": "已結算",
+      "held": "「{{label}}」成真，當時給 {{given}}",
+      "under": "看第 {{revision, number}} 版報告",
       "none": "尚無預測。",
       "record": "{{count, number}} 筆中 {{settled, number}} 筆已結算 · 平均 Brier {{brier}}",
       "record-open": "{{count, number}} 筆，尚未結算",

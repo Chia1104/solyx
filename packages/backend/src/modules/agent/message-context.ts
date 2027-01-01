@@ -76,6 +76,11 @@ function listingContext(
   const listing = listingText(screen);
 
   switch (screen.tab) {
+    case ListingTab.Research:
+      return {
+        viewing: `the research of ${listing}: your report on it, its forecasts and the report's earlier revisions, of which get_research reads the report in force and the newest forecasts`,
+      };
+
     case ListingTab.Financials:
       return {
         viewing: `the financials of ${listing}: its filed income, balance sheets and cash flows, which a fund files none of, and its distributions`,

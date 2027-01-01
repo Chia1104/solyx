@@ -27,6 +27,10 @@ import {
   onboardingStepSchema,
 } from "../modules/onboarding/onboarding-step.ts";
 import { useOnboardingStore } from "../modules/onboarding/onboarding-store.ts";
+import {
+  ResearchPart,
+  researchPartSchema,
+} from "../modules/research/research-part.ts";
 import { marketDataQuery } from "../modules/settings/settings-query.ts";
 import { OnboardingPage } from "../pages/onboarding-page.tsx";
 import { OverviewPage } from "../pages/overview-page.tsx";
@@ -95,12 +99,15 @@ const overviewRoute = createRoute({
   component: OverviewPage,
 });
 
-// A missing or unknown tab falls back to the chart, an interval to daily bars, a view to the news and a chart to bars, instead of failing the page.
+// A missing or unknown tab falls back to the chart, an interval to daily bars, a view to the news, a chart to bars and the research to its report, instead of failing the page.
 const symbolSearchSchema = z.object({
   tab: listingTabSchema.default(ListingTab.Chart).catch(ListingTab.Chart),
   interval: intervalSchema.default(Interval.OneDay).catch(Interval.OneDay),
   view: lowerViewSchema.default(LowerView.News).catch(LowerView.News),
   chart: chartKindSchema.default(ChartKind.Candles).catch(ChartKind.Candles),
+  part: researchPartSchema.default(ResearchPart.View).catch(ResearchPart.View),
+  /** The report's revision its history has open. */
+  revision: z.int().positive().optional().catch(undefined),
 });
 
 const symbolRoute = createRoute({

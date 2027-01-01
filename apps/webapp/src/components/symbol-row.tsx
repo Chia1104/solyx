@@ -4,6 +4,8 @@ import { Link } from "@tanstack/react-router";
 
 import type { SymbolRef } from "@solyx/core/market";
 
+import { keptSearch } from "../app/listing-address.ts";
+
 interface RowFigures {
   /** Shown after the code; it should truncate, so it gives way when the row is narrow. */
   name?: ReactNode;
@@ -57,8 +59,7 @@ export function SymbolRow({
     <Link
       to="/symbol/$market/$symbol"
       params={symbol}
-      // Keeps the interval when moving between charts.
-      search={true}
+      search={keptSearch}
       activeOptions={{ includeSearch: false }}
       // A row in a list the user reorders drags as a whole rather than as a link.
       draggable={false}
