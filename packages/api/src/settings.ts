@@ -241,12 +241,23 @@ export interface Appearance {
   timeZone: TimeZonePreference;
 }
 
-/** Whether the windows show glass, which the stylesheet makes solid while the computer reduces transparency. */
-export const showsGlass = ({
+/**
+ * The background the windows show: classic where the one picked needs glass this computer lacks or
+ * a picture the user has not picked.
+ */
+export function shownBackground({
   background,
   hasGlass,
-}: Pick<Appearance, "background" | "hasGlass">) =>
-  hasGlass && background === WindowBackground.Glass;
+  picture,
+}: Pick<Appearance, "background" | "hasGlass" | "picture">): WindowBackground {
+  if (background === WindowBackground.Glass && !hasGlass)
+    return WindowBackground.Classic;
+
+  if (background === WindowBackground.Picture && picture === null)
+    return WindowBackground.Classic;
+
+  return background;
+}
 
 /** The languages the app has catalogs for, as BCP 47 tags. */
 export const Locale = {

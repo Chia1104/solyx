@@ -13,7 +13,7 @@ import {
   TradingBroker,
   resolveLocale,
   resolveTimeZone,
-  showsGlass,
+  shownBackground,
 } from "@solyx/api/settings";
 import { createFubonBroker } from "@solyx/brokers/fubon";
 import { createPaperBroker } from "@solyx/brokers/paper";
@@ -545,7 +545,7 @@ export function createServices(config: ConfigFile, host: Host) {
   function paintWindows() {
     host.paintWindows({
       theme: appearance.read().theme,
-      glass: showsGlass(appearance.read()),
+      background: shownBackground(appearance.read()),
       colors: {
         [ColorScheme.Light]: appearance.colors(ColorScheme.Light),
         [ColorScheme.Dark]: appearance.colors(ColorScheme.Dark),

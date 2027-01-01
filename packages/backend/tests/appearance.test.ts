@@ -15,7 +15,7 @@ import {
   PriceColors,
   Theme,
   WindowBackground,
-  showsGlass,
+  shownBackground,
 } from "@solyx/api/settings";
 import { FuglePlan } from "@solyx/market-data/fugle";
 
@@ -54,7 +54,7 @@ test("glass is kept but not shown on a computer whose windows have none", () => 
 
   appearance.setBackground(WindowBackground.Glass);
 
-  expect(showsGlass(appearance.read())).toBe(true);
+  expect(shownBackground(appearance.read())).toBe(WindowBackground.Glass);
 
   const elsewhere = createAppearance({
     config,
@@ -64,7 +64,7 @@ test("glass is kept but not shown on a computer whose windows have none", () => 
   });
 
   expect(elsewhere.read().background).toBe(WindowBackground.Glass);
-  expect(showsGlass(elsewhere.read())).toBe(false);
+  expect(shownBackground(elsewhere.read())).toBe(WindowBackground.Classic);
 });
 
 test("a picture shows as it is saved, tells of one in its place, and leaves classic behind", async () => {
@@ -74,7 +74,7 @@ test("a picture shows as it is saved, tells of one in its place, and leaves clas
     appearance.setPicture(new Blob([text], { type: PICTURE_TYPE }));
 
   appearance.setBackground(WindowBackground.Picture);
-  expect(appearance.read().picture).toBeNull();
+  expect(shownBackground(appearance.read())).toBe(WindowBackground.Classic);
   expect(await appearance.picture()).toBeNull();
 
   await pick("sea");

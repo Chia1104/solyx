@@ -1,6 +1,6 @@
 import type { AppChannel } from "@solyx/api/app-channel";
 import type { ColorScheme, PaletteColors } from "@solyx/api/palette";
-import type { Theme } from "@solyx/api/settings";
+import type { Theme, WindowBackground } from "@solyx/api/settings";
 import type { FubonSessionOptions } from "@solyx/brokers/fubon";
 
 import type { KernelProcess } from "./modules/kernel/kernel-client.ts";
@@ -14,8 +14,7 @@ import type { Updater } from "./modules/updates/updates.ts";
 /** What the app's windows show: the theme, and the palette of each scheme the theme may pick. */
 export interface WindowPaint {
   theme: Theme;
-  /** The windows lie on the desktop, blurred, rather than on the palette's background. */
-  glass: boolean;
+  background: WindowBackground;
   colors: Record<ColorScheme, PaletteColors>;
 }
 
