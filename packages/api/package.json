@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./account": "./src/account.ts",
+    "./account-tab": "./src/account-tab.ts",
     "./agent": "./src/agent.ts",
     "./app-channel": "./src/app-channel.ts",
     "./backtests": "./src/backtests.ts",

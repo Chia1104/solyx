@@ -2,6 +2,7 @@
   "nav": {
     "back": "Back",
     "overview": "Overview",
+    "account": "Account",
     "research": "Research",
     "settings": "Settings",
     "strategies": "Strategies"
@@ -107,6 +108,12 @@
   },
   "account": {
     "title": "Account",
+    "open": "See holdings, orders and realized profit",
+    "tabs": {
+      "holdings": "Holdings",
+      "orders": "Orders",
+      "review": "Realized"
+    },
     "positions": "Positions",
     "symbol": "Symbol",
     "shares": "Shares",
@@ -665,8 +672,7 @@
     "tabs": {
       "chat": "Chat",
       "proposals": "Orders",
-      "ticket": "Trade",
-      "profit-loss": "P&L"
+      "ticket": "Trade"
     },
     "new-chat": "New conversation",
     "conversations": "Conversations",
@@ -1356,7 +1362,6 @@
     }
   },
   "research": {
-    "title": "Research",
     "parts-label": "Research parts",
     "parts": {
       "view": "Current view",

@@ -7,8 +7,6 @@ import { isEnumValue } from "@solyx/utils/is";
 
 import { ColumnHeader } from "../components/column-header.tsx";
 import { ViewOptions } from "../components/view-options.tsx";
-import { FillList } from "../modules/account/fills-table.tsx";
-import { ProfitLoss } from "../modules/account/profit-loss.tsx";
 import { WorkingOrderList } from "../modules/account/working-orders.tsx";
 import { AgentChat } from "../modules/agent/agent-chat.tsx";
 import { agentSessionsQuery } from "../modules/agent/agent-query.ts";
@@ -78,7 +76,6 @@ export function AgentPane({ visible }: { visible: boolean }) {
       <Tabs.Panel id={AgentTab.Proposals} className={PANEL}>
         <PendingProposals />
         <WorkingOrderList />
-        <FillList />
         <ProposalHistory />
       </Tabs.Panel>
       {/* Kept mounted behind the other tabs, so a draft outlives a look at them. */}
@@ -87,9 +84,6 @@ export function AgentPane({ visible }: { visible: boolean }) {
         shouldForceMount
         className={cn(PANEL, "data-inert:hidden")}>
         <OrderTicket paneOpen={visible} />
-      </Tabs.Panel>
-      <Tabs.Panel id={AgentTab.ProfitLoss} className={PANEL}>
-        <ProfitLoss />
       </Tabs.Panel>
     </Tabs>
   );

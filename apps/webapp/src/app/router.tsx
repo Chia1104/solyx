@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-router";
 import * as z from "zod";
 
+import { AccountTab, accountTabSchema } from "@solyx/api/account-tab";
 import { ListingTab, listingTabSchema } from "@solyx/api/listing-tab";
 import { OverviewTab, overviewTabSchema } from "@solyx/api/overview-tab";
 import { ResearchScope, researchScopeSchema } from "@solyx/api/research-scope";
@@ -33,6 +34,7 @@ import {
   researchPartSchema,
 } from "../modules/research/research-part.ts";
 import { marketDataQuery } from "../modules/settings/settings-query.ts";
+import { AccountPage } from "../pages/account-page.tsx";
 import { OnboardingPage } from "../pages/onboarding-page.tsx";
 import { OverviewPage } from "../pages/overview-page.tsx";
 import { ResearchPage } from "../pages/research-page.tsx";
@@ -123,6 +125,19 @@ const symbolRoute = createRoute({
   component: SymbolPage,
 });
 
+const accountRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "account",
+  // An unknown tab falls back to the holdings, and an unknown market to every market.
+  validateSearch: z.object({
+    tab: accountTabSchema
+      .default(AccountTab.Holdings)
+      .catch(AccountTab.Holdings),
+    market: marketSchema.optional().catch(undefined),
+  }),
+  component: AccountPage,
+});
+
 const researchRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "research",
@@ -178,6 +193,7 @@ export const router = createRouter({
   routeTree: rootRoute.addChildren([
     overviewRoute,
     symbolRoute,
+    accountRoute,
     researchRoute,
     strategiesRoute,
     strategyRoute,

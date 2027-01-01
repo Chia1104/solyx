@@ -5,6 +5,7 @@ import { intervalSchema } from "@solyx/core/candles";
 import { marketSchema, symbolRefSchema } from "@solyx/core/market";
 import { strategyNameSchema } from "@solyx/core/strategy";
 
+import { accountTabSchema } from "./account-tab.ts";
 import { backtestSetupSchema } from "./backtests.ts";
 import { chartIndicatorSchema } from "./chart-indicator.ts";
 import { listingTabSchema } from "./listing-tab.ts";
@@ -15,6 +16,7 @@ import { settingsSectionSchema } from "./settings-section.ts";
 export const ScreenKind = {
   Listing: "listing",
   Overview: "overview",
+  Account: "account",
   Research: "research",
   Settings: "settings",
   Strategies: "strategies",
@@ -43,6 +45,12 @@ export const agentScreenSchema = z.discriminatedUnion("kind", [
     kind: z.literal(ScreenKind.Overview),
     tab: overviewTabSchema,
     /** The market the tab keeps to, as its address names it. */
+    market: marketSchema.optional(),
+  }),
+  z.object({
+    kind: z.literal(ScreenKind.Account),
+    tab: accountTabSchema,
+    /** The market the page keeps to, every one without it. */
     market: marketSchema.optional(),
   }),
   z.object({

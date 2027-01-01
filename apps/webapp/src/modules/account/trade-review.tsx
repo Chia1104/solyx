@@ -2,9 +2,14 @@ import { Table } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
+import { currencyOf } from "@solyx/core/market";
 import type { Market } from "@solyx/core/market";
 import { recordsByStance } from "@solyx/core/review";
-import type { CurrencyRecord, TradeRecord } from "@solyx/core/review";
+import type {
+  CurrencyRecord,
+  RoundTrip,
+  TradeRecord,
+} from "@solyx/core/review";
 
 import { orpc } from "../../app/rpc.ts";
 import { LoadError } from "../../components/load-error.tsx";
@@ -12,8 +17,17 @@ import { LoadingState } from "../../components/loading-state.tsx";
 import { Section } from "../../components/section.tsx";
 import { numberFormats } from "../market/number-formats.ts";
 
-/** One currency's round trips: all of them, then by the stance of the report each was opened under. */
-function RecordTable({ currency, all, stances }: CurrencyRecord) {
+import { RealizedTrend } from "./realized-trend.tsx";
+
+/** One currency's round trips: how they added up, then all of them and by the stance of the report each was opened under. */
+function RecordTable({
+  record: { currency, all, stances },
+  trips,
+}: {
+  record: CurrencyRecord;
+  /** The currency's own, oldest first. */
+  trips: readonly RoundTrip[];
+}) {
   const { t, i18n } = useTranslation();
   const format = numberFormats(i18n.language);
 
@@ -34,6 +48,9 @@ function RecordTable({ currency, all, stances }: CurrencyRecord) {
 
   return (
     <div className="flex flex-col gap-2">
+      {trips.length > 0 ? (
+        <RealizedTrend trips={trips} market={trips[0].instrument.market} />
+      ) : null}
       <Table variant="secondary">
         <Table.ScrollContainer>
           <Table.Content aria-label={t("review.table", { currency })}>
@@ -118,7 +135,14 @@ export function TradeReview({ market }: { market: Market | null }) {
       ) : (
         <div className="flex flex-col gap-4">
           {records.map((record) => (
-            <RecordTable key={record.currency} {...record} />
+            <RecordTable
+              key={record.currency}
+              record={record}
+              trips={data.filter(
+                ({ instrument }) =>
+                  currencyOf(instrument.market) === record.currency
+              )}
+            />
           ))}
         </div>
       )}
