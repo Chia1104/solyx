@@ -61,7 +61,11 @@ import { BrokerMode } from "@solyx/core/broker";
 import type { Change } from "@solyx/core/changes";
 import { DecisionMode } from "@solyx/core/council";
 import type { Embedder } from "@solyx/core/embedding";
-import { isExternalSession, pickedAgent } from "@solyx/core/external-agent";
+import {
+  ExternalAgent,
+  isExternalSession,
+  pickedAgent,
+} from "@solyx/core/external-agent";
 import type { Flows } from "@solyx/core/flows";
 import type { Fundamentals } from "@solyx/core/fundamentals";
 import type { Market } from "@solyx/core/market";
@@ -489,7 +493,6 @@ export function createAgentService(options: AgentServiceOptions) {
     ...headlines,
     ...themes,
     ...web.tools,
-    ...memory.tools,
     ...strategyTools.tools,
     ...tasks,
     ...watched,
@@ -500,6 +503,8 @@ export function createAgentService(options: AgentServiceOptions) {
   const tools = [
     ...trading.tools,
     ...shared,
+    // Only the app's own agent's prompt lists what was remembered and says how to take it.
+    ...memory.tools,
     ...research.tools,
     createProposeOrder({ desk: options.desk, magi }),
     createSubmitForecast({ desk: options.research, magi }),
@@ -530,7 +535,12 @@ export function createAgentService(options: AgentServiceOptions) {
     version: options.version,
     programs: (agent) => options.externalAgents.programs(agent),
     workspace,
-    prompt: () => externalPrompt(tradingPorts),
+    erasingPrograms: (agent) => options.externalAgents.erasingPrograms(agent),
+    prompt: async () =>
+      externalPrompt(tradingPorts, [
+        ...((await webOn()) ? [web.rules] : []),
+        await strategyTools.rules(),
+      ]),
     tools: [
       ...createTrading({ ...tradingPorts, desk: externalDesk }).tools,
       ...shared,
@@ -554,6 +564,15 @@ export function createAgentService(options: AgentServiceOptions) {
     onEvent,
     onNamed,
     onReport: (error) => options.diagnostics.report(error, "agent.external"),
+  });
+
+  // A switch turned off, by the settings page or in the file, ends what runs on it at once.
+  const stopWatching = options.config.onChange(() => {
+    for (const agent of Object.values(ExternalAgent)) {
+      if (!options.externalAgents.enabled(agent)) {
+        void external.stopAgent(agent);
+      }
+    }
   });
 
   /** What runs the conversation, which its id tells. */
@@ -894,6 +913,7 @@ export function createAgentService(options: AgentServiceOptions) {
 
     /** Closes the conversations, then the scripts and MCP servers their runs used, as the app quits. */
     async close() {
+      stopWatching();
       await external.close();
       await runtime.close();
       options.externalConversations.close();

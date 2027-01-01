@@ -139,8 +139,26 @@ export function createExternalAgents(options: ExternalAgentsOptions) {
     }
   }
 
+  /** The agent's programs; rejects, saying how to install them, where one is not found. */
+  async function installed(agent: ExternalAgent): Promise<ExternalPrograms> {
+    const { name, programs: needed } = AGENT_PROFILES[agent];
+    const { programs, missing } = await find(agent);
+
+    if (!programs) {
+      throw new Error(
+        `${name} needs ${missing.join(" and ")} installed, which Solyx finds on your shell's PATH; the adapter installs with \`${needed.install}\``
+      );
+    }
+
+    return programs;
+  }
+
   return {
     check,
+    enabled,
+
+    /** For having the agent erase what it keeps of a deleted conversation, which it does even switched off. */
+    erasingPrograms: installed,
 
     /** Asks every agent switched on what it offers, as the app starts. */
     async checkAll() {
@@ -198,23 +216,13 @@ export function createExternalAgents(options: ExternalAgentsOptions) {
 
     /** The agent's programs; rejects, saying what to do, while it is switched off or not installed. */
     async programs(agent: ExternalAgent): Promise<ExternalPrograms> {
-      const { name, programs: needed } = AGENT_PROFILES[agent];
-
       if (!enabled(agent)) {
         throw new Error(
-          `${name} is switched off in Settings; switch it on to go on with this conversation`
+          `${AGENT_PROFILES[agent].name} is switched off in Settings; switch it on to go on with this conversation`
         );
       }
 
-      const { programs, missing } = await find(agent);
-
-      if (!programs) {
-        throw new Error(
-          `${name} needs ${missing.join(" and ")} installed, which Solyx finds on your shell's PATH; the adapter installs with \`${needed.install}\``
-        );
-      }
-
-      return programs;
+      return installed(agent);
     },
   };
 }

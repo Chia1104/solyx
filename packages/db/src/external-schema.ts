@@ -22,6 +22,16 @@ export const externalSessions = sqliteTable("external_sessions", {
 });
 
 /**
+ * What agents keep of conversations removed here, until each has erased its own copy. Its id is the
+ * conversation's, whose folder the agent files the copy under.
+ */
+export const externalCopies = sqliteTable("external_copies", {
+  id: text().primaryKey(),
+  agent: text().$type<ExternalAgent>().notNull(),
+  agentSessionId: text("agent_session_id").notNull(),
+});
+
+/**
  * What a conversation's thread is made of, in the order it happened. A place is never given twice,
  * since a window resumes after the last one it read.
  */

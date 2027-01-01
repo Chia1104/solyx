@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 
 import { methods } from "@agentclientprotocol/sdk";
 import type {
@@ -91,12 +91,24 @@ export interface ExternalSession {
   updatedAt: number;
 }
 
+/** What an agent keeps of a conversation, by the conversation's id, which names its folder. */
+export type AgentCopy = Pick<ExternalSession, "id" | "agent"> & {
+  agentSessionId: string;
+};
+
 export interface ExternalSessionStore extends EventStore {
   sessions(): ExternalSession[];
   session(id: string): ExternalSession | undefined;
   add(session: ExternalSession): void;
   change(id: string, change: Partial<Omit<ExternalSession, "id">>): void;
+  /**
+   * Removes the conversation with its events. What its agent keeps of it is then listed by `copies`
+   * until `forget`, so a copy that could not be erased is not lost track of.
+   */
   remove(id: string): void;
+  /** The agents' own copies of conversations removed here, which are still to be erased. */
+  copies(): AgentCopy[];
+  forget(id: string): void;
   /** The conversations whose newest run never ended. */
   unended(): string[];
 }
@@ -107,6 +119,8 @@ export interface ExternalRuntimeOptions {
   version: string;
   /** Where the agent's programs are. Rejects, saying what to do, while it may not or cannot run. */
   programs(agent: ExternalAgent): Promise<ExternalPrograms>;
+  /** The same for having it erase what it keeps, which it may be asked while it may run nothing. */
+  erasingPrograms(agent: ExternalAgent): Promise<ExternalPrograms>;
   /** The folder the agent works in, which the host erases with the conversation. */
   workspace(sessionId: string): string;
   /** The system prompt, read as the agent's process starts. */
@@ -116,7 +130,7 @@ export interface ExternalRuntimeOptions {
    * never ask are taken.
    */
   tools: readonly ToolDefinition[];
-  /** Names those of `tools` an agent that starts now goes without. */
+  /** Names those of `tools` no agent may call now, whether or not one was offered them as it started. */
   withheld?: () => Promise<readonly string[]>;
   images?: ImageProcessor;
   /** Every event of every conversation once it is kept, and what tells how a run goes on. */
@@ -322,20 +336,23 @@ export function createExternalRuntime(options: ExternalRuntimeOptions) {
 
     /** Ends an agent found with a tool the app did not give it, and the run it may have used it in. */
     function refuse(names: readonly string[]) {
-      const error = new Error(
-        `${profile.name} was offered tools that are not Solyx's (${names.slice(0, 5).join(", ")}), so Solyx stopped it`
+      if (run) {
+        run.failure ??= new Error(
+          `${profile.name} was offered tools that are not Solyx's (${names.slice(0, 5).join(", ")}), so Solyx stopped it`
+        );
+      }
+
+      // The names are the agent's words, which may hold what the conversation says.
+      options.onReport?.(
+        new Error(`${profile.name} was offered tools that are not Solyx's`)
       );
-
-      if (run) run.failure ??= error;
-
-      options.onReport?.(error);
       void detach();
     }
 
     const isForeign = (name: string) => !name.startsWith(profile.toolPrefix);
 
-    function draftCall({ toolCallId, name, title }: ToolCall) {
-      const named = name ?? title;
+    function draftCall({ toolCallId, name }: ToolCall) {
+      const named = name ?? "one without a name";
 
       if (isForeign(named)) {
         refuse([named]);
@@ -513,7 +530,14 @@ export function createExternalRuntime(options: ExternalRuntimeOptions) {
       const current = run;
       const tool = tools.get(name);
 
-      if (!current || !tool) throw new Error(`No tool named ${name}`);
+      if (
+        !current ||
+        !tool ||
+        // Read for every call, since the user may switch one off while the agent goes on.
+        (await options.withheld?.())?.includes(name)
+      ) {
+        throw new Error(`No tool named ${name}`);
+      }
 
       const toolCallId =
         z.string().safeParse(meta[profile.callIdMeta]).data ?? randomUUID();
@@ -661,8 +685,11 @@ export function createExternalRuntime(options: ExternalRuntimeOptions) {
       }
     }
 
-    function attach() {
+    async function attach() {
       clearTimeout(idle);
+
+      // Asked every time, since the user may have switched the agent off since it started.
+      await options.programs(agent);
 
       attached ??= open().catch((error) => {
         attached = undefined;
@@ -902,6 +929,14 @@ export function createExternalRuntime(options: ExternalRuntimeOptions) {
         return messages;
       },
 
+      agent,
+
+      /** Ends the run going on and the process, as its agent may run no more. */
+      async stop() {
+        run?.stop.abort();
+        await detach();
+      },
+
       /** Ends the process and every follower, as the conversation goes or the app quits. */
       async close() {
         run?.stop.abort();
@@ -944,10 +979,9 @@ export function createExternalRuntime(options: ExternalRuntimeOptions) {
     schedule: null,
   });
 
-  /** Has the agent erase its own copy of a conversation, which holds all its model read. */
-  async function eraseCopy({ id, agent, agentSessionId }: ExternalSession) {
-    if (agentSessionId === null) return;
-
+  /** Has the agent erase its own copy of a conversation removed here, which holds all its model read. */
+  async function eraseCopy({ id, agent, agentSessionId }: AgentCopy) {
+    const programs = await options.erasingPrograms(agent);
     const cwd = options.workspace(id);
 
     // The agent files a session under the folder it ran in.
@@ -955,7 +989,7 @@ export function createExternalRuntime(options: ExternalRuntimeOptions) {
 
     const { agent: peer, close } = await startExternalAgent({
       agent,
-      programs: await options.programs(agent),
+      programs,
       cwd,
       version: options.version,
       start: options.start,
@@ -969,6 +1003,17 @@ export function createExternalRuntime(options: ExternalRuntimeOptions) {
       if (!isNotFound(error)) throw error;
     } finally {
       close();
+      // Made again only for this, since the conversation it was for is gone.
+      await rm(cwd, { recursive: true, force: true });
+    }
+
+    store.forget(id);
+  }
+
+  /** Erases every copy still to be erased; one that cannot be now is tried again at the next start. */
+  async function eraseCopies() {
+    for (const copy of store.copies()) {
+      await eraseCopy(copy).catch((error) => options.onReport?.(error));
     }
   }
 
@@ -991,6 +1036,17 @@ export function createExternalRuntime(options: ExternalRuntimeOptions) {
       for (const id of store.unended()) {
         store.append(id, { type: "run:end", reason: "interrupted" });
       }
+
+      void eraseCopies();
+    },
+
+    /** Ends every process of `agent`, and the runs under way on it, as the user switches it off. */
+    async stopAgent(agent: ExternalAgent) {
+      await Promise.all(
+        [...conversations.values()]
+          .filter((open) => open.agent === agent)
+          .map((open) => open.stop())
+      );
     },
 
     /** Most recently active first. */
@@ -1048,12 +1104,12 @@ export function createExternalRuntime(options: ExternalRuntimeOptions) {
 
     /** Erases the conversation, then has the agent erase its own copy. */
     async delete(id: string) {
-      const session = record(id);
+      record(id);
 
       await conversations.get(id)?.close();
       conversations.delete(id);
       store.remove(id);
-      await eraseCopy(session).catch((error) => options.onReport?.(error));
+      await eraseCopies();
     },
 
     /** Ends every agent as the app quits; a run still going is ended as the app starts again. */

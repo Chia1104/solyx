@@ -190,8 +190,8 @@ catalogs:
       specifier: 6.0.6
       version: 6.0.6
     cross-spawn:
-      specifier: 7.0.6
-      version: 7.0.6
+      specifier: 7.1.2
+      version: 7.1.2
   ai:
     '@typesafe-ai/sdk':
       specifier: 0.7.0
@@ -997,7 +997,7 @@ importers:
         version: link:../utils
       cross-spawn:
         specifier: catalog:acp
-        version: 7.0.6
+        version: 7.1.2
       es-toolkit:
         specifier: 'catalog:'
         version: 1.54.0
@@ -6184,10 +6184,6 @@ packages:
 
   cross-dirname@0.1.0:
     resolution: {integrity: sha512-+R08/oI0nl3vfPcqftZRpytksBXDzOUveBq/NBVx0sUp1axwzPQrKinNx5yd5sxPu8j1wIy8AfnVQ+5eFdha6Q==}
-
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
-    engines: {node: '>= 8'}
 
   cross-spawn@7.1.2:
     resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
@@ -13596,12 +13592,6 @@ snapshots:
 
   cross-dirname@0.1.0:
     optional: true
-
-  cross-spawn@7.0.6:
-    dependencies:
-      path-key: 3.1.1
-      shebang-command: 2.0.0
-      which: 2.0.2
 
   cross-spawn@7.1.2:
     dependencies:

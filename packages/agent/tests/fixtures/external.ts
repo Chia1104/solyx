@@ -13,6 +13,7 @@ import type { KeptEvent } from "../../src/external-log.ts";
 import type { StartProcess } from "../../src/external-process.ts";
 import { createExternalRuntime } from "../../src/external-runtime.ts";
 import type {
+  AgentCopy,
   ExternalRuntimeOptions,
   ExternalSession,
   ExternalSessionStore,
@@ -25,6 +26,7 @@ import type { Step } from "./acp-agent.ts";
 export function memoryStore(): ExternalSessionStore {
   const sessions = new Map<string, ExternalSession>();
   const events: (KeptEvent & { sessionId: string })[] = [];
+  const copies = new Map<string, AgentCopy>();
 
   return {
     sessions: () => [...sessions.values()],
@@ -35,7 +37,19 @@ export function memoryStore(): ExternalSessionStore {
 
       if (session) sessions.set(id, { ...session, ...change });
     },
-    remove: (id) => void sessions.delete(id),
+    remove(id) {
+      const session = sessions.get(id);
+
+      sessions.delete(id);
+
+      if (session?.agentSessionId) {
+        const { agent, agentSessionId } = session;
+
+        copies.set(id, { id, agent, agentSessionId });
+      }
+    },
+    copies: () => [...copies.values()],
+    forget: (id) => void copies.delete(id),
     append(sessionId, event) {
       const entry = events.length + 1;
 
@@ -84,14 +98,17 @@ export async function externalFixture({
   const started = vi.fn(startScripted);
   const named = vi.fn();
 
+  const programs = async () => ({
+    adapter: "adapter",
+    cli: "cli",
+    path: process.env.PATH,
+  });
+
   const runtime = createExternalRuntime({
     store,
     version: "1.0.0",
-    programs: async () => ({
-      adapter: "adapter",
-      cli: "cli",
-      path: process.env.PATH,
-    }),
+    programs,
+    erasingPrograms: programs,
     workspace: (id) => join(folder, id),
     prompt: async () => "You are the market analyst inside Solyx.",
     tools: [],

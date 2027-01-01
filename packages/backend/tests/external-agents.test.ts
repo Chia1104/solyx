@@ -95,6 +95,9 @@ test("switched on, it is asked what it offers, and its programs are named by whe
   expect(agents.settings()).toMatchObject([
     { state: ExternalAgentState.Off, models: [] },
   ]);
+
+  // It may still be asked to erase what it keeps of a deleted conversation.
+  expect(await agents.erasingPrograms(ClaudeCode)).toMatchObject({ path: bin });
 });
 
 test("a program that is not installed is named, with how to install the adapter", async () => {

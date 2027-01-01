@@ -19,7 +19,7 @@ catalogs:
   acp:
     "@agentclientprotocol/sdk": 2.16.1
     "@types/cross-spawn": 6.0.6
-    cross-spawn: 7.0.6
+    cross-spawn: 7.1.2
   ai:
     "@typesafe-ai/sdk": 0.7.0
     openai: 7.82.1

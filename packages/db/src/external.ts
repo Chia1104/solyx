@@ -3,7 +3,11 @@ import { and, asc, eq, gt, sql } from "drizzle-orm";
 
 import { connect } from "./connection.ts";
 import { databaseBytes } from "./database-file.ts";
-import { externalEvents, externalSessions } from "./external-schema.ts";
+import {
+  externalCopies,
+  externalEvents,
+  externalSessions,
+} from "./external-schema.ts";
 
 type Session = typeof externalSessions.$inferSelect;
 
@@ -36,9 +40,27 @@ export function openExternal(path: string, migrationsFolder: string) {
           .run();
       },
 
-      /** Removes the conversation with its events. */
+      /** Removes the conversation with its events, and lists what its agent keeps of it in `copies`. */
       remove(id: string) {
-        db.delete(externalSessions).where(eq(externalSessions.id, id)).run();
+        db.transaction((tx) => {
+          const removed = tx
+            .delete(externalSessions)
+            .where(eq(externalSessions.id, id))
+            .returning()
+            .get();
+
+          if (!removed || removed.agentSessionId === null) return;
+
+          const { agent, agentSessionId } = removed;
+
+          tx.insert(externalCopies).values({ id, agent, agentSessionId }).run();
+        });
+      },
+
+      copies: () => db.select().from(externalCopies).all(),
+
+      forget(id: string) {
+        db.delete(externalCopies).where(eq(externalCopies.id, id)).run();
       },
 
       /** Keeps an event and answers its place, past every other's. */

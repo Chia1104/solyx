@@ -473,6 +473,50 @@ function useConversationSetup(sessionId: string | null) {
   };
 }
 
+/** How the conversation's calls ask, where one can, and the model its next run goes on. */
+function RunSetup({
+  sessionId,
+  setup: {
+    settings,
+    pick,
+    external,
+    approvalMode,
+    setApprovalMode,
+    pickApprovalMode,
+    pickModel,
+  },
+  isDisabled,
+}: {
+  sessionId: string | null;
+  setup: ReturnType<typeof useConversationSetup>;
+  /** Holds the model as it is. */
+  isDisabled: boolean;
+}) {
+  return (
+    <>
+      {/* A browser's messages ask before every call, whatever the mode the computer set. */}
+      {inWindow && !external ? (
+        <ApprovalModeMenu
+          mode={approvalMode}
+          isDisabled={setApprovalMode.isPending}
+          onChange={pickApprovalMode}
+        />
+      ) : null}
+      {settings ? (
+        <AgentModelPicker
+          // What it shows while saving belongs to the conversation it was picked in.
+          key={sessionId}
+          settings={settings}
+          pick={pick}
+          followsDefault={sessionId === null || !external}
+          isDisabled={isDisabled}
+          onChange={pickModel}
+        />
+      ) : null}
+    </>
+  );
+}
+
 /**
  * Puts messages taken back before what is being written, which came after them. They wait while a
  * message is on its way, since the composer empties once the backend has it.
@@ -526,20 +570,16 @@ export function AgentComposer({
   const setDraft = useAgentStore((state) => state.setDraft);
   const addTakenBack = useAgentStore((state) => state.addTakenBack);
 
+  const setup = useConversationSetup(sessionId);
+
   const {
-    settings,
-    pick,
     contextWindow,
-    external,
     blind,
     unavailable,
-    approvalMode,
     session,
     setModel,
     setApprovalMode,
-    pickModel,
-    pickApprovalMode,
-  } = useConversationSetup(sessionId);
+  } = setup;
 
   const form = useForm({
     resolver: zodResolver(composerSchema),
@@ -768,26 +808,12 @@ export function AgentComposer({
         <div className="flex items-center justify-between gap-2 px-2 pb-2">
           <div className="flex min-w-0 items-center gap-1">
             <AttachButton accepts={ACCEPTED_FILES} onPick={files.pick} />
-            {/* A browser's messages ask before every call, whatever the mode the computer set. */}
-            {inWindow && !external ? (
-              <ApprovalModeMenu
-                mode={approvalMode}
-                isDisabled={setApprovalMode.isPending}
-                onChange={pickApprovalMode}
-              />
-            ) : null}
-            {settings ? (
-              <AgentModelPicker
-                // What it shows while saving belongs to the conversation it was picked in.
-                key={sessionId}
-                settings={settings}
-                pick={pick}
-                followsDefault={sessionId === null || !external}
-                // A run keeps the model it started on, so the next one takes the change.
-                isDisabled={busy}
-                onChange={pickModel}
-              />
-            ) : null}
+            <RunSetup
+              sessionId={sessionId}
+              setup={setup}
+              // A run keeps the model it started on, so the next one takes the change.
+              isDisabled={busy}
+            />
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <ComposerContext

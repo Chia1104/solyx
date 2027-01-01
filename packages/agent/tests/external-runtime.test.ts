@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -21,6 +22,12 @@ import {
   memoryStore,
   startScripted,
 } from "./fixtures/external.ts";
+
+const PROGRAMS = async () => ({
+  adapter: "adapter",
+  cli: "cli",
+  path: process.env.PATH,
+});
 
 /** A tool that answers with the symbol it was asked about, counting its calls. */
 function quotes(tier: ToolTier = ToolTier.Read) {
@@ -262,7 +269,10 @@ test.each([
       reason: "error",
       error: expect.stringContaining(name),
     });
-    expect(report).toHaveBeenCalledOnce();
+    // What goes into a crash report says nothing of the agent's own words.
+    expect(report.mock.calls).toEqual([
+      [new Error("Claude Code was offered tools that are not Solyx's")],
+    ]);
 
     // Its process went with it, so the next message starts another.
     await send(id, { say: "Hello" });
@@ -577,17 +587,124 @@ test("a conversation changes its model but not its agent", async () => {
 });
 
 test("deleting a conversation has the agent erase its own copy", async () => {
-  const { runtime, create, send, ended, agentSessions } =
-    await externalFixture();
+  const erased = vi.fn();
+  let off = false;
+
+  const { runtime, store, create, send, ended, folder } = await externalFixture(
+    {
+      // Switched off, it still erases.
+      programs: () =>
+        off ? Promise.reject(new Error("Switched off")) : PROGRAMS(),
+      onReport: erased,
+    }
+  );
 
   const id = await create();
 
   await send(id, { say: "Hello" });
   await ended(id);
+  off = true;
   await runtime.delete(id);
 
   expect(runtime.sessions()).toEqual([]);
-  expect(await agentSessions(id)).toEqual([]);
+  expect(store.copies()).toEqual([]);
+  expect(erased).not.toHaveBeenCalled();
+  expect(existsSync(folder(id))).toBe(false);
+});
+
+test("a copy that could not be erased is erased at a later start", async () => {
+  const store = memoryStore();
+
+  const first = await externalFixture({
+    store,
+    erasingPrograms: () => Promise.reject(new Error("Not installed")),
+    onReport: noop,
+  });
+
+  const id = await first.create();
+
+  await first.send(id, { say: "Hello" });
+  await first.ended(id);
+  await first.runtime.delete(id);
+
+  expect(store.session(id)).toBeUndefined();
+  expect(store.copies()).toMatchObject([{ id }]);
+
+  const second = await externalFixture({
+    store,
+    workspace: () => first.folder(id),
+  });
+
+  second.runtime.resume();
+  await vi.waitFor(() => expect(store.copies()).toEqual([]));
+});
+
+test("an agent switched off ends the run under way, and takes no message after it", async () => {
+  let off = false;
+
+  const { runtime, view, create, send, ended, started } = await externalFixture(
+    {
+      programs: () =>
+        off ? Promise.reject(new Error("Switched off")) : PROGRAMS(),
+    }
+  );
+
+  const id = await create();
+
+  await send(id, { say: "Working" }, { wait: true });
+  off = true;
+  await runtime.stopAgent(ExternalAgent.ClaudeCode);
+  await ended(id);
+
+  expect(view(id).items.at(-1)).toMatchObject({
+    kind: "notice",
+    reason: "aborted",
+  });
+  await expect(send(id, { say: "Still there?" })).rejects.toThrow(
+    "Switched off"
+  );
+  expect(started).toHaveBeenCalledOnce();
+});
+
+test("an agent still running is refused once it is switched off", async () => {
+  let off = false;
+
+  const { create, send, ended } = await externalFixture({
+    programs: () =>
+      off ? Promise.reject(new Error("Switched off")) : PROGRAMS(),
+  });
+
+  const id = await create();
+
+  await send(id, { say: "Hello" });
+  await ended(id);
+  off = true;
+
+  await expect(send(id, { say: "Hello" })).rejects.toThrow("Switched off");
+});
+
+test("a tool switched off while its agent runs answers no call", async () => {
+  const { tool, execute } = quotes();
+  const withheld: string[] = [];
+
+  const { view, create, send, ended } = await externalFixture({
+    tools: [tool],
+    withheld: async () => withheld,
+  });
+
+  const id = await create();
+  const call = { call: "get_quotes", args: { symbol: "2330" } };
+
+  await send(id, { ...call, id: "a" });
+  await ended(id);
+  withheld.push("get_quotes");
+  await send(id, { ...call, id: "b" });
+  await ended(id, 2);
+
+  expect(execute).toHaveBeenCalledOnce();
+  expect(view(id).items.at(-1)).toMatchObject({
+    text: "[No tool named get_quotes]",
+  });
 });
 
 test("the tool server answers only a token it gave, and closes with its last conversation", async () => {

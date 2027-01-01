@@ -113,7 +113,7 @@ Solyx 每次請求會向 Ollama 要求 64K tokens 的上下文。只有 Ollama �
 
 Claude Code 只拿得到 Solyx 的工具：在這些對話裡，它自己的工具，以及你的 Claude 設定、外掛與 MCP server 都是關閉的；它若回報有其他工具，Solyx 會停止它。它提出的每筆下單都要你確認，即使[交易授權](/zh-TW/docs/orders/mandate)涵蓋也一樣。
 
-它可以讀行情、你的帳戶與研究，執行回測，並提出下單與停損停利。它不能寫報告或預測、執行 shell 指令、使用你的 MCP server、更改設定，也不能在 [MAGI](/zh-TW/docs/research/magi) 決策時提出下單。對話會一直使用開始時的 Agent，排程任務則一律由 Solyx 自己的 Agent 執行。
+它可以讀行情、你的帳戶與研究，執行回測，並提出下單與停損停利。它不能寫報告或預測、執行 shell 指令、使用你的 MCP server 或 Agent 的記憶、更改設定，也不能在 [MAGI](/zh-TW/docs/research/magi) 決策時提出下單。對話會一直使用開始時的 Agent，排程任務則一律由 Solyx 自己的 Agent 執行。
 
 ## 預設模型 [#the-default-model]
 

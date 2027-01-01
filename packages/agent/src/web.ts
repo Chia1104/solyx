@@ -206,7 +206,9 @@ export function createWebTools(options: WebToolsOptions) {
 
     autoChecks: { [AgentToolName.ReadPage]: found } satisfies AutoChecks,
 
-    /** The rules the prompt gives for both. */
+    /** The rules the prompt gives for both, which whoever is given either must have. */
+    rules: WEB_TEXT,
+
     extension: defineExtension({
       name: "solyx-web",
       sections: [section("web", () => WEB_TEXT, { tag: false })],

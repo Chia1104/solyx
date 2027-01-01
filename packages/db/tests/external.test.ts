@@ -80,6 +80,25 @@ test("only a conversation whose newest run never ended is unended", () => {
   expect(store.unended()).toEqual(["cut"]);
 });
 
+test("what an agent keeps of a removed conversation is listed until it is forgotten", () => {
+  const first = open().store;
+
+  first.add({ ...session("a"), agentSessionId: "s1" });
+  // One its agent never started on left nothing with it.
+  first.add(session("b"));
+  first.remove("a");
+  first.remove("b");
+
+  const { store } = reopen();
+
+  expect(store.copies()).toEqual([
+    { id: "a", agent: ExternalAgent.ClaudeCode, agentSessionId: "s1" },
+  ]);
+
+  store.forget("a");
+  expect(store.copies()).toEqual([]);
+});
+
 test("a removed conversation takes its events, whose places are never given again", () => {
   const { store } = open();
 

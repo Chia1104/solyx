@@ -201,9 +201,13 @@ export function promptSections(sources: PromptSources): PromptSection[] {
 
 /**
  * The same system prompt as one text, for an external agent: an agent of its own that runs the
- * conversation with only some of the app's tools, each under a name its own client gives it.
+ * conversation with only some of the app's tools, each under a name its own client gives it. `parts`
+ * are the rules of the tools it is given beyond the trading ones.
  */
-export async function externalPrompt(sources: PromptSources): Promise<string> {
+export async function externalPrompt(
+  sources: PromptSources,
+  parts: readonly string[] = []
+): Promise<string> {
   const instructions = await sources.instructions();
 
   return [
@@ -213,6 +217,7 @@ export async function externalPrompt(sources: PromptSources): Promise<string> {
 - What the user typed comes in <user_message>, and the app's own blocks follow it. A message with no <user_message> is the app's.
 - The trading mandate never covers an order proposed here: each waits for the user to confirm it.`,
     placesText(sources.links),
+    ...parts.filter((part) => part !== ""),
     skillsText(await sources.skills()),
     ...(instructions ? [instructionsText(instructions)] : []),
   ].join("\n\n");

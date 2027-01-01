@@ -419,8 +419,16 @@ export function createStrategyTools(strategies: StrategiesPort) {
     return unlikely(await strategies.judge(strategy, signal), AUTO_THRESHOLD);
   };
 
+  /** The strategies the prompt lists, with the rules on running one; empty while there is none. */
+  async function rules() {
+    const { strategies: listed, reach } = await strategies.catalog();
+
+    return strategiesText(listed, reach);
+  }
+
   return {
     tools: [getStrategy, allowStrategy, saveStrategy, getRuntimes],
+    rules,
 
     /** Those that need a strategy to be written, which the user may not have yet. */
     ofWritten: [getStrategy, allowStrategy],
@@ -433,17 +441,7 @@ export function createStrategyTools(strategies: StrategiesPort) {
     /** The prompt's list of strategies. */
     extension: defineExtension({
       name: "solyx-strategies",
-      sections: [
-        section(
-          "strategies",
-          async () => {
-            const { strategies: listed, reach } = await strategies.catalog();
-
-            return strategiesText(listed, reach);
-          },
-          { tag: false }
-        ),
-      ],
+      sections: [section("strategies", rules, { tag: false })],
     }),
   };
 }

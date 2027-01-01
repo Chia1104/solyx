@@ -1,9 +1,13 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "e4c777d6-7923-4a62-9e74-56d8496c527c",
+  "id": "583c5bae-6991-4aa1-8ca4-7725656628c9",
   "prevIds": ["00000000-0000-0000-0000-000000000000"],
   "ddl": [
+    {
+      "name": "external_copies",
+      "entityType": "tables"
+    },
     {
       "name": "external_events",
       "entityType": "tables"
@@ -11,6 +15,36 @@
     {
       "name": "external_sessions",
       "entityType": "tables"
+    },
+    {
+      "table": "external_copies",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "external_copies",
+      "name": "agent",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "external_copies",
+      "name": "agent_session_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
     },
     {
       "table": "external_events",
@@ -160,6 +194,13 @@
       "onDelete": "CASCADE",
       "nameExplicit": false,
       "entityType": "fks"
+    },
+    {
+      "table": "external_copies",
+      "name": "external_copies_pk",
+      "columns": ["id"],
+      "nameExplicit": false,
+      "entityType": "pks"
     },
     {
       "table": "external_events",
