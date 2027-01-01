@@ -32,6 +32,7 @@ import {
 } from "@solyx/api/palette";
 import type { CustomPalette, PaletteToken } from "@solyx/api/palette";
 import {
+  DEFAULT_PICTURE_COVER,
   endpointSchema,
   LanguagePreference,
   MarketDataSource,
@@ -42,6 +43,7 @@ import {
   WindowBackground,
   languagePreferenceSchema,
   taiwanMarketDataSourceSchema,
+  pictureCoverSchema,
   priceColorsSchema,
   themeSchema,
   tradingBrokerSchema,
@@ -180,8 +182,12 @@ const configSchema = section(
             .catch(WindowBackground.Classic)
             .meta({
               description:
-                'What the side panes lie on: "classic" is the palette\'s background, "glass" the desktop blurred under it, on macOS and Windows 11 22H2 or later.',
+                'What the side panes lie on: "classic" is the palette\'s background, "glass" the desktop blurred under it, on macOS and Windows 11 22H2 or later, and "picture" the one picked on the settings page.',
             }),
+          pictureCover: pictureCoverSchema.catch(DEFAULT_PICTURE_COVER).meta({
+            description:
+              "How much of the picture the palette's background covers, in percent.",
+          }),
           cornerRadius: cornerRadiusSchema.catch(DEFAULT_CORNER_RADIUS).meta({
             description:
               "Base corner radius in pixels. A custom palette can override it with cornerRadius.",
@@ -583,6 +589,7 @@ export type ConfigPath =
       "appearance",
       (
         | "background"
+        | "pictureCover"
         | "cornerRadius"
         | "theme"
         | "priceColors"

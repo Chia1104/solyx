@@ -79,18 +79,18 @@ export interface WriteOptions {
 }
 
 /**
- * Writes `text` beside `file` and renames it into place, so a crash mid-write keeps the previous
+ * Writes `content` beside `file` and renames it into place, so a crash mid-write keeps the previous
  * file; the folder is made first.
  */
 export async function writeFileAtomic(
   file: string,
-  text: string,
+  content: string | Uint8Array,
   { mode }: WriteOptions = {}
 ) {
   const temporary = `${file}.tmp`;
 
   await mkdir(dirname(file), { recursive: true });
-  await writeFile(temporary, text, { mode });
+  await writeFile(temporary, content, { mode });
   await rename(temporary, file);
 }
 

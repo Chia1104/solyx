@@ -25,6 +25,9 @@ export const OLD_AGENT_DATABASE = "agent";
 /** The note of how far converting the old conversations got, which no backup holds. */
 export const CONVERSION_PROGRESS = "agent-conversion.json";
 
+/** The picture the windows lie on, a file in `userData`. */
+export const WINDOW_PICTURE = "window-picture.webp";
+
 /** One file or folder of a backup: its path inside the bundle and where the app keeps it. */
 export interface BackupPlace {
   part: string;
@@ -41,11 +44,12 @@ export const databasePlace = (
 });
 
 /**
- * What a backup holds beside the databases: the settings, and what the user wrote for the agent
- * and its conversations left. Secrets have no place, since the OS key that seals them stays on
+ * What a backup holds beside the databases: the settings with the windows' picture, and what the
+ * user wrote for the agent and its conversations left. Secrets have no place, since the OS key that seals them stays on
  * this computer.
  */
 export const filePlaces = ({
+  dataDir,
   configDir,
   workspaces,
 }: DataFolders): BackupPlace[] => [
@@ -55,6 +59,7 @@ export const filePlaces = ({
       path: join(configDir, name),
     })
   ),
+  { part: WINDOW_PICTURE, path: join(dataDir, WINDOW_PICTURE) },
   { part: "workspaces", path: workspaces },
 ];
 

@@ -186,7 +186,7 @@ function SymbolsPaneViews() {
   const settings = useSettingsOpen();
 
   return (
-    <div className="relative h-full overflow-clip">
+    <div className="relative h-full overflow-clip ground">
       <div
         inert={settings}
         className={cn(

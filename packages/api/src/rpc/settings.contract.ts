@@ -35,6 +35,8 @@ import {
   fubonFileSchema,
   languagePreferenceSchema,
   localeSchema,
+  pictureCoverSchema,
+  pictureSchema,
   priceColorsSchema,
   secretSchema,
   taiwanMarketDataSourceSchema,
@@ -90,6 +92,13 @@ export const settingsContract = {
   setTheme: oc.input(themeSchema).output(type<void>()),
   /** Saves what the windows lie on; every window switches at once. */
   setBackground: oc.input(windowBackgroundSchema).output(type<void>()),
+  /** The picture the windows lie on; `null` while the user has picked none. */
+  picture: oc.output(type<Blob | null>()),
+  /** Saves a picture in place of the last one, and has the windows lie on it. */
+  setPicture: oc.input(pictureSchema).output(type<void>()),
+  /** Windows that lay on it go back to classic. */
+  deletePicture: oc.output(type<void>()),
+  setPictureCover: oc.input(pictureCoverSchema).output(type<void>()),
   setCornerRadius: oc
     .input(
       z.object({

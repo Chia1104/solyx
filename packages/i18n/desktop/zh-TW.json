@@ -2078,11 +2078,22 @@
     "theme": "主題",
     "theme-description": "「跟隨系統」會依電腦的淺色或深色外觀切換。",
     "background": "背景",
-    "background-description": "「玻璃」會讓左欄透出模糊的桌面。電腦開啟「減少透明度」時會停用。",
+    "background-descriptions": {
+      "classic": "使用配色本身的底色。",
+      "glass": "左欄會透出模糊的桌面。電腦開啟「減少透明度」時會停用。",
+      "picture": "左欄後面會顯示你的圖片。Solyx 會保存一份，備份也會包含它。"
+    },
     "backgrounds": {
       "classic": "經典",
-      "glass": "玻璃"
+      "glass": "玻璃",
+      "picture": "圖片"
     },
+    "picture-pick": "選擇圖片",
+    "picture-replace": "換一張",
+    "picture-remove": "移除",
+    "picture-cover": "遮罩濃度",
+    "picture-cover-value": "{{cover}}%",
+    "picture-unreadable": "無法讀取這張圖片，請選擇 PNG、JPEG、WebP、AVIF 或 GIF。",
     "corner-radius": "全域圓角",
     "corner-radius-description": "用於按鈕、欄位和面板。自訂配色可以另設圓角。",
     "palette-radius": "配色圓角",

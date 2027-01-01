@@ -46,6 +46,18 @@ html:not([data-palette]) body {
   html[data-glass][data-palette] body {
     background: color-mix(in oklab, var(--background) 55%, transparent);
   }
+
+  html[data-picture][data-palette] body {
+    --cover: color-mix(
+      in oklab,
+      var(--background) var(--picture-cover),
+      transparent
+    );
+
+    background:
+      linear-gradient(var(--cover), var(--cover)),
+      var(--window-picture) center / cover;
+  }
 }
 
 @theme {
@@ -97,13 +109,20 @@ html:not([data-palette]) body {
   @apply glass;
 }
 
-/* What opens over the page blurs it under its own colour while the window is glass. */
+/* What opens over the page blurs it under its own colour while the window is glass or lies on a picture. */
 @utility glass {
   @media not (prefers-reduced-transparency: reduce) {
-    html[data-glass] & {
+    html:is([data-glass], [data-picture]) & {
       background: color-mix(in oklab, var(--overlay) 80%, transparent);
       backdrop-filter: blur(24px) saturate(1.5);
     }
+  }
+}
+
+/* What lies on the window's own background, where a picture leaves muted text too little contrast. */
+@utility ground {
+  html[data-picture] & {
+    --muted: color-mix(in oklab, var(--foreground) 80%, var(--background));
   }
 }
 

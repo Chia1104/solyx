@@ -105,6 +105,18 @@ export const settingsRouter = settings.router({
   setBackground: settings.setBackground.handler(({ context, input }) =>
     context.appearance.setBackground(input)
   ),
+  picture: settings.picture.handler(({ context }) =>
+    context.appearance.picture()
+  ),
+  setPicture: settings.setPicture.handler(({ context, input }) =>
+    context.appearance.setPicture(input)
+  ),
+  deletePicture: settings.deletePicture.handler(({ context }) =>
+    context.appearance.deletePicture()
+  ),
+  setPictureCover: settings.setPictureCover.handler(({ context, input }) =>
+    context.appearance.setPictureCover(input)
+  ),
   setCornerRadius: settings.setCornerRadius.handler(({ context, input }) =>
     context.appearance.setCornerRadius(input.radius, input.palette)
   ),

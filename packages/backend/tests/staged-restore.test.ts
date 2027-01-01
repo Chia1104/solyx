@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 
+import { WINDOW_PICTURE } from "../src/modules/backup/backup-places.ts";
 import type { DataFolders } from "../src/modules/backup/backup-places.ts";
 import {
   RestoreFailure,
@@ -75,6 +76,7 @@ beforeEach(async () => {
 
   await write(join(folders.dataDir, "user.sqlite"), "the laptop's rows");
   await write(join(folders.configDir, "config.json"), "the laptop's");
+  await write(join(folders.dataDir, WINDOW_PICTURE), "the laptop's view");
   await write(join(folders.configDir, "skills", "old", "SKILL.md"), "old");
   await write(join(folders.configDir, "skills", "older", "SKILL.md"), "older");
 
@@ -126,6 +128,7 @@ async function expectSwapped() {
     "config/skills/old/SKILL.md",
     "config/skills/older/SKILL.md",
     "databases/user.sqlite",
+    WINDOW_PICTURE,
   ]);
   expect(await readFile(join(previous, "config", "config.json"), "utf8")).toBe(
     "the laptop's"

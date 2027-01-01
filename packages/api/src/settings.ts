@@ -177,12 +177,36 @@ export const WindowBackground = {
   Classic: "classic",
   /** The desktop, blurred, under the palette's background. */
   Glass: "glass",
+  /** The user's picture, under the palette's background. */
+  Picture: "picture",
 } as const;
 
 export type WindowBackground =
   (typeof WindowBackground)[keyof typeof WindowBackground];
 
 export const windowBackgroundSchema = z.enum(WindowBackground);
+
+/** The one form a window saves a picture in, whatever the user picked. */
+export const PICTURE_TYPE = "image/webp";
+
+export const pictureSchema = z
+  .file()
+  .mime(PICTURE_TYPE)
+  .max(20 * 1024 * 1024);
+
+// Any picture leaves text at 3.7:1 or more in the default palette.
+export const MIN_PICTURE_COVER = 60;
+
+export const MAX_PICTURE_COVER = 95;
+
+// And muted text at 4.5:1 or more.
+export const DEFAULT_PICTURE_COVER = 80;
+
+/** How much of the picture the palette's background covers, in percent. */
+export const pictureCoverSchema = z
+  .int()
+  .min(MIN_PICTURE_COVER)
+  .max(MAX_PICTURE_COVER);
 
 /** Which colour marks a rising price: each market's own convention, or the same one for every market. */
 export const PriceColors = {
@@ -201,6 +225,9 @@ export interface Appearance {
   background: WindowBackground;
   /** This computer's windows can blur the desktop; where they cannot, glass shows as classic. */
   hasGlass: boolean;
+  /** Another for each picture the user picks; `null` while there is none, where picture shows as classic. */
+  picture: string | null;
+  pictureCover: number;
   cornerRadius: number;
   /**
    * The palette each scheme shows, a built-in one or a key of `palettes`; the theme or the

@@ -11,8 +11,9 @@ import { EnumToggle } from "../../components/enum-toggle.tsx";
 
 import { SaveError } from "./settings-list.tsx";
 import { appearanceQuery } from "./settings-query.ts";
+import { WindowPicture } from "./window-picture.tsx";
 
-/** Nothing where the computer's windows show no glass, since classic is then the only choice. */
+/** What the window lies on; glass is offered only where the computer's windows have it. */
 export function WindowBackgroundSelect() {
   const { t } = useTranslation();
   const labelId = useId();
@@ -21,7 +22,11 @@ export function WindowBackgroundSelect() {
 
   const save = useMutation(orpc.settings.setBackground.mutationOptions());
 
-  if (!data?.hasGlass) return null;
+  if (!data) return null;
+
+  const options = Object.values(WindowBackground).filter(
+    (background) => background !== WindowBackground.Glass || data.hasGlass
+  );
 
   return (
     <div className="flex flex-col gap-2">
@@ -32,14 +37,15 @@ export function WindowBackgroundSelect() {
         aria-labelledby={labelId}
         aria-describedby={descriptionId}
         isDisabled={save.isPending}
-        options={Object.values(WindowBackground)}
+        options={options}
         value={data.background}
         labelOf={(background) => t(`settings.backgrounds.${background}`)}
         onChange={(next) => save.mutate(next)}
       />
       <Description id={descriptionId}>
-        {t("settings.background-description")}
+        {t(`settings.background-descriptions.${data.background}`)}
       </Description>
+      {data.background === WindowBackground.Picture ? <WindowPicture /> : null}
       <SaveError error={save.error} />
     </div>
   );
