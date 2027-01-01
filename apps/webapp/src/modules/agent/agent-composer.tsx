@@ -237,6 +237,53 @@ function ComposerNotes({
   );
 }
 
+/** Stops what the agent is doing, and sends the message, each shown while it applies. */
+function ComposerButtons({
+  canStop,
+  stopping,
+  onStop,
+  canWrite,
+  sending,
+  canSend,
+}: {
+  canStop: boolean;
+  stopping: boolean;
+  onStop: () => void;
+  canWrite: boolean;
+  sending: boolean;
+  canSend: boolean;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <>
+      {canStop ? (
+        <Button
+          isIconOnly
+          size="sm"
+          variant="tertiary"
+          aria-label={t("agent.stop")}
+          isPending={stopping}
+          onPress={onStop}>
+          <Icon icon={StopIcon} />
+        </Button>
+      ) : null}
+      {canWrite ? (
+        <Button
+          isIconOnly
+          type="submit"
+          size="sm"
+          variant="secondary"
+          aria-label={t("agent.send")}
+          isPending={sending}
+          isDisabled={!canSend}>
+          <Icon icon={ArrowUp02Icon} />
+        </Button>
+      ) : null}
+    </>
+  );
+}
+
 /** Where the caret stands in `input`, which a completion moves too. */
 function useCaret(input: RefObject<HTMLTextAreaElement | null>) {
   const [caret, setCaret] = useState(0);
@@ -510,6 +557,7 @@ export function AgentComposer({
   const compaction = useCompaction(sessionId);
   const { compact, compacting } = compaction;
   const busy = running || compacting;
+  const written = text.trim() !== "";
 
   // What keeps a message from going besides a run under way: a model that cannot run, or files it
   // cannot carry yet.
@@ -558,6 +606,14 @@ export function AgentComposer({
       onSuccess: (messages) => setTakenBack(takeBack(messages)),
     })
   );
+
+  function stop() {
+    if (sessionId === null) return;
+
+    // A summary stopped before it lands has nothing to say of what it would fold.
+    compact.reset();
+    abort.mutate(sessionId);
+  }
 
   const submit = form.handleSubmit(({ text }) => {
     const command = messageCommand(text);
@@ -697,33 +753,15 @@ export function AgentComposer({
                 compact.mutate({ id: sessionId, instructions: null })
               }
             />
-            {busy && sessionId !== null ? (
-              <Button
-                isIconOnly
-                size="sm"
-                variant="tertiary"
-                aria-label={t("agent.stop")}
-                isPending={abort.isPending}
-                onPress={() => {
-                  // A summary stopped before it lands has nothing to say of what it would fold.
-                  compact.reset();
-                  abort.mutate(sessionId);
-                }}>
-                <Icon icon={StopIcon} />
-              </Button>
-            ) : null}
-            {compacting || (running && !text.trim()) ? null : (
-              <Button
-                isIconOnly
-                type="submit"
-                size="sm"
-                variant="secondary"
-                aria-label={t("agent.send")}
-                isPending={send.isPending}
-                isDisabled={!text.trim() || held}>
-                <Icon icon={ArrowUp02Icon} />
-              </Button>
-            )}
+            <ComposerButtons
+              canStop={busy && sessionId !== null}
+              stopping={abort.isPending}
+              onStop={stop}
+              // A message joins a run going on, but waits for a summary.
+              canWrite={!compacting && (!running || written)}
+              sending={send.isPending}
+              canSend={written && !held}
+            />
           </div>
         </div>
       </DropZone>
