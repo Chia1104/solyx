@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 
+import { openExternal } from "@solyx/db/external";
 import { openMemory } from "@solyx/db/memory";
 import { openNews } from "@solyx/db/news";
 import { openResearch } from "@solyx/db/research";
@@ -35,6 +36,10 @@ export async function computerIn(root: string) {
 
   const opened = user();
 
+  openExternal(
+    join(folders.dataDir, "external.sqlite"),
+    join(MIGRATIONS, "external")
+  ).close();
   openMemory(
     join(folders.dataDir, "memory.sqlite"),
     join(MIGRATIONS, "memory")

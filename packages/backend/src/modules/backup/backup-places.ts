@@ -10,8 +10,17 @@ export interface DataFolders {
   workspaces: string;
 }
 
+/** The conversations external agents run, which a backup made before the app had any lacks. */
+export const EXTERNAL_DATABASE = "external";
+
 /** The databases the app's own migrations keep, each `<name>.sqlite` in `userData`. */
-export const DRIZZLE_DATABASES = ["user", "research", "memory", "news"];
+export const DRIZZLE_DATABASES = [
+  "user",
+  "research",
+  "memory",
+  "news",
+  EXTERNAL_DATABASE,
+];
 
 /** The agent's conversations, in the pi-durable schema Motoko keeps. */
 export const AGENT_DATABASE = "conversations";

@@ -3,6 +3,7 @@ import antgroup from "@lobehub/icons-static-svg/icons/antgroup-color.svg?no-inli
 import baseten from "@lobehub/icons-static-svg/icons/baseten.svg?no-inline";
 import cerebras from "@lobehub/icons-static-svg/icons/cerebras-color.svg?no-inline";
 import claude from "@lobehub/icons-static-svg/icons/claude-color.svg?no-inline";
+import claudecode from "@lobehub/icons-static-svg/icons/claudecode-color.svg?no-inline";
 import deepseek from "@lobehub/icons-static-svg/icons/deepseek-color.svg?no-inline";
 import fireworks from "@lobehub/icons-static-svg/icons/fireworks-color.svg?no-inline";
 import gemini from "@lobehub/icons-static-svg/icons/gemini-color.svg?no-inline";
@@ -37,6 +38,7 @@ const MARKS: Partial<Record<AgentProvider, Logo>> = {
   anthropic: { src: claude, colored: true },
   baseten: { src: baseten, colored: false },
   cerebras: { src: cerebras, colored: true },
+  "claude-code": { src: claudecode, colored: true },
   deepseek: { src: deepseek, colored: true },
   fireworks: { src: fireworks, colored: true },
   "github-copilot": { src: githubcopilot, colored: false },

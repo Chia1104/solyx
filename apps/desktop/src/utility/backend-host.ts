@@ -6,13 +6,20 @@ import { net } from "electron";
 import { noop } from "es-toolkit";
 
 import type { Host } from "@solyx/backend/host";
+import { connectAdapter } from "@solyx/backend/modules/agent/adapter-process";
 import { connectKernel } from "@solyx/backend/modules/kernel/kernel-client";
 import { connectFubon } from "@solyx/backend/modules/market/fubon-client";
 import type { ReportError } from "@solyx/backend/modules/telemetry/diagnostics";
+import { ExternalAgent } from "@solyx/core/external-agent";
 
 import type { BackendStart } from "./backend.contract.ts";
 import { UtilityKind } from "./host.contract.ts";
 import type { hostContract } from "./host.contract.ts";
+
+/** The process each external agent's adapter runs in. */
+const ADAPTERS: Record<ExternalAgent, UtilityKind> = {
+  [ExternalAgent.ClaudeCode]: UtilityKind.ClaudeCode,
+};
 
 interface BackendHostOptions {
   start: BackendStart;
@@ -47,7 +54,10 @@ export function createBackendHost({
   const processExits = new Map<string, (code: number) => void>();
 
   /** Has the main process start a process of `kind`, which serves the backend on the port it hands over. */
-  async function openProcess(kind: UtilityKind) {
+  async function openProcess(
+    kind: UtilityKind,
+    place?: { cwd: string; env: Record<string, string> }
+  ) {
     const id = randomUUID();
 
     // The port comes on the parent port, which may beat or trail the call's answer.
@@ -65,7 +75,7 @@ export function createBackendHost({
     });
 
     try {
-      await client.processes.open({ kind, id });
+      await client.processes.open({ kind, id, place });
     } catch (error) {
       processPorts.delete(id);
       processExits.delete(id);
@@ -135,6 +145,12 @@ export function createBackendHost({
       const { child, port } = await openProcess(UtilityKind.Kernel);
 
       return connectKernel(child, port);
+    },
+
+    async openAdapterProcess(agent, place) {
+      const { child, port } = await openProcess(ADAPTERS[agent], place);
+
+      return connectAdapter(child, port);
     },
 
     openExternal: (url) => send("open-external", client.openExternal(url)),

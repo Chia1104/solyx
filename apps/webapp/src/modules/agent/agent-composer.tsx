@@ -21,10 +21,12 @@ import * as z from "zod";
 import { AttachmentImageType, PDF_TYPE } from "@solyx/agent/attachment";
 import type { AgentModelPick, AgentModelRef } from "@solyx/agent/providers";
 import { AgentCommand, ApprovalMode, messageCommand } from "@solyx/agent/wire";
+import type { AgentSession } from "@solyx/agent/wire";
 import { ScreenKind } from "@solyx/api/agent";
 import type { AgentScreen } from "@solyx/api/agent";
-import type { AgentModelOption, AgentSettings } from "@solyx/api/settings";
+import type { AgentModelOption } from "@solyx/api/settings";
 import { SettingsSection } from "@solyx/api/settings-section";
+import { isExternalSession, pickedAgent } from "@solyx/core/external-agent";
 import { symbolKey } from "@solyx/core/market";
 import type { SymbolRef } from "@solyx/core/market";
 
@@ -38,9 +40,11 @@ import { listingName } from "../market/listing-name.tsx";
 import { listingQuery } from "../market/listing-query.ts";
 import {
   agentSettingsQuery,
+  externalAgentsQuery,
   isModelReady,
   modelOption,
 } from "../settings/settings-query.ts";
+import type { OfferedModels } from "../settings/settings-query.ts";
 
 import { ApprovalModeMenu } from "./agent-approval-mode.tsx";
 import { AgentModelPicker } from "./agent-model-picker.tsx";
@@ -62,6 +66,7 @@ import {
 } from "./composer-menu.tsx";
 import type { ComposerSuggestion } from "./composer-menu.tsx";
 import { ComposerTokenKind, replaceToken, tokenAt } from "./composer-token.ts";
+import { offeredModels } from "./offered-models.ts";
 import { keepSentFiles, takeBack } from "./taken-back.ts";
 
 // What the file picker offers; whatever is picked or dropped is read by its bytes all the same.
@@ -129,7 +134,7 @@ function ComposerContext({
   ...meter
 }: {
   sessionId: string | null;
-  contextWindow: number | undefined;
+  contextWindow: number | null | undefined;
 } & Omit<ComponentProps<typeof ContextMeter>, "used" | "window">) {
   const started = useSessionView(sessionId, holdsMessages);
   const busy = useSessionView(sessionId, isBusy);
@@ -150,7 +155,7 @@ function ModelUnavailable({
   settings,
   model,
 }: {
-  settings: AgentSettings;
+  settings: OfferedModels;
   model: AgentModelRef;
 }) {
   const { t } = useTranslation();
@@ -351,6 +356,25 @@ const SEND_KEY = ["agent", "send"];
 const blindName = (option: AgentModelOption | undefined) =>
   option && !option.images ? option.name : null;
 
+/** Whether an external agent runs the conversation, or would: no call of its waits for the user. */
+const runsExternally = (sessionId: string | null, pick: AgentModelPick) =>
+  sessionId === null
+    ? pickedAgent(pick.model) !== undefined
+    : isExternalSession(sessionId);
+
+/** What the conversation may run on, once the settings load and the list tells of it. */
+function useOfferedModels(
+  sessionId: string | null,
+  current: AgentSession | undefined
+) {
+  const { data: settings } = useQuery(agentSettingsQuery());
+  const { data: externalAgents } = useQuery(externalAgentsQuery());
+
+  return settings && externalAgents && (sessionId === null || current)
+    ? offeredModels(settings, externalAgents, current ?? null)
+    : undefined;
+}
+
 /**
  * What the conversation on screen runs on and how it asks, or what a new one would, and the way to
  * change either. A new conversation is created by its first message (`session`), on what was
@@ -362,8 +386,8 @@ function useConversationSetup(sessionId: string | null) {
   const unstarted = useAgentStore((state) => state.unstarted);
   const setUnstarted = useAgentStore((state) => state.setUnstarted);
   const { data: sessions } = useQuery(agentSessionsQuery());
-  const { data: settings } = useQuery(agentSettingsQuery());
   const current = sessions?.find((each) => each.id === sessionId);
+  const settings = useOfferedModels(sessionId, current);
 
   const pick: AgentModelPick =
     sessionId === null
@@ -429,6 +453,7 @@ function useConversationSetup(sessionId: string | null) {
     settings,
     pick,
     contextWindow: option?.contextWindow,
+    external: runsExternally(sessionId, pick),
     /** The next run's model by its name where it sees no images; until the settings load, it is taken to. */
     blind: blindName(option),
     // Until the settings load, the model is taken to run rather than flash the notice.
@@ -446,6 +471,50 @@ function useConversationSetup(sessionId: string | null) {
     pickModel,
     pickApprovalMode,
   };
+}
+
+/** How the conversation's calls ask, where one can, and the model its next run goes on. */
+function RunSetup({
+  sessionId,
+  setup: {
+    settings,
+    pick,
+    external,
+    approvalMode,
+    setApprovalMode,
+    pickApprovalMode,
+    pickModel,
+  },
+  isDisabled,
+}: {
+  sessionId: string | null;
+  setup: ReturnType<typeof useConversationSetup>;
+  /** Holds the model as it is. */
+  isDisabled: boolean;
+}) {
+  return (
+    <>
+      {/* A browser's messages ask before every call, whatever the mode the computer set. */}
+      {inWindow && !external ? (
+        <ApprovalModeMenu
+          mode={approvalMode}
+          isDisabled={setApprovalMode.isPending}
+          onChange={pickApprovalMode}
+        />
+      ) : null}
+      {settings ? (
+        <AgentModelPicker
+          // What it shows while saving belongs to the conversation it was picked in.
+          key={sessionId}
+          settings={settings}
+          pick={pick}
+          followsDefault={sessionId === null || !external}
+          isDisabled={isDisabled}
+          onChange={pickModel}
+        />
+      ) : null}
+    </>
+  );
 }
 
 /**
@@ -501,19 +570,16 @@ export function AgentComposer({
   const setDraft = useAgentStore((state) => state.setDraft);
   const addTakenBack = useAgentStore((state) => state.addTakenBack);
 
+  const setup = useConversationSetup(sessionId);
+
   const {
-    settings,
-    pick,
     contextWindow,
     blind,
     unavailable,
-    approvalMode,
     session,
     setModel,
     setApprovalMode,
-    pickModel,
-    pickApprovalMode,
-  } = useConversationSetup(sessionId);
+  } = setup;
 
   const form = useForm({
     resolver: zodResolver(composerSchema),
@@ -742,25 +808,12 @@ export function AgentComposer({
         <div className="flex items-center justify-between gap-2 px-2 pb-2">
           <div className="flex min-w-0 items-center gap-1">
             <AttachButton accepts={ACCEPTED_FILES} onPick={files.pick} />
-            {/* A browser's messages ask before every call, whatever the mode the computer set. */}
-            {inWindow ? (
-              <ApprovalModeMenu
-                mode={approvalMode}
-                isDisabled={setApprovalMode.isPending}
-                onChange={pickApprovalMode}
-              />
-            ) : null}
-            {settings ? (
-              <AgentModelPicker
-                // What it shows while saving belongs to the conversation it was picked in.
-                key={sessionId}
-                settings={settings}
-                pick={pick}
-                // A run keeps the model it started on, so the next one takes the change.
-                isDisabled={busy}
-                onChange={pickModel}
-              />
-            ) : null}
+            <RunSetup
+              sessionId={sessionId}
+              setup={setup}
+              // A run keeps the model it started on, so the next one takes the change.
+              isDisabled={busy}
+            />
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <ComposerContext

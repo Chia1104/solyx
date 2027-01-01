@@ -25,6 +25,7 @@ import {
   ProposalSource,
   ProposalStatus,
   SubmissionFailureCode,
+  externalAgentDesk,
   mandateSending,
 } from "../src/order-desk.ts";
 import type {
@@ -1050,6 +1051,24 @@ test("an agent's proposal the mandate covers is sent without the user, and one i
     mandate: { violations: [{ code: MandateViolationCode.Side }] },
   });
   expect(placeOrder).toHaveBeenCalledTimes(1);
+});
+
+test("an external agent's proposal waits for the user, though the mandate covers it", async () => {
+  const { desk, placeOrder } = setup(undefined, { mandate: () => covering() });
+
+  const proposal = await externalAgentDesk(desk).propose({
+    order,
+    // Whatever its caller says it is from.
+    source: ProposalSource.Agent,
+    rationale: "test",
+  });
+
+  expect(proposal).toMatchObject({
+    source: ProposalSource.ExternalAgent,
+    status: ProposalStatus.AwaitingConfirmation,
+    mandate: null,
+  });
+  expect(placeOrder).not.toHaveBeenCalled();
 });
 
 test("in shadow the mandate only marks what it would send", async () => {

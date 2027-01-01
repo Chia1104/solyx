@@ -23,11 +23,12 @@ import type {
   AgentProvider,
   AgentThinking,
 } from "@solyx/agent/providers";
-import type { AgentModelOption, AgentSettings } from "@solyx/api/settings";
+import type { AgentModelOption } from "@solyx/api/settings";
 import { matchesFilter } from "@solyx/utils/search";
 
 import { Icon } from "../../components/icon.tsx";
 import { isModelReady } from "../settings/settings-query.ts";
+import type { OfferedModels } from "../settings/settings-query.ts";
 
 import { ProviderMark } from "./agent-provider-mark.tsx";
 import { ThinkingSlider } from "./agent-thinking-slider.tsx";
@@ -112,7 +113,7 @@ function ModelRow({
  * `query`.
  */
 function pickerOptions(
-  settings: AgentSettings,
+  settings: OfferedModels,
   pick: AgentModelPick,
   fallback: string | undefined,
   rail: AgentProvider | null,
@@ -167,6 +168,32 @@ function pickerOptions(
     ),
   };
 }
+
+/**
+ * The row that follows the default model. It is called rather than rendered, since the list reads
+ * its items from what it is given.
+ */
+const defaultRow = ({
+  label,
+  runs,
+  note,
+}: {
+  label: string;
+  runs: boolean;
+  /** Why it cannot be picked where it does not run. */
+  note: string;
+}) => (
+  <ListBox.Item
+    id={DEFAULT_KEY}
+    textValue={label}
+    isDisabled={!runs}
+    className="text-xs">
+    <span className="truncate text-muted">
+      {runs ? label : `${label} · ${note}`}
+    </span>
+    <ListBox.ItemIndicator />
+  </ListBox.Item>
+);
 
 /** The pick the row `key` makes of `pick`; `null` where that row is the model in force already. */
 function pickOf(
@@ -243,18 +270,21 @@ export function AgentModelPicker({
   pick: saved,
   fallback,
   thinks = true,
+  followsDefault = true,
   placement = "top start",
   "aria-label": ariaLabel,
   isDisabled,
   onChange,
 }: {
-  settings: AgentSettings;
+  settings: OfferedModels;
   /** What was picked; `null` parts follow the default. */
   pick: AgentModelPick;
   /** Names what a `null` model follows when that is not the default model, such as a MAGI unit's. */
   fallback?: string;
   /** Offers how long the model thinks; a model that only answers questions has no say in it. */
   thinks?: boolean;
+  /** Offers to follow the default model; a conversation on an external agent has none. */
+  followsDefault?: boolean;
   placement?: ComponentProps<typeof Popover.Content>["placement"];
   "aria-label"?: string;
   isDisabled?: boolean;
@@ -306,6 +336,8 @@ export function AgentModelPicker({
     t("agent.model-picker.default", {
       model: defaultModel?.name ?? defaults.id,
     });
+
+  const showsDefault = followsDefault && query.trim() === "";
 
   const reasoning =
     thinks && follows === undefined && current?.reasoning === true;
@@ -392,20 +424,13 @@ export function AgentModelPicker({
 
                     if (next) change(next);
                   }}>
-                  {query.trim() === "" ? (
-                    <ListBox.Item
-                      id={DEFAULT_KEY}
-                      textValue={defaultLabel}
-                      isDisabled={!defaultRuns}
-                      className="text-xs">
-                      <span className="truncate text-muted">
-                        {defaultRuns
-                          ? defaultLabel
-                          : `${defaultLabel} · ${t("agent.model-picker.needs-setup")}`}
-                      </span>
-                      <ListBox.ItemIndicator />
-                    </ListBox.Item>
-                  ) : null}
+                  {showsDefault
+                    ? defaultRow({
+                        label: defaultLabel,
+                        runs: defaultRuns,
+                        note: t("agent.model-picker.needs-setup"),
+                      })
+                    : null}
                   {visible.map((model) => (
                     <ListBox.Item
                       key={keyOf(model)}

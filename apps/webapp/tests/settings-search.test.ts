@@ -22,6 +22,7 @@ const search = createSettingsSearch({
   languages: [i18n.getFixedT(Locale.ZhTW), i18n.getFixedT(Locale.EnUS)],
   agentProviders: ["Anthropic", "OpenAI"],
   otherAgentProviders: ["xAI"],
+  externalAgents: ["Claude Code"],
   isMac: true,
 });
 
@@ -62,6 +63,12 @@ test("a word of one or two letters has to start another", () => {
 test("a provider not added yet is found where it is added", () => {
   expect(search("xai")).toMatchObject([
     { name: "新增供應商", place: ["模型", "xAI"] },
+  ]);
+});
+
+test("an external agent is found in the part of the page that lists them", () => {
+  expect(search("claude code")).toMatchObject([
+    { name: "外部 Agent", place: ["模型", "Claude Code"] },
   ]);
 });
 

@@ -36,6 +36,7 @@ import { Side } from "@solyx/core/order";
 import { WebSearchProvider } from "@solyx/web-search/provider";
 
 import { createAgentModels } from "../src/modules/agent/agent-models.ts";
+import { createExternalAgents } from "../src/modules/agent/external-agents.ts";
 import type { McpServers } from "../src/modules/agent/mcp-servers.ts";
 import { createAppearance } from "../src/modules/settings/appearance.ts";
 import { createConfigFile } from "../src/modules/settings/config-file.ts";
@@ -131,6 +132,14 @@ function setup() {
         showSignInCode: vi.fn(),
         modelsFile: join(home, "data", "agent-models.json"),
         onModelsListed: vi.fn(),
+      }),
+      externalAgents: createExternalAgents({
+        config,
+        version: "0.0.0",
+        folder: join(home, "data", "external-agents"),
+        path: async () => "",
+        onChange: vi.fn(),
+        start: vi.fn(),
       }),
       skills: async () => ({ skills: [], warnings: [] }),
       instructions: async () => undefined,

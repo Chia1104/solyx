@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { debounce, omit } from "es-toolkit";
 import { defineConfig } from "vite-plus";
@@ -65,6 +65,14 @@ const seccompFilters = fileURLToPath(
     "../vendor/seccomp",
     import.meta.resolve("@anthropic-ai/sandbox-runtime")
   )
+);
+
+// The adapter and the SDK it is built on each ship under a license of their own.
+const claudeAdapter = import.meta
+  .resolve("@agentclientprotocol/claude-agent-acp/package.json");
+
+const claudeSdk = pathToFileURL(
+  createRequire(claudeAdapter).resolve("@anthropic-ai/claude-agent-sdk")
 );
 
 const nodeBundle: PackUserConfig = {
@@ -137,6 +145,25 @@ export default defineConfig({
       outDir: "dist/preload",
       // Sandboxed preloads cannot be ES modules.
       format: "cjs",
+    },
+    {
+      ...nodeBundle,
+      // A program of its own beside the app's, which shares no chunk with the app's bundles.
+      entry: { "claude-code": "src/utility/claude-code.ts" },
+      outDir: "dist/adapter",
+      format: "esm",
+      copy: [
+        {
+          from: fileURLToPath(new URL("LICENSE", claudeAdapter)),
+          to: "dist/adapter",
+          rename: "LICENSE.claude-agent-acp",
+        },
+        {
+          from: fileURLToPath(new URL("LICENSE.md", claudeSdk)),
+          to: "dist/adapter",
+          rename: "LICENSE.claude-agent-sdk.md",
+        },
+      ],
     },
     {
       ...nodeBundle,

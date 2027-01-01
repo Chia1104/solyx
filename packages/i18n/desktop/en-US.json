@@ -95,6 +95,7 @@
   },
   "source": {
     "agent": "Agent",
+    "external-agent": "External agent",
     "user": "Manual"
   },
   "status": {
@@ -2466,6 +2467,22 @@
           "balthasar": "The mother: what could be lost, and whether the evidence supports standing aside.",
           "casper": "The woman: what the market wants now, and what standing aside would miss."
         }
+      }
+    },
+    "external-agents": {
+      "title": "External agents",
+      "description": "Run a conversation on an agent installed on this computer, using its own sign-in and plan. Everything in the conversation, including the holdings it reads, goes to its provider. It only gets Solyx's tools, and every order it proposes waits for you.",
+      "enable": "Run conversations on {{agent}}",
+      "missing": "{{agent}} isn't installed on this computer. Install it, then check again.",
+      "install": "How to install {{agent}}",
+      "sign-in": "Sign in to {{agent}} in a terminal, then check again.",
+      "states": {
+        "off": "Off",
+        "checking": "Checking…",
+        "missing": "Not installed",
+        "signed-out": "Needs sign-in",
+        "failed": "Not responding",
+        "read": "Ready"
       }
     },
     "web-search": {

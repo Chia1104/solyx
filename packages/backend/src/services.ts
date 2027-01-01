@@ -35,6 +35,7 @@ import { CollectionJob } from "@solyx/core/schedule";
 import { Session } from "@solyx/core/session";
 import { openAgentStore } from "@solyx/db/agent";
 import { openCache } from "@solyx/db/cache";
+import { openExternal } from "@solyx/db/external";
 import { openMemory } from "@solyx/db/memory";
 import { openNews } from "@solyx/db/news";
 import { openResearch } from "@solyx/db/research";
@@ -52,11 +53,13 @@ import { createTreasury } from "@solyx/macro/treasury";
 
 import type { Host } from "./host.ts";
 import { createAgentService } from "./modules/agent/agent-service.ts";
+import { createExternalAgents } from "./modules/agent/external-agents.ts";
 import { createMcpServers } from "./modules/agent/mcp-servers.ts";
 import { loginShellPath } from "./modules/agent/shell-path.ts";
 import { createBacktests } from "./modules/backtests/backtests.ts";
 import {
   CONVERSION_PROGRESS,
+  EXTERNAL_DATABASE,
   OLD_AGENT_DATABASE,
   databasePlace,
   WINDOW_PICTURE,
@@ -599,6 +602,20 @@ export function createServices(config: ConfigFile, host: Host) {
       return judgement && omit(judgement, ["model"]);
     },
     conversations: openAgentStore(join(userDataDir, "conversations.sqlite")),
+    externalConversations: openExternal(
+      databasePlace(folders, EXTERNAL_DATABASE).path,
+      join(import.meta.dirname, "migrations", EXTERNAL_DATABASE)
+    ),
+    externalAgents: createExternalAgents({
+      config,
+      version: host.version,
+      folder: join(userDataDir, "external-agents"),
+      path: loginShellPath,
+      onChange: () => void windowEvents.publish("settings:changed", {}),
+      start: host.openAdapterProcess,
+    }),
+    startAdapter: host.openAdapterProcess,
+    version: host.version,
     oldConversations: {
       file: databasePlace(folders, OLD_AGENT_DATABASE).path,
       progress: join(userDataDir, CONVERSION_PROGRESS),

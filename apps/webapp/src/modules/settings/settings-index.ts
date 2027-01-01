@@ -62,6 +62,8 @@ interface Context {
   agentProviders: string[];
   /** Those the user can still add. */
   otherAgentProviders: string[];
+  /** The agents of their own a conversation may run on, by name. */
+  externalAgents: string[];
   isMac: boolean;
 }
 
@@ -73,6 +75,7 @@ function settingsBySection({
   languages,
   agentProviders,
   otherAgentProviders,
+  externalAgents,
   isMac,
 }: Context): Record<SettingsSection, SectionSettings> {
   const name = (key: ParseKeys): Name => languages.map((t) => t(key));
@@ -222,6 +225,10 @@ function settingsBySection({
             ),
           ],
           part: newConversation,
+        },
+        {
+          name: name("settings.external-agents.title"),
+          words: externalAgents.map((agent) => [agent]),
         },
       ],
     },

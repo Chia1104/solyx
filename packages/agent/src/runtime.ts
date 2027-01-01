@@ -1,7 +1,6 @@
 import { SessionBusyError, defineAgent } from "@chia1104/motoko-core";
 import type {
   HistoryEntry,
-  Image,
   ModelRef,
   SessionInfo,
   Spent,
@@ -33,12 +32,14 @@ import * as z from "zod";
 
 import { ASKING_TIERS, GUARDED_TIERS, autoApproveBy } from "./approval.ts";
 import type { AutoChecks } from "./approval.ts";
+import { messageDetailsSchema } from "./attachment.ts";
 import {
-  AttachmentKind,
-  MAX_TEXT_ATTACHMENT_BYTES,
-  messageDetailsSchema,
-} from "./attachment.ts";
-import type { MessageDetails, ReadAttachment } from "./attachment.ts";
+  messageAttachments,
+  messageContext,
+  messageDetails,
+  messageImages,
+} from "./message-attachments.ts";
+import type { AgentAttachment } from "./message-attachments.ts";
 import { agentModelRefSchema, agentThinkingSchema } from "./providers.ts";
 import type {
   AgentModelPick,
@@ -47,7 +48,6 @@ import type {
 } from "./providers.ts";
 import { runHooks } from "./run-hooks.ts";
 import { createTitles } from "./title.ts";
-import { attachmentsText } from "./transcript.ts";
 import type { MessageAttachment } from "./transcript.ts";
 import { ApprovalMode } from "./wire.ts";
 import type {
@@ -106,19 +106,6 @@ export interface AgentRuntimeOptions {
   /** The model named a conversation, which no event of its own tells. */
   onNamed?: (sessionId: string) => void;
 }
-
-/**
- * A file a message carries, where the host keeps it in the conversation's folder. A PDF comes as
- * the text the host read of it, with how many pages it has.
- */
-export type AgentAttachment = Exclude<
-  ReadAttachment,
-  { kind: typeof AttachmentKind.Pdf }
-> & {
-  /** Where the conversation's folder keeps its text; an image's one copy rides in its message. */
-  path?: string;
-  pages?: number;
-};
 
 export interface AgentTurn {
   text: string;
@@ -199,21 +186,6 @@ const ANSWERING_TURNS = 3;
 const turnsFor = (maxToolCalls: number) => maxToolCalls + ANSWERING_TURNS;
 
 const BUSY = "The agent is still answering in this conversation";
-
-const encoder = new TextEncoder();
-
-/** Text short enough to carry inside its message, or else how long it is, for `read_attachment`. */
-const carriedText = (text: string) =>
-  encoder.encode(text).byteLength <= MAX_TEXT_ATTACHMENT_BYTES
-    ? { text }
-    : { characters: text.length };
-
-/** What the model reads after a message's own text, each part under a tag that says what it is. */
-const messageContext = (parts: Readonly<Record<string, string>>) =>
-  Object.entries(parts)
-    .filter(([, text]) => text !== "")
-    .map(([tag, text]) => `<${tag}>\n${text}\n</${tag}>`)
-    .join("\n");
 
 const takenBack = ({
   submissionId,
@@ -444,76 +416,20 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     return options.models.getModel(model.provider, model.modelId);
   }
 
-  /**
-   * A message's files as the model takes them. An image is refused for a model that reads none,
-   * rather than handed it as a placeholder the user would take for the image.
-   */
-  async function messageAttachments(
+  const carried = (
     attachments: readonly AgentAttachment[],
     model: Model<Api>
-  ): Promise<MessageAttachment[]> {
-    const images = attachments.filter(
-      (attachment) => attachment.kind === AttachmentKind.Image
-    ).length;
-
-    if (images > 0 && !model.input.includes("image")) {
-      throw new Error(
-        `${model.name} cannot read images, so pick a model that can before attaching one`
-      );
-    }
-
-    const most = model.inputLimits?.images?.maxPerMessage;
-
-    if (most !== undefined && images > most) {
-      throw new Error(`${model.name} reads at most ${most} images a message`);
-    }
-
-    const limits = imageLimits(model);
-    const carried: MessageAttachment[] = [];
-
-    // One image at a time, since each decodes every pixel it holds before it is scaled.
-    for (const attachment of attachments) {
-      const { name, path, mimeType, size } = attachment;
-
-      if (attachment.kind === AttachmentKind.Text) {
-        carried.push({
-          kind: attachment.kind,
-          name,
-          path,
-          mimeType,
-          size,
-          pages: attachment.pages,
-          ...carriedText(attachment.text),
-        });
-
-        continue;
-      }
-
-      const prepared = await options.images?.prepare(
-        attachment.data,
-        mimeType,
-        limits
-      );
-
-      if (!prepared) {
-        throw new Error(`${attachment.name} could not be read as an image`);
-      }
-
-      carried.push({
-        kind: attachment.kind,
-        name,
-        mimeType,
-        size,
-        image: {
-          type: "image",
-          data: prepared.data,
-          mimeType: prepared.mimeType,
-        },
-      });
-    }
-
-    return carried;
-  }
+  ): Promise<MessageAttachment[]> =>
+    messageAttachments(
+      attachments,
+      {
+        name: model.name,
+        images: model.input.includes("image"),
+        limits: imageLimits(model),
+        maxPerMessage: model.inputLimits?.images?.maxPerMessage,
+      },
+      options.images
+    );
 
   /**
    * The conversation's own model pick or the default, as the host resolves it now, with the change
@@ -563,20 +479,17 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
     next: Model<Api>
   ) {
     if (!(await isIdle(sessionId))) {
-      const carried = await messageAttachments(
+      const joining = await carried(
         attachments,
         (await runningModel(sessionId)) ?? next
       );
 
       if (!(await isIdle(sessionId))) {
-        return { joins: true, attachments: carried };
+        return { joins: true, attachments: joining };
       }
     }
 
-    return {
-      joins: false,
-      attachments: await messageAttachments(attachments, next),
-    };
+    return { joins: false, attachments: await carried(attachments, next) };
   }
 
   return {
@@ -720,38 +633,16 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
         model
       );
 
-      const details: MessageDetails = {
-        attachments: attachments.map(({ name, mimeType, size, path }) => ({
-          name,
-          mimeType,
-          size,
-          ...(path !== undefined && { path }),
-        })),
-      };
-
-      const images: Image[] = attachments.flatMap((attachment) =>
-        attachment.kind === AttachmentKind.Image
-          ? [
-              // SAFETY: the host's image processor encodes only the types models take.
-              {
-                mimeType: attachment.image.mimeType as Image["mimeType"],
-                data: attachment.image.data,
-              },
-            ]
-          : []
-      );
+      const images = messageImages(attachments);
 
       const { submissionId } = await instance.session(sessionId).submit({
         text: turn.text,
-        context: messageContext({
-          app_context: turn.context,
-          attachments: attachmentsText(attachments),
-        }),
+        context: messageContext(turn.context, attachments),
         requestId: crypto.randomUUID(),
         // A run going on keeps the model it started on, so a message that joins it changes nothing;
         // one that finds no round left to join starts the next run, which `runHooks` prepares.
         ...(joins ? { whenBusy: "steer" } : { configure: change }),
-        details,
+        details: messageDetails(attachments),
         ...(images.length > 0 && { images }),
         ...(turn.asksEveryCall && {
           requiresApproval: { add: ASKING_TIERS },

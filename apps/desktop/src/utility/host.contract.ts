@@ -10,6 +10,8 @@ export const UtilityKind = {
   Fubon: "fubon",
   /** The kernel the backtests run on. */
   Kernel: "kernel",
+  /** The adapter that drives the Claude Code the user installed. */
+  ClaudeCode: "claude-code",
 } as const;
 
 export type UtilityKind = (typeof UtilityKind)[keyof typeof UtilityKind];
@@ -68,7 +70,19 @@ export const hostContract = {
   processes: {
     /** Starts a process of `kind` and posts the backend its port, tagged with `id`, on the parent port. */
     open: oc
-      .input(z.object({ kind: z.enum(UtilityKind), id: z.uuid() }))
+      .input(
+        z.object({
+          kind: z.enum(UtilityKind),
+          id: z.uuid(),
+          /** Where it works and all it finds in its environment, for one that starts programs of the user's. */
+          place: z
+            .object({
+              cwd: z.string(),
+              env: z.record(z.string(), z.string()),
+            })
+            .optional(),
+        })
+      )
       .output(type<void>()),
     kill: oc.input(z.uuid()).output(type<void>()),
   },

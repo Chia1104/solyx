@@ -9,6 +9,7 @@
     "test": "vp test"
   },
   "devDependencies": {
+    "@agentclientprotocol/claude-agent-acp": "catalog:acp",
     "@anthropic-ai/sandbox-runtime": "catalog:sandbox",
     "@earendil-works/pi-codemode": "catalog:pi",
     "@earendil-works/pi-durable": "catalog:pi",
@@ -20,6 +21,7 @@
     "@solyx/api": "workspace:*",
     "@solyx/backend": "workspace:*",
     "@solyx/brokers": "workspace:*",
+    "@solyx/core": "workspace:*",
     "@solyx/kernel": "workspace:*",
     "@solyx/utils": "workspace:*",
     "@types/node": "catalog:",
