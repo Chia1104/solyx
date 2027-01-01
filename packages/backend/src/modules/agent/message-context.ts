@@ -28,7 +28,7 @@ const INDICATOR_WORDS: Record<ChartIndicator, string> = {
   [ChartIndicator.Kd]: "KD",
   [ChartIndicator.RelativeStrength]: "relative strength",
   [ChartIndicator.YearRange]: "52-week range",
-  [ChartIndicator.Zones]: "support zones",
+  [ChartIndicator.Zones]: "support and resistance zones",
   [ChartIndicator.VolumeProfile]: "volume profile",
   [ChartIndicator.SessionLevels]: "session levels",
   [ChartIndicator.ForeignFlow]: "foreign net buying",

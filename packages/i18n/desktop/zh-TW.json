@@ -385,7 +385,7 @@
       "kd": "KD",
       "rs": "相對強度",
       "year-range": "52 週高低",
-      "zones": "支撐區",
+      "zones": "支撐與壓力",
       "volume-profile": "成交分布",
       "session-levels": "日內參考價",
       "foreign-flow": "外資買賣超",
@@ -394,6 +394,13 @@
       "dealer-flow": "自營商買賣超",
       "short": "融券餘額",
       "foreign-holding": "外資持股比例"
+    },
+    "indicator-groups": {
+      "averages": "均線",
+      "session": "當日",
+      "levels": "價位",
+      "panes": "副圖",
+      "flows": "籌碼"
     },
     "flow-titles": {
       "foreign-flow": "外資買賣超（張）",
@@ -431,18 +438,25 @@
       "previous-low": "昨低",
       "opening-high": "開盤區高",
       "opening-low": "開盤區低",
-      "control": "最大量價",
+      "control": "最大量價 {{low}}–{{high}}",
       "zones": {
-        "quarter-line": "季線支撐 {{low}}–{{high}}",
-        "half-year-line": "半年線支撐 {{low}}–{{high}}",
-        "volume": "成交密集區 {{low}}–{{high}}"
+        "support": "{{zone}}支撐 {{low}}–{{high}}",
+        "resistance": "{{zone}}壓力 {{low}}–{{high}}",
+        "tested": "測試{{zone}} {{low}}–{{high}}"
+      },
+      "zone-names": {
+        "quarter-line": "季線",
+        "half-year-line": "半年線",
+        "volume": "成交密集區"
       }
     },
     "legend": {
       "open": "開",
       "high": "高",
       "low": "低",
-      "close": "收"
+      "close": "收",
+      "band-upper": "布林上",
+      "band-lower": "布林下"
     },
     "volume": {
       "title": {

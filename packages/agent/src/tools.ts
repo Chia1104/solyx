@@ -56,15 +56,16 @@ import {
   HELD_CLOSES,
   PROFILE_SESSIONS,
   ZoneKind,
+  ZoneRole,
   openingRange,
   pointOfControl,
   previousSession,
+  priceZones,
   readLine,
-  supportZones,
   volumeProfile,
   yearRange,
 } from "@solyx/core/levels";
-import type { PriceRange } from "@solyx/core/levels";
+import type { PriceRange, Zone } from "@solyx/core/levels";
 import { releaseExpectations, releaseReadings } from "@solyx/core/macro";
 import type { MacroSeries } from "@solyx/core/macro";
 import type { MandateVerdict } from "@solyx/core/mandate";
@@ -213,6 +214,12 @@ const ZONE_NAMES: Record<ZoneKind, string> = {
 const priceRange = ({ low, high }: PriceRange) =>
   `${figure(low)}-${figure(high)}`;
 
+const zoneList = (zones: Zone[], role: ZoneRole) =>
+  zones
+    .filter((zone) => zone.role === role)
+    .map((zone) => `${ZONE_NAMES[zone.kind]} ${priceRange(zone)}`)
+    .join("; ") || "none";
+
 /** The levels an intraday chart marks, as `get_indicators` reports them. */
 function sessionLevels(
   market: Market,
@@ -267,7 +274,7 @@ function dailyLevels(
   benchmarkBars: Candle[]
 ): string[] {
   const year = yearRange(market, daily);
-  const zones = supportZones(daily);
+  const zones = priceZones(daily);
   const control = pointOfControl(volumeProfile(daily));
   const closes = daily.map((candle) => candle.close);
   const aligned = alignedCloses(daily, benchmarkBars);
@@ -283,13 +290,9 @@ function dailyLevels(
   return [
     ...lineStandings(market, finished),
     `52-week range: ${year ? priceRange(year) : "n/a"}`,
-    `support zones: ${
-      zones.length === 0
-        ? "none"
-        : zones
-            .map((zone) => `${ZONE_NAMES[zone.kind]} ${priceRange(zone)}`)
-            .join("; ")
-    }`,
+    `support zones: ${zoneList(zones, ZoneRole.Support)}`,
+    `zones the close is inside: ${zoneList(zones, ZoneRole.Tested)}`,
+    `resistance zones: ${zoneList(zones, ZoneRole.Resistance)}`,
     `volume point of control: ${control ? priceRange(control) : "n/a"}`,
     `relative strength vs ${benchmark.name}, percentage points: ${strength.join(", ")}`,
   ];
@@ -877,7 +880,7 @@ function createTradingTools(
       name: AgentToolName.GetIndicators,
       tier: ToolTier.Read,
       replay: "safe",
-      description: `The latest and previous bar's MA(${MOVING_AVERAGES.join(", ")}), EMA(12, 26), RSI(14), MACD(12, 26, 9) as DIF/MACD/OSC, KD(9), Bollinger Bands(20, 2) and volume over its 20-bar average for a listing. All of it reads prices with splits and what went ex made up for, on the newest bar's terms, so a level from before one stands beside the close; get_candles gives them as traded. On daily bars also how many closes in a row stand on one side of MA${QUARTER_LINE} and of MA${YEAR_LINE}, with the last time it crossed each, which takes ${HELD_CLOSES} closes in a row past the line and is dated by the first of them, a session still open left out; and the levels its chart marks: the 52-week range, the support zones (within 2% of MA60 and 3% of MA120 while the close is above each, and the densest trading under the close) and the volume profile's point of control over the last ${PROFILE_SESSIONS} sessions; and relative strength against the market's index (${BENCHMARK[Market.TW].name} in Taiwan, ${BENCHMARK[Market.US].name} in the US), the percentage points by which the listing's return beat the index's over the last ${RELATIVE_STRENGTH_PERIODS.join(", ")} sessions. On intraday bars also the newest session's VWAP, the high, low and close of the session before it, and its opening range, the high and low of its first 30 minutes of regular trading, on bars of 30 minutes or less once those minutes have passed.`,
+      description: `The latest and previous bar's MA(${MOVING_AVERAGES.join(", ")}), EMA(12, 26), RSI(14), MACD(12, 26, 9) as DIF/MACD/OSC, KD(9), Bollinger Bands(20, 2) and volume over its 20-bar average for a listing. All of it reads prices with splits and what went ex made up for, on the newest bar's terms, so a level from before one stands beside the close; get_candles gives them as traded. On daily bars also how many closes in a row stand on one side of MA${QUARTER_LINE} and of MA${YEAR_LINE}, with the last time it crossed each, which takes ${HELD_CLOSES} closes in a row past the line and is dated by the first of them, a session still open left out; and the levels its chart marks: the 52-week range, the zones where a price tends to turn (within 2% of MA60 and 3% of MA120, and the densest trading under the close and over it), as support under the close, resistance over it, or a zone the close is inside, and the volume profile's point of control over the last ${PROFILE_SESSIONS} sessions; and relative strength against the market's index (${BENCHMARK[Market.TW].name} in Taiwan, ${BENCHMARK[Market.US].name} in the US), the percentage points by which the listing's return beat the index's over the last ${RELATIVE_STRENGTH_PERIODS.join(", ")} sessions. On intraday bars also the newest session's VWAP, the high, low and close of the session before it, and its opening range, the high and low of its first 30 minutes of regular trading, on bars of 30 minutes or less once those minutes have passed.`,
       parameters: z.object({
         symbol: symbolRefSchema,
         interval: intervalSchema,

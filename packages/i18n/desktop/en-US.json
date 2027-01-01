@@ -385,7 +385,7 @@
       "kd": "KD",
       "rs": "Relative strength",
       "year-range": "52-week range",
-      "zones": "Support zones",
+      "zones": "Support and resistance",
       "volume-profile": "Volume profile",
       "session-levels": "Session levels",
       "foreign-flow": "Foreign net buying",
@@ -394,6 +394,13 @@
       "dealer-flow": "Dealer net buying",
       "short": "Short balance",
       "foreign-holding": "Foreign holding"
+    },
+    "indicator-groups": {
+      "averages": "Averages",
+      "session": "Session",
+      "levels": "Levels",
+      "panes": "Panes",
+      "flows": "Investor flows"
     },
     "flow-titles": {
       "foreign-flow": "Foreign net buying (lots)",
@@ -431,18 +438,25 @@
       "previous-low": "Prev low",
       "opening-high": "Opening high",
       "opening-low": "Opening low",
-      "control": "POC",
+      "control": "POC {{low}}–{{high}}",
       "zones": {
-        "quarter-line": "MA60 support {{low}}–{{high}}",
-        "half-year-line": "MA120 support {{low}}–{{high}}",
-        "volume": "Dense trading {{low}}–{{high}}"
+        "support": "{{zone}} support {{low}}–{{high}}",
+        "resistance": "{{zone}} resistance {{low}}–{{high}}",
+        "tested": "Testing {{zone}} {{low}}–{{high}}"
+      },
+      "zone-names": {
+        "quarter-line": "MA60",
+        "half-year-line": "MA120",
+        "volume": "Dense trading"
       }
     },
     "legend": {
       "open": "O",
       "high": "H",
       "low": "L",
-      "close": "C"
+      "close": "C",
+      "band-upper": "BB upper",
+      "band-lower": "BB lower"
     },
     "volume": {
       "title": {

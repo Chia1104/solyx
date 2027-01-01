@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import type { Candle } from "@solyx/core/candles";
 
+import { LegendEntry } from "./legend-entry.tsx";
 import { numberFormats } from "./number-formats.ts";
 import { useLegendBar } from "./use-legend-bar.ts";
 
@@ -65,10 +66,12 @@ export function ChartLegend({
             const value = line.values[index];
 
             return (
-              <span key={line.label} style={{ color: line.color }}>
-                {line.label}{" "}
-                {value === null ? "—" : format.indicator.format(value)}
-              </span>
+              <LegendEntry
+                key={line.label}
+                label={line.label}
+                color={line.color}
+                value={value === null ? "—" : format.indicator.format(value)}
+              />
             );
           })}
         </div>
@@ -76,9 +79,7 @@ export function ChartLegend({
       {notes.length > 0 && (
         <div className="flex flex-wrap gap-x-3">
           {notes.map((note) => (
-            <span key={note.id} style={{ color: note.color }}>
-              {note.text}
-            </span>
+            <LegendEntry key={note.id} color={note.color} value={note.text} />
           ))}
         </div>
       )}

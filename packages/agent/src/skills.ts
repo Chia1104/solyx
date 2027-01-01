@@ -74,7 +74,7 @@ const BUILT_IN_SKILLS: readonly AgentSkill[] = [
     source: SkillSource.BuiltIn,
     userInvocable: true,
     description:
-      "Reading a chart across timeframes with the indicators and levels the app computes: averages, momentum, volume, support zones, strength against the index and a session's VWAP. Read before giving a view on trend, momentum or levels.",
+      "Reading a chart across timeframes with the indicators and levels the app computes: averages, momentum, volume, support and resistance zones, strength against the index and a session's VWAP. Read before giving a view on trend, momentum or levels.",
     body: lines(
       "# Technical read",
       "",
@@ -82,7 +82,7 @@ const BUILT_IN_SKILLS: readonly AgentSkill[] = [
       "- Trend: price against the 20 and 60 period averages, and whether those averages rise or fall. Higher highs and higher lows, or the reverse, decide the trend before any oscillator does.",
       "- Momentum: RSI above 70 or below 30 describes strength, not a reversal signal on its own. MACD (DIF, MACD, OSC in Taiwan terms) and KD crosses matter more when they agree with the trend.",
       "- Volatility: Bollinger Band width shows compression before expansion; a close outside the band in a trend is continuation more often than exhaustion.",
-      "- Levels: start from those get_indicators gives, on daily bars the 52-week range, the support zones and the point of control, on intraday ones VWAP, the session before and the opening range; then name the highs, lows and ranges the bars show, with their dates.",
+      "- Levels: start from those get_indicators gives, on daily bars the 52-week range, the support and resistance zones and the point of control, on intraday ones VWAP, the session before and the opening range; then name the highs, lows and ranges the bars show, with their dates.",
       "- Strength: on daily bars, say whether the listing leads or trails its index over 20, 60 and 120 sessions, since a rise the whole market shares says little of the listing.",
       "- Volume confirms a breakout when it expands on the move.",
       "- Give scenarios, each with the condition that confirms it, instead of one price target.",

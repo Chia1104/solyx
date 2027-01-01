@@ -9,7 +9,7 @@ import type {
 import { useTranslation } from "react-i18next";
 
 import type { Candle } from "@solyx/core/candles";
-import { bollinger, kd, macd, rsi } from "@solyx/core/indicators";
+import { kd, macd, rsi } from "@solyx/core/indicators";
 import { Series } from "@solyx/trading-chart/series";
 
 import { LINE_COLORS } from "./chart-palette.ts";
@@ -24,8 +24,6 @@ import {
 import { numberFormats } from "./number-formats.ts";
 import { PaneLegend } from "./pane-legend.tsx";
 import type { DirectionColors } from "./price-colors.ts";
-
-const BOLLINGER_OPTIONS = lineOptions(LINE_COLORS.bollinger);
 
 const FAST_OPTIONS = lineOptions(LINE_COLORS.fast);
 
@@ -62,33 +60,6 @@ const D_OPTIONS = boundedLineOptions(LINE_COLORS.slow);
 const RSI_LEVELS = [level(30), level(70)];
 
 const KD_LEVELS = [level(20), level(80)];
-
-export function BollingerBands({
-  times,
-  closes,
-}: {
-  times: UTCTimestamp[];
-  closes: number[];
-}) {
-  const bands = useMemo(() => {
-    const { upper, middle, lower } = bollinger(closes);
-
-    return {
-      upper: toLine(times, upper),
-      middle: toLine(times, middle),
-      lower: toLine(times, lower),
-    };
-  }, [times, closes]);
-
-  return Object.entries(bands).map(([band, data]) => (
-    <Series
-      key={band}
-      definition={LineSeries}
-      data={data}
-      options={BOLLINGER_OPTIONS}
-    />
-  ));
-}
 
 export function MacdPane({
   times,

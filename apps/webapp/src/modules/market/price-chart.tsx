@@ -6,14 +6,17 @@ import type {
   CandlestickSeriesPartialOptions,
   ChartOptions,
   DeepPartial,
-  LineWidth,
 } from "lightweight-charts";
 import { useTranslation } from "react-i18next";
 
-import { ChartIndicator, DAILY_INDICATORS } from "@solyx/api/chart-indicator";
-import { Interval, candleDate, isIntraday } from "@solyx/core/candles";
+import {
+  ChartIndicator,
+  DAILY_INDICATORS,
+  INDICATOR_GROUPS,
+  IndicatorGroup,
+} from "@solyx/api/chart-indicator";
+import { Interval, isIntraday } from "@solyx/core/candles";
 import type { Candle } from "@solyx/core/candles";
-import { MOVING_AVERAGE_PERIODS, sma, vwap } from "@solyx/core/indicators";
 import { MARKET_TIME_ZONE } from "@solyx/core/market";
 import type { Market } from "@solyx/core/market";
 import { Chart } from "@solyx/trading-chart/chart";
@@ -26,51 +29,17 @@ import {
 import { usePaletteColors } from "../../app/theme.ts";
 
 import { ChartLegend } from "./chart-legend.tsx";
-import { LINE_COLORS, MOVING_AVERAGE_COLORS } from "./chart-palette.ts";
-import {
-  PRICE_PANE_STRETCH,
-  VWAP_OPTIONS,
-  chartTheme,
-  lineOptions,
-  toLine,
-} from "./chart-series.ts";
-import {
-  BollingerBands,
-  KdPane,
-  MacdPane,
-  RsiPane,
-} from "./indicator-panes.tsx";
+import { PRICE_PANE_STRETCH, chartTheme } from "./chart-series.ts";
+import { KdPane, MacdPane, RsiPane } from "./indicator-panes.tsx";
 import { useIndicatorStore } from "./indicator-store.ts";
 import { useDirectionColors } from "./price-colors.ts";
 import { RelativeStrengthPane } from "./relative-strength-pane.tsx";
 import { useLevels } from "./use-levels.ts";
+import { useOverlayLines } from "./use-overlay-lines.ts";
 import { VolumePane } from "./volume-pane.tsx";
 
 // Indicators drawn apart from price each get a pane below volume, in this order.
-const PANE_INDICATORS: readonly ChartIndicator[] = [
-  ChartIndicator.Macd,
-  ChartIndicator.Rsi,
-  ChartIndicator.Kd,
-  ChartIndicator.RelativeStrength,
-];
-
-function averages(
-  periods: readonly number[],
-  colors: readonly string[],
-  lineWidth: LineWidth
-) {
-  return periods.map((period, index) => {
-    const color = colors[index];
-
-    return { period, color, options: { ...lineOptions(color), lineWidth } };
-  });
-}
-
-// The long lines are drawn heavier, since they carry the trend the short ones move about.
-const MOVING_AVERAGES = {
-  short: averages(MOVING_AVERAGE_PERIODS.short, MOVING_AVERAGE_COLORS.short, 1),
-  long: averages(MOVING_AVERAGE_PERIODS.long, MOVING_AVERAGE_COLORS.long, 2),
-};
+const PANE_INDICATORS = INDICATOR_GROUPS[IndicatorGroup.Panes];
 
 // Older bars are asked for once this few are left to the left of the view.
 const NEAR_OLDEST_BARS = 20;
@@ -157,45 +126,7 @@ export function PriceChart({
 
   const levels = useLevels({ candles, times, market, interval });
 
-  const showVwap =
-    isIntraday(interval) && enabled.includes(ChartIndicator.Vwap);
-
-  const vwapLine = useMemo(() => {
-    if (!showVwap) return null;
-
-    const values = vwap(market, candles);
-    const dates = candles.map((candle) => candleDate(market, candle.time));
-
-    // A point's colour paints the segment after it, so each session's last point leaves the
-    // jump to the next session's average undrawn.
-    const data = toLine(times, values).map((point, i) =>
-      "value" in point && i < dates.length - 1 && dates[i + 1] !== dates[i]
-        ? { ...point, color: "transparent" }
-        : point
-    );
-
-    return { values, data };
-  }, [showVwap, market, candles, times]);
-
-  const showShort = enabled.includes(ChartIndicator.MovingAverage);
-  const showLong = enabled.includes(ChartIndicator.LongMovingAverage);
-
-  // The legend reads the same values, so moving averages are computed here rather than in a pane.
-  const movingAverages = useMemo(
-    () =>
-      [
-        ...(showShort ? MOVING_AVERAGES.short : []),
-        ...(showLong ? MOVING_AVERAGES.long : []),
-      ].flatMap((average) => {
-        const values = sma(closes, average.period);
-
-        // Too few bars for the line, as a young listing's or a US one's weeks are for the longest.
-        return values.at(-1) === null
-          ? []
-          : [{ ...average, values, data: toLine(times, values) }];
-      }),
-    [showShort, showLong, closes, times]
-  );
+  const lines = useOverlayLines({ candles, times, closes, market, interval });
 
   // Volume takes pane 1; enabled pane indicators follow it without gaps.
   const oscillators = PANE_INDICATORS.filter(
@@ -223,24 +154,14 @@ export function PriceChart({
         bands={levels.bands}
         paneStretch={PRICE_PANE_STRETCH}
       />
-      {movingAverages.map((average) => (
+      {lines.map((line) => (
         <Series
-          key={average.period}
+          key={line.id}
           definition={LineSeries}
-          data={average.data}
-          options={average.options}
+          data={line.data}
+          options={line.options}
         />
       ))}
-      {vwapLine ? (
-        <Series
-          definition={LineSeries}
-          data={vwapLine.data}
-          options={VWAP_OPTIONS}
-        />
-      ) : null}
-      {enabled.includes(ChartIndicator.Bollinger) ? (
-        <BollingerBands times={times} closes={closes} />
-      ) : null}
       {children}
       <VolumePane
         averaged
@@ -285,22 +206,9 @@ export function PriceChart({
       <ChartLegend
         candles={candles}
         notes={levels.notes}
-        lines={[
-          ...movingAverages.map((average) => ({
-            label: `MA${average.period}`,
-            color: average.color,
-            values: average.values,
-          })),
-          ...(vwapLine
-            ? [
-                {
-                  label: "VWAP",
-                  color: LINE_COLORS.vwap,
-                  values: vwapLine.values,
-                },
-              ]
-            : []),
-        ]}
+        lines={lines.flatMap(({ label, color, values }) =>
+          label === null ? [] : [{ label, color, values }]
+        )}
       />
     </Chart>
   );

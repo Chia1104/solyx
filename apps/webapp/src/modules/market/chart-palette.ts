@@ -1,21 +1,27 @@
-const AMBER = "#f59e0b";
+// Each reads on a light ground and a dark one at 3:1 or near it. The averages' six share a pane, so
+// they are told apart by a colour-blind reader too, and none is the red or green of a candle.
+const AMBER = "#d97706";
 
-const BLUE = "#3b82f6";
+const BLUE = "#4f86f7";
 
-const CYAN = "#06b6d4";
+const PURPLE = "#9333ea";
 
-const FUCHSIA = "#d946ef";
+const TEAL = "#0d9488";
 
-const SLATE = "#94a3b8";
+const FUCHSIA = "#e04fd0";
 
-const PURPLE = "#a855f7";
+const BROWN = "#8a6d3b";
 
-const ZINC = "#a1a1aa";
+const CYAN = "#0891b2";
+
+const SLATE = "#7d8ba0";
+
+const ZINC = "#85858f";
 
 /** One per period of `MOVING_AVERAGE_PERIODS`, in its groups and order. */
 export const MOVING_AVERAGE_COLORS = {
   short: [AMBER, BLUE, PURPLE],
-  long: ["#14b8a6", FUCHSIA, "#a8a29e"],
+  long: [TEAL, FUCHSIA, BROWN],
 };
 
 export const LINE_COLORS = {
