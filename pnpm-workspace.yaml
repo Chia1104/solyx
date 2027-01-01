@@ -66,9 +66,11 @@ catalogs:
     "@chiastack/oxlint": ^1.1.0
     fallow: 3.59.1
   markdown:
-    "@streamdown/cjk": 1.0.8
+    "@deltadown/react": 1.2.0
+    deltadown: 1.1.0
     diff: 9.0.0
-    streamdown: 2.8.4
+    # deltadown 1.1.0 reads a growing text piece by piece only with marked 18.4.3 or 18.4.4.
+    marked: 18.4.4
   native:
     "@napi-rs/cli": 3.13.0
   orpc:

@@ -1,10 +1,10 @@
 import kit from "./agent-canvas.css?inline";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 
+import type { CodeBlockProps } from "@deltadown/react";
 import { kebabCase } from "es-toolkit";
 import { useTranslation } from "react-i18next";
-import { useIsCodeFenceIncomplete } from "streamdown";
 
 import { PaletteToken } from "@solyx/api/palette";
 import { Market } from "@solyx/core/market";
@@ -13,6 +13,7 @@ import { useColorScheme, usePaletteColors } from "../../app/theme.ts";
 import { useDirectionColors } from "../market/price-colors.ts";
 
 import { AgentLinkDialog } from "./agent-link-dialog.tsx";
+import { ReplyStreaming } from "./reply-text.tsx";
 
 // With no scripts in the sandbox and every request refused, a canvas shows only what it was written with.
 const CANVAS_POLICY = "default-src 'none'; style-src 'unsafe-inline'";
@@ -118,15 +119,16 @@ function CanvasFrame({ html }: { html: string }) {
   );
 }
 
-/** A canvas the agent wrote as an `html` fence, drawn once the fence closes. */
-export function AgentCanvas({ html }: { html: string }) {
+/** A canvas the agent wrote as an `html` fence, drawn once the fence closes or the reply ends in it. */
+export function AgentCanvas({ code, done }: CodeBlockProps) {
   const { t } = useTranslation();
+  const streaming = useContext(ReplyStreaming);
 
-  return useIsCodeFenceIncomplete() ? (
+  return streaming && !done ? (
     <div className="my-3 flex h-32 items-center justify-center well text-xs text-muted">
       {t("agent.canvas.drawing")}
     </div>
   ) : (
-    <CanvasFrame html={html} />
+    <CanvasFrame html={code} />
   );
 }
